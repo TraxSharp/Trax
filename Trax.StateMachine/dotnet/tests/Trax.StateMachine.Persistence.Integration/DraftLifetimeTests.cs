@@ -233,6 +233,67 @@ public class DraftLifetimeTests(StoreProvider provider)
     }
 
     [Test]
+    public async Task A_draft_advanced_back_to_its_initial_state_counts_its_lifetime_from_there()
+    {
+        using var host = Host();
+        var user = NewUser();
+        var reset = await Seed(
+            host,
+            user,
+            PlainHatchMachine.Id,
+            nameof(HatchState.Open),
+            new JsonObject()
+        );
+        var moved = await Seed(
+            host,
+            user,
+            PlainHatchMachine.Id,
+            nameof(HatchState.Shut),
+            new JsonObject()
+        );
+        await Born(host, reset, PastLifetime);
+        await Born(host, moved, PastLifetime);
+
+        using (var scope = host.Scope())
+        {
+            var service = host.Service(scope, PlainHatchMachine.Id);
+            (
+                await service.Advance(
+                    DeskRoles.Client(user),
+                    reset,
+                    nameof(HatchTrigger.Shut),
+                    input: null,
+                    "shut-1"
+                )
+            )
+                .Should()
+                .BeOfType<AdvanceOutcome.Advanced>();
+            (
+                await service.Advance(
+                    DeskRoles.Client(user),
+                    moved,
+                    nameof(HatchTrigger.Open),
+                    input: null,
+                    "open-1"
+                )
+            )
+                .Should()
+                .BeOfType<AdvanceOutcome.Advanced>();
+        }
+
+        await Sweeper(host).SweepOnce();
+
+        (await host.Rows(reset))
+            .Should()
+            .ContainSingle(
+                "a return to the initial state starts a new logical draft, whose lifetime starts with it"
+            );
+        (await host.Rows(moved))
+            .Should()
+            .BeEmpty("a write that does not reset the draft leaves its lifetime where it was");
+    }
+
+    [Test]
     public async Task The_sweep_keeps_a_draft_an_effect_is_running_on_until_the_effect_settles()
     {
         using var host = Host();

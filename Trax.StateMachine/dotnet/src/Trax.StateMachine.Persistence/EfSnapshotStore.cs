@@ -68,6 +68,14 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
     /// </summary>
     internal Func<string, string, JsonObject, SnapshotTimer?>? Timers { get; init; }
 
+    /// <summary>
+    /// The state a machine starts in, by its name. A write that moves a row into it from another state starts a new
+    /// logical draft, so the row's <c>created_at</c> moves to the write's time and
+    /// <see cref="StateMachineOptions.MaxDraftLifetime"/> counts from there. Null, or a machine it answers null for,
+    /// leaves <c>created_at</c> as the insert wrote it.
+    /// </summary>
+    internal Func<string, string?>? InitialStates { get; init; }
+
     /// <summary>Wakes this host's change listener after a write commits; null when nothing listens.</summary>
     internal SnapshotWriteSignal? Writes { get; init; }
 
@@ -1094,6 +1102,10 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
         // The due time an arming write sets, from the database's clock; read before the statement when it arms.
         public DateTimeOffset? DueValue { get; set; }
 
+        // Whether the snapshot written is in its machine's initial state: a write that moves the row there from another
+        // state restarts its lifetime (created_at). Set by Write, from InitialStates.
+        public bool EntersInitial { get; set; }
+
         // The claimant whose pending effect this write belongs to: the write matches only a row that effect is pending
         // on. Null for every other write, which matches only a row with no pending effect.
         public Guid? EffectOwner { get; init; }
@@ -1242,6 +1254,12 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
     {
         if (write.Due is { Arms: true } arming)
             write.DueValue = await DueValue(arming, cancellationToken).ConfigureAwait(false);
+        if (write.Snapshot is { } entering)
+            write.EntersInitial = string.Equals(
+                InitialStates?.Invoke(entering.Machine),
+                entering.State,
+                StringComparison.Ordinal
+            );
 
         // A row with a pending effect is written only by that effect; every other write matches a row with none.
         var owner = write.EffectOwner;
@@ -1381,6 +1399,12 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
                 .SetProperty(x => x.State, state)
                 .SetProperty(x => x.Context, contextJson)
                 .SetProperty(x => x.IrHash, irHash);
+            // The comparison reads the row as it was before this statement.
+            if (write.EntersInitial)
+                setters.SetProperty(
+                    x => x.CreatedAt,
+                    x => x.State == state ? x.CreatedAt : (DateTimeOffset?)now
+                );
         }
 
         if (write.Due is { } due)
@@ -1541,6 +1565,11 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
             record.State = snapshot.State;
             record.Context = snapshot.Context.ToJsonString();
             record.IrHash = write.IrHash;
+            if (
+                write.EntersInitial
+                && !string.Equals(before, snapshot.State, StringComparison.Ordinal)
+            )
+                record.CreatedAt = write.Now;
         }
         if (write.WritesRequest)
         {

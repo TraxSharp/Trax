@@ -19,6 +19,9 @@ internal interface IMachineInternals
     /// <exception cref="ArgumentException">The context is invalid for the initial state, or too large.</exception>
     Snapshot InitialSnapshot(JsonObject? context);
 
+    /// <summary>The state a new instance starts in.</summary>
+    string InitialState { get; }
+
     /// <summary>Whether the machine declares <c>SystemOwned()</c>: only the system holds its instances.</summary>
     bool SystemOwned { get; }
 
