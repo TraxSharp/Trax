@@ -1,6 +1,9 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Trax.Scheduler.Configuration;
+using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.SchedulerLiveness;
 
 namespace Trax.Scheduler.Tests.Integration.UnitTests;
@@ -306,6 +309,56 @@ public class SchedulerLivenessTests
             .DefaultThreshold(config)
             .Should()
             .Be(TimeSpan.FromSeconds(30), "ten cycles of a 1s interval is below the floor");
+    }
+
+    #endregion
+
+    #region Registration
+
+    private static async Task<HealthCheckRegistration> RegisteredAsync(
+        Action<IHealthChecksBuilder> add
+    )
+    {
+        var services = new ServiceCollection();
+        add(services.AddHealthChecks());
+        var provider = services.BuildServiceProvider();
+        await using var disposal = provider.ConfigureAwait(false);
+        return provider
+            .GetRequiredService<IOptions<HealthCheckServiceOptions>>()
+            .Value.Registrations.Should()
+            .ContainSingle()
+            .Subject;
+    }
+
+    [Test]
+    public async Task Registration_TagsWrittenAsArguments_AreTheChecksTags()
+    {
+        // The same call shape AddTraxHealthCheck takes.
+        var registration = await RegisteredAsync(hc => hc.AddTraxSchedulerLiveness(tags: "live"))
+            .ConfigureAwait(false);
+
+        registration.Name.Should().Be("scheduler-liveness");
+        registration.Tags.Should().BeEquivalentTo(["live"]);
+    }
+
+    [Test]
+    public async Task Registration_TagsWrittenAsAList_AreTheChecksTags()
+    {
+        var registration = await RegisteredAsync(hc =>
+                hc.AddTraxSchedulerLiveness(tags: new List<string> { "live", "probe" })
+            )
+            .ConfigureAwait(false);
+
+        registration.Tags.Should().BeEquivalentTo(["live", "probe"]);
+    }
+
+    [Test]
+    public async Task Registration_NoTags_HasNone()
+    {
+        var registration = await RegisteredAsync(hc => hc.AddTraxSchedulerLiveness())
+            .ConfigureAwait(false);
+
+        registration.Tags.Should().BeEmpty();
     }
 
     #endregion

@@ -26,7 +26,17 @@ public static IHealthChecksBuilder AddTraxSchedulerLiveness(
     HealthStatus failureStatus = HealthStatus.Unhealthy,
     IEnumerable<string>? tags = null
 )
+
+public static IHealthChecksBuilder AddTraxSchedulerLiveness(
+    this IHealthChecksBuilder builder,
+    string name = "scheduler-liveness",
+    TimeSpan? threshold = null,
+    HealthStatus failureStatus = HealthStatus.Unhealthy,
+    params string[] tags
+)
 ```
+
+The second overload takes its tags as arguments, the way `AddTraxHealthCheck` does, so `AddTraxSchedulerLiveness(tags: "live")` compiles beside `AddTraxHealthCheck(tags: "ready")`.
 
 ## Parameters
 
@@ -35,7 +45,7 @@ public static IHealthChecksBuilder AddTraxSchedulerLiveness(
 | `name` | `string` | `scheduler-liveness` | The health check name |
 | `threshold` | `TimeSpan?` | `null` | Staleness threshold. When null, uses `SchedulerConfiguration.SchedulerLivenessThreshold`, falling back to `max(JobDispatcherPollingInterval * 10, 30s)` |
 | `failureStatus` | `HealthStatus` | `Unhealthy` | The status reported when stale |
-| `tags` | `IEnumerable<string>?` | `null` | Tags for filtering health checks |
+| `tags` | `IEnumerable<string>?` or `params string[]` | none | Tags for filtering health checks |
 
 ## Returns
 
@@ -67,7 +77,7 @@ builder.Services
     .AddTraxSchedulerLiveness(
         threshold: TimeSpan.FromSeconds(20),
         failureStatus: HealthStatus.Degraded,
-        tags: ["scheduler"]
+        tags: "scheduler"
     );
 ```
 

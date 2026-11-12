@@ -46,4 +46,30 @@ public static class SchedulerLivenessHealthCheckExtensions
                 tags
             )
         );
+
+    /// <summary>
+    /// Registers the scheduler liveness health check with its tags written as arguments,
+    /// the way <c>AddTraxHealthCheck</c> takes them: <c>AddTraxSchedulerLiveness(tags: "live")</c>.
+    /// </summary>
+    /// <param name="builder">The health-checks builder.</param>
+    /// <param name="name">The health check name (default: <c>scheduler-liveness</c>).</param>
+    /// <param name="threshold">
+    /// Staleness threshold. When null, uses <see cref="SchedulerConfiguration.SchedulerLivenessThreshold"/>,
+    /// falling back to max(JobDispatcherPollingInterval * 10, 30s).
+    /// </param>
+    /// <param name="failureStatus">The status reported when stale (default: Unhealthy).</param>
+    /// <param name="tags">Tags for filtering health checks.</param>
+    public static IHealthChecksBuilder AddTraxSchedulerLiveness(
+        this IHealthChecksBuilder builder,
+        string name = "scheduler-liveness",
+        TimeSpan? threshold = null,
+        HealthStatus failureStatus = HealthStatus.Unhealthy,
+        params string[] tags
+    ) =>
+        builder.AddTraxSchedulerLiveness(
+            name,
+            threshold,
+            failureStatus,
+            (IEnumerable<string>?)tags
+        );
 }
