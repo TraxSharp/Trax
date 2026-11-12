@@ -384,44 +384,158 @@ public partial class GeneratedNamesPropertyTests
             var (operations, manifests) = await WriteSampleAsync(root).ConfigureAwait(false);
             operations.Should().Be(40, "the seed writes enough operations clients to check");
             manifests.Should().Be(40, "the seed writes enough manifest clients to check");
-            await File.WriteAllTextAsync(
-                    Path.Combine(root.FullName, "tsconfig.json"),
-                    SampleTsConfig(engine)
-                )
-                .ConfigureAwait(false);
-            Directory.CreateSymbolicLink(
-                Path.Combine(root.FullName, "node_modules"),
-                Path.Combine(engine, "node_modules")
-            );
 
-            var (code, output) = await NodeAsync(
-                    root.FullName,
-                    Path.Combine(engine, "node_modules", "typescript", "bin", "tsc"),
-                    "-p",
-                    "tsconfig.json"
-                )
-                .ConfigureAwait(false);
-
-            var failing = new List<string>();
-            foreach (
-                var folder in CaseFolder
-                    .Matches(output)
-                    .Select(m => m.Groups["folder"].Value)
-                    .Distinct(StringComparer.Ordinal)
-            )
-                failing.Add(
-                    await File.ReadAllTextAsync(
-                            Path.Combine(root.FullName, "cases", folder, "case.graphql")
-                        )
-                        .ConfigureAwait(false)
-                );
-            code.Should()
-                .Be(0, $"every sampled client typechecks:\n{output}\n{string.Join('\n', failing)}");
+            await TypecheckAsync(root, engine).ConfigureAwait(false);
         }
         finally
         {
             root.Delete(recursive: true);
         }
+    }
+
+    // Runs tsc over every client written under root/cases, and fails naming the cases of any client that does not
+    // typecheck.
+    private static async Task TypecheckAsync(DirectoryInfo root, string engine)
+    {
+        await File.WriteAllTextAsync(
+                Path.Combine(root.FullName, "tsconfig.json"),
+                SampleTsConfig(engine)
+            )
+            .ConfigureAwait(false);
+        Directory.CreateSymbolicLink(
+            Path.Combine(root.FullName, "node_modules"),
+            Path.Combine(engine, "node_modules")
+        );
+
+        var (code, output) = await NodeAsync(
+                root.FullName,
+                Path.Combine(engine, "node_modules", "typescript", "bin", "tsc"),
+                "-p",
+                "tsconfig.json"
+            )
+            .ConfigureAwait(false);
+
+        var failing = new List<string>();
+        foreach (
+            var folder in CaseFolder
+                .Matches(output)
+                .Select(m => m.Groups["folder"].Value)
+                .Distinct(StringComparer.Ordinal)
+        )
+            failing.Add(
+                await File.ReadAllTextAsync(
+                        Path.Combine(root.FullName, "cases", folder, "case.graphql")
+                    )
+                    .ConfigureAwait(false)
+            );
+        code.Should()
+            .Be(0, $"every sampled client typechecks:\n{output}\n{string.Join('\n', failing)}");
+    }
+
+    // Every object has a `constructor` from Object.prototype, so TypeScript reads a type with an optional property of
+    // that name as one no object literal satisfies, `{}` included, quoted or not. A variable or input field so named
+    // is refused, in the operations client and the manifest client alike; one that is written typechecks, with a
+    // call site that leaves it out.
+    [TestCase("variable")]
+    [TestCase("input field")]
+    public async Task A_variable_or_input_field_named_constructor_is_refused_or_typechecks(
+        string what
+    )
+    {
+        var c = string.Equals(what, "variable", StringComparison.Ordinal)
+            ? new Case(
+                "Mode",
+                ["A"],
+                "Filter",
+                "field",
+                "Other",
+                ["B"],
+                "runs",
+                "constructor",
+                "filter"
+            )
+            : new Case(
+                "Mode",
+                ["A"],
+                "Filter",
+                "constructor",
+                "Other",
+                ["B"],
+                "runs",
+                "mode",
+                "filter"
+            );
+
+        var engine = TypeScriptEngine();
+        var root = Directory.CreateTempSubdirectory("trax-ts-constructor-");
+        try
+        {
+            var written = 0;
+            foreach (var (folder, render, source) in ConstructorClients(c))
+                if (await WriteOrRefusedAsync(root, folder, render, source).ConfigureAwait(false))
+                    written++;
+            if (written > 0)
+                await TypecheckAsync(root, engine).ConfigureAwait(false);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    // The operations client and the manifest client of one case, each with the source it was made from.
+    private static (
+        string Folder,
+        Func<Task<IReadOnlyList<ClientFile>>> Render,
+        string Source
+    )[] ConstructorClients(Case c) =>
+        [
+            (
+                "operations",
+                () => Task.FromResult(ClientGenerator.Render(Options(c))),
+                $"{c.Schema}\n{c.Document}"
+            ),
+            (
+                "manifest",
+                () =>
+                    new ClientGenerator(new Fakes.FakeNodeRunner()).RenderAsync(
+                        ManifestOptions(c, "start")
+                    ),
+                ManifestOptions(c, "start").Manifest.Types
+            ),
+        ];
+
+    // Writes the client with a call site that leaves the property out; false when the generator refused it, naming
+    // the property in its message.
+    private static async Task<bool> WriteOrRefusedAsync(
+        DirectoryInfo root,
+        string folder,
+        Func<Task<IReadOnlyList<ClientFile>>> render,
+        string source
+    )
+    {
+        IReadOnlyList<ClientFile> files;
+        try
+        {
+            files = await render().ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            ex.Message.Should().Contain("'constructor'", "the refusal names what to rename");
+            return false;
+        }
+        (
+            await TryWriteAsync(root, folder, (() => Task.FromResult(files), source))
+                .ConfigureAwait(false)
+        )
+            .Should()
+            .BeTrue();
+        await File.WriteAllTextAsync(
+                Path.Combine(root.FullName, "cases", folder, "use.ts"),
+                "import type { Filter } from \"./types.g\";\n\nexport const filter: Filter = {};\n"
+            )
+            .ConfigureAwait(false);
+        return true;
     }
 
     // Draws cases from the fixed seeds and writes up to 40 operations clients and 40 manifest clients under root;

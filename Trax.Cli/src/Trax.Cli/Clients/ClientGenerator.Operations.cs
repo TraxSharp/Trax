@@ -176,7 +176,7 @@ internal sealed partial class ClientGenerator
         var answer = OperationAnswer(operation, kind, owner, types, roots, documents, used);
 
         var variables = operation.Operation.Variables?.Items ?? [];
-        var variableLines = VariableLines(variables, types);
+        var variableLines = VariableLines(variables, types, owner);
         var imports = types
             .NamesIn(variables.Select(v => v.Type))
             .Concat(used)
@@ -250,13 +250,18 @@ internal sealed partial class ClientGenerator
     // The `?:` line of each variable in the variables type.
     private static StringBuilder VariableLines(
         List<GraphQLVariableDefinition> variables,
-        SdlTypes types
+        SdlTypes types,
+        string owner
     )
     {
         var variableLines = new StringBuilder();
         foreach (var variable in variables)
         {
-            var name = variable.Variable.Name.StringValue;
+            var name = TypeScript.SentProperty(
+                variable.Variable.Name.StringValue,
+                $"{owner} has the variable",
+                "Rename the variable in the document."
+            );
             var optional =
                 variable.Type is not GraphQLNonNullType || variable.DefaultValue is not null;
             variableLines.Append(

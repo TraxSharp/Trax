@@ -134,6 +134,22 @@ internal static partial class TypeScript
     };
 
     /// <summary>
+    /// <paramref name="name"/> as a property of a value the client sends (a variable, or an input type's field),
+    /// refused when it is <c>constructor</c>. Every object has one from <c>Object.prototype</c>, so TypeScript accepts
+    /// no object literal for a type that declares it optional, <c>{}</c> included, quoted or not.
+    /// </summary>
+    /// <param name="name">The property's name.</param>
+    /// <param name="holder">What holds it, as the start of a sentence: "The input type Filter has the field".</param>
+    /// <param name="fix">What to rename, as a sentence.</param>
+    public static string SentProperty(string name, string holder, string fix) =>
+        string.Equals(name, "constructor", StringComparison.Ordinal)
+            ? throw new InvalidOperationException(
+                $"{holder} 'constructor', which generated TypeScript cannot send: every JavaScript object has a "
+                    + $"constructor, so TypeScript would accept no object for a type with that property. {fix}"
+            )
+            : name;
+
+    /// <summary>
     /// <paramref name="name"/>, refused unless it is an identifier TypeScript accepts where a declaration names one:
     /// ASCII letters, digits, <c>_</c> and <c>$</c>, not starting with a digit, and no reserved word.
     /// </summary>
