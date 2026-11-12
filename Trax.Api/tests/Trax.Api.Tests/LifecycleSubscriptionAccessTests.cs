@@ -176,7 +176,6 @@ public class LifecycleSubscriptionAccessTests
         return new LifecycleSubscriptionAccess(
             configuration,
             discovery,
-            provider.GetRequiredService<IAuthorizationService>(),
             new TrainLifecycleStreamOptions(),
             provider.GetRequiredService<IServiceScopeFactory>()
         );

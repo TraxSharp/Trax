@@ -368,7 +368,8 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
     /// <summary>
     /// True when no endpoint policy is set, or the connection's principal satisfies it. Checking
     /// at the handshake refuses a connection that could run nothing; every operation it carries is
-    /// checked again in the request pipeline.
+    /// checked again in the request pipeline. The authorization service is resolved in a scope of
+    /// its own, so a host's scoped authorization handlers are built for this check.
     /// </summary>
     private async ValueTask<bool> SatisfiesEndpointPolicyAsync(ISocketSession session)
     {
@@ -377,9 +378,11 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         if (configuration?.AuthorizationRequired != true)
             return true;
 
+        var scope = services.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
         return await EndpointPolicy
             .IsSatisfiedAsync(
-                services.GetRequiredService<IAuthorizationService>(),
+                scope.ServiceProvider.GetRequiredService<IAuthorizationService>(),
                 configuration,
                 session.Connection.HttpContext?.User
             )

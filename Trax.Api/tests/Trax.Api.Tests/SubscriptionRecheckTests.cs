@@ -28,6 +28,7 @@ using Trax.Effect.Enums;
 using Trax.Effect.Services.ChangeSignal;
 using Trax.Effect.Services.EffectRegistry;
 using Trax.Mediator.Services.TrainDiscovery;
+using Trax.Mediator.Services.TrainExecution;
 using Trax.Scheduler.Services.Operations;
 using OperationResult = HotChocolate.Execution.OperationResult;
 
@@ -81,6 +82,7 @@ public class SubscriptionRecheckTests
         _membersOpen = true;
         _opsThrows = false;
         _accounts.Suspended = false;
+        _accounts.HandlersMade = 0;
     }
 
     [TearDown]
@@ -365,6 +367,61 @@ public class SubscriptionRecheckTests
 
     #endregion
 
+    #region A scoped authorization handler
+
+    [Test]
+    public async Task A_train_subscription_asks_a_scoped_handler_from_a_fresh_scope_at_each_check()
+    {
+        var executor = await BuildAsync(g => g, ActiveMembersBroadcast(), validateScopes: true);
+        var stream = await SubscribeAsync(executor, LifecycleQuery);
+        var results = Collect(stream);
+        await FirstAsync(
+            results,
+            () => PublishCompletedAsync(typeof(IMembersTrain).FullName.NotNull())
+        );
+        var made = _accounts.HandlersMade;
+        made.Should().BeGreaterThan(0, "the train's policy ran when it subscribed");
+
+        _time.Advance(Interval);
+        var before = results.Received;
+        await FirstAsync(
+            results,
+            () => PublishCompletedAsync(typeof(IMembersTrain).FullName.NotNull()),
+            after: before
+        );
+        _accounts
+            .HandlersMade.Should()
+            .BeGreaterThan(made, "each check resolves the handler in a scope of its own");
+
+        _accounts.Suspended = true;
+
+        (await EndAsync(results))
+            .Should()
+            .Be(AuthorizationCode, "the handler reads the store again at the re-check");
+    }
+
+    [Test]
+    public async Task A_socket_handshake_asks_a_scoped_handler_from_a_scope_of_its_own()
+    {
+        using var host = await StartSocketHostAsync(MembersBroadcast(), endpointGated: true);
+        var client = host.GetTestServer().CreateWebSocketClient();
+        client.SubProtocols.Add("graphql-transport-ws");
+        using var socket = await client.ConnectClosingAsync(new Uri("ws://localhost/trax/graphql"));
+        await SendAsync(
+            socket,
+            new { type = "connection_init", payload = new { apiKey = SocketKey } }
+        );
+
+        (await ReceiveAsync(socket))
+            .GetProperty("type")
+            .GetString()
+            .Should()
+            .Be("connection_ack", "the endpoint policy's scoped handler is resolved in a scope");
+        _accounts.HandlersMade.Should().BeGreaterThan(0);
+    }
+
+    #endregion
+
     #region Over a socket
 
     [Test]
@@ -478,11 +535,15 @@ public class SubscriptionRecheckTests
         return await first.ConfigureAwait(false);
     }
 
-    private async Task<IHost> StartSocketHostAsync(TrainRegistration broadcast)
+    private async Task<IHost> StartSocketHostAsync(
+        TrainRegistration broadcast,
+        bool endpointGated = false
+    )
     {
         var discovery = Substitute.For<ITrainDiscoveryService>();
         discovery.DiscoverTrains().Returns([broadcast]);
         var host = new HostBuilder()
+            .UseDefaultServiceProvider(o => o.ValidateScopes = endpointGated)
             .ConfigureWebHost(web =>
                 web.UseTestServer()
                     .ConfigureServices(services =>
@@ -494,16 +555,29 @@ public class SubscriptionRecheckTests
                         services.AddSingleton(Substitute.For<IEffectRegistry>());
                         services.AddTraxApiKeyAuth(keys => keys.Add(SocketKey, id: "member"));
                         services.AddAuthorization(o =>
-                            o.AddPolicy(MembersPolicy, p => p.RequireAssertion(_ => _membersOpen))
-                        );
+                        {
+                            o.AddPolicy(MembersPolicy, p => p.RequireAssertion(_ => _membersOpen));
+                            o.AddPolicy(ActivePolicy, p => p.AddRequirements(new ActiveAccount()));
+                            o.AddPolicy(OpsPolicy, p => p.RequireAssertion(_ => _opsOpen));
+                        });
+                        services.AddSingleton(_accounts);
+                        services.AddScoped<IAuthorizationHandler, ActiveAccountHandler>();
+                        if (endpointGated)
+                        {
+                            services.AddScoped(_ => Substitute.For<IOperationsService>());
+                            services.AddScoped(_ => Substitute.For<ITrainExecutionService>());
+                        }
                         services.AddDbContext<OrderTestDbContext>(o =>
                             o.UseInMemoryDatabase("SubscriptionRecheckSocket_" + Guid.NewGuid())
                         );
                         Trax.Api.GraphQL.Extensions.GraphQLServiceExtensions.AddTraxGraphQL(
                             services,
                             g =>
-                                g.AddDbContext<OrderTestDbContext>()
-                                    .RecheckConnectionCredentialsEvery(TimeSpan.FromSeconds(1))
+                                (
+                                    endpointGated
+                                        ? EndpointGated(g)
+                                        : g.AddDbContext<OrderTestDbContext>()
+                                ).RecheckConnectionCredentialsEvery(TimeSpan.FromSeconds(1))
                         );
                     })
                     .Configure(app =>
@@ -573,6 +647,16 @@ public class SubscriptionRecheckTests
     private sealed class Accounts
     {
         private volatile bool _suspended;
+        private int _handlersMade;
+
+        /// <summary>How many handlers were built, one per scope that resolved it.</summary>
+        public int HandlersMade
+        {
+            get => Volatile.Read(ref _handlersMade);
+            set => Volatile.Write(ref _handlersMade, value);
+        }
+
+        public void HandlerMade() => Interlocked.Increment(ref _handlersMade);
 
         public bool Suspended
         {
@@ -584,9 +668,16 @@ public class SubscriptionRecheckTests
     private sealed class ActiveAccount : IAuthorizationRequirement;
 
     /// <summary>Scoped, as a handler that reads a store usually is.</summary>
-    private sealed class ActiveAccountHandler(Accounts accounts)
-        : AuthorizationHandler<ActiveAccount>
+    private sealed class ActiveAccountHandler : AuthorizationHandler<ActiveAccount>
     {
+        private readonly Accounts accounts;
+
+        public ActiveAccountHandler(Accounts accounts)
+        {
+            this.accounts = accounts;
+            accounts.HandlerMade();
+        }
+
         protected override Task HandleRequirementAsync(
             AuthorizationHandlerContext context,
             ActiveAccount requirement
@@ -602,7 +693,8 @@ public class SubscriptionRecheckTests
         Func<TraxGraphQLBuilder, TraxGraphQLBuilder> configure,
         TrainRegistration? broadcast = null,
         IOperationsService? operations = null,
-        bool queryModels = true
+        bool queryModels = true,
+        bool validateScopes = false
     )
     {
         var discovery = Substitute.For<ITrainDiscoveryService>();
@@ -645,14 +737,16 @@ public class SubscriptionRecheckTests
                 )
         );
 
-        _provider = services.BuildServiceProvider();
+        _provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = validateScopes }
+        );
         return await _provider
             .GetRequiredService<IRequestExecutorProvider>()
             .GetExecutorAsync("trax")
             .ConfigureAwait(false);
     }
 
-    private static TrainRegistration MembersBroadcast() =>
+    private static TrainRegistration MembersBroadcast(string policy = MembersPolicy) =>
         new()
         {
             ServiceType = typeof(IMembersTrain),
@@ -664,7 +758,7 @@ public class SubscriptionRecheckTests
             ImplementationTypeName = typeof(IMembersTrain).FullName.NotNull(),
             InputTypeName = "Object",
             OutputTypeName = "Object",
-            RequiredPolicies = [MembersPolicy],
+            RequiredPolicies = [policy],
             RequiredRoles = [],
             HasAuthorizeAttribute = true,
             HasAllowAnonymousAttribute = false,
@@ -674,6 +768,9 @@ public class SubscriptionRecheckTests
             GraphQLOperations = GraphQLOperation.Run,
             IsRemote = false,
         };
+
+    // A broadcast train whose policy is decided by the scoped handler.
+    private static TrainRegistration ActiveMembersBroadcast() => MembersBroadcast(ActivePolicy);
 
     public interface IUnmarkedTrain;
 
