@@ -704,6 +704,7 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
                 ? policies.Entered
                 : null,
             Writes = services.GetService<SnapshotWriteSignal>(),
+            TimerWakes = services.GetService<TimerWakeSignal>(),
         };
 
     /// <summary>

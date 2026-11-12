@@ -162,10 +162,10 @@ set it:
 | Option | Default | What it bounds |
 |---|---|---|
 | `PolicyRunnerOptions.Interval`, set with `PolicyRunner(...)` | 1 second | How long the policy runner waits between passes when nothing is owed, so how late a policy fires after the move that owes it. |
-| `InvokeOutcomeSweepInterval` | 5 seconds | How often the outcome reconciler sweeps. The sweep fires due timers and wakes for the next one it saw, but a timer armed since the last sweep is found at the next. |
+| `InvokeOutcomeSweepInterval` | 5 seconds | How often the outcome reconciler sweeps. The sweep fires due timers and wakes for the next one it saw. A timer armed since then wakes it too when this host armed it, or on Postgres when any host did; on SQLite a timer another host armed is found at the next sweep. |
 | `InvokeOutcomeSweepIntervalWhileListening` | 1 minute | The sweep's pace on Postgres while it hears the notices of invoked runs ending. Never shorter than `InvokeOutcomeSweepInterval`. |
 
-For timers a few seconds long, shorten all three:
+For timers a few seconds long armed across several hosts on SQLite, or for faster policies, shorten them:
 
 ```csharp compile
 using Trax.Effect.Data.Sqlite.Extensions;

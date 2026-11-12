@@ -238,7 +238,9 @@ chain) is backed off and counted the same way but is not an attempt, so a failin
 about the row's data, such as a constraint violation, is an attempt. The attempts and back-offs are kept in memory on each host: each
 host counts up to five of its own, and a restart starts the count over. Between
 sweeps the reconciler wakes for the next due timer rather than waiting out `InvokeOutcomeSweepInterval`, counting a
-row it is backing off from when its back-off ends.
+row it is backing off from when its back-off ends. A timer armed after the sweep read the next one wakes it as well: a
+write on the same host says when it is due, and on Postgres the notice of a write on any host (migration 078) has it
+read the next timer again, at most once a second. On SQLite a timer another host armed waits for the next sweep.
 
 ### Change feed
 

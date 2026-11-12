@@ -34,7 +34,10 @@ namespace Trax.StateMachine.Persistence;
 /// outcome is applied by whichever matches first and is a no-transition for every other.</para>
 /// <para>It also fires due timers (<see cref="FireDueTimersOnce"/>), on every host that registers machines, those with
 /// timers and no invoked trains included: each sweep fires a batch, and between sweeps it wakes for the next due
-/// timer, read on the database's clock, rather than waiting out the interval.</para>
+/// timer, read on the database's clock, rather than waiting out the interval. A timer armed after that read wakes it
+/// too: a write on this host says when the timer is due (<see cref="TimerWakeSignal"/>), and on Postgres a write on any
+/// host, heard through the host's one <see cref="ISnapshotChangeListener"/>, has it read the next timer again, at most
+/// once per <c>MinTimerWake</c>, so a timer armed on another host fires on time as well.</para>
 /// <para>A row this host cannot apply an outcome to (<see cref="InvokeDelivery.NotHere"/>: a snapshot it cannot
 /// read) is tried again only after a back-off that doubles from <see cref="NotHereBackoff"/> up to
 /// <see cref="NotHereBackoffCap"/>, so a row no host can read is logged rarely rather than at every sweep.</para>
@@ -45,7 +48,9 @@ internal sealed class InvokeOutcomeReconciler(
     StateMachineOptions options,
     ILogger<InvokeOutcomeReconciler> logger,
     TimeProvider timeProvider,
-    IInvokedRunListener? listener = null
+    IInvokedRunListener? listener = null,
+    TimerWakeSignal? timerWakes = null,
+    ISnapshotChangeListener? changes = null
 ) : BackgroundService
 {
     /// <summary>How many tokens one page of the sweep, or one batch of notices, reads. Settable for tests.</summary>
@@ -185,6 +190,13 @@ internal sealed class InvokeOutcomeReconciler(
 
     /// <summary>Completes once the reconciler first hears the provider's notices. For tests.</summary>
     internal Task Listening => _listening.Task;
+
+    /// <summary>Completes once this reconciler hears the notice of writes to machine instances. For tests.</summary>
+    internal Task HearingWrites => _hearingWrites.Task;
+
+    private readonly TaskCompletionSource _hearingWrites = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
 
     /// <summary>Completes once the hosted service's first sweep has ended. For tests.</summary>
     internal Task FirstSweep => _firstSweep.Task;
@@ -1098,6 +1110,12 @@ internal sealed class InvokeOutcomeReconciler(
         var listening = listener is null
             ? Task.CompletedTask
             : Listen(listener, wake.Writer, stoppingToken);
+        // Only a listener that listens: one that polls (SQLite, or Postgres on Poll) would read every row of every
+        // machine each poll to find what a write elsewhere armed, so there the sweep finds it.
+        var hearingWrites =
+            changes is SnapshotChangeListener { Polls: false } && timerWakes is not null
+                ? HearWrites(changes, timerWakes, stoppingToken)
+                : Task.CompletedTask;
 
         try
         {
@@ -1122,6 +1140,7 @@ internal sealed class InvokeOutcomeReconciler(
         }
 
         await listening.ConfigureAwait(false);
+        await hearingWrites.ConfigureAwait(false);
     }
 
     // One sweep for invoked runs' outcomes; false when the host is stopping.
@@ -1176,7 +1195,9 @@ internal sealed class InvokeOutcomeReconciler(
     }
 
     // Delivers the notices as they come, in deduplicated batches, until the next full sweep is due: the interval
-    // has passed (the longer one while the notices are heard), or a full sweep was asked for.
+    // has passed (the longer one while the notices are heard), the next timer is due, or a full sweep was asked for.
+    // A timer armed while it waits brings the next timer forward: one armed on this host by when it is due, one that
+    // may have been armed on another host by reading the next timer again, at most once per MinTimerWake.
     private async Task Wait(
         ChannelReader<string?> wake,
         TimeSpan? nextTimer,
@@ -1184,58 +1205,147 @@ internal sealed class InvokeOutcomeReconciler(
     )
     {
         var since = _clock.GetTimestamp();
+        var lastRead = since;
+        TimeSpan? reread = null;
         while (true)
         {
+            var elapsed = _clock.GetElapsedTime(since);
             var pace = _hearing ? ListeningInterval : options.InvokeOutcomeSweepInterval;
             // The next due timer wakes the sweep before the interval does.
             if (nextTimer is { } timer && timer < pace)
                 pace = timer < MinTimerWake ? MinTimerWake : timer;
-            var due = pace - _clock.GetElapsedTime(since);
+            var due = pace - elapsed;
             if (due <= TimeSpan.Zero)
                 return;
 
-            // Never waits past the plain interval, so losing the notices brings the sweep back to that pace.
-            using var interval = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            interval.CancelAfter(
-                due < options.InvokeOutcomeSweepInterval ? due : options.InvokeOutcomeSweepInterval
-            );
-            try
+            if (reread is { } at && at <= elapsed)
             {
-                await wake.WaitToReadAsync(interval.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
-            {
+                reread = null;
+                lastRead = _clock.GetTimestamp();
+                nextTimer = Sooner(
+                    nextTimer,
+                    elapsed,
+                    await NextTimerOrNull(stoppingToken).ConfigureAwait(false)
+                );
                 continue;
             }
+            var waitFor = reread is { } r && r - elapsed < due ? r - elapsed : due;
 
-            var batch = new HashSet<string>(StringComparer.Ordinal);
-            var sweep = false;
-            while (batch.Count < NoticeCapacity && wake.TryRead(out var notice))
-                if (notice is null)
-                    sweep = true;
-                else
-                    batch.Add(notice);
+            await WaitForWake(wake, waitFor, stoppingToken).ConfigureAwait(false);
+            (nextTimer, reread) = TakeTimerWakes(since, lastRead, nextTimer, reread);
 
             // A full sweep finds every run the batch names.
-            if (sweep || Volatile.Read(ref _sweepAsked) == 1)
+            if (!await DeliverNotices(wake, stoppingToken).ConfigureAwait(false))
                 return;
+        }
+    }
 
-            try
-            {
-                await DeliverAmong(batch, stoppingToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(
-                    ex,
-                    "Could not read which of {Count} notified invoked runs have ended; the next sweep finds them.",
-                    batch.Count
-                );
-            }
+    // Waits for a notice, a timer wake, or waitFor, whichever comes first. Never waits past the plain interval, so
+    // losing the notices brings the sweep back to that pace.
+    private async Task WaitForWake(
+        ChannelReader<string?> wake,
+        TimeSpan waitFor,
+        CancellationToken stoppingToken
+    )
+    {
+        using var interval = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        interval.CancelAfter(
+            waitFor < options.InvokeOutcomeSweepInterval
+                ? waitFor
+                : options.InvokeOutcomeSweepInterval
+        );
+        var readable = wake.WaitToReadAsync(interval.Token).AsTask();
+        await Task.WhenAny(readable, timerWakes?.Signalled ?? readable).ConfigureAwait(false);
+        // Ends the wait that lost, so no reader is left registered on the channel.
+        await interval.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await readable.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested) { }
+        stoppingToken.ThrowIfCancellationRequested();
+    }
+
+    // Brings the next timer forward for one armed on this host, and schedules a read of the next timer, no sooner than
+    // MinTimerWake after the last, for a write on another host. Both counted from the wait's start.
+    private (TimeSpan? NextTimer, TimeSpan? Reread) TakeTimerWakes(
+        long since,
+        long lastRead,
+        TimeSpan? nextTimer,
+        TimeSpan? reread
+    )
+    {
+        if (timerWakes is null)
+            return (nextTimer, reread);
+        var (armed, changed) = timerWakes.Take();
+        var now = _clock.GetElapsedTime(since);
+        if (armed is { } after)
+            nextTimer = Sooner(nextTimer, now, after < MinTimerWake ? MinTimerWake : after);
+        if (changed && reread is null)
+        {
+            var allowed = _clock.GetElapsedTime(since, lastRead) + MinTimerWake;
+            reread = allowed > now ? allowed : now;
+        }
+        return (nextTimer, reread);
+    }
+
+    // Delivers the notices waiting, as one deduplicated batch; false when a full sweep is due instead.
+    private async Task<bool> DeliverNotices(
+        ChannelReader<string?> wake,
+        CancellationToken stoppingToken
+    )
+    {
+        var batch = new HashSet<string>(StringComparer.Ordinal);
+        var sweep = false;
+        while (batch.Count < NoticeCapacity && wake.TryRead(out var notice))
+            if (notice is null)
+                sweep = true;
+            else
+                batch.Add(notice);
+
+        if (sweep || Volatile.Read(ref _sweepAsked) == 1)
+            return false;
+        if (batch.Count == 0)
+            return true;
+
+        try
+        {
+            await DeliverAmong(batch, stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(
+                ex,
+                "Could not read which of {Count} notified invoked runs have ended; the next sweep finds them.",
+                batch.Count
+            );
+        }
+        return true;
+    }
+
+    // The sooner of the next timer the wait had (counted from its start) and one due `after` from `elapsed`.
+    private static TimeSpan? Sooner(TimeSpan? nextTimer, TimeSpan elapsed, TimeSpan? after) =>
+        after is { } a && (nextTimer is not { } t || elapsed + a < t) ? elapsed + a : nextTimer;
+
+    // The next timer, read again between sweeps; a read that fails leaves the wait as it was, and the sweep reads it.
+    private async Task<TimeSpan?> NextTimerOrNull(CancellationToken stoppingToken)
+    {
+        try
+        {
+            return await UntilNextTimer(stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not read the next due timer; the next sweep reads it.");
+            return null;
         }
     }
 
@@ -1294,6 +1404,38 @@ internal sealed class InvokeOutcomeReconciler(
                 }
                 delay = delay * 2 > ResubscribeDelayCap ? ResubscribeDelayCap : delay * 2;
             }
+        }
+    }
+
+    // Hears every committed write to an instance, from any host, through the host's one change listener (no session
+    // of its own: the dashboard, GraphQL and this share it), for as long as the host runs, and has the wait read the
+    // next timer again: a write elsewhere may have armed one sooner than the last read found. A reload (the listener
+    // started, or reconnected and may have missed writes) asks for the same read. The listener reconnects by itself.
+    private async Task HearWrites(
+        ISnapshotChangeListener source,
+        TimerWakeSignal wakes,
+        CancellationToken stoppingToken
+    )
+    {
+        try
+        {
+            await foreach (var change in source.ChangesAsync(stoppingToken).ConfigureAwait(false))
+            {
+                if (change is SnapshotChange.Reload)
+                    _hearingWrites.TrySetResult();
+                wakes.Changed();
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Stopping.
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Stopped hearing writes to machine instances; a timer armed on another host fires at the next sweep."
+            );
         }
     }
 

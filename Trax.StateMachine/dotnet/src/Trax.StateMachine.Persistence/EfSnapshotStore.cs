@@ -76,6 +76,9 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
     /// </summary>
     internal Func<string, string?>? InitialStates { get; init; }
 
+    /// <summary>Wakes this host's outcome reconciler when a write arms a timer; null when nothing fires timers here.</summary>
+    internal TimerWakeSignal? TimerWakes { get; init; }
+
     /// <summary>Wakes this host's change listener after a write commits; null when nothing listens.</summary>
     internal SnapshotWriteSignal? Writes { get; init; }
 
@@ -1203,12 +1206,16 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
     }
 
     // The due time an arming write sets: the database's clock plus the duration, so every host arms and sweeps on one
-    // clock. Null when the write does not arm.
-    private async Task<DateTimeOffset?> DueValue(
-        DueWrite due,
-        CancellationToken cancellationToken
-    ) =>
-        due.Arms ? await DatabaseNow(cancellationToken).ConfigureAwait(false) + due.Duration : null;
+    // clock. Null when the write does not arm. Arming tells the reconciler how long until it is due, so it fires on time
+    // rather than at its next sweep; a write that then loses its race wakes it for nothing, which costs one read.
+    private async Task<DateTimeOffset?> DueValue(DueWrite due, CancellationToken cancellationToken)
+    {
+        if (!due.Arms)
+            return null;
+        var now = await DatabaseNow(cancellationToken).ConfigureAwait(false);
+        TimerWakes?.Armed(due.Duration);
+        return now + due.Duration;
+    }
 
     /// <summary>
     /// The database's clock, in UTC: Postgres's <c>clock_timestamp()</c>, the time of the call rather than the start of
