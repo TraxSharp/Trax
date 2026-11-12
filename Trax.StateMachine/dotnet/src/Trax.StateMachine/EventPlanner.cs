@@ -189,6 +189,34 @@ internal static class EventPlanner
         }
     }
 
+    // An input or a context built in memory, where no reader held it to MaxNesting, refused before anything recurses
+    // over it, as the Rust engine refuses it: the input as INVALID_INPUT, the context as INVALID_CONTEXT. Null when
+    // neither nests too deep. Every engine's advance, outcome and timer path checks this first. A value that cannot be
+    // walked (a JsonObject parsed with a duplicate key throws when enumerated) is refused the same way.
+    internal static AdvanceResult.Rejected? TooDeep(Snapshot snapshot, JsonNode? input) =>
+        Unwalkable(input) is { } inputProblem
+            ? new AdvanceResult.Rejected(RefusalCode.InvalidInput, $"The input {inputProblem}.")
+        : Unwalkable(snapshot.Context) is { } contextProblem
+            ? new AdvanceResult.Rejected(
+                RefusalCode.InvalidContext,
+                $"The context {contextProblem}."
+            )
+        : null;
+
+    private static string? Unwalkable(JsonNode? value)
+    {
+        try
+        {
+            return NestsTooDeep(value)
+                ? $"nests deeper than {MaxNesting} arrays and objects"
+                : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return "could not be read";
+        }
+    }
+
     // Whether a value nests deeper than MaxNesting. Never recurses, so a value built in memory cannot exhaust the stack.
     // IrMachine holds an IR and a reduction's context to it too.
     internal static bool NestsTooDeep(JsonNode? value)

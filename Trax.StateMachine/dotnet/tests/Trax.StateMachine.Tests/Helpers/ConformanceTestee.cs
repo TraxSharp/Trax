@@ -93,9 +93,24 @@ public sealed class ConformanceTestee(bool fromIr = false)
 
         return op switch
         {
-            "advance" => machine.Step(op, SnapshotOf(request), Trigger(request), request["input"]),
-            "outcome" => machine.Step(op, SnapshotOf(request), Trigger(request), request["input"]),
-            "timer" => machine.Step(op, SnapshotOf(request), Trigger(request), input: null),
+            "advance" or "outcome" => machine.Step(
+                op,
+                Deepened(request, SnapshotOf(request)),
+                Trigger(request),
+                string.Equals(
+                    request["tooDeep"]?.GetValue<string>(),
+                    "input",
+                    StringComparison.Ordinal
+                )
+                    ? Nested()
+                    : request["input"]
+            ),
+            "timer" => machine.Step(
+                op,
+                Deepened(request, SnapshotOf(request)),
+                Trigger(request),
+                input: null
+            ),
             "rehydrate" => machine.Rehydrate(
                 request["text"].NotNull().GetValue<string>(),
                 request["fromServer"]?.GetValue<bool>() == true

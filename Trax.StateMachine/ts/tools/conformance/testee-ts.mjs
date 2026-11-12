@@ -38,6 +38,12 @@ const nested = () => {
   return deep;
 };
 
+// A step's snapshot and input with the value tooDeep names nested 600 deep (PROTOCOL.md, advance).
+const deepened = (r) => ({
+  snapshot: r.tooDeep === "context" ? { ...r.snapshot, context: { ...r.snapshot.context, deep: nested() } } : r.snapshot,
+  input: r.tooDeep === "input" ? nested() : r.input,
+});
+
 const kitReducers = {
   nests: (context) => ({ ...context, deep: nested() }),
 };
@@ -59,9 +65,9 @@ export function createTestee(engine) {
       machines.set(r.machine, new SnapshotMachine(machineFromIr(ir, kitGuards, kitReducers)));
       return { loaded: true };
     },
-    advance: (r, core) => step(core, core.advance(r.snapshot, r.trigger, r.input ?? undefined)),
-    outcome: (r, core) => step(core, core.applyOutcome(r.snapshot, r.trigger, r.input ?? undefined)),
-    timer: (r, core) => step(core, core.applyTimer(r.snapshot, r.trigger)),
+    advance: (r, core) => step(core, core.advance(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined)),
+    outcome: (r, core) => step(core, core.applyOutcome(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined)),
+    timer: (r, core) => step(core, core.applyTimer(deepened(r).snapshot, r.trigger)),
     rehydrate: (r, core) => {
       const result = core.rehydrate(r.text, r.fromServer === true ? { fromServer: true } : undefined);
       return result.result === "ok"

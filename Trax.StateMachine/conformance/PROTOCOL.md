@@ -99,7 +99,9 @@ client's trigger through advance, an invoked train's outcome (`Fetching.done`) t
 timer (`Review.after`) through the timer path. `snapshot` is an object (`machine`, `version`, `state`, `context`);
 `input` is absent or `null` when the trigger takes none. The answer is the canonical wire after the step, or the
 refusal code. A case may send a trigger through an entry point that does not own it, to pin the refusal
-(`OUTCOME_BOUND`, `TIMER_BOUND`, `NO_TRANSITION`).
+(`OUTCOME_BOUND`, `TIMER_BOUND`, `NO_TRANSITION`). `tooDeep`, when given, is `input` or `context`: the testee builds
+600 arrays nested one in another, in memory, and steps with them as the input, or as the context member `deep`. Every
+engine refuses either before it looks at anything else, as `INVALID_INPUT` or `INVALID_CONTEXT`.
 
 ```json
 { "id": 2, "op": "advance", "machine": "turnstile", "snapshot": { ... }, "trigger": "Coin", "input": { "coin": "quarter" } }
@@ -192,7 +194,7 @@ Every engine answers the same plan, so the search is fixed:
 | --- | --- |
 | `machines/<m>/<m>.ir.json` | `load` |
 | `machines/<m>/differential.json` | one `advance`, `outcome` or `timer` per case, by the trigger's kind in the IR |
-| `machines/<m>/fixtures/advance/*.json` | `advance`, `outcome` or `timer` by the trigger's kind, or the fixture's `op`, which sends a trigger through another entry point |
+| `machines/<m>/fixtures/advance/*.json` | `advance`, `outcome` or `timer` by the trigger's kind, or the fixture's `op`, which sends a trigger through another entry point; its `tooDeep` goes into the request |
 | `machines/<m>/fixtures/rehydrate/*.json` | `rehydrate`, with the fixture's `fromServer` |
 | `machines/<m>/wire-handoff.json` | `serialize` |
 | `conformance/strict-input/` | `load`, then one `advance` per case |

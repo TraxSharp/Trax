@@ -1,0 +1,20 @@
+{
+  "name": "A timer fired from a context nested past 512 arrays and objects is refused before the state is looked at",
+  "given": {
+    "machine": "deep",
+    "version": 1,
+    "state": "Open",
+    "context": {
+      "deep": []
+    }
+  },
+  "when": {
+    "trigger": "Open.after"
+  },
+  "op": "timer",
+  "tooDeep": "context",
+  "expect": {
+    "outcome": "rejected",
+    "reason": "INVALID_CONTEXT"
+  }
+}
