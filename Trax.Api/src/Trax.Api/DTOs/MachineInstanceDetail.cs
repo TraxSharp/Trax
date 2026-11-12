@@ -63,8 +63,8 @@ public record MachineInstanceDetail(
     public MachineInstanceWaitingRun? WaitingOn { get; init; }
 
     /// <summary>
-    /// When it entered its state, as far as Trax records it: until a transition log is kept, when it last
-    /// changed (<c>updatedAt</c>). Show it as "last changed".
+    /// When it entered its state: its latest recorded transition into it, so a write that keeps the state does not move
+    /// it. With no recorded transition it is createdAt, or updatedAt when that is null too.
     /// </summary>
     public DateTimeOffset InStateSince { get; init; }
 

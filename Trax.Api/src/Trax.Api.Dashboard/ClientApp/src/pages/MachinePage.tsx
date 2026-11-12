@@ -231,7 +231,7 @@ export function MachinePage() {
                 <th className="px-4 py-2 font-medium">Id</th>
                 <th className="px-4 py-2 font-medium">Owner</th>
                 <th className="px-4 py-2 font-medium">State</th>
-                <th className="px-4 py-2 font-medium">Last changed</th>
+                <th className="px-4 py-2 font-medium">In state since</th>
                 <th className="px-4 py-2 font-medium">Timer due</th>
                 <th className="px-4 py-2 font-medium">Waiting on</th>
                 <th className="px-4 py-2 font-medium">Attention</th>

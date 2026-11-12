@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -283,18 +284,20 @@ public class OperatorMachineFeedE2ETests
                 .BeFalse(doc.RootElement.GetRawText());
             var operations = doc.RootElement.GetProperty("data").GetProperty("operations");
 
-            AssertOverdueItem(operations, approving.Id);
+            await AssertOverdueItemAsync(operations, approving.Id).ConfigureAwait(false);
             AssertCountedStuck(operations);
         }
         finally
         {
-            await E2ESql.ExecuteAsync(
-                Database,
-                "DELETE FROM trax.snapshot_draft WHERE machine = @machine AND id = @id",
-                ("machine", WizardMachine.MachineId),
-                ("id", approving.Id)
-            );
-            await poller.StartAsync(CancellationToken.None);
+            await E2ESql
+                .ExecuteAsync(
+                    Database,
+                    "DELETE FROM trax.snapshot_draft WHERE machine = @machine AND id = @id",
+                    ("machine", WizardMachine.MachineId),
+                    ("id", approving.Id)
+                )
+                .ConfigureAwait(false);
+            await poller.StartAsync(CancellationToken.None).ConfigureAwait(false);
         }
     }
 
@@ -317,7 +320,7 @@ public class OperatorMachineFeedE2ETests
             );
     }
 
-    private static void AssertOverdueItem(JsonElement operations, Guid id)
+    private static async Task AssertOverdueItemAsync(JsonElement operations, Guid id)
     {
         var item = operations
             .GetProperty("machineInstances")
@@ -338,10 +341,31 @@ public class OperatorMachineFeedE2ETests
             .BeTrue("its timer is an hour past due and nothing fired it");
         item.GetProperty("stuck").GetBoolean().Should().BeTrue();
         item.GetProperty("waitingOn").ValueKind.Should().Be(JsonValueKind.Null);
-        item.GetProperty("inStateSince")
-            .GetString()
-            .Should()
-            .Be(item.GetProperty("updatedAt").GetString(), "no transition log is kept yet");
+        var entered = await E2ESql
+            .ScalarAsync<DateTime>(
+                Database,
+                "SELECT t.occurred_at FROM trax.snapshot_transition t "
+                    + "JOIN trax.snapshot_draft d ON d.row_id = t.draft_row_id "
+                    + "WHERE d.machine = @machine AND d.id = @id AND t.to_state = @state "
+                    + "AND t.from_state IS DISTINCT FROM t.to_state "
+                    + "ORDER BY t.occurred_at DESC LIMIT 1",
+                ("machine", WizardMachine.MachineId),
+                ("id", id),
+                ("state", nameof(WizardState.Approving))
+            )
+            .ConfigureAwait(false);
+        entered.Should().NotBe(default, "the store records the transition into Approving");
+        DateTimeOffset
+            .Parse(
+                item.GetProperty("inStateSince").GetString().NotNull(),
+                CultureInfo.InvariantCulture
+            )
+            .UtcDateTime.Should()
+            .BeCloseTo(
+                entered,
+                TimeSpan.FromMilliseconds(1),
+                "it is the recorded transition into its state"
+            );
     }
 
     private static void AssertCountedStuck(JsonElement operations)

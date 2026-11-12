@@ -111,7 +111,7 @@ public partial class OperationsService
         var db = await _dataContextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         await using var dbDisposal = db.ConfigureAwait(false);
         var record = await InstanceRows(db, key)
-            .Select(ToMachineInstanceRecord)
+            .Select(ToMachineInstanceRecord(db))
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
         return record is null
@@ -663,7 +663,7 @@ public partial class OperationsService
             .ThenByDescending(x => x.RowId)
             .Skip(skip)
             .Take(take)
-            .Select(ToMachineInstanceRecord);
+            .Select(ToMachineInstanceRecord(db));
 
     private static IQueryable<SnapshotDraft> FilterMachineInstances(
         IDataContext db,
@@ -701,23 +701,37 @@ public partial class OperationsService
             ? rows.Where(x => x.OwnerKind == SnapshotOwnerKind.System)
             : rows.Where(x => x.OwnerKind == SnapshotOwnerKind.User);
 
-    private static readonly Expression<
-        Func<SnapshotDraft, MachineInstanceRecord>
-    > ToMachineInstanceRecord = x => new MachineInstanceRecord(
-        x.RowId,
-        x.Machine,
-        x.OwnerKind,
-        x.Id,
-        x.State,
-        x.Version,
-        x.CreatedAt,
-        x.UpdatedAt,
-        x.InvokeToken != null
-    )
-    {
-        Revision = x.Revision,
-        DueAt = x.DueAt,
-    };
+    // InStateSince is the time of the instance's latest recorded transition into its state, read through
+    // uq_snapshot_transition_draft_revision, whose leading column is the row; a write that kept the state (a save) is
+    // not one. The latest by time rather than by revision, so the plan aggregates the row's few transitions instead
+    // of sorting them. An instance with none, written before the history was kept, falls back to its creation.
+    private static Expression<Func<SnapshotDraft, MachineInstanceRecord>> ToMachineInstanceRecord(
+        IDataContext db
+    ) =>
+        x => new MachineInstanceRecord(
+            x.RowId,
+            x.Machine,
+            x.OwnerKind,
+            x.Id,
+            x.State,
+            x.Version,
+            x.CreatedAt,
+            x.UpdatedAt,
+            x.InvokeToken != null
+        )
+        {
+            Revision = x.Revision,
+            DueAt = x.DueAt,
+            InStateSince =
+                db.SnapshotTransitions.Where(t =>
+                        t.DraftRowId == x.RowId
+                        && t.ToState == x.State
+                        && (t.FromState == null || t.FromState != t.ToState)
+                    )
+                    .Max(t => (DateTimeOffset?)t.At)
+                ?? x.CreatedAt
+                ?? x.UpdatedAt,
+        };
 
     /// <summary>
     /// How long past its due time a timer may go unfired before its instance is overdue when the host registers no

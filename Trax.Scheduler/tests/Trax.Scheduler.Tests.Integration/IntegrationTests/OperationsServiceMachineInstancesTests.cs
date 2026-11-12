@@ -431,7 +431,12 @@ public class OperationsServiceMachineInstancesTests : TestSetup
         byRow[notYetDue.RowId].Overdue.Should().BeFalse();
         byRow[notYetDue.RowId].DueAt.Should().NotBeNull();
         byRow[notYetDue.RowId].Stuck.Should().BeFalse();
-        byRow[notYetDue.RowId].InStateSince.Should().Be(byRow[notYetDue.RowId].UpdatedAt);
+        byRow[notYetDue.RowId]
+            .InStateSince.Should()
+            .Be(
+                byRow[notYetDue.RowId].CreatedAt.NotNull().Value,
+                "it has no recorded transition, so it has been in its state since its creation"
+            );
     }
 
     private static async Task SeedWaitedRunsAndDueTimes(

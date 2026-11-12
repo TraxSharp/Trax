@@ -689,7 +689,7 @@ state waits on as a `MachineInstanceWaitingOn` (its `ExecutionId`, null while st
 `TrainState`, `Pending` while queued and `Cancelled` for an entry cancelled before it started, and
 its `WorkQueueEntryId`), never the invoke token; `Stuck`, when it is overdue or its run failed or was
 cancelled and the outcome was never applied (a run that ended more than one sweep ago, or an entry
-cancelled while queued); and `InStateSince`, which is `UpdatedAt` until a transition log is kept.
+cancelled while queued); and `InStateSince`, the time of its latest recorded transition into its state (`CreatedAt` when it has none).
 `MachineInstanceQuery.Stuck` lists only the stuck instances (`true`) or only the others (`false`),
 and `MachineInstanceStateCount.Stuck` counts them per state, in a second grouped read of the stuck
 rows alone, kept in the same five-second cache as the counts.

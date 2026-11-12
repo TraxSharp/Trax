@@ -60,7 +60,7 @@ page, which the machine's page links. The old address with `tab=board` opens it 
 |---|---|
 | **Id** | The instance's id, linking its page |
 | **Owner** | System or User |
-| **State**, **Last changed** | Where it is and since when |
+| **State**, **In state since** | Where it is, and when it entered that state (a save that keeps the state does not move it) |
 | **Timer due** | When its timer fires, and **Overdue** once that time has passed |
 | **Waiting on** | The run its state invoked, with that run's state, or its queue entry while it is still queued |
 | **Attention** | **Stuck** |

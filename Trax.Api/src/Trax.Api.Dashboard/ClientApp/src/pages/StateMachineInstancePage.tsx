@@ -204,7 +204,11 @@ export function StateMachineInstancePage() {
                 "State",
                 <span className="text-xs px-2 py-0.5 rounded-full bg-accent-soft text-accent-fg">{state}</span>,
               ],
-              ["Last changed", formatTime(fresher ? live.updatedAt : instance.inStateSince)],
+              [
+                "In state since",
+                // A fresher write that moved it entered its state then; one that kept it moves nothing.
+                formatTime(fresher && live.state !== instance.state ? live.updatedAt : instance.inStateSince),
+              ],
               [
                 "Timer due",
                 settled && instance.dueAt ? (

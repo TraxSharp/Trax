@@ -912,7 +912,7 @@ export interface MachineInstanceAttention {
   // The timer is past due by more than the host's poll: it has not fired.
   overdue: boolean;
   waitingOn: MachineInstanceWaitingRun | null;
-  // When it last changed, until a transition log exists; show it as "last changed".
+  // When it entered its state: its latest recorded transition into it, else createdAt.
   inStateSince: string;
   // Overdue, or waiting on a run that failed or was cancelled.
   stuck: boolean;

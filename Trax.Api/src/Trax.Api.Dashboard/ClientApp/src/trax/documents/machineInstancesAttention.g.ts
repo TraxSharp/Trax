@@ -42,8 +42,8 @@ export type MachineInstancesAttentionResult = {
         /** When it was last written. */
         updatedAt: string;
         /**
-         * When it entered its state, as far as Trax records it: until a transition log is kept, when it last
-         * changed (updatedAt). Show it as "last changed".
+         * When it entered its state: its latest recorded transition into it, so a write that keeps the state does not move
+         * it. With no recorded transition it is createdAt, or updatedAt when that is null too.
          */
         inStateSince: string;
         /** When the timer of its state fires, or null when that state has no timer. */
