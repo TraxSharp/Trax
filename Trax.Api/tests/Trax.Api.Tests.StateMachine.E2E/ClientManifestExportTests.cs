@@ -187,39 +187,32 @@ public class ClientManifestExportTests
     [Test]
     public async Task A_host_started_to_export_that_calls_Run_refuses_to_serve()
     {
-        var database = Database + "_serve";
-        await E2EHost.RecreateDatabaseAsync(database);
-        try
-        {
-            // As UsePostgres does when the process was started with the flag: it skips the migration and registers
-            // the gate. Starting the host is what app.Run() does.
-            var start = () =>
-                E2EHost.StartAsync(
-                    database,
-                    new CountingCharge(),
-                    new E2EHostOptions
-                    {
-                        Served = [typeof(WizardMachine)],
-                        GraphQL = MachineDocumentOps.Persisted(),
-                        Services = services =>
-                            TraxClientExport.SkipsDatabase(
-                                services,
-                                new ClientExportFlag(() =>
-                                    ["host.dll", TraxClientExport.Argument, _path.NotNull()]
-                                )
-                            ),
-                    }
-                );
+        // As UsePostgres does when the process was started with the flag: it skips the migration and registers
+        // the gate. Starting the host is what app.Run() does. The database is never created, so anything that reads
+        // it before the gate refuses fails at once, with its own error rather than the gate's.
+        var start = () =>
+            E2EHost.StartAsync(
+                Database + "_never_created",
+                new CountingCharge(),
+                new E2EHostOptions
+                {
+                    Served = [typeof(WizardMachine)],
+                    GraphQL = MachineDocumentOps.Persisted(),
+                    Unmigrated = true,
+                    Services = services =>
+                        TraxClientExport.SkipsDatabase(
+                            services,
+                            new ClientExportFlag(() =>
+                                ["host.dll", TraxClientExport.Argument, _path.NotNull()]
+                            )
+                        ),
+                }
+            );
 
-            await start
-                .Should()
-                .ThrowAsync<InvalidOperationException>()
-                .WithMessage("*--trax-export-client*not migrated*RunTraxAsync*");
-        }
-        finally
-        {
-            await E2EHost.DropDatabaseAsync(database);
-        }
+        await start
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*--trax-export-client*not migrated*RunTraxAsync*");
     }
 
     [TestCase(new string[0], null)]

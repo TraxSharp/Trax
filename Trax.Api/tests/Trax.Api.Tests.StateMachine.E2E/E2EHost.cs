@@ -174,7 +174,7 @@ public static class E2EHost
         services.AddTrax(trax =>
             trax.AddEffects(effects =>
                 {
-                    var configured = effects
+                    var configured = (options.Unmigrated ? effects.SkipMigrations() : effects)
                         .UsePostgres(connectionString)
                         .AddJson()
                         .AddJunctionProgress();
