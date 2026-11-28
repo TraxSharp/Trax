@@ -219,10 +219,12 @@ public partial class OperationsMutations
         return new OperationResponse(
             Success: true,
             Count: count,
-            Message: string.Create(
-                CultureInfo.InvariantCulture,
-                $"Cancellation requested for {count} execution(s)"
-            )
+            Message: count == 1
+                ? "Cancellation requested for 1 run"
+                : string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Cancellation requested for {count} runs"
+                )
         );
     }
 

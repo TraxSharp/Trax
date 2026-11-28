@@ -421,7 +421,10 @@ const cancelExecutions: MutationOverlay = (variables, store) => {
   return wrap("operations.cancelExecutions", {
     success: true,
     count: ids.length,
-    message: `Cancellation requested for ${ids.length} execution(s).`,
+    message:
+      ids.length === 1
+        ? "Cancellation requested for 1 run."
+        : `Cancellation requested for ${ids.length} runs.`,
   });
 };
 
@@ -738,7 +741,7 @@ const cancelGroups: MutationOverlay = (variables, store) => {
   return wrap(path, {
     success: true,
     count: found.length,
-    message: `Cancellation requested for ${found.length} execution(s) across ${found.length} of ${ids.length} manifest group(s).`,
+    message: `Cancellation requested for ${found.length === 1 ? "1 run" : `${found.length} runs`} across ${found.length} of ${ids.length} manifest group(s).`,
   });
 };
 
@@ -1323,7 +1326,7 @@ export function userDraftRunsOverlay(runIds: number[], entryIds: number[] = []):
         return wrap("operations.cancelExecutions", {
           success: true,
           count: rest.length,
-          message: skippedUserOwned(`Cancellation requested for ${rest.length} of ${ids.length} execution(s).`, skipped),
+          message: skippedUserOwned(`Cancellation requested for ${rest.length} of ${ids.length} runs.`, skipped),
         });
       },
       CancelWorkQueueEntry: (variables, store, context) =>

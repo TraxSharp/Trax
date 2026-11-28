@@ -1062,9 +1062,14 @@ public class TraxScheduler(
                 )
                 .ConfigureAwait(false);
 
-            if (flagged > 0)
+            if (flagged == 1)
                 logger.LogInformation(
-                    "Cancellation requested for {Count} pending or in-progress execution(s) of manifest {ExternalId}",
+                    "Cancellation requested for 1 pending or in-progress run of manifest {ExternalId}",
+                    externalId
+                );
+            else if (flagged > 0)
+                logger.LogInformation(
+                    "Cancellation requested for {Count} pending or in-progress runs of manifest {ExternalId}",
                     flagged,
                     externalId
                 );
@@ -1091,9 +1096,14 @@ public class TraxScheduler(
                 )
                 .ConfigureAwait(false);
 
-            if (flagged > 0)
+            if (flagged == 1)
                 logger.LogInformation(
-                    "Cancellation requested for {Count} pending or in-progress execution(s) in group {GroupId}",
+                    "Cancellation requested for 1 pending or in-progress run in group {GroupId}",
+                    groupId
+                );
+            else if (flagged > 0)
+                logger.LogInformation(
+                    "Cancellation requested for {Count} pending or in-progress runs in group {GroupId}",
                     flagged,
                     groupId
                 );

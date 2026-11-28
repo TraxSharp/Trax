@@ -170,7 +170,7 @@ function RunsList() {
     if (
       !(await confirmAction({
         title: "Cancel runs",
-        message: `Request cancellation of ${selectedIds.length} run(s)? A queued run never starts; a running one stops at its next junction.`,
+        message: `Request cancellation of ${selectedIds.length === 1 ? "1 run" : `${selectedIds.length} runs`}? A queued run never starts; a running one stops at its next junction.`,
         danger: true,
       }))
     )
@@ -184,9 +184,11 @@ function RunsList() {
       const n = res.count ?? 0;
       toast(
         res.message ??
-          (n > 0
-            ? `Cancellation requested for ${n} run(s).`
-            : "None of the selected runs is still cancellable."),
+          (n === 1
+            ? "Cancellation requested for 1 run."
+            : n > 0
+              ? `Cancellation requested for ${n} runs.`
+              : "None of the selected runs is still cancellable."),
         n > 0 ? "success" : "info",
       );
     } else toast(res?.message ?? "Could not request cancellation.", "error");

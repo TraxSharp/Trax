@@ -509,7 +509,7 @@ public class OperationsServiceBatchTriggerTests : TestSetup
         result.Count.Should().Be(3);
         result
             .Message.Should()
-            .Be("Cancellation requested for 3 execution(s) across 1 of 2 manifest group(s).");
+            .Be("Cancellation requested for 3 runs across 1 of 2 manifest group(s).");
     }
 
     [LeavesStuckRuns("Seeds in-progress runs that no host is running; the cancel only flags them.")]

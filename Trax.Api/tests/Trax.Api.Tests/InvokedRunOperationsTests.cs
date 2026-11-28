@@ -430,7 +430,7 @@ public class InvokedRunOperationsTests
             message
                 .Should()
                 .Be(
-                    "Cancellation requested for 2 of 3 execution(s). 1 skipped: "
+                    "Cancellation requested for 2 of 3 runs. 1 skipped: "
                         + OperationsService.UserOwnedRunCancelRefusal,
                     surface
                 );
