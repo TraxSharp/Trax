@@ -147,7 +147,7 @@ The `TrainLifecycleEventMessage` (namespace `Trax.Effect.Services.TrainEventBroa
 
 ### GraphQL integration
 
-When `AddTraxGraphQL()` detects that `ITrainEventReceiver` is registered (via `UseBroadcaster()`), it automatically registers `GraphQLTrainEventHandler` as an `ITrainEventHandler`. This handler maps received `TrainLifecycleEventMessage` records to `TrainLifecycleEvent` DTOs and sends them to HotChocolate's `ITopicEventSender`, making them available to all connected WebSocket subscribers.
+`AddTraxGraphQL()` registers `GraphQLTrainEventHandler` (and `GraphQLDataChangeHandler`, for data-change signals) as an `ITrainEventHandler` whether or not a broadcaster is registered, so `UseBroadcaster()` may come before or after it. Without a receiver nothing constructs them. This handler maps received `TrainLifecycleEventMessage` records to `TrainLifecycleEvent` DTOs and sends them to HotChocolate's `ITopicEventSender`, making them available to all connected WebSocket subscribers.
 
 ### Implementing a custom transport
 

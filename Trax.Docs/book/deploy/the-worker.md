@@ -91,7 +91,7 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 app.MapHealthChecks("/health/live");
-await app.RunAsync().ConfigureAwait(false);
+await app.RunTraxAsync(args).ConfigureAwait(false);
 ```
 
 The worker publishes the events of every run it executes, signed with the same
@@ -100,6 +100,10 @@ The worker publishes the events of every run it executes, signed with the same
 so `/health/live` says only that the process answers. A worker that is stopped finishes the run it
 is in, for up to 30 seconds, then gives up on it; a worker that dies leaves its run for the hub to
 fail, as chapter 11 showed.
+
+The worker ends with `RunTraxAsync`, as the hub does. It serves as `RunAsync` does, unless a deployment
+starts it with `--trax-export-deploy` to read what it needs, or with `--trax-migrate`; then it does that and exits
+without serving, which `trax deploy` relies on.
 
 `Shopfront.Worker/Shopfront.Worker.csproj`:
 

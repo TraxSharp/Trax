@@ -90,8 +90,12 @@ code depends on.
 | A process spans several requests or users, or waits on people | `trax-design-a-machine` |
 | The app's machines are written as Gherkin features and a lexicon (`features/*.lexicon`, `machines/host.json`, `ServeFeatures`), or the user wants behaviour written as scenarios | `trax-write-machines-as-features` |
 | Expose trains or machines over GraphQL, set up auth | `trax-expose-over-api` |
-| Call the API from a frontend, generate a client | `trax-generate-a-client` |
+| Call the API from a frontend, generate a client, or call a Trax server from a .NET service | `trax-generate-a-client` |
 | Run trains on a schedule, in a queue, or on workers | `trax-schedule-work` |
+| Trains run in more than one process and something must see them live (subscriptions, SignalR, the console), RabbitMQ, or persisted operations on more than one node | `trax-broadcast-events` |
+| The app's own tables: a DbContext, its schema, EF migrations, choosing InMemory, SQLite or Postgres, query models over entities | `trax-own-your-data` |
+| What a run records or does besides its result: saved parameters, junction logging, the log table, lifecycle hooks, reading `trax.metadata` | `trax-add-effects` |
+| Deploy or run the app outside Development: `trax deploy`, containers, secrets, migrations at deploy, scaling, health probes | `trax-deploy` |
 | Test any of the above | `trax-test-your-app` |
 | Move the app to a newer Trax | `trax-upgrade` |
 | The host will not start, or a run fails and the cause is unclear | `trax-troubleshoot` |

@@ -38,6 +38,7 @@ the host registers the scheduler even if it schedules nothing. `ExposeOperationQ
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Trax.Api.Dashboard.Extensions;
 using Trax.Api.GraphQL.Extensions;
+using Trax.Api.GraphQL.PersistedOperations.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Extensions;
 using Trax.Mediator.Extensions;
@@ -67,7 +68,7 @@ app.UseAuthorization();
 app.UseTraxGraphQL();
 app.UseTraxApiDashboard(dashboard => dashboard.RequireRoles("Admin").HostAuthenticates());
 
-app.Run();
+await app.RunTraxAsync(args);
 ```
 
 - `GateOperations` decides who may read and act through the console. Treat whoever it admits as an

@@ -82,7 +82,11 @@ Database procedures. These apply on a condition, not at a version:
 first host on the new version migrates the database for every host on it. Postgres scripts run without a
 transaction, so one that stops partway keeps what it ran and runs again from the top at the next start; one that
 cannot take its table lock in five seconds is retried, then startup fails with `55P03`. A host that calls `SkipMigrations()` must run them itself before the new version serves
-traffic. What each migration changes that a host can see is on
+traffic. A deployment that migrates as a step of its own starts one process with `--trax-migrate` (which also
+applies the EF migrations of every context named with `MigrateOnDeploy<TContext>()`) and serves every other
+process with `TRAX_MIGRATIONS=skip`
+([--trax-migrate](https://traxsharp.net/docs/sdk-reference/configuration/trax-migrate)); `trax deploy` does this for
+you. Run that step from the new version before any of its hosts serves. What each migration changes that a host can see is on
 [Schema migrations](https://traxsharp.net/docs/reference/schema-migrations); read the sections between the two
 versions, and take a backup first.
 

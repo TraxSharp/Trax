@@ -74,4 +74,4 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 app.MapHealthChecks("/health/live");
-await app.RunAsync().ConfigureAwait(false);
+await app.RunTraxAsync(args).ConfigureAwait(false);

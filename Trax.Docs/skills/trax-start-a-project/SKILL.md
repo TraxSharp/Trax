@@ -54,7 +54,9 @@ A [state machine that invokes trains](https://traxsharp.net/docs/statemachine/in
 6. **Before deploying**, read
    [Prepare a template for deployment](https://traxsharp.net/docs/reference/prepare-a-template-for-deployment). The
    demo keys and the console exist only in Development, and the host refuses to start elsewhere with a demo key
-   registered. Register real credentials; do not remove the `IsDevelopment()` checks to get past it.
+   registered. Register real credentials first, and only then remove the `IsDevelopment()` check, with the demo
+   keys gone from it. Never move a demo key out of the check, and never switch the environment to Development to get
+   past the refusal. `trax-deploy` covers the rest.
 
 ## trax generate
 
@@ -102,8 +104,8 @@ builder.Services.AddTrax(trax =>
     trax.AddEffects(effects =>
             effects
                 .UseSqlite(
-                    builder.Configuration.GetConnectionString("TraxDatabase")
-                        ?? throw new InvalidOperationException("Set ConnectionStrings:TraxDatabase.")
+                    builder.Configuration.GetConnectionString("Trax")
+                        ?? throw new InvalidOperationException("Set ConnectionStrings:Trax.")
                 )
                 .SaveTrainParameters()
                 .AddJunctionProgress()
