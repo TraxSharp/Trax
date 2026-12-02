@@ -5,8 +5,8 @@ namespace Trax.Effect.Configuration.Deploy;
 /// <summary>
 /// Refuses to start a host that was started with <c>--trax-drain</c> or <c>--trax-resume</c> and is serving instead.
 /// Such a process sets or ends the drain and exits through <c>RunTraxAsync</c>; one that reached the host's start
-/// would run a scheduler beside the hosts it is draining, and that scheduler's startup would end the drain and fail
-/// the runs still live on them.
+/// would run a scheduler beside the hosts it is draining, a host the deploy never meant to start. (A scheduler host that
+/// starts while drained leaves the drain in place and skips its stuck-run recovery.)
 /// </summary>
 internal sealed class DrainServeGate : IHostedLifecycleService
 {

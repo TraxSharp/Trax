@@ -986,8 +986,11 @@ public interface IOperationsService
     /// dispatches nothing, the manifest manager queues no scheduled run, and no local worker claims
     /// a job, until the drain lapses or <see cref="EndDrainAsync"/> ends it. Running work carries
     /// on. A schedule due while drained is a misfire when the drain ends, and its manifest's misfire
-    /// policy decides whether it runs then. Replaces any drain in force. A scheduler host that starts
-    /// ends a drain. The console's Drain and the API's <c>operations.config.drain</c> both call it.
+    /// policy decides whether it runs then. Replaces any drain in force. A <paramref name="startedBy"/>
+    /// of <c>deploy</c>, the name a deploy's drain is recorded under, is recorded as
+    /// <c>deploy (operator)</c>, since a deploy's resume ends only its own. A scheduler host that
+    /// starts while drained leaves the drain in place and skips its stuck-run recovery. The console's
+    /// Drain and the API's <c>operations.config.drain</c> both call it.
     /// </summary>
     /// <param name="duration">
     /// How long the drain lasts, from 1 minute to 24 hours; null for 20 minutes, a deploy's default

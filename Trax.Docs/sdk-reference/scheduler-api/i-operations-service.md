@@ -433,7 +433,8 @@ machine and id), a `Name` (the train or the machine), a `State`, `Since` and the
 on. The busy list is read whether or not a drain holds.
 
 `DrainAsync` sets a drain lasting `duration`, `DefaultDrainDuration` (20 minutes) when null,
-replacing one in force, and records `startedBy`. A duration under `MinimumDrainDuration` (1 minute)
+replacing one in force, and records `startedBy` (`deploy` is recorded as `deploy (operator)`, since a deploy's
+`--trax-resume` ends only a drain the deploy set). A duration under `MinimumDrainDuration` (1 minute)
 or over 24 hours, or a blank `startedBy` or one over 256 characters, is a failed result and nothing
 is written. `EndDrainAsync` deletes the drain: `Count` is 1 when one held, 0 when none did. Both
 signal `SchedulerConfig` on the change feed.
