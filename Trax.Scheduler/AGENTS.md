@@ -42,7 +42,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `SandboxRuntime`, the startup canary, or the escape suite | [0022](./docs/adr/0022-a-sandbox-runs-in-a-kata-microvm-proved-by-a-startup-canary.md), Kata by default, gVisor only by name, and the launcher does not start until a canary proves isolation |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Thirty-five name `scheduler`, three of them superseded. Besides the repository-wide conventions and
+index lists them by folder. Forty-four name `scheduler`, three of them superseded. Besides the repository-wide conventions and
 `0016` to `0020`, `0022` and `0041` (routed above), `0007` (the canonical train name is the
 interface FullName) is the one this folder touches most, since it is the string stored in
 `work_queue.train_name` and the one a remote run puts on the wire. The wire is lenient about
