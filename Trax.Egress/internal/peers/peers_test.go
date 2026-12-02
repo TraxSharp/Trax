@@ -16,15 +16,21 @@ const (
 	otherNS = "mnt:[4026532002]"
 )
 
-// task writes one thread of a fake /proc: its status, and its mount namespace link unless ns is empty.
+// task writes one sleeping thread of a fake /proc: its status, and its mount namespace link unless ns is empty.
 func task(t *testing.T, proc string, pid, tid int, name string, uids [4]int, ns string) {
+	t.Helper()
+	taskIn(t, proc, pid, tid, name, "S (sleeping)", uids, ns)
+}
+
+// taskIn writes one thread of a fake /proc in the given state.
+func taskIn(t *testing.T, proc string, pid, tid int, name, state string, uids [4]int, ns string) {
 	t.Helper()
 	dir := filepath.Join(proc, fmt.Sprint(pid), "task", fmt.Sprint(tid))
 	if err := os.MkdirAll(filepath.Join(dir, "ns"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	status := fmt.Sprintf("Name:\t%s\nUmask:\t0022\nState:\tS (sleeping)\nUid:\t%d\t%d\t%d\t%d\nGid:\t0\t0\t0\t0\n",
-		name, uids[0], uids[1], uids[2], uids[3])
+	status := fmt.Sprintf("Name:\t%s\nUmask:\t0022\nState:\t%s\nUid:\t%d\t%d\t%d\t%d\nGid:\t0\t0\t0\t0\n",
+		name, state, uids[0], uids[1], uids[2], uids[3])
 	if err := os.WriteFile(filepath.Join(dir, "status"), []byte(status), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -64,6 +70,10 @@ func TestForeign(t *testing.T) {
 	task(t, proc, 15, 16, ".NET Worker", [4]int{egress, egress, egress, egress}, otherNS)
 	// One whose namespace cannot be read (a non-dumpable process): foreign, not ours.
 	task(t, proc, 17, 17, "hidden", all(egress), "")
+	// A probe that has exited and not been reaped yet, and one past exit_task_namespaces: their directories stay
+	// but their namespace links are gone. Neither holds a socket.
+	taskIn(t, proc, 18, 18, "trax-egress", "Z (zombie)", all(egress), "")
+	taskIn(t, proc, 19, 19, "trax-egress", "X (dead)", all(egress), "")
 	// Not a process.
 	if err := os.WriteFile(filepath.Join(proc, "uptime"), []byte("1 1"), 0o644); err != nil {
 		t.Fatal(err)

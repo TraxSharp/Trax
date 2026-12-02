@@ -38,7 +38,8 @@ func (p Process) String() string {
 // Foreign lists every thread under proc that runs as uid (in any of its real, effective, saved or filesystem ids)
 // and is not in self's mount namespace. self is the caller's pid; its own threads are skipped. A thread whose mount
 // namespace cannot be read counts as foreign, so a process that makes itself unreadable is not let through. A
-// process that exits while it is read is skipped.
+// process that exits while it is read is skipped, and so is a zombie or dead thread: it has left its namespaces and
+// holds no socket.
 func Foreign(proc string, uid int, self int) ([]Process, error) {
 	own, err := os.Readlink(filepath.Join(proc, strconv.Itoa(self), "ns", "mnt"))
 	if err != nil {
@@ -74,16 +75,19 @@ func Foreign(proc string, uid int, self int) ([]Process, error) {
 			if err != nil {
 				return nil, err
 			}
-			name, uids, ok := parseStatus(string(status))
+			name, state, uids, ok := parseStatus(string(status))
 			if !ok {
 				return nil, fmt.Errorf("could not read the uids of pid %d thread %d", pid, tid)
 			}
 			if uids[0] != uid && uids[1] != uid && uids[2] != uid && uids[3] != uid {
 				continue
 			}
+			if state == "Z" || state == "X" {
+				continue
+			}
 			ns, err := os.Readlink(filepath.Join(dir, "ns", "mnt"))
 			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
-				// Gone, or a zombie: it holds no socket.
+				// Gone since its status was read: it holds no socket.
 				if _, gone := os.Stat(dir); gone != nil {
 					continue
 				}
@@ -97,8 +101,9 @@ func Foreign(proc string, uid int, self int) ([]Process, error) {
 	return found, nil
 }
 
-func parseStatus(status string) (string, [4]int, bool) {
-	var name string
+// parseStatus reads a thread's name, the letter of its state (R, S, Z, X and so on) and its uids.
+func parseStatus(status string) (string, string, [4]int, bool) {
+	var name, state string
 	var uids [4]int
 	seen := false
 	for _, line := range strings.Split(status, "\n") {
@@ -109,22 +114,26 @@ func parseStatus(status string) (string, [4]int, bool) {
 		switch key {
 		case "Name":
 			name = strings.TrimSpace(value)
+		case "State":
+			if fields := strings.Fields(value); len(fields) > 0 {
+				state = fields[0]
+			}
 		case "Uid":
 			fields := strings.Fields(value)
 			if len(fields) != 4 {
-				return "", uids, false
+				return "", "", uids, false
 			}
 			for i, f := range fields {
 				n, err := strconv.Atoi(f)
 				if err != nil {
-					return "", uids, false
+					return "", "", uids, false
 				}
 				uids[i] = n
 			}
 			seen = true
 		}
 	}
-	return name, uids, seen
+	return name, state, uids, seen
 }
 
 // Watch runs scan every interval until ctx ends, and returns an error as soon as scan finds a process or fails.
