@@ -210,6 +210,48 @@ declared: an error is not a decision. The decider's own failure class is kept, s
 mark a throttled model `Transient`. A cancelled run stops before it decides, before it tells an
 observer, and before it enters a track.
 
+## Questions whose options are data
+
+A decision declared outside C#, such as one a host reads from a file when it starts, has no enum
+to name its options. A `DataQuestion` carries them as data: its `Kind`
+(`DataQuestionKind.Choice`, `YesNo` or `Score`), its `Key`, the words it is `Asking`, and its
+`Options`, each a `DataOption` with a `Name`, a `Description` and an optional `RequireConfidence`.
+A `Decide` asks it with `Ask`, and puts the answer in Memory as a `DataDecision`:
+
+```csharp fragment
+Decide<Ticket>(q => q.Ask(new DataQuestion(
+    DataQuestionKind.Choice,
+    "ticket-route",
+    "Which team should handle this support ticket?",
+    [
+        new DataOption("Refund", "The customer wants their money back.", RequireConfidence: 0.7),
+        new DataOption("Escalate", "An outage, a security problem or a legal threat."),
+    ]
+) { RequireConfidence = 0.5, DecidedBy = "triage" }))
+```
+
+The decider is handed the same `ChoiceQuestion`, `YesNoQuestion` or `ScoreQuestion` a typed
+question with that key, those words and those options would get, and the answer goes through the
+same checks, observer reports and replay. An answer naming no option, a confidence outside 0 to 1
+or a score off the levels fails the run `Transient`, as above. An answer below its option's bar
+(the option's own `RequireConfidence`, else the question's) is still a decision: the
+`DataDecision` holds its `Choice`, `Confidence`, `Probabilities` and `Model`, with `Unsure` set,
+and what an unsure decision does is the train's to say. A score keeps its position in `Score` and
+its nearest level in `Choice`. A yes/no question's options are `Yes` and `No`, and its `Choice`
+is the side of 0.5 the probability falls on, with the probability of that side as its
+`Confidence`.
+
+`DecidedBy` names a decider registered in the container as a keyed `IDecider`; a key nothing is
+registered under fails the run `Permanent`. A train that reads its question by name when it runs
+passes `Ask` a function of the state instead, `q.Ask(ticket => catalog[ticket.Decision])`; the
+startup check then sees only that the step puts a `DataDecision` in Memory, and the question and
+its decider are checked when it runs. Either way the `Decide` asks nothing else, because Memory
+holds one `DataDecision` at a time. `Problems()` lists what is wrong with a declaration, so a host
+can refuse a bad file before it serves traffic, and `Fingerprint` gives the
+[fingerprint](/docs/core/decision-replay#fingerprint) a `Decide` about a given state type records
+for the question, without running anything. `ToQuestion` gives the question as the decider is
+asked it.
+
 ## Deciders
 
 `IDecider` takes a `DecisionRequest` (the train's name, the state, the questions) and returns one

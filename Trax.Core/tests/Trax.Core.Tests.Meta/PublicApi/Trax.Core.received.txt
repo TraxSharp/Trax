@@ -47,6 +47,43 @@ namespace Trax.Core.Decisions
         public string? Description { get; init; }
         public string Name { get; init; }
     }
+    public sealed class DataDecision : System.IEquatable<Trax.Core.Decisions.DataDecision>
+    {
+        public DataDecision(string Key, string Choice, double Confidence, bool Unsure, System.Collections.Generic.IReadOnlyDictionary<string, double>? Probabilities, string? Model) { }
+        public string Choice { get; init; }
+        public double Confidence { get; init; }
+        public string Key { get; init; }
+        public string? Model { get; init; }
+        public System.Collections.Generic.IReadOnlyDictionary<string, double>? Probabilities { get; init; }
+        public double? Score { get; init; }
+        public bool Unsure { get; init; }
+    }
+    public sealed class DataOption : System.IEquatable<Trax.Core.Decisions.DataOption>
+    {
+        public DataOption(string Name, string? Description = null, double? RequireConfidence = default) { }
+        public string? Description { get; init; }
+        public string Name { get; init; }
+        public double? RequireConfidence { get; init; }
+    }
+    public sealed class DataQuestion : System.IEquatable<Trax.Core.Decisions.DataQuestion>
+    {
+        public DataQuestion(Trax.Core.Decisions.DataQuestionKind Kind, string Key, string Asking, System.Collections.Generic.IReadOnlyList<Trax.Core.Decisions.DataOption> Options) { }
+        public string Asking { get; init; }
+        public string? DecidedBy { get; init; }
+        public string Key { get; init; }
+        public Trax.Core.Decisions.DataQuestionKind Kind { get; init; }
+        public System.Collections.Generic.IReadOnlyList<Trax.Core.Decisions.DataOption> Options { get; init; }
+        public double RequireConfidence { get; init; }
+        public string Fingerprint(System.Type state) { }
+        public System.Collections.Generic.IReadOnlyList<string> Problems() { }
+        public Trax.Core.Decisions.Question ToQuestion() { }
+    }
+    public enum DataQuestionKind
+    {
+        Choice = 0,
+        YesNo = 1,
+        Score = 2,
+    }
     public sealed class DecisionMade : System.IEquatable<Trax.Core.Decisions.DecisionMade>
     {
         public DecisionMade(string Train, string RunId, Trax.Core.Decisions.Question Question, int Occurrence, string Fingerprint, Trax.Core.Decisions.Answer Answer, System.Type? Decider, bool Replayed, System.Collections.Generic.IReadOnlyList<Trax.Core.Decisions.ShadowAnswer> Shadows, string? ReplayRefused = null) { }
@@ -140,6 +177,8 @@ namespace Trax.Core.Decisions
     }
     public sealed class Questions<TState>
     {
+        public Trax.Core.Decisions.Questions<TState> Ask(System.Func<TState, Trax.Core.Decisions.DataQuestion> question) { }
+        public Trax.Core.Decisions.Questions<TState> Ask(Trax.Core.Decisions.DataQuestion question) { }
         public Trax.Core.Decisions.Questions<TState> Choice<TTrack>(string? asking = null)
             where TTrack :  struct, System.Enum { }
         public Trax.Core.Decisions.Questions<TState> DecidedBy<TDecider>()

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Trax.Core.Utils;
 
 namespace Trax.Core.Decisions;
 
@@ -18,6 +19,12 @@ namespace Trax.Core.Decisions;
 /// </remarks>
 internal static class QuestionFingerprint
 {
+    /// <summary>
+    /// The name a <c>Decide</c> about <paramref name="state"/> gives its step, as the fingerprint
+    /// and the run's failures name it.
+    /// </summary>
+    public static string DecideStep(Type state) => $"Decide<{state.ReadableName()}>";
+
     public static string Of(string step, Type state, Question question)
     {
         var parts = new List<string?> { step, QuestionKey.For(state) };

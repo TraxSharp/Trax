@@ -211,6 +211,70 @@ namespace Trax.Core.Tests.Unit.UnitTests.Decisions
             after.Made.Single().Fingerprint.Should().Be(before.Made.Single().Fingerprint);
         }
 
+        /// <summary>
+        /// Hosts store this value with every recorded answer and replay only into an asking with
+        /// the same one, so a typed question's key and fingerprint may never change, not even in
+        /// how they are written down.
+        /// </summary>
+        [Test]
+        public async Task Fingerprint_OfATypedQuestion_IsWhatEveryEarlierVersionRecorded()
+        {
+            var observer = new Observer();
+
+            await new KeyTrain(
+                t => t.Decide<string>(q => q.Choice<TicketTeam>()),
+                new ScriptedDecider().Choose(TicketTeam.Refund),
+                observer
+            ).RunEither("x");
+
+            observer.Made.Single().Question.Key.Should().Be("ticket-route");
+            observer
+                .Made.Single()
+                .Fingerprint.Should()
+                .Be("c90b5275145ab45a502ec73c91d7ad313d2f62a4e7de4dc9ed5fcc0c37db1e15");
+        }
+
+        [Test]
+        public async Task Fingerprint_OfADataQuestion_IsTheTypedOnesAndIsKnownWithoutARun()
+        {
+            var typed = new Observer();
+            var data = new Observer();
+            var question = new DataQuestion(
+                DataQuestionKind.Choice,
+                "ticket-route",
+                "Which team should handle this ticket?",
+                [
+                    new DataOption("Refund", "The customer wants their money back.", 0.7),
+                    new DataOption("Escalate"),
+                    new DataOption("SelfServe", "A how-to question the help centre answers."),
+                ]
+            )
+            {
+                RequireConfidence = 0.5,
+            };
+
+            await new KeyTrain(
+                t => t.Decide<string>(q => q.Choice<TicketTeam>()),
+                new ScriptedDecider().Choose(TicketTeam.Refund),
+                typed
+            ).RunEither("x");
+            await new KeyTrain(
+                t => t.Decide<string>(q => q.Ask(_ => question)),
+                new ScriptedDecider().Answer("ticket-route", _ => new ChoiceAnswer("Refund")),
+                data
+            ).RunEither("x");
+
+            data.Made.Single().Fingerprint.Should().Be(typed.Made.Single().Fingerprint);
+            question
+                .Fingerprint(typeof(string))
+                .Should()
+                .Be(typed.Made.Single().Fingerprint, "a tool computes what the host records");
+            question
+                .Fingerprint(typeof(int))
+                .Should()
+                .NotBe(typed.Made.Single().Fingerprint, "the state's type is part of the asking");
+        }
+
         #endregion
 
         #region Fixtures
@@ -250,6 +314,17 @@ namespace Trax.Core.Tests.Unit.UnitTests.Decisions
 
         [Asks("Is it flagged?")]
         public sealed class Flag<TFirst, TSecond>;
+
+        [Asks("Which team should handle this ticket?", Key = "ticket-route")]
+        public enum TicketTeam
+        {
+            [System.ComponentModel.Description("The customer wants their money back.")]
+            Refund,
+            Escalate,
+
+            [System.ComponentModel.Description("A how-to question the help centre answers.")]
+            SelfServe,
+        }
 
         private sealed class Observer : IDecisionObserver
         {
