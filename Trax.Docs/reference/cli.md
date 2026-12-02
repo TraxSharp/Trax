@@ -846,8 +846,8 @@ compose:
   `deploy.replicas`. A hub (a service that serves HTTP and runs the `api` or `scheduler` role, so runs as one) is
   published on `127.0.0.1` only, on its `port` or the first port from 8080 no other service names. No other service
   publishes a port, so a `port` on one is refused, and so are two services with the same `port`;
-- `resume`, the same image with `--trax-resume` once every service has started, which ends the drain when a release
-  restarted no hub.
+- `resume`, the same image with `--trax-resume` once every service has started, which ends the drain the deploy set.
+  A hub that starts while drained leaves it in place.
 
 Every service drops every Linux capability and runs with `no-new-privileges`, `userns_mode: nomap` (the deploying
 user's own uid is not mapped into the container, so an escape does not land as them) and `pids_limit`: the
