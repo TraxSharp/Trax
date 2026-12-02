@@ -592,6 +592,9 @@ public class KubernetesDeployerTests
             return Task.FromResult(Deployments.GetValueOrDefault(name));
         }
 
+        /// <summary>Called with each Job's name as it is waited on; throws to stand for the API failing the wait.</summary>
+        public Action<string>? OnWaitJob { get; set; }
+
         /// <summary>Called with each Job before it is created; throws to stand for the API refusing it.</summary>
         public Action<V1Job>? OnCreateJob { get; set; }
 
@@ -611,6 +614,7 @@ public class KubernetesDeployerTests
         )
         {
             Calls.Add($"wait-job {name}");
+            OnWaitJob?.Invoke(name);
             JobTimeouts[name] = timeout;
             var result = JobResults
                 .Where(r => name.Contains(r.Key, StringComparison.Ordinal))

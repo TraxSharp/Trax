@@ -81,13 +81,33 @@ internal sealed class KubernetesDeployer(
         if (drained)
             await DrainAsync(environment, env.DrainTimeoutValue(), manifests, ct)
                 .ConfigureAwait(false);
-        // After the drain: one rotated ahead of a refused drain is a value no running pod has.
-        var proxySecretBefore = await RotateProxySecretAsync(file, manifests, ct)
-            .ConfigureAwait(false);
 
-        say($"Rolling the services onto {tag}...");
+        await RollAsync(file, manifests, before, drained, tag, ct).ConfigureAwait(false);
+        if (!ReferenceEquals(admission, manifests.Admission))
+            await NarrowEgressAdmissionAsync(manifests, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Rotates the tailnet proxy's secret and rolls the services onto <paramref name="tag"/>, then ends the drain when
+    /// the deploy <paramref name="drained"/>. Any failure puts every service and the secret back first, and ends the
+    /// drain too.
+    /// </summary>
+    private async Task RollAsync(
+        DeployFile file,
+        KubernetesManifests manifests,
+        IReadOnlyDictionary<string, V1Deployment?> before,
+        bool drained,
+        string tag,
+        CancellationToken ct
+    )
+    {
+        string? proxySecretBefore = null;
         try
         {
+            // After the drain: one rotated ahead of a refused drain is a value no running pod has.
+            proxySecretBefore = await ProxySecretBeforeAsync(manifests, ct).ConfigureAwait(false);
+            await RotateProxySecretAsync(file, manifests, ct).ConfigureAwait(false);
+            say($"Rolling the services onto {tag}...");
             await ApplyAndWaitAsync(manifests.NamespaceName, manifests.Services, ct)
                 .ConfigureAwait(false);
         }
@@ -113,8 +133,6 @@ internal sealed class KubernetesDeployer(
             if (resumed.Length > 0)
                 say(resumed.Trim());
         }
-        if (!ReferenceEquals(admission, manifests.Admission))
-            await NarrowEgressAdmissionAsync(manifests, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -234,9 +252,24 @@ internal sealed class KubernetesDeployer(
             $"Draining: no host starts new work while the deploy waits up to {timeout:c} for what is busy (job {job})..."
         );
         await cluster.CreateJobAsync(manifests.Drain, ct).ConfigureAwait(false);
-        var drain = await cluster
-            .WaitForJobAsync(ns, job, timeout + DrainJobSlack, ct)
-            .ConfigureAwait(false);
+        KubernetesJobResult drain;
+        try
+        {
+            drain = await cluster
+                .WaitForJobAsync(ns, job, timeout + DrainJobSlack, ct)
+                .ConfigureAwait(false);
+        }
+        // The Job may have drained every host, and nothing will roll: end the drain before reporting.
+        catch (Exception failed)
+            when (!(failed is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            var resumed = await ResumeAsync(manifests, ct).ConfigureAwait(false);
+            throw new InvalidOperationException(
+                $"Waiting for the drain failed, so no service was moved to the new version: {Described(failed)}"
+                    + (resumed.Length > 0 ? resumed : " The drain was ended."),
+                failed
+            );
+        }
         if (!drain.Succeeded)
             throw new InvalidOperationException(
                 $"The drain failed{(drain.Reason is null ? "" : $" ({drain.Reason})")}, so no service was moved to "
@@ -286,26 +319,33 @@ internal sealed class KubernetesDeployer(
 
     /// <summary>
     /// On a tailnet exposure, writes a new proxy secret to its Secret, which the hub and the edge both restart onto
-    /// in this rollout, and returns the value it replaced, or null. <see cref="PrepareNamespaceAsync"/> has refused a
+    /// in this rollout. <see cref="ProxySecretBeforeAsync"/> read the value it replaces. <see cref="PrepareNamespaceAsync"/> has refused a
     /// Secret of that name trax did not write.
     /// </summary>
-    private async Task<string?> RotateProxySecretAsync(
+    private async Task RotateProxySecretAsync(
         DeployFile file,
         KubernetesManifests manifests,
         CancellationToken ct
     )
     {
         if (manifests.ProxySecretName is not { } name)
-            return null;
-        var previous = await cluster
-            .ProxySecretAsync(manifests.NamespaceName, name, ct)
-            .ConfigureAwait(false);
+            return;
         say($"Rotating the tailnet proxy's secret ({name})...");
         await cluster
             .ApplyAsync(ProxySecret(file, manifests, _mintProxySecret()), ct)
             .ConfigureAwait(false);
-        return previous;
     }
+
+    /// <summary>On a tailnet exposure, the proxy secret the running hub was started with, or null.</summary>
+    private async Task<string?> ProxySecretBeforeAsync(
+        KubernetesManifests manifests,
+        CancellationToken ct
+    ) =>
+        manifests.ProxySecretName is { } name
+            ? await cluster
+                .ProxySecretAsync(manifests.NamespaceName, name, ct)
+                .ConfigureAwait(false)
+            : null;
 
     /// <summary>The tailnet proxy's Secret holding <paramref name="value"/>.</summary>
     private static V1Secret ProxySecret(

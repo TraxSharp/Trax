@@ -149,6 +149,24 @@ public class AwsDrainTests
     }
 
     [Test]
+    public async Task An_AWS_error_while_the_drain_runs_ends_the_drain_and_rolls_nothing()
+    {
+        var (deployer, aws, _) = Deployer(running: true);
+        aws.TaskFailures["drain"] = new HttpRequestException("the credentials expired");
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "Waiting for the drain failed*the credentials expired*"
+        );
+        aws.Calls.Should()
+            .Equal(
+                ["deploy-base", "deploy", "run-task", "run-task drain", "run-task resume"],
+                "nothing rolls, and the hosts are not left drained"
+            );
+    }
+
+    [Test]
     public async Task A_resume_task_the_API_refuses_leaves_the_deploy_done_and_says_the_drain_lapses()
     {
         var (deployer, aws, said) = Deployer(running: true);

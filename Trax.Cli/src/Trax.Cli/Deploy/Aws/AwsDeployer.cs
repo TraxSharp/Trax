@@ -398,14 +398,29 @@ internal sealed class AwsDeployer(
         if (force)
             env[TraxDrain.ForceVariable] = "true";
         env[TraxDrain.HoldVariable] = DrainHold.ToString("c", CultureInfo.InvariantCulture);
-        var drain = await RunAsync(
-                stack,
-                [TraxDrain.Argument, timeout.ToString("c", CultureInfo.InvariantCulture)],
-                env,
-                "drain",
-                ct
-            )
-            .ConfigureAwait(false);
+        AwsTaskResult drain;
+        try
+        {
+            drain = await RunAsync(
+                    stack,
+                    [TraxDrain.Argument, timeout.ToString("c", CultureInfo.InvariantCulture)],
+                    env,
+                    "drain",
+                    ct
+                )
+                .ConfigureAwait(false);
+        }
+        // The task may have drained every host, and nothing will roll: end the drain before reporting.
+        catch (Exception failed)
+            when (!(failed is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            var resumed = await ResumeAsync(stack, ct).ConfigureAwait(false);
+            throw new InvalidOperationException(
+                $"Waiting for the drain failed, so no service was moved to the new version: {failed.Message}"
+                    + (resumed.Length > 0 ? resumed : " The drain was ended."),
+                failed
+            );
+        }
         if (drain.ExitCode == 0)
             return;
         var group = AwsStack.LogGroup(stack, AwsStack.MigrateContainer);

@@ -791,6 +791,39 @@ public class DeployTailnetTests
         cluster.Calls.Should().NotContain("apply Deployment/hub");
     }
 
+    [Test]
+    public async Task A_proxy_secret_the_API_refuses_after_the_drain_still_ends_the_drain()
+    {
+        var cluster = RollingBackCluster();
+        cluster.FailRollout = null;
+        cluster.ProxySecrets["orders-staging-tailnet"] = "old-secret";
+        var refused = false;
+        cluster.OnApply = body =>
+        {
+            if (body is V1Secret && !refused)
+            {
+                refused = true;
+                throw new HttpRequestException("the API server is unavailable");
+            }
+        };
+        var deployer = new KubernetesDeployer(
+            cluster,
+            new KubernetesDeployerTests.FakeImages(),
+            _ => { },
+            () => "new-secret"
+        );
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "the API server is unavailable*"
+        );
+        cluster
+            .Calls[^1]
+            .Should()
+            .Be($"wait-job orders-resume-{Tag}", "the hosts are not left drained");
+    }
+
     /// <summary>A cluster running the hub and the edge from an earlier deploy, where the new hub never rolls out.</summary>
     private static KubernetesDeployerTests.FakeCluster RollingBackCluster()
     {

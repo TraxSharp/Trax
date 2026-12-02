@@ -299,6 +299,31 @@ public class KubernetesDrainTests
     }
 
     [Test]
+    public async Task A_cluster_error_while_waiting_for_the_drain_ends_it_and_moves_no_service()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.OnWaitJob = job =>
+        {
+            if (job.Contains("-drain-", StringComparison.Ordinal))
+                throw new HttpRequestException("the connection was reset");
+        };
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "Waiting for the drain failed*the connection was reset*"
+        );
+        cluster
+            .Calls.Should()
+            .NotContain(c => c.StartsWith("apply Deployment", StringComparison.Ordinal));
+        cluster
+            .Calls[^1]
+            .Should()
+            .Be($"wait-job orders-resume-{Tag}", "the hosts are not left drained");
+    }
+
+    [Test]
     public async Task Force_reaches_the_drain_Job_the_deploy_runs()
     {
         var (deployer, cluster, _) = Deployer();
