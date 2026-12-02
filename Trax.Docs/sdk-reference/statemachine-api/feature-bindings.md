@@ -70,7 +70,7 @@ a feature about what the machines do not cover, registers the few steps the lexi
   phrases) matches the text, so it never changes what a glossary step means, and a step two registered patterns match fails as ambiguous. Register
   steps through `TraxFeatures.Configure`, never with Reqnroll's own `[Given]`, `[When]` or `[Then]`: the binding matches
   every step, so Reqnroll would report both as ambiguous. A registered step speaks of people by name, as the glossary
-  does; a step that says "I" fails. A glossary Then after a registered When checks the last step the glossary ran.
+  does; a step that says "I" outside its quoted values fails. A glossary Then after a registered When checks the last step the glossary ran.
 - **A spec fails where a machine feature is pending.** A machine feature is one whose file is under a folder named
   `features`, any case, subfolders included, as derivation reads every feature under it. The path is the file's own,
   as Reqnroll's `FeatureInfo.FolderPath` gives it; a `Link` on the item does not change it. Every other feature is a

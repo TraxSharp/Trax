@@ -119,7 +119,9 @@ any unknown field is. A system machine has no owner, so `$owner` there is refuse
 
 ## The steps
 
-A scenario names its people, never "I". The step's own person is `her`, `his` or `their`.
+A scenario names its people, never "I". The step's own person is `her`, `his` or `their`. A quoted value is what
+someone wrote, not how the step is phrased, so it may say anything: `When Ada sends "I was charged twice" on her ticket`
+is read.
 
 | Step | Means |
 | --- | --- |

@@ -149,7 +149,8 @@ internal sealed partial class StepResolver
     {
         problem = null;
         unresolved = false;
-        if (FirstPerson.IsMatch(text))
+        // How the step is phrased speaks as someone, never what it quotes: "I was charged twice" is what a person said.
+        if (FirstPerson.IsMatch(QuotedValue.Replace(text, "\"\"")))
         {
             problem =
                 $"'{text}' speaks as 'I'. Name the person: 'Given Ada is {_glossary.Actors.Values.First().Noun}', then 'Ada ...'.";
@@ -459,4 +460,8 @@ internal sealed partial class StepResolver
         matchTimeoutMilliseconds: 1000
     )]
     private static partial Regex FirstPerson { get; }
+
+    // A quoted value, as a trigger's placeholder or a keyed machine's key reads one.
+    [GeneratedRegex(@"""[^""]*""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex QuotedValue { get; }
 }

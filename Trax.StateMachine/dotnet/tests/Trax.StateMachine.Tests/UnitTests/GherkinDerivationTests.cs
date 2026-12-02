@@ -292,6 +292,45 @@ public class GherkinDerivationTests
         derived.Problems.Should().ContainSingle().Which.Message.Should().Contain("Name the person");
     }
 
+    // The rule is about how a step is phrased. What a person says, quoted, is a value, and may say anything.
+    [Test]
+    public void A_quoted_value_in_the_first_person_is_a_value_not_the_step_speaking_as_I()
+    {
+        var feature =
+            TicketsBackground
+            + """
+
+                  Scenario: A refund asked for in the customer's own words
+                    When Ada sends "I was charged twice, I want my money back" for an order of "50" on her ticket
+                    Then Ada's ticket is being triaged
+                """
+            + "\n";
+
+        var (glossary, derived) = DeriveTickets(Triage + feature[TicketsBackground.Length..]);
+
+        derived.Problems.Should().BeEmpty();
+        FeatureMachines
+            .Run(glossary, [new FeatureFile("tickets.feature", feature)], derived)
+            .Passed.Should()
+            .BeTrue();
+    }
+
+    [TestCase("When I send \"my order never came\" for an order of \"50\" on Ada's ticket")]
+    [TestCase("When Ada sends \"it never came\" for an order of \"50\" on my ticket")]
+    public void A_step_that_speaks_as_I_outside_its_quoted_values_is_still_refused(string step)
+    {
+        var feature = Triage + "\n  Scenario: In the first person\n    " + step + "\n";
+
+        var (_, derived) = DeriveTickets(feature);
+
+        derived
+            .Problems.Should()
+            .ContainSingle()
+            .Which.Message.Should()
+            .Contain("speaks as 'I'")
+            .And.Contain("Name the person");
+    }
+
     [Test]
     public async Task Two_scenarios_that_disagree_are_refused_naming_both()
     {
