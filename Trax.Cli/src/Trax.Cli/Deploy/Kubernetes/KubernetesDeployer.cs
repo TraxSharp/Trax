@@ -113,8 +113,7 @@ internal sealed class KubernetesDeployer(
         }
         // Any failure, the API's own (a 5xx, a refusal, a dropped connection) included: the services may be half
         // rolled and the hosts drained, so both are put right before the failure is reported.
-        catch (Exception failed)
-            when (!(failed is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception failed) when (!ct.IsCancellationRequested)
         {
             var proxySecret = proxySecretBefore is null
                 ? null
@@ -260,8 +259,7 @@ internal sealed class KubernetesDeployer(
                 .ConfigureAwait(false);
         }
         // The Job may have drained every host, and nothing will roll: end the drain before reporting.
-        catch (Exception failed)
-            when (!(failed is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception failed) when (!ct.IsCancellationRequested)
         {
             var resumed = await ResumeAsync(manifests, ct).ConfigureAwait(false);
             throw new InvalidOperationException(
@@ -303,8 +301,7 @@ internal sealed class KubernetesDeployer(
                 + "its own. End it now from the console's scheduler page, or see "
                 + $"'kubectl logs -n {ns} job/{job}' for why.";
         }
-        catch (Exception ex)
-            when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             return $" Ending the drain failed ({Described(ex)}): it lapses on its own. End it now from the "
                 + "console's scheduler page.";
@@ -430,8 +427,7 @@ internal sealed class KubernetesDeployer(
                         .WaitForRolloutAsync(ns, "Deployment", name, RolloutTimeout, ct)
                         .ConfigureAwait(false);
         }
-        catch (Exception rollback)
-            when (!(rollback is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception rollback) when (!ct.IsCancellationRequested)
         {
             return $"Rolling back failed too, so the services are in between versions: {Described(rollback)}";
         }

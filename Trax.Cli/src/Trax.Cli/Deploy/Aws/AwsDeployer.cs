@@ -361,8 +361,7 @@ internal sealed class AwsDeployer(
                 .ConfigureAwait(false);
         }
         // Any failure, the AWS API's own included: the hosts are drained either way.
-        catch (Exception failed)
-            when (drained && !(failed is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception failed) when (drained && !ct.IsCancellationRequested)
         {
             throw new InvalidOperationException(
                 failed.Message + await ResumeAsync(stack, ct).ConfigureAwait(false),
@@ -410,8 +409,7 @@ internal sealed class AwsDeployer(
                 .ConfigureAwait(false);
         }
         // The task may have drained every host, and nothing will roll: end the drain before reporting.
-        catch (Exception failed)
-            when (!(failed is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception failed) when (!ct.IsCancellationRequested)
         {
             var resumed = await ResumeAsync(stack, ct).ConfigureAwait(false);
             throw new InvalidOperationException(
@@ -468,8 +466,7 @@ internal sealed class AwsDeployer(
                 ? ""
                 : " Ending the drain failed: it lapses on its own. End it now from the console's scheduler page.";
         }
-        catch (Exception ex)
-            when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             return $" Ending the drain failed ({ex.Message}): it lapses on its own. End it now from the "
                 + "console's scheduler page.";
