@@ -1417,6 +1417,49 @@ jobs:
           podman build --platform linux/arm64 --build-arg VERSION=ci -t localhost/trax-egress:ci-arm64 .
           [ "$(podman image inspect --format '{{.Architecture}}' localhost/trax-egress:ci-arm64)" = arm64 ]
           [ "$(podman run --rm --platform linux/arm64 localhost/trax-egress:ci-arm64 version)" = ci ]
+      - name: Build the egress image as a release does
+        # The release build job's "Build the egress image" step as written (a test in .github/release keeps the two
+        # the same): both platforms into one index, exported to an OCI archive, its digest read with skopeo. It
+        # pushes nothing, and most of its layers come from the builds above.
+        id: release-build
+        working-directory: ${{ github.workspace }}
+        env:
+          PKG_VERSION: ci-release
+        run: |
+          set -eu
+          image="localhost/trax-egress:$PKG_VERSION"
+          podman build --platform linux/amd64,linux/arm64 --manifest "$image" --build-arg VERSION="$PKG_VERSION" Trax.Egress
+          mkdir -p egress
+          podman manifest push --all --format oci "$image" oci-archive:egress/trax-egress.tar
+          # The digest is the sha256 of the index's bytes, as a registry serves it.
+          skopeo inspect --raw oci-archive:egress/trax-egress.tar > "$RUNNER_TEMP/egress-index.json"
+          if [ "$(jq -r '.mediaType' "$RUNNER_TEMP/egress-index.json")" != application/vnd.oci.image.index.v1+json ]; then
+            echo "::error::The egress archive does not hold an OCI image index."
+            exit 1
+          fi
+          platforms=$(jq -r '[.manifests[].platform | .os + "/" + .architecture] | sort | join(" ")' "$RUNNER_TEMP/egress-index.json")
+          if [ "$platforms" != "linux/amd64 linux/arm64" ]; then
+            echo "::error::The egress index holds '$platforms', not linux/amd64 and linux/arm64."
+            exit 1
+          fi
+          digest="sha256:$(sha256sum "$RUNNER_TEMP/egress-index.json" | cut -d ' ' -f 1)"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "archive=$(sha256sum egress/trax-egress.tar | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Copy the archive as the release pushes it, and check its digest
+        # push-egress copies the archive to the registry with --preserve-digests and expects it to serve the digest
+        # read above, the one Trax.Cli is packed with. The same copy into a local OCI layout must keep it too.
+        working-directory: ${{ github.workspace }}
+        env:
+          DIGEST: ${{ steps.release-build.outputs.digest }}
+        run: |
+          set -eu
+          layout="$RUNNER_TEMP/egress-layout"
+          skopeo copy --all --preserve-digests oci-archive:egress/trax-egress.tar "oci:$layout:ci-release"
+          copied=$(jq -r '.manifests[] | select(.mediaType == "application/vnd.oci.image.index.v1+json") | .digest' "$layout/index.json")
+          if [ "$copied" != "$DIGEST" ]; then
+            echo "::error::A copy of the egress archive holds index '$copied', not the digest read from it, '$DIGEST'."
+            exit 1
+          fi
 
   # The podman escape suite (Trax.Scheduler's PodmanEscapeTests) against the runner's rootless podman.
   # The runners have no nested virtualisation for Kata or gVisor, so the sandboxes run under crun with

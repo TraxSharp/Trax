@@ -197,6 +197,22 @@ for a in "$@"; do case "$a" in oci-archive:*) printf archive > "\${a#oci-archive
       assert.match(step(egress, 'Build the image for arm64, and run it').run, /--platform linux\/arm64/);
     });
 
+    it('runs in CI as written, so the multi-arch build, the archive and its digest are proved before a tag is cut', () => {
+      const egress = yaml.load(readFileSync(join(dirname(workflowPath), 'ci.yml'), 'utf8')).jobs.egress;
+      const ciBuild = step(egress, 'Build the egress image as a release does');
+      assert.equal(ciBuild.run, buildStep.run);
+      assert.equal(ciBuild['working-directory'], '${{ github.workspace }}');
+      assert.ok(ciBuild.env.PKG_VERSION);
+      // The release's step names the image by version; one CI built already under another name keeps them apart.
+      assert.ok(!/^ci(-arm64)?$/.test(ciBuild.env.PKG_VERSION), ciBuild.env.PKG_VERSION);
+      const copy = step(egress, 'Copy the archive as the release pushes it, and check its digest');
+      assert.ok(indexOf(egress, 'Build the egress image as a release does') < indexOf(egress, 'Copy the archive as the release pushes it, and check its digest'));
+      assert.equal(copy.env.DIGEST, `\${{ steps.${ciBuild.id}.outputs.digest }}`);
+      assert.match(copy.run, /skopeo copy --all --preserve-digests oci-archive:egress\/trax-egress\.tar "oci:/);
+      assert.match(step(pushEgress, 'Push the egress image').run, /skopeo copy --all --preserve-digests "\$archive"/);
+      assert.doesNotMatch(ciBuild.run + copy.run, /docker:\/\/|skopeo login|podman (manifest )?push [^\n]*docker/);
+    });
+
     it('builds the egress image on the same runner image as CI, where podman resolves names behind harden-runner', () => {
       const egress = yaml.load(readFileSync(join(dirname(workflowPath), 'ci.yml'), 'utf8')).jobs.egress;
       // Named by its release, not ubuntu-latest: both jobs install qemu-user-binfmt from its archive, and a label
