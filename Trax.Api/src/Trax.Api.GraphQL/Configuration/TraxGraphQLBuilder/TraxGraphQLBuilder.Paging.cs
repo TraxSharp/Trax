@@ -35,10 +35,11 @@ public partial class TraxGraphQLBuilder
     }
 
     /// <summary>
-    /// Sets the largest <c>skip</c> an offset-paged query model accepts. The default is
-    /// <see cref="DefaultMaxOffsetSkip"/>. A larger <c>skip</c> is refused with
-    /// <c>TRAX_OFFSET_SKIP_LIMIT</c> before the query reaches the database, because the database
-    /// reads and discards every skipped row.
+    /// Sets how many rows into a paged query model a page may start, whether the caller names the
+    /// row with <c>skip</c> or with an <c>after</c>/<c>before</c> cursor. The default is
+    /// <see cref="DefaultMaxOffsetSkip"/>. A deeper page is refused with <c>TRAX_SKIP_TOO_DEEP</c>
+    /// (carrying <c>extensions.maxSkip</c>) before the query reaches the database, because the
+    /// database reads and discards every row before the page.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxSkip"/> is negative.</exception>
     public TraxGraphQLBuilder MaxOffsetSkip(int maxSkip)

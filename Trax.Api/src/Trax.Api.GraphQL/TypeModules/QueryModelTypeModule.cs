@@ -190,12 +190,13 @@ internal sealed class QueryModelTypeModule(GraphQLConfiguration configuration) :
         switch (reg.Paging)
         {
             case TraxPaging.Cursor:
+                field.Use(QueryModelPageBounds.Cursor(maxOffsetSkip));
                 field.UsePaging<ObjectType<TEntity>>(
                     options: new PagingOptions { IncludeTotalCount = true }
                 );
                 break;
             case TraxPaging.Offset:
-                field.Use(OffsetSkipLimit.Create(maxOffsetSkip));
+                field.Use(QueryModelPageBounds.Offset(maxOffsetSkip));
                 field.UseOffsetPaging<ObjectType<TEntity>>(
                     options: new PagingOptions { IncludeTotalCount = true }
                 );

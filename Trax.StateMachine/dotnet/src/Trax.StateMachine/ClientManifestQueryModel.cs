@@ -17,12 +17,16 @@ public sealed record ClientManifestQueryModel
     public string? Namespace { get; init; }
 
     /// <summary>
-    /// The field's type as SDL writes it: a connection (<c>OrdersConnection</c>) when the model is paged, a list
-    /// otherwise. The types it names are in <see cref="ClientManifest.Types"/>.
+    /// The field's type as SDL writes it: a connection (<c>OrdersConnection</c>) when the model is cursor-paged, a
+    /// collection segment (<c>OrdersCollectionSegment</c>) when it is offset-paged, a list otherwise. The types it
+    /// names are in <see cref="ClientManifest.Types"/>.
     /// </summary>
     public string? Answer { get; init; }
 
-    /// <summary>The arguments the field takes (<c>first</c>, <c>after</c>, <c>where</c>, <c>order</c>, ...).</summary>
+    /// <summary>
+    /// The arguments the field takes: <c>first</c>, <c>after</c>, ... for cursor paging or <c>skip</c>, <c>take</c>
+    /// for offset paging, then <c>where</c>, <c>order</c>.
+    /// </summary>
     public IReadOnlyList<ClientManifestArgument> Arguments { get; init; } = [];
 
     /// <summary>What a caller needs to read it, as the entity's attributes declare it.</summary>
