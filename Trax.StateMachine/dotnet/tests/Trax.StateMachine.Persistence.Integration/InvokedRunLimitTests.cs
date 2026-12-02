@@ -9,6 +9,7 @@ using Trax.Core.Decisions;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
+using Trax.StateMachine.Persistence.Decisions;
 using Trax.StateMachine.Persistence.Integration.Fakes;
 using Trax.StateMachine.Persistence.Integration.Fixtures;
 
@@ -38,6 +39,26 @@ public class InvokedRunLimitTests
         );
 
         plan.Should().Contain("ix_metadata_live_invoked_starter", plan);
+    }
+
+    [TestCase("a")]
+    [TestCase(null)]
+    public async Task The_decision_count_uses_its_index(string? starter)
+    {
+        using var host = InstanceHost.Create(StoreProvider.Postgres);
+        using var scope = host.Scope();
+        var context = scope.ServiceProvider.GetRequiredService<IDataContext>();
+
+        var plan = await Explain(
+            (DbContext)context,
+            DecisionBudget.Asked(
+                context,
+                starter is null ? null : new string(starter[0], 64),
+                new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)
+            )
+        );
+
+        plan.Should().Contain("ix_work_queue_invoked_train_starter", plan);
     }
 
     [TestCase(StoreProvider.Postgres, null)]

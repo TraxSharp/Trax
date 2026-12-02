@@ -138,7 +138,10 @@ public enum RefusalCode
     /// <summary>The draft's action already ran on content that has changed since; its result is recorded only once that content is restored.</summary>
     DraftChanged,
 
-    /// <summary>The owner already has as many invoked runs live as one owner may, so the step that starts another is refused.</summary>
+    /// <summary>
+    /// The owner already has as many invoked runs live as one owner may, or has set off as many decisions in the window
+    /// as their decision budget allows, so the step that starts another is refused.
+    /// </summary>
     InvokeLimitReached,
 
     /// <summary>The user entering the state may not run the train it invokes.</summary>

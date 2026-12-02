@@ -37,6 +37,8 @@ internal sealed class RecordingLauncher : IInvokedTrainLauncher
         entry.ExternalId = launch.ExternalId;
         await context.Track(entry).ConfigureAwait(false);
         await context.SaveChanges(cancellationToken).ConfigureAwait(false);
-        Launches.Add(launch);
+        // Sends a test makes at once launch at once.
+        lock (Launches)
+            Launches.Add(launch);
     }
 }

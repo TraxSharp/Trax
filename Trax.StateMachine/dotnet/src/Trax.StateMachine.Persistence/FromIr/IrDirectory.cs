@@ -107,21 +107,22 @@ internal static class IrDirectory
 
     /// <summary>
     /// Registers every machine <see cref="LoadAsync"/> read from a directory as the host's own <see cref="IMachine"/>;
-    /// when the host file declares decisions, the train that asks them and the check that their deciders are
-    /// registered; and, when it has policies, the runner that fires them, configured by <paramref name="policies"/>.
+    /// when the host file declares decisions, the train that asks them, the check that their deciders are registered
+    /// and the budget configured by <paramref name="budget"/>; and, when it has policies, the runner that fires them, configured by <paramref name="policies"/>.
     /// Call it before <c>AddTraxGraphQL</c>, which serves the machines registered before it.
     /// </summary>
     internal static IServiceCollection AddIrMachinesFrom(
         this IServiceCollection services,
         Loaded loaded,
-        Action<PolicyRunnerOptions>? policies
+        Action<PolicyRunnerOptions>? policies,
+        Action<DecisionBudgetOptions>? budget = null
     )
     {
         services.AddIrMachines(loaded.Machines);
         services.AddSingleton(loaded.Host);
         // A machine that makes a decision runs the library train that asks it, which is registered only here, with
-        // the check that every decider it names is registered.
-        DecideTrainRegistration.Register(services, loaded.Host);
+        // the check that every decider it names is registered and the budget its owners are held to.
+        DecideTrainRegistration.Register(services, loaded.Host, budget);
         if (loaded.Host.Views.Count > 0)
             services.AddSingleton(new MachineViewCatalog(loaded.Host.Views));
         if (loaded.Host.Policies.Count > 0)

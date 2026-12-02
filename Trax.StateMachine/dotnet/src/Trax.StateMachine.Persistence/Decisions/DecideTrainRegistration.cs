@@ -14,13 +14,39 @@ internal static class DecideTrainRegistration
 {
     /// <summary>
     /// Registers what a host serving <paramref name="host"/> needs to ask its decisions, when it declares any: the
-    /// decisions, the train that asks them, and the check that every decider they name is registered.
+    /// decisions, the train that asks them, the check that every decider they name is registered, and the budget
+    /// <paramref name="budget"/> configures over the defaults.
     /// </summary>
-    internal static void Register(IServiceCollection services, HostFile host)
+    /// <exception cref="ArgumentException">The budget is out of range, or names a decision the host file does not declare.</exception>
+    internal static void Register(
+        IServiceCollection services,
+        HostFile host,
+        Action<DecisionBudgetOptions>? budget = null
+    )
     {
-        if (DecisionCatalog.Of(host) is not { } decisions || Served(services))
+        var decisions = DecisionCatalog.Of(host);
+        var options = new DecisionBudgetOptions();
+        budget?.Invoke(options);
+        options.Validate();
+        // A budget for a decision the host file does not declare is a misspelling, and would leave the decision it
+        // meant on the default budget, so the host is refused rather than started.
+        if (
+            options
+                .Named.Where(n => decisions?.Named(n) is null)
+                .Order(StringComparer.Ordinal)
+                .ToList() is
+            { Count: > 0 } unknown
+        )
+            throw new ArgumentException(
+                "StateMachineOptions.DecisionBudget gives a budget to "
+                    + string.Join(", ", unknown.Select(n => $"'{n}'"))
+                    + ", which the host file does not declare. Use a decision's name as the lexicon declares it.",
+                nameof(budget)
+            );
+        if (decisions is null || Served(services))
             return;
         services.AddSingleton(decisions);
+        services.AddSingleton(options);
         services.AddScopedTraxRoute<IDecideTrain, DecideTrain>();
         services.AddHostedService<DecidersStartupValidator>();
     }
