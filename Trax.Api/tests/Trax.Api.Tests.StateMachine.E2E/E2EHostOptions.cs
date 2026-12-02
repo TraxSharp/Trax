@@ -75,6 +75,12 @@ public sealed record E2EHostOptions
     /// <summary>Endpoints mapped beside the GraphQL endpoint, such as the operations console.</summary>
     public Action<IEndpointRouteBuilder>? Endpoints { get; init; }
 
+    /// <summary>
+    /// Runs the trains a machine invokes on the host's own local workers, and records the decisions they make, as a
+    /// host serving a decision does. Off, an invoked train is queued and never run.
+    /// </summary>
+    public bool RunInvokedTrains { get; init; }
+
     /// <summary>Stores every run's input and output on its row (<c>SaveTrainParameters</c>), as most hosts do.</summary>
     public bool SaveTrainParameters { get; init; }
 

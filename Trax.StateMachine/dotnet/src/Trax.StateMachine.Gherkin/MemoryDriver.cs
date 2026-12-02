@@ -112,6 +112,7 @@ internal sealed class MemoryDriver(
     public ValueTask<Answer> Outcome(
         InstanceKey key,
         string state,
+        string phrase,
         string kind,
         JsonNode? output
     ) => new(Moved(key, Engine(key.Machine).ApplyOutcome(Of(key), $"{state}.{kind}", output)));

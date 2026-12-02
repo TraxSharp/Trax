@@ -193,6 +193,7 @@ internal sealed class ScenarioSession(Glossary glossary, IScenarioDriver driver)
                 .Outcome(
                     waiting,
                     o.State,
+                    o.Phrase,
                     invoke.Outcomes[o.Phrase].Kind,
                     invoke.Examples.GetValueOrDefault(o.Phrase)?.DeepClone()
                 )

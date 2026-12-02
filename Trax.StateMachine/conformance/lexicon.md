@@ -164,7 +164,9 @@ Outcomes are tried in the order written, and the first that holds is taken. A ru
 and a cancellation, once each; so does an unsure answer, once, unless the decision refuses to guess. An answer marked
 `costly` is taken only where the context agrees: the first outcome that takes it reads a context field other than the
 `About:` one, or a custom rule, and a later outcome takes the same answer when that rule fails, with no rule of its own
-or with the opposite one (`at most 200` and `more than 200`). A decision no machine makes is a problem at its line.
+or with the opposite one (`at most 200` and `more than 200`). A decision no machine makes is a problem at its line,
+and so, when the machines are derived, is an outcome of a decision that no scenario shows: every answer is routed, so
+each outcome needs a scenario whose When names it and whose Then says where it goes.
 
 The state runs the library train `Trax.StateMachine.Persistence.Decisions.IDecideTrain`, given only the `About:` field,
 which answers `choice` (the answer taken, or nothing when unsure) and `confidence`. The glossary reader fills that in;

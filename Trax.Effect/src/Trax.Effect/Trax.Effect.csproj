@@ -83,4 +83,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Api.Tests.StateMachine.E2E" />
   </ItemGroup>
+
+  <!-- The feature bindings answer a decision a host under test asks for the scenario whose instance asked it, which
+       they find by the run on the decider's async flow (CurrentRun). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trax.StateMachine.Gherkin.Reqnroll" />
+  </ItemGroup>
 </Project>

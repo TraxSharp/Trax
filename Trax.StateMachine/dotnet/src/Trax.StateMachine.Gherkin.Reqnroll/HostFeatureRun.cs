@@ -2,29 +2,38 @@ using Reqnroll;
 
 namespace Trax.StateMachine.Gherkin.Reqnroll;
 
-/// <summary>One scenario as the binding runs it on the host: its session, its driver and its registered steps' scenario.</summary>
-internal sealed class HostFeatureRun
+/// <summary>
+/// One scenario as the binding runs it on the host: its session, its driver and its registered steps' scenario.
+/// Disposed when the scenario ends, so a decision its instances are still asked gets no answer.
+/// </summary>
+internal sealed class HostFeatureRun : IDisposable
 {
     private readonly TraxFeatureDriverOptions _options;
     private readonly bool _machineFeature;
     private readonly ScenarioSession _session;
     private readonly StepResolver _resolver;
     private readonly FeatureScenario _scenario;
+    private readonly HostDriver _driver;
 
     internal HostFeatureRun(
         TraxFeatureDriverOptions options,
         string scenarioId,
-        bool machineFeature
+        bool machineFeature,
+        string feature = "",
+        string? scenario = null
     )
     {
         _options = options;
         _machineFeature = machineFeature;
         var glossary = options.Glossary.Inner;
-        var driver = new HostDriver(options, glossary, scenarioId);
-        _session = new ScenarioSession(glossary, driver);
+        _driver = new HostDriver(options, glossary, scenarioId, feature, scenario);
+        _session = new ScenarioSession(glossary, _driver);
         _resolver = new StepResolver(glossary);
-        _scenario = new FeatureScenario(options, glossary, _session, driver);
+        _scenario = new FeatureScenario(options, glossary, _session, _driver);
     }
+
+    /// <summary>Ends the scenario on the host.</summary>
+    public void Dispose() => _driver.Dispose();
 
     /// <summary>
     /// Whether a feature in <paramref name="folderPath"/> (Reqnroll's <c>FeatureInfo.FolderPath</c>) is a machine

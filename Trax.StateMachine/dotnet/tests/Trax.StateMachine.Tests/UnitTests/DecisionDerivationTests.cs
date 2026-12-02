@@ -56,6 +56,10 @@ public class DecisionDerivationTests
           State: Waiting    "is waiting"
           State: Ranking    "is being ranked"
           State: Ranked     "is ranked"
+          Trigger: Send "sends {message} for an order of {orderTotal} on {subject}"
+            Input: message is a string
+            Input: orderTotal is a number
+            Sets: message, orderTotal
 
           Decides: ticket-route in Triaging
             Outcome: "the ticket goes to refunds"   when Refund and context orderTotal is at most 200
@@ -89,8 +93,8 @@ public class DecisionDerivationTests
 
             """;
 
-    // Every outcome a scenario can show without a context of its own: the costly answer's fallback needs an order
-    // over its limit, which no Given here sets up.
+    // Every outcome, each shown by a scenario, as a decision's must be: the costly answer's fallback by an order over
+    // its limit, which only sending one sets up.
     private static readonly string Feature =
         """
             Feature: Triage
@@ -100,6 +104,15 @@ public class DecisionDerivationTests
 
             """
         + Scenario("is being triaged", "the ticket goes to refunds", "is with refunds")
+        + """
+              Scenario: A refund over the limit goes to a person
+                Given Ada's ticket is new
+                When Ada sends "please refund order 1234" for an order of "500" on her ticket
+                Then Ada's ticket is being triaged
+                When the ticket goes to a person
+                Then Ada's ticket is with a person
+
+            """
         + Scenario("is being triaged", "the ticket is escalated", "is escalated")
         + Scenario("is being triaged", "the ticket gets an article", "is answered")
         + Scenario("is being triaged", "the triage is unsure", "is with a person")

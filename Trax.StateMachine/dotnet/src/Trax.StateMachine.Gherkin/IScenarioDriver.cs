@@ -38,8 +38,17 @@ internal interface IScenarioDriver
     /// <summary>Fires a trigger as <paramref name="person"/>, or as the server when that is null.</summary>
     ValueTask<Answer> Fire(Person? person, InstanceKey key, string trigger, JsonObject? input);
 
-    /// <summary>Delivers an invoked train's outcome to the instance waiting in <paramref name="state"/>.</summary>
-    ValueTask<Answer> Outcome(InstanceKey key, string state, string kind, JsonNode? output);
+    /// <summary>
+    /// Delivers an invoked train's outcome to the instance waiting in <paramref name="state"/>: the one the When names by
+    /// <paramref name="phrase"/>, of <paramref name="kind"/>, with <paramref name="output"/>, its example.
+    /// </summary>
+    ValueTask<Answer> Outcome(
+        InstanceKey key,
+        string state,
+        string phrase,
+        string kind,
+        JsonNode? output
+    );
 
     ValueTask Pass(TimeSpan time);
 
