@@ -74,7 +74,7 @@ answer comes back at once with the reason.
   name.
 - `TraxSandboxConfinementTests` pins that a hub refuses a `[TraxSandbox]` train on the train bus,
   `ITrainExecutionService`, and injected with `Run` or `RunEither`, and that the sandbox image runs
-  it; `OperationsRunInMemoryWorkerTests` that the scheduler's worker records the refusal.
+  it. The scheduler worker's in-memory run tests check that a refused run is recorded as Failed.
 - `KubernetesJobSpecTests` and `KubernetesSandboxManifestsTests` pin the Job, the Role (no
   subresources), the tokenless ServiceAccount, the deny-all policy and the admission rules.
 - [Run a train in a sandbox](/docs/scheduler/run-a-train-in-a-sandbox) and the

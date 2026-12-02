@@ -23,6 +23,9 @@ namespace Trax.Scheduler.Sandbox.Tests.UnitTests;
 [TestFixture]
 public class TraxSandboxConfinementTests
 {
+    private const string Adr =
+        "docs/adr/0020-a-sandbox-is-started-only-by-the-launcher-from-a-fixed-request.md";
+
     private const string Refusal = "*runs only inside a sandbox*";
 
     private static ServiceProvider Host(Action<IServiceCollection>? more = null)
@@ -49,11 +52,13 @@ public class TraxSandboxConfinementTests
                     .Awaiting(() => run(scope.ServiceProvider))
                     .Should()
                     .ThrowAsync<TrainException>()
-                    .WithMessage(Refusal)
+                    .WithMessage(Refusal, Adr)
                     .ConfigureAwait(false);
         }
 
-        EchoInSandboxTrain.Ran.Should().Be(before, "the train's junction must not run on a hub");
+        EchoInSandboxTrain
+            .Ran.Should()
+            .Be(before, "the train's junction must not run on a hub (" + Adr + ")");
     }
 
     [Test]
@@ -110,7 +115,7 @@ public class TraxSandboxConfinementTests
                     .ServiceProvider.GetRequiredService<ITrainBus>()
                     .RunAsync<string>(new EchoRequest("hi"));
 
-                output.Should().Be("hi");
+                output.Should().Be("hi", Adr);
             }
         }
     }
