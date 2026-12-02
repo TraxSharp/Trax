@@ -9,6 +9,7 @@ namespace Trax.Core.Tests.Integration.Examples.Decisions;
 public static class SupportDesk
 {
     // Shown on https://traxsharp.net/docs/core/decisions
+    // Shown on https://traxsharp.net/docs/core/semantic-control-flow
     //
     // A support desk triages each incoming message. A decider (in production, a model that returns
     // typed decisions) reads the parsed ticket and picks a track. Refunds move money, so they need more

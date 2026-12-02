@@ -44,6 +44,9 @@ The decider can be a typed decision model (one state and typed questions in, cal
 probabilities out, no generated text), a rule table, a larger language model, or a test double.
 The train does not know which. `Trax.Docs/adr/0040` records why a chain branches this way and no
 other.
+[Semantic control flow](/docs/core/semantic-control-flow) says what this is for next to an agent
+that picks its own steps, how the same decision is written in a lexicon for a machine, and what
+CI and `trax machine eval` each prove about it.
 
 ## Questions and answers
 
