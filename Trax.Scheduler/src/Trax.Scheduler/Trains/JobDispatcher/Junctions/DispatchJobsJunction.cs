@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Trax.Core.Exceptions;
 using Trax.Core.Functional;
 using Trax.Effect.Data.Services.DataContext;
+using Trax.Effect.Data.Services.Drain;
 using Trax.Effect.Data.Services.RunOutcomes;
 using Trax.Effect.Data.Services.SqlDialect;
 using Trax.Effect.Enums;
@@ -71,9 +72,13 @@ internal sealed class DispatchJobsJunction(
     /// </summary>
     internal static TimeSpan FailurePublishTimeout { get; set; } = FailureRecordingTimeout;
 
+    // Set once a claim finds a drain in force, so the rest of the batch stops without reading it again.
+    private volatile bool _drained;
+
     public override async Task<Unit> Run(List<WorkQueue> entries)
     {
         var dispatchStartTime = Clock.GetUtcNow().UtcDateTime;
+        _drained = false;
 
         logger.LogDebug("Starting DispatchJobsJunction for {EntryCount} entries", entries.Count);
 
@@ -191,6 +196,9 @@ internal sealed class DispatchJobsJunction(
             .BeginTransaction(CancellationToken)
             .ConfigureAwait(false);
 
+        if (await RefusedByDrainAsync(dataContext).ConfigureAwait(false))
+            return false;
+
         var claimed = await LockSubjectAndClaimAsync(dataContext, entry).ConfigureAwait(false);
         if (claimed is null)
             return false;
@@ -219,6 +227,28 @@ internal sealed class DispatchJobsJunction(
 
         return await SubmitAsync(jobSubmitter, entry, claimed, metadata, deserializedInput)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Whether a drain stops this claim (Trax.Docs/adr/0065), rolling the claim's transaction back when it does. The
+    /// polling service reads the drain once per cycle; a long batch reads it again for each entry, inside the claim's
+    /// transaction as a local worker does, so a claim that saw no drain commits before the drain's first look at what
+    /// is busy settles, and one after it dispatches nothing.
+    /// </summary>
+    private async Task<bool> RefusedByDrainAsync(IDataContext dataContext)
+    {
+        if (
+            !_drained
+            && !await DrainStore
+                .IsDrainedAsync(dataContext, Clock.GetUtcNow(), CancellationToken)
+                .ConfigureAwait(false)
+        )
+            return false;
+        if (!_drained)
+            logger.LogDebug("Drained: the JobDispatcher dispatches nothing more this cycle");
+        _drained = true;
+        await dataContext.RollbackTransaction().ConfigureAwait(false);
+        return true;
     }
 
     private async Task<WorkQueue?> LockSubjectAndClaimAsync(

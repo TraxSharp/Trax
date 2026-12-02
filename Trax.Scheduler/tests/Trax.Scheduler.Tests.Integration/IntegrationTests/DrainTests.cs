@@ -222,6 +222,45 @@ public class DrainTests : TestSetup
     }
 
     [Test]
+    public async Task A_dispatch_cycle_that_read_no_drain_dispatches_nothing_once_one_is_set()
+    {
+        // The polling service read the drain before it was set and runs the dispatcher anyway: each claim reads it
+        // again, so the batch stops rather than submit work onto hosts about to be replaced.
+        var manifest = await PlainManifest();
+        var first = await SaveQueuedEntry(manifest);
+        var second = await SaveQueuedEntry(await PlainManifest());
+        await Operations.DrainAsync(duration: null, "operator:alice", CancellationToken.None);
+
+        await DispatchInOwnScope();
+
+        DataContext.Reset();
+        (
+            await DataContext
+                .WorkQueues.Where(q => q.Id == first.Id || q.Id == second.Id)
+                .ToListAsync()
+        )
+            .Should()
+            .OnlyContain(
+                q => q.Status == WorkQueueStatus.Queued,
+                "a drained claim dispatches nothing"
+            );
+
+        await Operations.EndDrainAsync(CancellationToken.None);
+        await DispatchInOwnScope();
+        DataContext.Reset();
+        (
+            await DataContext
+                .WorkQueues.Where(q => q.Id == first.Id || q.Id == second.Id)
+                .ToListAsync()
+        )
+            .Should()
+            .OnlyContain(
+                q => q.Status == WorkQueueStatus.Dispatched,
+                "resumed, the next cycle dispatches"
+            );
+    }
+
+    [Test]
     public async Task While_drained_a_worker_claims_nothing_and_its_queued_job_is_not_busy()
     {
         var run = await SaveRun(TrainState.Pending);
