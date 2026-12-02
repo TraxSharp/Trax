@@ -89,13 +89,18 @@ A model that names a style keeps it whatever the default is. A `Paging` that is 
 values, such as a cast integer, fails `AddTraxGraphQL` with an `InvalidOperationException` naming
 the model. Both paged styles take the same
 `where` and `order` arguments, project the same way, and hold `totalCount` and `pageInfo` behind the
-model's `[TraxAuthorize]` gate. A page holds at most 50 rows and 10 when `first` or `take` is left
-out, HotChocolate's defaults.
+model's `[TraxAuthorize]` gate. A page is 10 rows when `first` or `take` is left out, and a `first`
+or `take` above 50 is refused with HotChocolate's paging error rather than trimmed (HotChocolate's
+defaults).
 
-Offset paging is for numbered pages. The database reads and throws away every skipped row, so a
-`skip` above [`MaxOffsetSkip`](/docs/sdk-reference/graphql-api/add-trax-graphql#builder-methods)
-(10,000 unless the host changes it) is refused with `TRAX_OFFSET_SKIP_LIMIT` before the query runs.
-A model holds one style; to serve both during a move, run one deployment per style.
+Offset paging is for numbered pages. The database reads and throws away every row before the page,
+so both styles hold a page to start at most
+[`MaxOffsetSkip`](/docs/sdk-reference/graphql-api/add-trax-graphql#builder-methods) rows in (10,000
+unless the host changes it), whether the row is named by `skip` or by an `after`/`before` cursor. A
+deeper page is refused with `TRAX_SKIP_TOO_DEEP`, carrying `extensions.maxSkip`, before the query
+runs; narrow the query with `where` instead. A negative `skip` or `take` is refused with
+`TRAX_INVALID_PAGE`. A model holds one style; to serve both during a move, run one deployment per
+style.
 
 ### Projection and hand-written resolvers
 

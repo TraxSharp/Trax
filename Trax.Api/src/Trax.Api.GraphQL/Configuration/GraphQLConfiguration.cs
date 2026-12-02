@@ -118,7 +118,7 @@ public sealed class GraphQLConfiguration
         TraxCompositeSocketInterceptor.DefaultCredentialRecheckInterval;
 
     /// <summary>
-    /// The largest <c>skip</c> an offset-paged query model accepts (default
+    /// How many rows into a paged query model a page may start, by <c>skip</c> or by cursor (default
     /// <see cref="TraxGraphQLBuilder.TraxGraphQLBuilder.DefaultMaxOffsetSkip"/>).
     /// </summary>
     public int MaxOffsetSkip { get; internal init; } =
