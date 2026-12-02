@@ -30,6 +30,8 @@ const step = (job, name) => {
 const indexOf = (job, name) => job.steps.findIndex((s) => s.name === name);
 // The hosts a job's harden-runner step lets it reach.
 const allowedEndpoints = (job) => step(job, 'Harden runner').with['allowed-endpoints'].split(/\s+/).filter(Boolean);
+// Whether harden-runner lets the job reach exactly `host:port`: an entry of the list, not a substring of one.
+const allows = (job, endpoint) => new Set(allowedEndpoints(job)).has(endpoint);
 
 // sha256sum's output for every file in `folder`, base64-encoded, as the release job records it.
 const digestsOf = (folder) =>
@@ -121,7 +123,7 @@ describe('build job', () => {
     const dockerHub = allowedEndpoints(ci.jobs['deploy-cluster']).filter((h) => /docker/.test(h));
     assert.ok(dockerHub.length >= 6, dockerHub.join(' '));
     for (const job of [build, ci.jobs.egress])
-      for (const host of dockerHub) assert.ok(allowedEndpoints(job).includes(host), `${host} is not allowed`);
+      for (const host of dockerHub) assert.ok(allows(job, host), `${host} is not allowed`);
   });
 
   describe('the egress image', () => {
@@ -192,7 +194,7 @@ for a in "$@"; do case "$a" in oci-archive:*) printf archive > "\${a#oci-archive
 
     it('builds and runs on arm64 in CI too, so an arm64 break shows before a tag is cut', () => {
       const egress = yaml.load(readFileSync(join(dirname(workflowPath), 'ci.yml'), 'utf8')).jobs.egress;
-      assert.ok(allowedEndpoints(egress).includes('azure.archive.ubuntu.com:80'));
+      assert.ok(allows(egress, 'azure.archive.ubuntu.com:80'));
       assert.match(step(egress, 'Install qemu for the arm64 build').run, /apt-get install .*qemu-user-binfmt/);
       assert.match(step(egress, 'Build the image for arm64, and run it').run, /--platform linux\/arm64/);
     });
@@ -222,11 +224,11 @@ for a in "$@"; do case "$a" in oci-archive:*) printf archive > "\${a#oci-archive
     });
 
     it('may reach the Ubuntu archive, for the qemu the arm64 build runs under', () => {
-      assert.ok(allowedEndpoints(build).includes('azure.archive.ubuntu.com:80'));
+      assert.ok(allows(build, 'azure.archive.ubuntu.com:80'));
       // A runner on AWS reaches its region's EC2 mirror, falling back to archive.ubuntu.com.
       for (const job of [build, yaml.load(readFileSync(join(dirname(workflowPath), 'ci.yml'), 'utf8')).jobs.egress])
         for (const host of ['*.ec2.archive.ubuntu.com:80', 'archive.ubuntu.com:80', 'security.ubuntu.com:80'])
-          assert.ok(allowedEndpoints(job).includes(host), host);
+          assert.ok(allows(job, host), host);
       assert.match(step(build, 'Install qemu for the arm64 build').run, /apt-get install .*qemu-user-binfmt/);
       assert.ok(indexOf(build, 'Install qemu for the arm64 build') < indexOf(build, 'Build the egress image'));
     });
