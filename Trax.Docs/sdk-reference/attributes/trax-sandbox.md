@@ -20,7 +20,8 @@ microVM on a cluster, gVisor under podman on one host), started by the
 [sandbox launcher](/docs/sdk-reference/scheduler-api/trax-sandbox-launcher), with no network and no
 credentials. The sandbox entry point runs only trains that carry it, and a hub's
 [`ITraxSandbox`](/docs/sdk-reference/scheduler-api/add-trax-sandbox) reads the profile and limits
-from it. It ships in Trax.Scheduler, not Trax.Effect.
+from it. Outside a sandbox the train refuses to run by any path. It ships in Trax.Scheduler, not
+Trax.Effect.
 
 ## Signature
 
@@ -32,7 +33,7 @@ public sealed class TraxSandboxAttribute(
     int memoryMiB,
     int diskMiB,
     int timeoutSeconds
-) : Attribute
+) : TraxConfinedAttribute
 ```
 
 ## Parameters
@@ -52,6 +53,9 @@ public sealed class TraxSandboxAttribute(
 | `Profile` | `string` | As passed. |
 | `CpuMillicores`, `MemoryMiB`, `DiskMiB`, `TimeoutSeconds` | `int` | As passed. |
 | `Limits` | `SandboxLimits` | The four limits as the launcher reads them. |
+| `Host` | `Type` | The service only `AddTraxSandboxRunner` registers. See [TraxConfined](/docs/sdk-reference/attributes/trax-confined). |
+
+`Refusal(Type train)` returns the message a run outside a sandbox fails with.
 
 `SandboxLimits` is a record of the same four values. Its `Invalid()` returns why the limits
 cannot run anywhere (a value that is not positive), or null.
@@ -64,6 +68,12 @@ cannot run anywhere (a value that is not positive), or null.
 - Put it on the train's class, not its interface. It is not inherited.
 - A train without it is refused by the sandbox entry point even if a request names it, and
   `ITraxSandbox.RunAsync` throws before sending anything.
+- The train runs only in a process that called `AddTraxSandboxRunner`, the sandbox image. On a
+  hub, or any other host, it is refused with a `TrainException` before any of its code runs,
+  whether it is run through the train bus, `ITrainExecutionService`, the scheduler, the GraphQL
+  API or the console, or injected and run directly; its `OnQueue` and `QueueSubjectKey` are
+  refused too. A queued or scheduled run of it is recorded as failed with that message. Run it
+  through `ITraxSandbox`. The check is [TraxConfined](/docs/sdk-reference/attributes/trax-confined)'s.
 
 ## Example
 

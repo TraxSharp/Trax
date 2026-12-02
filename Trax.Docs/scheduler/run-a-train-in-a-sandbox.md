@@ -91,7 +91,10 @@ services.AddTraxSandbox(sandbox =>
 
 `ITraxSandbox.RunAsync<IBuildTrain, BuildInput, BuildOutput>(input)` returns the output and the
 files. A run that is refused, busy, killed for its timeout or memory, or whose output is refused
-throws `SandboxRunException` with the reason, which fails the hub's run with it. The options are on
+throws `SandboxRunException` with the reason, which fails the hub's run with it, and so does an
+output that does not read as `BuildOutput`. `ITraxSandbox` is the only way the hub runs the train:
+queued, scheduled or run any other way on the hub, it is refused before any of its code runs. The
+options are on
 [AddTraxSandbox](/docs/sdk-reference/scheduler-api/add-trax-sandbox).
 
 ## 4. Deploy the launcher

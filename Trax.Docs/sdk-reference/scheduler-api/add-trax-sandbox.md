@@ -115,6 +115,7 @@ checked by the launcher and again by the hub.
 | A named `HttpClient` over the socket or URL, with no proxy and no redirects | | `AddTraxSandbox` |
 | `SandboxWorkspace` | Singleton | `AddTraxSandboxRunner` |
 | The entry point `RunTraxSandboxAsync` calls | Singleton | `AddTraxSandboxRunner` |
+| The service that lets a `[TraxSandbox]` train run in this process ([TraxConfined](/docs/sdk-reference/attributes/trax-confined)) | Singleton | `AddTraxSandboxRunner` |
 
 ## Inside the sandbox
 

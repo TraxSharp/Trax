@@ -1664,15 +1664,17 @@ namespace Trax.Scheduler.Services.Sandbox
         public string ScratchDirectory { get; }
     }
     [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=false, Inherited=false)]
-    public sealed class TraxSandboxAttribute : System.Attribute
+    public sealed class TraxSandboxAttribute : Trax.Effect.Attributes.TraxConfinedAttribute
     {
         public TraxSandboxAttribute(string profile, int cpuMillicores, int memoryMiB, int diskMiB, int timeoutSeconds) { }
         public int CpuMillicores { get; }
         public int DiskMiB { get; }
+        public override System.Type Host { get; }
         public Trax.Scheduler.Services.Sandbox.SandboxLimits Limits { get; }
         public int MemoryMiB { get; }
         public string Profile { get; }
         public int TimeoutSeconds { get; }
+        public override string Refusal(System.Type train) { }
     }
 }
 namespace Trax.Scheduler.Services.SchedulerLiveness

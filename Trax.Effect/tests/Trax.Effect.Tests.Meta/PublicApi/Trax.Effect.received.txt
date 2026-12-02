@@ -59,6 +59,13 @@ namespace Trax.Effect.Attributes
         public TraxConcurrencyLimitAttribute(int maxConcurrent) { }
         public int MaxConcurrent { get; }
     }
+    [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=true, Inherited=true)]
+    public abstract class TraxConfinedAttribute : System.Attribute
+    {
+        protected TraxConfinedAttribute() { }
+        public abstract System.Type Host { get; }
+        public abstract string Refusal(System.Type train);
+    }
     [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple=false, Inherited=false)]
     public sealed class TraxMachineAttribute : System.Attribute
     {

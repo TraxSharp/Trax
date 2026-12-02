@@ -60,6 +60,7 @@ public static class SandboxExtensions
     /// the <see cref="SandboxWorkspace"/> its junctions inject, and the entry point
     /// <see cref="RunTraxSandboxAsync"/> calls. The image's host also registers Trax with an
     /// in-memory data provider and the mediator, and no database, broker or cloud credential.
+    /// A <see cref="TraxSandboxAttribute"/> train runs only in a process that called this.
     /// </summary>
     /// <param name="services">The sandbox image's services.</param>
     /// <param name="root">The sandbox root; the launcher mounts <see cref="SandboxPaths.Root"/>.</param>
@@ -70,6 +71,7 @@ public static class SandboxExtensions
         string scratch = SandboxPaths.Scratch
     )
     {
+        services.AddSingleton(new SandboxRunnerHost());
         services.AddSingleton(new SandboxWorkspace(root, scratch));
         services.AddSingleton(sp => new TraxSandboxEntryPoint(
             sp,

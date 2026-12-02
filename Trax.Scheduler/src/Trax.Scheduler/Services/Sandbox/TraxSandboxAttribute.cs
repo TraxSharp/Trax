@@ -1,3 +1,5 @@
+using Trax.Effect.Attributes;
+
 namespace Trax.Scheduler.Services.Sandbox;
 
 /// <summary>
@@ -10,6 +12,11 @@ namespace Trax.Scheduler.Services.Sandbox;
 /// Every limit is declared, none has a default: what the work needs is the train author's to say.
 /// The launcher refuses a run whose limits are over its host-wide caps, and kills one that runs
 /// over its memory or its timeout. Put it on the train's class, not its interface.
+/// <para>
+/// The train runs only in a sandbox. Anywhere else, a hub included, it refuses to run by any path
+/// (the train bus, a queue, the scheduler, the API, or the train injected and run directly) with a
+/// <c>TrainException</c>, and its queue hooks refuse too. Run it through <see cref="ITraxSandbox"/>.
+/// </para>
 /// </remarks>
 /// <param name="profile">
 /// The launcher profile to run in, which names the image (pinned by digest in the launcher's own
@@ -27,8 +34,17 @@ public sealed class TraxSandboxAttribute(
     int memoryMiB,
     int diskMiB,
     int timeoutSeconds
-) : Attribute
+) : TraxConfinedAttribute
 {
+    /// <summary>The service only a sandbox's host registers (<c>AddTraxSandboxRunner</c>).</summary>
+    public override Type Host => typeof(SandboxRunnerHost);
+
+    /// <inheritdoc />
+    public override string Refusal(Type train) =>
+        $"{train.FullName} is marked [TraxSandbox] and runs only inside a sandbox, so this "
+        + "process does not run it. Run it through ITraxSandbox, which hands it to the sandbox "
+        + "launcher.";
+
     /// <summary>The launcher profile the train runs in.</summary>
     public string Profile { get; } = profile;
 

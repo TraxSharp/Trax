@@ -49,6 +49,13 @@ verifies, a refusal included, is signed and bound to the request's nonce, so a h
 launcher did not write for that request. Accepted nonces are kept in memory, which is why the
 launcher runs as one replica.
 
+The hub must register the train to read its declaration, so the train is also confined to the
+sandbox in the hub's own process: `[TraxSandbox]` is a `TraxConfinedAttribute`, and `ServiceTrain`
+refuses to run it, or its queue hooks, anywhere `AddTraxSandboxRunner` was not called. Otherwise a
+queue from the console, a manifest or the train bus would run the hostile input in the hub, with
+its database and broker credentials, and isolation would rest on every caller choosing
+`ITraxSandbox`.
+
 The concurrency cap refuses rather than queues: a hub cannot pile work up on the host, and a busy
 answer comes back at once with the reason.
 
@@ -65,6 +72,9 @@ answer comes back at once with the reason.
   answer for its request.
 - `TraxSandboxEntryPointTests` pins that a sandbox runs only a `[TraxSandbox]` train, by its exact
   name.
+- `TraxSandboxConfinementTests` pins that a hub refuses a `[TraxSandbox]` train on the train bus,
+  `ITrainExecutionService`, and injected with `Run` or `RunEither`, and that the sandbox image runs
+  it; `OperationsRunInMemoryWorkerTests` that the scheduler's worker records the refusal.
 - `KubernetesJobSpecTests` and `KubernetesSandboxManifestsTests` pin the Job, the Role (no
   subresources), the tokenless ServiceAccount, the deny-all policy and the admission rules.
 - [Run a train in a sandbox](/docs/scheduler/run-a-train-in-a-sandbox) and the
@@ -80,6 +90,9 @@ Not covered: no test runs the policies in CI; their CEL is checked there only as
 
 ## Changelog
 
+- **2026-12-02**: A `[TraxSandbox]` train refuses to run outside a sandbox by any path, not only
+  through the entry point. A hub that registered the train library ran it in-process when it was
+  queued or run by any path other than `ITraxSandbox`.
 - **2026-11-24**: Recorded.
 - **2026-11-24**: Applied to k3s; the launcher reads Jobs with a plain get, since its Role grants
   no `jobs/status`.

@@ -32,6 +32,7 @@ Every attribute Trax reads ships in the Trax.Effect package, in the `Trax.Effect
 |-----------|---------|-------------|
 | [TraxRemote](/docs/sdk-reference/attributes/trax-remote) | Class | Sends the train's queued runs to the first remote submitter |
 | [TraxSandbox](/docs/sdk-reference/attributes/trax-sandbox) | Class | Declares the train runs in a sandbox of its own, with its profile and limits (in Trax.Scheduler) |
+| [TraxConfined](/docs/sdk-reference/attributes/trax-confined) | Class | The base of an attribute that lets a train run only in processes that registered a given service |
 | [TraxConcurrencyLimit](/docs/sdk-reference/mediator-api/concurrency-limiting#attribute) | Class | Caps concurrent direct runs of the train |
 | [Inject](/docs/sdk-reference/attributes/inject) | Property | Property injection for `ServiceTrain`'s own framework services |
 

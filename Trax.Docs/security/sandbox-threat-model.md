@@ -44,6 +44,7 @@ cannot run Kata, so it proves the mechanics and not the microVM.
 | Smuggle something out through its output | The launcher reads the output after the sandbox has stopped, never follows a link or opens anything but a regular file, refuses it whole for a link, a device, a pipe, a path outside it, a duplicate, or more files or bytes than the caps, and writes a fresh tar the hub checks again. Only files under `files/` go back. | Unit tests on hostile tars and directories; k3s, Kata, and podman, crun: a link and too many files refused. |
 | Run a train it was not declared for | The entry point runs only a train whose class carries `[TraxSandbox]`, by its exact name. | Unit tests; k3s, Kata, and podman, crun. |
 | Lie in its result | Nothing stops it: the result is the work's own report. The hub treats it as input, and a result that is not JSON, an output that does not read as the train's output type, or a result too large, fails the run with a `SandboxRunException`. | Unit tests. |
+| Be run in the hub instead | The hub registers the train to read its declaration, but `ServiceTrain` refuses to run a `[TraxSandbox]` train, or its queue hooks, in any process that did not call `AddTraxSandboxRunner`, by whatever path it is reached: a queue from the console, a manifest, the train bus, or the train injected directly. | Unit and integration tests. |
 
 ## A compromised hub
 
