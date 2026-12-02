@@ -76,7 +76,9 @@ idle for good.
   off is failed by the stale-run reaper: an ordinary train's once it passes its stale threshold, and a train left out
   of `MaxActiveJobs` (the scheduler's own, or `ExcludeFromMaxActiveJobs<T>()`), which has no timeout, once it started
   more than 20 minutes ago (the default drain timeout plus margin) and its host has written no heartbeat since. A
-  host that still beats keeps its run however long it takes. cli/0007 records the overlap.
+  heartbeat counts only from a process that started before the run, so a replacement that reuses the instance id (a
+  pod replaced under the same name, dotnet again PID 1) does not keep it. A host that still beats keeps its run
+  however long it takes. cli/0007 records the overlap.
 - A crashed deploy leaves the hosts drained until the row lapses or someone resumes, even if a hub restarts.
 - A train a request runs inline, a machine timer and a machine policy still run while drained. The drain waits for the
   runs they start like any other.
@@ -92,6 +94,8 @@ manifest manager, a worker, a lapsed row, misfire after the drain, the starting 
 
 ## Changelog
 
+- **2026-12-02**: The reaper counts a heartbeat for a left-out train's run only from a process that started before the
+  run. A replacement that reused the instance id kept the dead process's run alive, and every later drain waited on it.
 - **2026-12-02**: A deploy no longer ends or replaces a drain an operator set. Its drain overwrote one in force,
   cutting it to the deploy's hold, and its resume deleted the row whoever set it, so a drain set for an incident ended
   with the roll and nothing said so.

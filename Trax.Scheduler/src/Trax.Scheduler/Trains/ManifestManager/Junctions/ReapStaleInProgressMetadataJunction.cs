@@ -36,8 +36,10 @@ namespace Trax.Scheduler.Trains.ManifestManager.Junctions;
 /// A run of a train in <see cref="SchedulerConfiguration.ExcludedTrainTypeNames"/> (the scheduler's
 /// own and every <c>ExcludeFromMaxActiveJobs</c> train) has no timeout, so it is judged by its host
 /// instead: it is failed once it started more than <see cref="ExcludedOrphanedAfter"/> ago and its
-/// host (<c>HostInstanceId</c>) has written no heartbeat since then. A run on a host that still
-/// beats is never failed, however long it runs. A forced roll kills such a host, and a hub that
+/// host (<c>HostInstanceId</c>) has written no heartbeat since then. Only a heartbeat row whose
+/// process started before the run (within <see cref="FirstBeatSlackSeconds"/>) counts, so a later
+/// process that reuses the instance id does not keep its predecessor's run alive. A run on a host
+/// that still beats is never failed, however long it runs. A forced roll kills such a host, and a hub that
 /// starts while drained skips the startup recovery that used to fail the run (Trax.Docs/adr/0065).
 ///
 /// Each run it fails is published to the lifecycle hooks as <c>Failed</c>, once, after the write
@@ -62,6 +64,14 @@ internal sealed class ReapStaleInProgressMetadataJunction(
     /// </summary>
     internal static readonly TimeSpan ExcludedOrphanedAfter =
         TraxDrain.DefaultTimeout + TraxDrain.Margin;
+
+    /// <summary>
+    /// How long after a run started its host's row may say the host started and still vouch for it.
+    /// A host records its start at its first beat, which can come a little after a train it starts
+    /// at startup; a later process that reuses the instance id (a pod replaced under the same name,
+    /// dotnet again PID 1) starts well after the run its predecessor left behind.
+    /// </summary>
+    internal const int FirstBeatSlackSeconds = 15;
 
     public override async Task<Unit> Run(Unit input)
     {
@@ -121,7 +131,9 @@ internal sealed class ReapStaleInProgressMetadataJunction(
             && m.StartTime < cutoff
             && config.ExcludedTrainTypeNames.Contains(m.Name)
             && !dataContext.HostHeartbeats.Any(h =>
-                h.InstanceId == m.HostInstanceId && h.LastHeartbeatAt >= cutoff
+                h.InstanceId == m.HostInstanceId
+                && h.LastHeartbeatAt >= cutoff
+                && h.StartedAt <= m.StartTime.AddSeconds(FirstBeatSlackSeconds)
             )
         );
         var found = await orphans

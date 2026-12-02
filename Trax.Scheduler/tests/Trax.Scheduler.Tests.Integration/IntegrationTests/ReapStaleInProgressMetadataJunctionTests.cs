@@ -500,7 +500,8 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
     [Test]
     public async Task Run_LongExcludedRunOnALiveHost_IsNotReaped()
     {
-        var host = await Heartbeat(TimeProvider.System.GetUtcNow().UtcDateTime);
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var host = await Heartbeat(now, startedAt: now.AddMinutes(-700));
         var run = await ExcludedRun(host, startedMinutesAgo: 600);
 
         await RunExcluded();
@@ -508,6 +509,44 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         (await Load(run))
             .TrainState.Should()
             .Be(TrainState.InProgress, "its host still beats, so the run may still be working");
+    }
+
+    [Test]
+    public async Task Run_ExcludedRunWhoseInstanceIdALaterProcessReuses_IsFailed()
+    {
+        // A pod replaced under the same name, with dotnet as PID 1 again, beats under the dead
+        // process's instance id. Its row started after the run did, so it does not vouch for it.
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var host = await Heartbeat(now, startedAt: now.AddMinutes(-30));
+        var run = await ExcludedRun(host, startedMinutesAgo: 120);
+
+        await RunExcluded();
+
+        var loaded = await Load(run);
+        loaded.TrainState.Should().Be(TrainState.Failed, "the process that ran it is gone");
+        loaded.FailureException.Should().Be("HostStoppedBeating");
+    }
+
+    [LeavesStuckRuns(
+        "Seeds an excluded run its host started just before its first beat, which the reaper must leave alone."
+    )]
+    [Test]
+    public async Task Run_ExcludedRunStartedJustBeforeItsHostsFirstBeat_IsNotReaped()
+    {
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var run = await ExcludedRun(
+            await Heartbeat(now, startedAt: now.AddMinutes(-120).AddSeconds(5)),
+            startedMinutesAgo: 120
+        );
+
+        await RunExcluded();
+
+        (await Load(run))
+            .TrainState.Should()
+            .Be(
+                TrainState.InProgress,
+                "a train started at startup can begin before the first beat"
+            );
     }
 
     [LeavesStuckRuns("Seeds a recent excluded run whose host is gone, too recent for the reaper.")]
@@ -535,7 +574,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         }
     }
 
-    private async Task<string> Heartbeat(DateTime lastBeat)
+    private async Task<string> Heartbeat(DateTime lastBeat, DateTime? startedAt = null)
     {
         var id = $"host-{Guid.NewGuid():N}";
         DataContext.HostHeartbeats.Add(
@@ -545,7 +584,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
                 HostName = id,
                 HostEnvironment = "server",
                 TraxVersion = "test",
-                StartedAt = lastBeat,
+                StartedAt = startedAt ?? lastBeat,
                 LastHeartbeatAt = lastBeat,
             }
         );
