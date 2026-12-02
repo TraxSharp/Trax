@@ -19,6 +19,7 @@ What it does and how to run it by hand: [`Trax.Docs/reference/egress-image.md`](
 | `internal/peers/` | The processes in the pod that run as the egress uid: `serve` refuses to start beside one and stops when one appears. |
 | `seccomp/` | The app containers' seccomp profile, its generator and the default it is generated from. |
 | `test/e2e.sh` | The image in real network namespaces under rootless podman. CI runs it. |
+| `test/apk-pins.sh` | Fails when the Dockerfile's apk pins are not what the pinned Alpine base installs today, and prints that set. `.github/workflows/egress-pins.yml` runs it weekly. |
 
 ## Running the tests
 

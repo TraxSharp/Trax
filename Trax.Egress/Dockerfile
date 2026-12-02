@@ -14,9 +14,8 @@ RUN go build -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /out/trax-
 FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 # nftables applies the rules; ca-certificates lets the check verify the names it reaches. Every package is pinned,
 # its dependencies too, so the release installs what CI tested. Alpine keeps only a branch's newest build of a
-# package, so when it replaces one this step fails: find the new set with
-#   podman run --rm <the base above> sh -c 'apk update && apk add --simulate nftables ca-certificates'
-# and bump them here together.
+# package, so when it replaces one this step fails: test/apk-pins.sh prints the new set (the Egress pins workflow runs
+# it every week), and they are bumped here together.
 RUN apk add --no-cache \
       ca-certificates=20261020-r0 \
       gmp=6.3.0-r3 \

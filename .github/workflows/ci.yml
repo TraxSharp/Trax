@@ -1392,7 +1392,7 @@ jobs:
       - name: The seccomp profile is the one its generator writes
         run: python3 -I seccomp/generate.py seccomp/containers-default.json | diff -u seccomp/apps-nouserns.json -
       - name: Shellcheck
-        run: shellcheck test/e2e.sh
+        run: shellcheck test/e2e.sh test/apk-pins.sh
       - name: Build the image
         run: podman build --build-arg VERSION=ci -t localhost/trax-egress:ci .
       - name: Run the image in real network namespaces
