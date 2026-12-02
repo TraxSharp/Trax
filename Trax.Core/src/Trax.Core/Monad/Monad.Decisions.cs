@@ -88,7 +88,9 @@ public partial class Monad<TInput, TReturn>
                 step,
                 typeof(ChoiceDecision<TTrack>),
                 declared.Set,
-                SwitchProblems(declared).Concat(Unasked(declared.Set))
+                SwitchProblems(declared)
+                    .Concat(Unasked(declared.Set))
+                    .Concat(Uncovered(declared, Recorder))
             )
             : new(SwitchAsync(declared, step, Unasked(declared.Set)));
     }
@@ -1271,6 +1273,41 @@ public partial class Monad<TInput, TReturn>
                 ScaleTracks<TInput, TReturn, TLevel>.TooFewLevels is { } problem ? [problem] : []
             );
 
+    /// <summary>
+    /// What is wrong with a <c>Switch</c> that routes on a choice made earlier and leaves an option
+    /// that choice offers with no track and no <c>Otherwise</c>: the decider may well pick it, and
+    /// the run would then fail. A switch that asks its own question offers only the members it has
+    /// tracks for, so it never has this gap. Checked only when the chain is read, where the step
+    /// that made the choice is known.
+    /// </summary>
+    private static IEnumerable<string> Uncovered<TTrack>(
+        Tracks<TInput, TReturn, TTrack> tracks,
+        ChainRecorder recorder
+    )
+        where TTrack : struct, Enum
+    {
+        if (
+            tracks.Set.Fallback is not null
+            || recorder.Offered(typeof(ChoiceDecision<TTrack>)) is not { } offered
+        )
+            yield break;
+
+        var left = offered
+            .Where(o =>
+                !tracks.Set.Tracks.Exists(t => string.Equals(t.Name, o, StringComparison.Ordinal))
+            )
+            .Select(o => $"'{o}'")
+            .ToList();
+
+        if (left.Count > 0)
+            yield return $"routes on the choice an earlier step makes between "
+                + $"'{typeof(TTrack).ReadableName()}' members, and has no track for "
+                + $"{string.Join(" or ", left)} and no Otherwise, so the run fails whenever the "
+                + "decider picks one. Declare a track for each, add Otherwise, or ask with "
+                + $"Switch<TState, {typeof(TTrack).ReadableName()}>, which offers only the members "
+                + "it has tracks for.";
+    }
+
     private static IEnumerable<string> SwitchProblems<TTrack>(
         Tracks<TInput, TReturn, TTrack> tracks
     )
@@ -1512,6 +1549,10 @@ public partial class Monad<TInput, TReturn>
 
         foreach (var shadow in questions.Shadows)
             recorder.RecordRequirement(first, shadow);
+
+        foreach (var spec in questions.Specs)
+            if (spec.Offers is { } offered)
+                recorder.NoteOffered(spec.DecisionType, offered);
 
         Vet(questions, step, first);
 

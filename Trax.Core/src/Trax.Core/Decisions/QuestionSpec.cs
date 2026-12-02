@@ -23,6 +23,13 @@ internal abstract class QuestionSpec
     /// <summary>What is wrong with the declaration, or null.</summary>
     public abstract string? Problem { get; }
 
+    /// <summary>
+    /// The names of the options a choice offers the decider, for checking that a later
+    /// <c>Switch</c> on the decision has a track for each; null for a question that is not a
+    /// choice between enum members.
+    /// </summary>
+    public virtual IReadOnlyList<string>? Offers => null;
+
     public abstract Question ToQuestion();
 
     /// <summary>The typed decision for <paramref name="answer"/>.</summary>

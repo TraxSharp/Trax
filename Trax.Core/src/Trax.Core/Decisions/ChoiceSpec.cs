@@ -23,6 +23,9 @@ internal sealed class ChoiceSpec<TTrack>(
 
     public override Type DecisionType => typeof(ChoiceDecision<TTrack>);
 
+    public override IReadOnlyList<string> Offers =>
+        _offered.Select(o => o.Option.ToString()).ToList();
+
     public override string? Problem =>
         Unworded(typeof(TTrack), _instructions) is { } unworded ? unworded
         : _offered.Count == 0 ? $"offers no options for '{typeof(TTrack).ReadableName()}'."

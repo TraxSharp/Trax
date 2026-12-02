@@ -311,7 +311,10 @@ neither Memory nor the container supplies, a shadow named twice or declared on a
 nothing, a negative or unbounded `WaitForShadows`, a track declared twice, a track on a value the
 enum does not define (`When((Lane)7, ...)`, or the same in `AtLeast`), a switch with no tracks, a
 gate with no Yes or No track or with bars that cross, a scale on an enum with fewer than two
-levels, a scale with no track for its lowest level, a `Key` on `[Asks]` that is not a valid key,
+levels, a scale with no track for its lowest level, a `Switch` on a choice an earlier step made
+that leaves an option that choice offers with no track and no `Otherwise` (a `Switch` that asks its
+own question offers only the members it has tracks for, so it is never refused for this), a `Key`
+on `[Asks]` that is not a valid key,
 two types asked about under one key, shadows on a state type JSON cannot copy, and whatever a
 decider that implements `IVetsQuestions` names. Reading the chain asks no decider and runs no
 track. A routing step that asks its own question checks its tracks before it asks, so a host
