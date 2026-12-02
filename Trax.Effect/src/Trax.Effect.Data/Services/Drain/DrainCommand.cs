@@ -42,7 +42,9 @@ internal static class DrainCommand
     /// sets its drain to lapse <paramref name="hold"/> from then, keeping when and by whom it was started, and returns:
     /// the roll starts now, and the hold is how long the deploy may take over it. Past the timeout without
     /// <paramref name="force"/> it ends the drain and throws, naming what is busy. Throws when its drain is ended or
-    /// replaced while it waits, since the hosts may be taking work again. Cancelled, it leaves the drain to lapse.
+    /// replaced while it waits, since the hosts may be taking work again. Cancelled, it leaves the drain to lapse. A
+    /// drain someone other than a deploy set that is in force when it starts is theirs: it refuses and leaves it,
+    /// unless <paramref name="force"/>, when it takes it over.
     /// </summary>
     public static async Task DrainAsync(
         IServiceProvider services,
@@ -62,7 +64,8 @@ internal static class DrainCommand
         var started = clock.GetUtcNow();
         var deadline = started + timeout;
         var until = deadline + hold;
-        var mine = await SetAsync(factory, clock, until, started, ct).ConfigureAwait(false);
+        var mine = await SetAsync(factory, clock, logger, until, started, force, ct)
+            .ConfigureAwait(false);
         logger?.LogInformation(
             "Drained: no host starts new work until {Until:u}. Waiting up to {Timeout} for what is busy.",
             until,
@@ -153,22 +156,49 @@ internal static class DrainCommand
 
     /// <summary>
     /// Sets the deploy's drain and returns it read back as stored: a provider may keep the time at a coarser
-    /// precision than the clock gives, and <see cref="StillMineAsync"/> compares against the stored one.
+    /// precision than the clock gives, and <see cref="StillMineAsync"/> compares against the stored one. A drain
+    /// someone else set that is in force is theirs: it refuses, leaving it as it is, unless <paramref name="force"/>,
+    /// when it takes it over.
     /// </summary>
     private static async Task<DrainRow?> SetAsync(
         IDataContextProviderFactory factory,
         TimeProvider clock,
+        ILogger? logger,
         DateTimeOffset until,
         DateTimeOffset started,
+        bool force,
         CancellationToken ct
     )
     {
-        await WithContextAsync(
+        var theirs = await WithContextAsync(
                 factory,
-                c => DrainStore.SetAsync(c, until, started, TraxDrain.DeployActor, ct),
+                c => DrainStore.SetUnlessHeldAsync(c, until, started, TraxDrain.DeployActor, ct),
                 ct
             )
             .ConfigureAwait(false);
+        if (theirs is not null)
+        {
+            var lapses = DateTime.SpecifyKind(theirs.Until, DateTimeKind.Utc);
+            if (!force)
+                throw new InvalidOperationException(
+                    $"A drain {theirs.StartedBy} set is in force until {lapses:u}, so the deploy did not drain and "
+                        + "nothing should be replaced. Resume it (Resume on the console's scheduler page) and deploy "
+                        + $"again, or set {TraxDrain.ForceVariable}=true (trax deploy --force) to take it over."
+                );
+            logger?.LogWarning(
+                "Taking over the drain {StartedBy} set, which held until {Until:u} ({Variable}=true). The deploy's "
+                    + "resume ends it after the roll.",
+                theirs.StartedBy,
+                lapses,
+                TraxDrain.ForceVariable
+            );
+            await WithContextAsync(
+                    factory,
+                    c => DrainStore.SetAsync(c, until, started, TraxDrain.DeployActor, ct),
+                    ct
+                )
+                .ConfigureAwait(false);
+        }
         return await WithContextAsync(
                 factory,
                 c => DrainStore.ReadAsync(c, clock.GetUtcNow(), ct),
@@ -235,23 +265,33 @@ internal static class DrainCommand
         );
     }
 
-    /// <summary>Ends the drain, so every host takes work again.</summary>
+    /// <summary>
+    /// Ends the drain a deploy set, so every host takes work again. A drain someone else set is theirs: it is left in
+    /// place, and logged.
+    /// </summary>
     public static async Task ResumeAsync(IServiceProvider services, CancellationToken ct)
     {
         var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
         var logger = Logger(services);
         var factory = services.GetRequiredService<IDataContextProviderFactory>();
-        var held = await WithContextAsync(
+        var (ended, left) = await WithContextAsync(
                 factory,
-                c => DrainStore.ClearAsync(c, clock.GetUtcNow(), ct),
+                c => DrainStore.ClearStartedByAsync(c, TraxDrain.DeployActor, ct),
                 ct
             )
             .ConfigureAwait(false);
-        logger?.LogInformation(
-            held
-                ? "The drain is ended; every host takes work again."
-                : "There was no drain in force; nothing changed."
-        );
+        var now = clock.GetUtcNow();
+        if (left is not null && DrainRow.Holds(left.Until, now))
+            logger?.LogWarning(
+                "A drain {StartedBy} set holds until {Until:u}; the deploy ends only its own, so it is left in place "
+                    + "and no host takes new work until it lapses or Resume on the console's scheduler page ends it.",
+                left.StartedBy,
+                DateTime.SpecifyKind(left.Until, DateTimeKind.Utc)
+            );
+        else if (ended is not null && DrainRow.Holds(ended.Until, now))
+            logger?.LogInformation("The deploy's drain is ended; every host takes work again.");
+        else
+            logger?.LogInformation("There was no drain of the deploy's in force; nothing changed.");
     }
 
     /// <summary>The busy items one per line, with how many more there are past the list.</summary>

@@ -432,6 +432,87 @@ public class DrainCommandTests : TestSetup
     }
 
     [Test]
+    public async Task An_operators_drain_in_force_is_refused_and_left_as_it_is()
+    {
+        await ReplaceWithOperatorDrain();
+        var before = (await Row()).NotNull();
+
+        await FluentActions
+            .Awaiting(() =>
+                DrainCommand.DrainAsync(
+                    Scope.ServiceProvider,
+                    TimeSpan.FromSeconds(30),
+                    force: false,
+                    settle: TimeSpan.Zero,
+                    poll: Fast,
+                    CancellationToken.None
+                )
+            )
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*operator:bob set is in force*trax deploy --force*");
+        var row = (await Row()).NotNull();
+        row.StartedBy.Should().Be("operator:bob");
+        row.Until.Should().Be(before.Until, "a deploy does not cut an operator's drain short");
+    }
+
+    [Test]
+    public async Task Forced_a_deploy_takes_over_an_operators_drain()
+    {
+        await ReplaceWithOperatorDrain();
+
+        await DrainCommand.DrainAsync(
+            Scope.ServiceProvider,
+            TimeSpan.FromSeconds(30),
+            force: true,
+            settle: TimeSpan.Zero,
+            poll: Fast,
+            CancellationToken.None
+        );
+
+        (await Row()).NotNull().StartedBy.Should().Be(TraxDrain.DeployActor);
+    }
+
+    [Test]
+    public async Task A_lapsed_operators_drain_or_an_earlier_deploys_is_replaced()
+    {
+        await SetDrain("operator:bob", TimeSpan.FromMinutes(-1));
+        await DrainCommand.DrainAsync(
+            Scope.ServiceProvider,
+            TimeSpan.FromSeconds(30),
+            force: false,
+            settle: TimeSpan.Zero,
+            poll: Fast,
+            CancellationToken.None
+        );
+        (await Row()).NotNull().StartedBy.Should().Be(TraxDrain.DeployActor);
+
+        await SetDrain(TraxDrain.DeployActor, TimeSpan.FromMinutes(30));
+        await DrainCommand.DrainAsync(
+            Scope.ServiceProvider,
+            TimeSpan.FromSeconds(30),
+            force: false,
+            settle: TimeSpan.Zero,
+            poll: Fast,
+            CancellationToken.None
+        );
+        (await Row()).NotNull().StartedBy.Should().Be(TraxDrain.DeployActor);
+    }
+
+    [Test]
+    public async Task Resume_leaves_an_operators_drain_in_place()
+    {
+        await ReplaceWithOperatorDrain();
+
+        await DrainCommand.ResumeAsync(Scope.ServiceProvider, CancellationToken.None);
+
+        (await Row())
+            .NotNull()
+            .StartedBy.Should()
+            .Be("operator:bob", "the deploy's resume ends only a drain the deploy set");
+    }
+
+    [Test]
     public async Task Resume_ends_the_drain()
     {
         await DrainCommand.DrainAsync(
@@ -559,6 +640,22 @@ public class DrainCommandTests : TestSetup
                 now + TimeSpan.FromMinutes(5),
                 now + TimeSpan.FromSeconds(1),
                 "operator:bob",
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+    }
+
+    private async Task SetDrain(string startedBy, TimeSpan lapsesIn)
+    {
+        var context = (IDataContext)DataContextFactory.Create();
+        await using var disposal = context.ConfigureAwait(false);
+        var now = TimeProvider.System.GetUtcNow();
+        await DrainStore
+            .SetAsync(
+                context,
+                now + lapsesIn,
+                now - TimeSpan.FromHours(1),
+                startedBy,
                 CancellationToken.None
             )
             .ConfigureAwait(false);

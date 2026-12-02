@@ -69,8 +69,9 @@ What a drain waits on, its busy list, is:
 
 A process started with `--trax-drain`:
 
-1. sets the drain to lapse at now plus the timeout plus the hold (`TRAX_DRAIN_HOLD`, or `Margin`), replacing any
-   drain in force;
+1. sets the drain to lapse at now plus the timeout plus the hold (`TRAX_DRAIN_HOLD`, or `Margin`), replacing a drain
+   an earlier deploy set or one that has lapsed. A drain an operator set that is still in force is theirs: the process
+   throws, naming who set it and until when, and leaves it as it is. With `TRAX_DRAIN_FORCE=true` it takes it over;
 2. waits 5 seconds, so a host that read the row just before it was set finishes its cycle and its work shows;
 3. reads the busy list every 2 seconds. When it is empty, the process sets the drain to lapse the hold from then,
    keeping when and by whom it was started, and exits, leaving the drain in place for the roll. Before each read, and again once a read comes back empty or past the timeout, it checks the drain in force
@@ -81,7 +82,10 @@ A process started with `--trax-drain`:
    process exits non-zero and the deploy refuses. With `TRAX_DRAIN_FORCE=true` it logs the list instead and exits as
    though drained, with the drain held the same way.
 
-Cancelled or killed, it leaves the drain to lapse at its time. A process started with `--trax-resume` deletes the row.
+Cancelled or killed, it leaves the drain to lapse at its time. A process started with `--trax-resume` ends only a drain
+a deploy set (`StartedBy` is `deploy`). A drain an operator set is left in place, and the process logs who set it and
+until when; Resume in the console or the API ends any drain. An operator is never recorded as `deploy`: the console and
+the API record one by that name as `deploy (operator)`.
 A scheduler host (one that calls `AddScheduler`) that starts while a drain is in force skips its stuck-run recovery,
 since the hosts it replaces may still be finishing runs, and leaves the drain alone: the deploy ends it once every
 service has rolled, and a deploy that died leaves one that lapses at its time.

@@ -800,7 +800,8 @@ the cluster, the ECS network or the compose stack, the way the migration does, w
 a flag in the database that stops every host starting new work (the dispatcher dispatches nothing, the manifest
 manager queues no scheduled run, no worker claims a job) and waits for what is busy to finish, runs and machine
 instances alike. Nothing outside reaches the app to do it. Once the hosts are replaced, `--trax-resume` ends the
-drain. A hub that starts leaves it in place: a drain a failed resume or a crashed deploy left behind ends with Resume
+drain the deploy set. A drain an operator set is theirs: the deploy refuses while one is in force unless `--force`,
+and its resume leaves one in place. A hub that starts leaves it in place: a drain a failed resume or a crashed deploy left behind ends with Resume
 on the console's scheduler page, or lapses on its own once the roll's own time has passed after the drain finished
 waiting (on Kubernetes ten minutes per Deployment for the roll and again for a rollback, plus ten; on ECS an hour;
 on compose and podman ten minutes). A first deploy has nothing to drain and skips it. [Drain before a deploy](/docs/reference/drain-before-a-deploy) explains

@@ -25,8 +25,13 @@ On every target (compose, the podman runtime, Kubernetes and ECS) the order is t
 2. Drain: run the new version's image once with `--trax-drain <timeout>`. It sets the drain, then waits for the busy
    list to empty, up to the environment's `drainTimeout` (10 minutes unless `trax.deploy.json` says otherwise).
 3. Roll the services. A new hub that starts while drained leaves the drain in place and fails no run at startup.
-4. Resume: once every service has rolled, run the image once more with `--trax-resume`, which ends the drain. Until
-   then a host the roll has not reached yet still starts nothing.
+4. Resume: once every service has rolled, run the image once more with `--trax-resume`, which ends the drain the
+   deploy set. Until then a host the roll has not reached yet still starts nothing.
+
+A deploy never ends or cuts short a drain it did not set. If an operator's drain is in force when the deploy starts,
+the drain step refuses, naming who set it and until when: resume it from the console and deploy again, or deploy with
+`--force`, which takes it over (the deploy's resume then ends it). If an operator drains while a deploy waits, the
+deploy refuses and leaves that drain alone, and its resume leaves an operator's drain in place.
 
 A first deploy, with nothing running yet, skips the drain on the targets that can tell.
 
@@ -79,7 +84,7 @@ it in place.
 ## From the console or the API
 
 System, Scheduler has Drain and Resume. Drain asks for how long, 20 minutes by default and at most a day, and records
-who set it. The API has the same three fields under `operations`, behind the same operator gate:
+who set it. Resume ends any drain, a deploy's included. The API has the same three fields under `operations`, behind the same operator gate:
 
 ```graphql
 query { operations { config { drain { drained until startedBy busyTotal busy { kind id name state } } } } }

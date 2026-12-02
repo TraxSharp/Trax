@@ -60,6 +60,8 @@ public partial class OperationsService
                 Message: "Not drained: who set it must be named in at most 256 characters."
             );
 
+        // A deploy's resume ends only a drain recorded as the deploy's, so an operator is never recorded as it.
+        startedBy = DrainStore.OperatorActor(startedBy);
         var now = Clock.GetUtcNow();
         var until = now + length;
         var context = await _dataContextFactory.CreateDbContextAsync(ct).ConfigureAwait(false);

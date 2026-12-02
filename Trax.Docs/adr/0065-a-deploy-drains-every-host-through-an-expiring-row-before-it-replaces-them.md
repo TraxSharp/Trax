@@ -35,8 +35,13 @@ idle for good.
   keeping its start. The deploy sizes the hold from the roll's own timeouts (`TRAX_DRAIN_HOLD`): on Kubernetes every
   Deployment's rollout and its rollback, on ECS an hour for the update and the circuit breaker's rollback, on compose
   and podman 10 minutes. The console and the API set a duration, 20 minutes by default and at
-  most a day. A deploy ends it once every service has rolled and when it refuses, and a crashed or interrupted deploy's row
-  lapses. A scheduler host that starts while it holds leaves it in place and skips its stuck-run recovery.
+  most a day. A deploy ends its own drain once every service has rolled and when it refuses, and a crashed or
+  interrupted deploy's row lapses. A scheduler host that starts while it holds leaves it in place and skips its
+  stuck-run recovery.
+- **A deploy ends only a drain it set.** Its drain replaces a lapsed drain or an earlier deploy's, and refuses when an
+  operator's is in force, naming who set it and until when, unless `--force`, which takes it over. Its resume ends
+  only a drain recorded as started by `deploy`, and leaves an operator's in place; the console and the API record an
+  operator named `deploy` as `deploy (operator)`. Resume in the console or the API ends any drain.
 - **A schedule due while drained is a misfire.** Nothing is queued; when the drain ends, the manifest's misfire policy
   (or the scheduler's default) decides as it does for any late occurrence. No new setting.
 - **Busy is what a replaced host would cut off.** A run that is Pending or InProgress, except a Pending run whose job
@@ -87,6 +92,9 @@ manifest manager, a worker, a lapsed row, misfire after the drain, the starting 
 
 ## Changelog
 
+- **2026-12-02**: A deploy no longer ends or replaces a drain an operator set. Its drain overwrote one in force,
+  cutting it to the deploy's hold, and its resume deleted the row whoever set it, so a drain set for an incident ended
+  with the roll and nothing said so.
 - **2026-11-25**: The stale-run reaper covers the trains left out of `MaxActiveJobs` too, by their host's heartbeat.
   It skipped them, and they had only the startup recovery a hub skips while drained, so a forced roll could leave one
   InProgress for good and every later drain waited on it.

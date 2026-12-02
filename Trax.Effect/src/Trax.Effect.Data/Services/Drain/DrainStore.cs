@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Trax.Effect.Configuration.Deploy;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
 using DrainRow = Trax.Effect.Models.Drain.Drain;
@@ -74,6 +75,97 @@ internal static class DrainStore
         }
     }
 
+    /// <summary>
+    /// Sets the drain as <see cref="SetAsync"/> does, unless a drain someone other than <paramref name="startedBy"/> set
+    /// is in force at <paramref name="now"/>. Returns that drain, left as it is, or null when it set its own.
+    /// </summary>
+    /// <remarks>
+    /// The update names who may be replaced in its condition, so an operator's drain set after a read is never
+    /// overwritten. The in-memory provider translates no <c>ExecuteUpdate</c> and runs in one process; it reads and
+    /// saves.
+    /// </remarks>
+    public static async Task<DrainRow?> SetUnlessHeldAsync(
+        IDataContext context,
+        DateTimeOffset until,
+        DateTimeOffset now,
+        string startedBy,
+        CancellationToken ct
+    )
+    {
+        var lapses = until.UtcDateTime;
+        var started = now.UtcDateTime;
+        for (var attempt = 0; ; attempt++)
+        {
+            if (
+                Relational(context)
+                && await ReplaceUnlessHeldAsync(context, lapses, started, startedBy, ct)
+                    .ConfigureAwait(false)
+            )
+                return null;
+
+            var row = await context
+                .Drains.FirstOrDefaultAsync(d => d.Id == DrainRow.SingletonId, ct)
+                .ConfigureAwait(false);
+            if (
+                row is not null
+                && DrainRow.Holds(row.Until, now)
+                && !string.Equals(row.StartedBy, startedBy, StringComparison.Ordinal)
+            )
+            {
+                context.Reset();
+                return row;
+            }
+            if (row is not null && Relational(context) && attempt < 2)
+            {
+                // Lapsed or its own since the update looked: the update replaces it, by its condition.
+                context.Reset();
+                continue;
+            }
+            if (row is null)
+            {
+                row = new DrainRow();
+                context.Drains.Add(row);
+            }
+            row.Until = lapses;
+            row.StartedAt = started;
+            row.StartedBy = startedBy;
+            try
+            {
+                await context.SaveChanges(ct).ConfigureAwait(false);
+                return null;
+            }
+            // Another caller inserted or changed the row first: look again.
+            catch (DbUpdateException) when (attempt < 2)
+            {
+                context.Reset();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Replaces the drain in one statement when it has lapsed at <paramref name="started"/> or
+    /// <paramref name="startedBy"/> set it. Returns whether it did.
+    /// </summary>
+    private static async Task<bool> ReplaceUnlessHeldAsync(
+        IDataContext context,
+        DateTime lapses,
+        DateTime started,
+        string startedBy,
+        CancellationToken ct
+    ) =>
+        await context
+            .Drains.Where(d =>
+                d.Id == DrainRow.SingletonId && (d.Until <= started || d.StartedBy == startedBy)
+            )
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(d => d.Until, lapses)
+                        .SetProperty(d => d.StartedAt, started)
+                        .SetProperty(d => d.StartedBy, startedBy),
+                ct
+            )
+            .ConfigureAwait(false) == 1;
+
     /// <summary>Ends the drain. Returns whether one was in force at <paramref name="now"/>; a lapsed row is deleted too.</summary>
     public static async Task<bool> ClearAsync(
         IDataContext context,
@@ -134,6 +226,34 @@ internal static class DrainStore
     }
 
     /// <summary>
+    /// Ends the drain only when <paramref name="startedBy"/> set it, whenever that was. Returns the drain it ended, or
+    /// the one it left because someone else set it, or neither when there was none.
+    /// </summary>
+    public static async Task<(DrainRow? Ended, DrainRow? Left)> ClearStartedByAsync(
+        IDataContext context,
+        string startedBy,
+        CancellationToken ct
+    )
+    {
+        // Each try ends only the drain it read, by its start and actor; one replaced in between is read again.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var row = await context
+                .Drains.AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Id == DrainRow.SingletonId, ct)
+                .ConfigureAwait(false);
+            if (row is null)
+                return (null, null);
+            if (!string.Equals(row.StartedBy, startedBy, StringComparison.Ordinal))
+                return (null, row);
+            if (await ClearOwnedAsync(context, row, ct).ConfigureAwait(false))
+                return (row, null);
+            context.Reset();
+        }
+        return (null, null);
+    }
+
+    /// <summary>
     /// Sets the drain to lapse at <paramref name="until"/>, keeping when and by whom it was started, only when it is
     /// still <paramref name="owned"/>. Returns whether it did.
     /// </summary>
@@ -180,6 +300,16 @@ internal static class DrainStore
 
     private static bool Relational(IDataContext context) =>
         context is DbContext db && db.Database.IsRelational();
+
+    /// <summary>
+    /// Who an operator's drain is recorded as started by: <paramref name="startedBy"/>, unless it is the name a deploy's
+    /// drain is recorded under (<see cref="TraxDrain.DeployActor"/>, in any case), which a deploy's resume ends and a
+    /// deploy's drain replaces; then it is marked as an operator's.
+    /// </summary>
+    public static string OperatorActor(string startedBy) =>
+        string.Equals(startedBy.Trim(), TraxDrain.DeployActor, StringComparison.OrdinalIgnoreCase)
+            ? $"{startedBy.Trim()} (operator)"
+            : startedBy;
 
     /// <summary>Whether <paramref name="row"/> is the drain <paramref name="other"/> was read as: same start, same actor.</summary>
     public static bool SameDrain(DrainRow row, DrainRow other) =>

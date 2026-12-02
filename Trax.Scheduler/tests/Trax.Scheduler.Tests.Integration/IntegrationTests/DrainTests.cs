@@ -113,6 +113,19 @@ public class DrainTests : TestSetup
         result.Success.Should().BeFalse();
     }
 
+    [TestCase("deploy")]
+    [TestCase("Deploy ")]
+    public async Task An_operator_named_as_the_deploy_is_never_recorded_as_it(string startedBy)
+    {
+        var set = await Operations.DrainAsync(duration: null, startedBy, CancellationToken.None);
+        set.Success.Should().BeTrue(set.Message);
+
+        (await Operations.GetDrainAsync(CancellationToken.None))
+            .StartedBy.Should()
+            .NotBe(TraxDrain.DeployActor, "a deploy's resume ends only the deploy's own drain")
+            .And.StartWith(startedBy.Trim());
+    }
+
     [Test]
     public async Task A_lapsed_drain_holds_nothing_and_resume_still_deletes_it()
     {

@@ -161,6 +161,75 @@ public class DrainStoreTests : TestSetup
     }
 
     [Test]
+    public async Task A_deploys_set_leaves_anothers_drain_in_force_and_its_resume_ends_only_its_own()
+    {
+        var context = Db;
+        await DrainStore.ClearAsync(context, Now, CancellationToken.None);
+        context.Reset();
+        await DrainStore.SetAsync(
+            context,
+            Now.AddMinutes(30),
+            Now,
+            "operator",
+            CancellationToken.None
+        );
+        context.Reset();
+
+        var theirs = await DrainStore.SetUnlessHeldAsync(
+            context,
+            Now.AddMinutes(60),
+            Now.AddMinutes(1),
+            "deploy",
+            CancellationToken.None
+        );
+        theirs.NotNull().StartedBy.Should().Be("operator");
+        context.Reset();
+        (await DrainStore.ClearStartedByAsync(context, "deploy", CancellationToken.None))
+            .Left.NotNull()
+            .StartedBy.Should()
+            .Be("operator");
+        context.Reset();
+        (await DrainStore.ReadAsync(context, Now.AddMinutes(29), CancellationToken.None))
+            .NotNull()
+            .StartedBy.Should()
+            .Be("operator");
+
+        (
+            await DrainStore.SetUnlessHeldAsync(
+                context,
+                Now.AddMinutes(60),
+                Now.AddMinutes(30),
+                "deploy",
+                CancellationToken.None
+            )
+        )
+            .Should()
+            .BeNull("the operator's drain had lapsed");
+        context.Reset();
+        (
+            await DrainStore.SetUnlessHeldAsync(
+                context,
+                Now.AddMinutes(90),
+                Now.AddMinutes(31),
+                "deploy",
+                CancellationToken.None
+            )
+        )
+            .Should()
+            .BeNull("a deploy replaces a deploy's drain");
+        context.Reset();
+        (await DrainStore.ReadAsync(context, Now.AddMinutes(89), CancellationToken.None))
+            .NotNull()
+            .StartedBy.Should()
+            .Be("deploy");
+        (await DrainStore.ClearStartedByAsync(context, "deploy", CancellationToken.None))
+            .Ended.Should()
+            .NotBeNull();
+        context.Reset();
+        (await context.Drains.CountAsync()).Should().Be(0);
+    }
+
+    [Test]
     public async Task An_instance_is_busy_while_an_effect_is_in_flight_or_its_invoked_run_is_live()
     {
         var live = await Run(TrainState.InProgress);

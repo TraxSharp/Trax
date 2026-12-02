@@ -422,7 +422,7 @@ internal sealed class AwsDeployer(
             $"The drain ended {(drain.ExitCode is null ? "without an exit code" : string.Create(CultureInfo.InvariantCulture, $"with exit code {drain.ExitCode}"))}"
                 + (drain.StoppedReason is null ? "" : $" ({drain.StoppedReason})")
                 + ", so no service was moved to the new version. The end of its log, which names any work still "
-                + $"busy:\n{string.Join('\n', tail)}\nWork still busy at the timeout ends the drain, so the hosts "
+                + $"busy or a drain an operator set:\n{string.Join('\n', tail)}\nWork still busy at the timeout ends the drain, so the hosts "
                 + "take work again. Let it finish or cancel it, raise drainTimeout, or run "
                 + $"'trax deploy --env {environment} --force' to roll anyway. A drain that failed some other way "
                 + $"lapses on its own after the timeout and {DrainHold:c}, or Resume on the console's scheduler page "
