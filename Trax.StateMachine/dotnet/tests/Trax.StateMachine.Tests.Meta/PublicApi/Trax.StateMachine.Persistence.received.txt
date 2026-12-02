@@ -456,6 +456,29 @@ namespace Trax.StateMachine.Persistence
         public System.DateTimeOffset UpdatedAt { get; init; }
     }
 }
+namespace Trax.StateMachine.Persistence.Decisions
+{
+    public sealed class DecisionAbout : System.IEquatable<Trax.StateMachine.Persistence.Decisions.DecisionAbout>
+    {
+        public DecisionAbout(string About) { }
+        public string About { get; init; }
+    }
+    public sealed class DecisionAsking : System.IEquatable<Trax.StateMachine.Persistence.Decisions.DecisionAsking>
+    {
+        public DecisionAsking(string Machine, string State, string Decision, string? About) { }
+        public string? About { get; init; }
+        public string Decision { get; init; }
+        public string Machine { get; init; }
+        public string State { get; init; }
+    }
+    public sealed class DecisionChosen : System.IEquatable<Trax.StateMachine.Persistence.Decisions.DecisionChosen>
+    {
+        public DecisionChosen(string? Choice, double Confidence) { }
+        public string? Choice { get; init; }
+        public double Confidence { get; init; }
+    }
+    public interface IDecideTrain : System.IDisposable, Trax.Core.Route.IRoute<Trax.StateMachine.Persistence.Decisions.DecisionAsking, Trax.StateMachine.Persistence.Decisions.DecisionChosen>, Trax.Effect.Services.ServiceTrain.IServiceTrain<Trax.StateMachine.Persistence.Decisions.DecisionAsking, Trax.StateMachine.Persistence.Decisions.DecisionChosen> { }
+}
 namespace Trax.StateMachine.Persistence.Mutations
 {
     [Trax.Effect.Attributes.TraxAuthorize]

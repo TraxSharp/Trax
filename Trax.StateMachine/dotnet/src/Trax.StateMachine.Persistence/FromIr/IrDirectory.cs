@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Trax.StateMachine.Features;
+using Trax.StateMachine.Persistence.Decisions;
 
 namespace Trax.StateMachine.Persistence.FromIr;
 
@@ -105,8 +106,9 @@ internal static class IrDirectory
     }
 
     /// <summary>
-    /// Registers every machine <see cref="LoadAsync"/> read from a directory as the host's own <see cref="IMachine"/>,
-    /// and, when the host file has policies, the runner that fires them, configured by <paramref name="policies"/>.
+    /// Registers every machine <see cref="LoadAsync"/> read from a directory as the host's own <see cref="IMachine"/>;
+    /// when the host file declares decisions, the train that asks them and the check that their deciders are
+    /// registered; and, when it has policies, the runner that fires them, configured by <paramref name="policies"/>.
     /// Call it before <c>AddTraxGraphQL</c>, which serves the machines registered before it.
     /// </summary>
     internal static IServiceCollection AddIrMachinesFrom(
@@ -117,6 +119,9 @@ internal static class IrDirectory
     {
         services.AddIrMachines(loaded.Machines);
         services.AddSingleton(loaded.Host);
+        // A machine that makes a decision runs the library train that asks it, which is registered only here, with
+        // the check that every decider it names is registered.
+        DecideTrainRegistration.Register(services, loaded.Host);
         if (loaded.Host.Views.Count > 0)
             services.AddSingleton(new MachineViewCatalog(loaded.Host.Views));
         if (loaded.Host.Policies.Count > 0)

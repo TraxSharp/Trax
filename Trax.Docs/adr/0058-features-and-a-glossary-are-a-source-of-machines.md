@@ -84,6 +84,16 @@ failure rather than a bug.
   a type for nothing, refuses the host. Derivation and an in-memory run load no assembly, so they play the example the
   glossary gives each, and a scenario that needs the real handler is tagged `@host`, read but not derived from, and run
   only against the host.
+- **A decision runs as one library train.** A state that makes a decision a lexicon declares names
+  `Trax.StateMachine.Persistence.Decisions.IDecideTrain` in `host.json`, with the decision beside it, and that is the
+  one train name the host does not look for in the assemblies it serves from: it ships in the persistence package and
+  `AddStateMachines` registers it only on a host whose host file declares a decision. Its input is built by the
+  server: the machine, the state and the decision's name, and the judged field's value, nothing else of the context.
+  It reads the question, options and bars from the loaded host file and asks the decider registered under the
+  decision's key, and a host that registers none for a key refuses to start. It launches through the ordinary invoke
+  path, so the owner's live-run cap, the outcome rules and the recording of decisions apply to it as to any invoked
+  train. A decider that throws is asked again through the work queue, up to five runs; an answer that does not fit,
+  and the last failed run, take the state's failed outcome.
 - **The Reqnroll bindings run the same features against a host, and a test project may add steps.** Each step is read
   as derivation reads it; a step no glossary phrase matches may be one the test project registers through
   `TraxFeatures.Configure`, never with Reqnroll's own attributes, and the glossary always reads first, so a registered
@@ -147,6 +157,11 @@ held by `ScenarioRunnerTests` (in memory, answering as the host does), `GapStubT
 `FeatureMachinesTests` (the package's public calls), `ScenarioDriverParityTests` in Trax.Api (the same scenarios answer
 the same in memory and against a host) and `FromGherkinCommandTests` in Trax.Cli (the directory the command owns).
 `ServeFeaturesTests` in `Trax.StateMachine.Persistence.Integration` holds a host serving that directory with one option.
+The decision train is held by `IrMachineHostTests` (the input the server builds, a decider key with nothing registered
+refusing the host, a host with no decision unchanged) and `InvokedRunLimitTests` (the owner's cap) there, and by
+`DecideTrainTests` in `Trax.Scheduler.Tests.Integration` (an answer over its bar, an unsure one, a decider that throws
+asked again, one that keeps failing, an answer that is no option, every answer recorded, the decider shown the judged
+field alone, a worker that does not serve the machines never running it).
 Ownership and keys are held by `MultiActorOwnershipTests` (each trigger to the owning actors shown firing it, no rule
 widened) and `KeyedSystemMachineTests` (one instance per key, no person, view or policy on one) in
 `Trax.StateMachine.Tests`, `MachineInstancesByIdTests` in `Trax.StateMachine.Persistence.Integration` (host code
@@ -161,6 +176,8 @@ hand, so nothing checks that a page tells the same story as its features.
 
 ## Changelog
 
+- **2026-12-02**: A decision a lexicon declares runs as the library train `IDecideTrain`, the one train name a host file
+  may give with no type in the host's assemblies.
 - **2026-11-09**: Amended by [0059](./0059-the-lexicon-is-the-source-and-the-glossary-is-derived.md): a team writes the lexicon, and the
   glossary is derived from it and committed in `machines/`.
 - **2026-11-09**: The console draws the board on a Board page of its own, under Overview, as paper notes on a wall.

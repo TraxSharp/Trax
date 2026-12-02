@@ -69,6 +69,10 @@ public static class ServiceExtensions
                 .Where(x =>
                     x.IsClass
                     && !x.IsAbstract
+                    && Trax.StateMachine.Persistence.Decisions.DecideTrainRegistration.Scanned(
+                        x,
+                        services
+                    )
                     && x.GetInterfaces()
                         .Where(y => y.IsGenericType)
                         .Select(y => y.GetGenericTypeDefinition())
@@ -281,7 +285,16 @@ public static class ServiceExtensions
             nameof(AddServiceTrainBus)
         );
 
-        var trainRegistry = new TrainRegistry(assemblies);
+        // The library train that asks a lexicon's decisions is in the state machines' assembly, which the scan reads
+        // for the generic mutations; it is registered only where a served machine makes a decision.
+        var trainRegistry = new TrainRegistry(
+            assemblies,
+            type =>
+                Trax.StateMachine.Persistence.Decisions.DecideTrainRegistration.Scanned(
+                    type,
+                    serviceCollection
+                )
+        );
 
         // The concurrency limiter, the execution service and both startup checks need one, so a
         // collection without it cannot start. AddMediator registers its own first, which wins.

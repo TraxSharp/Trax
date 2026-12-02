@@ -72,6 +72,14 @@ internal sealed class TrainRegistry : ITrainRegistry
     /// with detailed information about the invalid implementation.
     /// </remarks>
     public TrainRegistry(params Assembly[] assemblies)
+        : this(assemblies, _ => true) { }
+
+    /// <summary>
+    /// Scans <paramref name="assemblies"/> as <see cref="TrainRegistry(Assembly[])"/> does, leaving out each train
+    /// class <paramref name="scanned"/> answers false for: a library train its subsystem registers only on a host
+    /// that uses it.
+    /// </summary>
+    internal TrainRegistry(IReadOnlyCollection<Assembly> assemblies, Func<Type, bool> scanned)
     {
         ScannedAssemblies = [.. assemblies.Distinct()];
 
@@ -98,7 +106,7 @@ internal sealed class TrainRegistry : ITrainRegistry
 
             foreach (var concreteType in concreteTypes)
             {
-                if (!seen.Add(concreteType))
+                if (!scanned(concreteType) || !seen.Add(concreteType))
                     continue;
 
                 // The train's own interface (IMyTrain), or the closed IServiceTrain<TIn, TOut>

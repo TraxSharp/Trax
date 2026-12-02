@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Trax.Core.Extensions;
 using Trax.Effect.Attributes;
 using Trax.StateMachine.Features;
+using Trax.StateMachine.Persistence.Decisions;
 
 namespace Trax.StateMachine.Persistence.FromIr;
 
@@ -142,12 +143,14 @@ internal sealed class IrReplay(
             var invoke = host.Invokes[outcomes.Key];
             var train = trains[outcomes.Key];
             var (input, output) = IrMachines.TrainTypes(train);
-            var mapper = typeof(IrReplay)
-                .GetMethod(nameof(InputOf), BindingFlags.NonPublic | BindingFlags.Static)
-                .NotNull()
-                .MakeGenericMethod(input)
-                .Invoke(null, [invoke.Input])
-                .NotNull();
+            var mapper = invoke.Decision is { } decision
+                ? (object)AskingOf(host.Id, outcomes.Key, decision)
+                : typeof(IrReplay)
+                    .GetMethod(nameof(InputOf), BindingFlags.NonPublic | BindingFlags.Static)
+                    .NotNull()
+                    .MakeGenericMethod(input)
+                    .Invoke(null, [invoke.Input])
+                    .NotNull();
             var invokes = typeof(IIrStateBuilder<TState, TTrigger>)
                 .GetMethod(nameof(IIrStateBuilder<TState, TTrigger>.InvokesAsOwner))
                 .NotNull()
@@ -209,6 +212,28 @@ internal sealed class IrReplay(
                     : context[from]?.DeepClone();
             return input.Deserialize<TInput>(TrainInputJson).NotNull();
         };
+
+    // The input of the train that asks a decision: which machine, state and decision, set here by the server, and the
+    // judged field's value, the only part of the context the decider is given. A string is given as its text, anything
+    // else as its JSON.
+    private static Func<JsonObject, string?, DecisionAsking> AskingOf(
+        string machine,
+        string state,
+        DeclaredDecision decision
+    ) =>
+        (context, _) =>
+            new DecisionAsking(
+                machine,
+                state,
+                decision.Name,
+                context[decision.About] switch
+                {
+                    null => null,
+                    JsonValue value when value.GetValueKind() == JsonValueKind.String =>
+                        value.GetValue<string>(),
+                    var other => other.ToJsonString(),
+                }
+            );
 
     private void ConfigureTimers<TState, TTrigger>(IMachineBuilder<TState, TTrigger> m)
         where TState : struct, Enum

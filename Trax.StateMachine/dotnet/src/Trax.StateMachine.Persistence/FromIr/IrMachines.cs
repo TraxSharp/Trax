@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Trax.Core.Extensions;
 using Trax.Effect.Services.ServiceTrain;
 using Trax.StateMachine.Features;
+using Trax.StateMachine.Persistence.Decisions;
 
 namespace Trax.StateMachine.Persistence.FromIr;
 
@@ -319,7 +320,7 @@ internal static class IrMachines
     }
 
     // The train each invoking state runs: named by the host file, found by its full name in the assemblies given, and an
-    // IServiceTrain. The outcome's output schema is checked against the train's output type by OutputProblems.
+    // IServiceTrain; or, for a state that decides, the library's IDecideTrain. The outcome's output schema is checked against the train's output type by OutputProblems.
     private static Dictionary<string, Type> Trains(
         JsonObject ir,
         HostMachine host,
@@ -345,6 +346,13 @@ internal static class IrMachines
                 throw new InvalidOperationException(
                     refuse($"{state} invokes a train, and the host file does not name which.")
                 );
+            // A state that decides runs the library train that asks its decision, which no train assembly holds
+            // (the host file reader pairs the decision with that train's name).
+            if (invoke.Decision is not null)
+            {
+                trains[state] = typeof(IDecideTrain);
+                continue;
+            }
             var found = assemblies
                 .Select(a => a.GetType(invoke.Train, throwOnError: false))
                 .OfType<Type>()
