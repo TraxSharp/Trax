@@ -21,6 +21,11 @@ namespace Trax.Effect.Configuration.Deploy;
 /// though drained, the drain held the same way.
 /// </para>
 /// <para>
+/// A drain is the deploy's own only when it is recorded as started by <see cref="DeployActor"/>. A drain an operator set
+/// that is in force when the process starts is refused and left as it is, unless <see cref="ForceVariable"/> is
+/// <see langword="true"/>, which takes it over; <see cref="ResumeArgument"/> ends only the deploy's own drain.
+/// </para>
+/// <para>
 /// The process does not migrate the database, whatever <c>TRAX_MIGRATIONS</c> says, and refuses to serve: a host
 /// that reaches its start with either argument fails, so one that does not exit through <c>RunTraxAsync</c> never
 /// runs its scheduler beside the hosts it drains.
