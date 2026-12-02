@@ -81,7 +81,7 @@ internal sealed record MachineInstancesAttentionResultOperationsMachineInstances
     [global::System.Text.Json.Serialization.JsonPropertyName("updatedAt")]
     public required global::System.DateTimeOffset UpdatedAt { get; init; }
 
-    /// <summary>When it entered its state, as far as Trax records it: until a transition log is kept, when it last changed (updatedAt). Show it as "last changed".</summary>
+    /// <summary>When it entered its state: its latest recorded transition into it, so a write that keeps the state does not move it. With no recorded transition it is createdAt, or updatedAt when that is null too.</summary>
     [global::System.Text.Json.Serialization.JsonPropertyName("inStateSince")]
     public required global::System.DateTimeOffset InStateSince { get; init; }
 

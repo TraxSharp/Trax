@@ -255,6 +255,8 @@ public static class StateMachinesBuilderExtensions
         // computed refuses the host's start rather than failing every write.
         services.AddSingleton<MachineIrHashes>();
         services.AddSingleton<MachineTimerLookup>();
+        services.AddSingleton<MachineInitialStates>();
+        services.AddSingleton<TimerWakeSignal>();
         services.AddSingleton<SnapshotWriteSignal>();
         services.AddHostedService<MachineSchemaStartupValidator>();
         services.AddScoped<ISnapshotStore>(sp => new EfSnapshotStore(
@@ -265,6 +267,8 @@ public static class StateMachinesBuilderExtensions
         {
             IrHashes = sp.GetRequiredService<MachineIrHashes>().Of,
             Timers = sp.GetRequiredService<MachineTimerLookup>().Of,
+            InitialStates = sp.GetRequiredService<MachineInitialStates>().Of,
+            TimerWakes = sp.GetRequiredService<TimerWakeSignal>(),
             Policies = sp.GetService<FromIr.MachinePolicies>() is { } policies
                 ? policies.Entered
                 : null,
@@ -294,6 +298,8 @@ public static class StateMachinesBuilderExtensions
         {
             IrHashes = sp.GetRequiredService<MachineIrHashes>().Of,
             Timers = sp.GetRequiredService<MachineTimerLookup>().Of,
+            InitialStates = sp.GetRequiredService<MachineInitialStates>().Of,
+            TimerWakes = sp.GetRequiredService<TimerWakeSignal>(),
             Policies = sp.GetService<FromIr.MachinePolicies>() is { } policies
                 ? policies.Entered
                 : null,

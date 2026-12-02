@@ -59,7 +59,7 @@ public partial class RunActionsBrowserTests : ConsoleTest
 
         var sent = Console.SendsAsync("CancelExecutions");
         await Console.Button("Cancel selected").ClickAsync();
-        await Console.ConfirmAsync("Cancel runs", "Request cancellation of 2 run(s)?");
+        await Console.ConfirmAsync("Cancel runs", "Request cancellation of 2 runs?");
         var ids = (await sent)
             .PostDataJSON()
             .NotNull()

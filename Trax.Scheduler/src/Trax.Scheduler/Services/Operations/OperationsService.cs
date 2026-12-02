@@ -2093,7 +2093,7 @@ public partial class OperationsService : IOperationsService
             Message: ReportSkippedUserOwned(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"Cancellation requested for {flagged} of {distinct.Count} execution(s)."
+                    $"Cancellation requested for {flagged} of {distinct.Count} runs."
                 ),
                 skipped
             )
@@ -2698,12 +2698,15 @@ public partial class OperationsService : IOperationsService
             )
             .ConfigureAwait(false);
 
+        var flaggedRuns =
+            flagged == 1 ? "1 run" : string.Create(CultureInfo.InvariantCulture, $"{flagged} runs");
+
         return new OperationResult(
             Success: true,
             Count: flagged,
             Message: string.Create(
                 CultureInfo.InvariantCulture,
-                $"Cancellation requested for {flagged} execution(s) across {groups} of "
+                $"Cancellation requested for {flaggedRuns} across {groups} of "
             ) + $"{distinct.Count} manifest group(s)."
         );
     }

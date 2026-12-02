@@ -80,11 +80,18 @@ public record MachineInstanceRecord(
     public bool Stuck { get; init; }
 
     /// <summary>
-    /// When the instance entered its state, as far as Trax records it. No transition log is kept yet, so this is
-    /// <see cref="UpdatedAt"/>, when the instance last changed: a write that kept the state moves it too. Show it as
-    /// "last changed".
+    /// When the instance entered its state: the time of its latest recorded transition into it
+    /// (<c>trax.snapshot_transition</c>), so a write that keeps the state does not move it. An instance with no such
+    /// transition, written before the history was kept, gives <see cref="CreatedAt"/>. The live feed reads no
+    /// history, so there it is <see cref="UpdatedAt"/>.
     /// </summary>
-    public DateTimeOffset InStateSince => UpdatedAt;
+    public DateTimeOffset InStateSince
+    {
+        get => _inStateSince ?? UpdatedAt;
+        init => _inStateSince = value;
+    }
+
+    private readonly DateTimeOffset? _inStateSince;
 
     /// <summary>
     /// True on the live feed (<see cref="IOperationsService.WatchMachineInstancesAsync"/>) when writes may have been

@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Trax.Effect.Configuration.ClientExport;
@@ -55,15 +54,24 @@ public static class TraxClientExport
     /// <summary>
     /// Whether a data provider skips its database for an export. When it does, it also registers the gate that refuses
     /// to serve, so a host that does not take the export through <c>RunTraxAsync</c> never answers on an unmigrated
-    /// database.
+    /// database. The gate goes in front of every hosted service registered so far: hosted services start in
+    /// registration order, so it refuses before a startup check reads the database, wherever the provider is
+    /// configured.
     /// </summary>
     internal static bool SkipsDatabase(IServiceCollection services, ClientExportFlag? flag = null)
     {
         if (!(flag ?? Process).Requested)
             return false;
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IHostedService, ClientExportServeGate>()
-        );
+        if (
+            !services.Any(d =>
+                d.ServiceType == typeof(IHostedService)
+                && d.ImplementationType == typeof(ClientExportServeGate)
+            )
+        )
+            services.Insert(
+                0,
+                ServiceDescriptor.Singleton<IHostedService, ClientExportServeGate>()
+            );
         return true;
     }
 

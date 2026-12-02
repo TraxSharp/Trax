@@ -198,7 +198,7 @@ export const CancelRunning: Story = {
       await userEvent.click(c.getByLabelText("Select #2"));
       await userEvent.click(c.getByRole("button", { name: "Cancel running" }));
       expect(
-        await c.findByText("Cancellation requested for 1 execution(s) across 1 of 1 manifest group(s)."),
+        await c.findByText("Cancellation requested for 1 run across 1 of 1 manifest group(s)."),
       ).toBeInTheDocument();
       await waitFor(() => expect(c.queryByText(/selected$/)).not.toBeInTheDocument());
     } finally {

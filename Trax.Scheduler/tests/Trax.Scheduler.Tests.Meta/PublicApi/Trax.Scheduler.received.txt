@@ -307,6 +307,7 @@ namespace Trax.Scheduler.Extensions
     public static class SchedulerLivenessHealthCheckExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder AddTraxSchedulerLiveness(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder builder, string name = "scheduler-liveness", System.TimeSpan? threshold = default, Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus failureStatus = 0, System.Collections.Generic.IEnumerable<string>? tags = null) { }
+        public static Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder AddTraxSchedulerLiveness(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder builder, string name = "scheduler-liveness", System.TimeSpan? threshold = default, Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus failureStatus = 0, params string[] tags) { }
     }
     public static class WorkerExtensions
     {
@@ -832,7 +833,7 @@ namespace Trax.Scheduler.Services.Operations
         public System.DateTimeOffset? DueAt { get; init; }
         public bool HasLiveInvokedRun { get; init; }
         public System.Guid Id { get; init; }
-        public System.DateTimeOffset InStateSince { get; }
+        public System.DateTimeOffset InStateSince { get; init; }
         public string Machine { get; init; }
         public bool Overdue { get; init; }
         public Trax.Effect.Enums.SnapshotOwnerKind OwnerKind { get; init; }

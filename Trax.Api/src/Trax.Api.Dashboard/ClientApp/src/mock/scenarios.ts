@@ -1272,7 +1272,7 @@ function machineRow(
     createdAt: "2026-07-07T10:00:00.000Z",
     updatedAt,
     hasLiveInvokedRun,
-    // No transition log yet: the time it entered its state is when it last changed.
+    // The mock records no saves, so the last write is the one that entered the state.
     inStateSince: updatedAt,
     dueAt: attention.dueAt ?? null,
     overdue: attention.overdue ?? false,

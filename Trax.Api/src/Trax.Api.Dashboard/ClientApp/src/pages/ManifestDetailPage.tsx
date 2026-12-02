@@ -68,7 +68,8 @@ export function ManifestDetailPage() {
     if (r.error) toast(r.error.message, "error");
     else if (!res?.success) toast(res?.message ?? "Could not cancel its runs.", "error");
     else if (res.count === 0) toast("No run of it is pending or running.", "info");
-    else toast(`Cancellation requested for ${res.count} run(s).`, "success");
+    else if (res.count === 1) toast("Cancellation requested for 1 run.", "success");
+    else toast(`Cancellation requested for ${res.count} runs.`, "success");
     refetch();
   }
 

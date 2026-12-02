@@ -149,7 +149,10 @@ public sealed class StateMachineOptions
     /// first. It keeps an instance in a state only the server puts it in (a committed state, an effect's target, an
     /// invoked train's outcome target, a gated event's target): that is the record of what the server did, and how
     /// long it stays is the host's to decide. It skips a draft an effect is running on until the effect settles. A
-    /// draft written before its creation time was recorded counts its age from its last write. Defaults to
+    /// write that moves a draft back to its machine's initial state from another state starts a new logical draft, so
+    /// its age counts from that write: an instance a page keeps per user and resets for each piece of work is not
+    /// deleted while one is being written. A draft written before its creation time was recorded counts its age from
+    /// its last write. Defaults to
     /// <see cref="DefaultMaxDraftLifetime"/>; must be positive. A host that sets <see cref="DraftTtl"/> longer than
     /// this refuses to start, rather than the TTL raising it; set below the default TTL alone, it caps every draft.
     /// <see langword="null"/> sets no bound.

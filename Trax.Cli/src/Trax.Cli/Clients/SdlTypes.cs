@@ -206,8 +206,13 @@ internal sealed class SdlTypes
                         sb.Append(TypeScript.Doc(field.Description?.Value.ToString(), "  "));
                         var optional =
                             field.Type is not GraphQLNonNullType || field.DefaultValue is not null;
+                        var property = TypeScript.SentProperty(
+                            field.Name.StringValue,
+                            $"The input type {name} has the field",
+                            "Rename it on the host."
+                        );
                         sb.Append(
-                            $"  {Property(field.Name.StringValue)}{(optional ? "?" : "")}: {InputType(field.Type)};\n"
+                            $"  {Property(property)}{(optional ? "?" : "")}: {InputType(field.Type)};\n"
                         );
                     }
                     sb.Append("}\n");

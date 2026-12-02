@@ -74,6 +74,31 @@ public class TraxClientExportTests
     }
 
     [Test]
+    public void The_serve_gate_starts_before_every_hosted_service_registered_earlier()
+    {
+        var services = new ServiceCollection();
+        services.AddHostedService<EarlierService>();
+        var flag = new ClientExportFlag(() => ["host.dll", "--trax-export-client", "out.json"]);
+
+        TraxClientExport.SkipsDatabase(services, flag);
+        TraxClientExport.SkipsDatabase(services, flag);
+
+        services
+            .Where(d => d.ServiceType == typeof(IHostedService))
+            .Select(d => d.ImplementationType)
+            .Should()
+            .Equal(
+                [typeof(ClientExportServeGate), typeof(EarlierService)],
+                "hosted services start in registration order, and the gate refuses before any of them reads the database"
+            );
+    }
+
+    private sealed class EarlierService : BackgroundService
+    {
+        protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.CompletedTask;
+    }
+
+    [Test]
     public async Task The_serve_gate_refuses_a_host_that_starts()
     {
         var gate = new ClientExportServeGate();

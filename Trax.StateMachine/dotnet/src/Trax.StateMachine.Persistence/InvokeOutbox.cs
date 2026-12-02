@@ -697,10 +697,14 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
         {
             IrHashes = services.GetService<MachineIrHashes>() is { } hashes ? hashes.Of : null,
             Timers = services.GetService<MachineTimerLookup>() is { } timers ? timers.Of : null,
+            InitialStates = services.GetService<MachineInitialStates>() is { } initial
+                ? initial.Of
+                : null,
             Policies = services.GetService<FromIr.MachinePolicies>() is { } policies
                 ? policies.Entered
                 : null,
             Writes = services.GetService<SnapshotWriteSignal>(),
+            TimerWakes = services.GetService<TimerWakeSignal>(),
         };
 
     /// <summary>

@@ -1647,6 +1647,13 @@ internal sealed partial class ClientGenerator
             .ToList();
         var optional = variables.Except(required).ToList();
 
+        foreach (var variable in variables)
+            TypeScript.SentProperty(
+                variable.Variable.Name.StringValue,
+                $"{owner} has the variable",
+                fix
+            );
+
         var parameters = new List<string>();
         // The names the function's body uses, which a parameter would hide.
         string[] locals = ["sendDocument", "options", $"{function}DocumentId"];

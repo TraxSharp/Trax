@@ -1,5 +1,5 @@
 import { durationTicks } from "./duration";
-import { nestsTooDeep } from "./nesting";
+import { MAX_NESTING, nestsTooDeep } from "./nesting";
 import {
   RefusalCode,
   type AdvanceResult,
@@ -27,7 +27,8 @@ import { searchPlan, type PlanRequest, type PlanResult } from "./plan";
  *
  * One engine contract with the server: `advance` takes only the triggers a caller sends, an invoked train's
  * outcome goes through `applyOutcome`, and a state's timer through `applyTimer`. Refusals, first match wins: an
- * unknown state (`NO_TRANSITION`); an outcome trigger (`OUTCOME_BOUND`); a timer trigger (`TIMER_BOUND`); no edge
+ * input or a context that nests deeper than 512 arrays and objects (`INVALID_INPUT`, `INVALID_CONTEXT`); an unknown
+ * state (`NO_TRANSITION`); an outcome trigger (`OUTCOME_BOUND`); a timer trigger (`TIMER_BOUND`); no edge
  * from the state (`NO_TRANSITION`); an input that does not match the trigger's declared schema (`INVALID_INPUT`);
  * a guard that declines (`GUARD_FAILED`); a target whose timer reads a duration the successor context does not hold
  * within bounds (`INVALID_INPUT`); a successor context the target refuses (`INVALID_CONTEXT`).
@@ -62,6 +63,8 @@ export class SnapshotMachine<S extends string, T extends string> {
   }
 
   advance(snapshot: Snapshot, trigger: string, input?: unknown): AdvanceResult {
+    const deep = tooDeep(snapshot, input);
+    if (deep) return deep;
     // Unknown state/trigger tokens can fire nothing, so they degrade to a handled rejection.
     if (!this.stateSet.has(snapshot.state))
       return rejected(
@@ -122,6 +125,8 @@ export class SnapshotMachine<S extends string, T extends string> {
     trigger: string,
     output?: unknown,
   ): AdvanceResult {
+    const deep = tooDeep(snapshot, output);
+    if (deep) return deep;
     if (!this.stateSet.has(snapshot.state))
       return rejected(
         RefusalCode.NoTransition,
@@ -242,6 +247,8 @@ export class SnapshotMachine<S extends string, T extends string> {
    * context is `INVALID_CONTEXT`. The twin never fires a timer on its own: it holds no entry time. Never throws.
    */
   applyTimer(snapshot: Snapshot, trigger: string): AdvanceResult {
+    const deep = tooDeep(snapshot, undefined);
+    if (deep) return deep;
     if (!this.stateSet.has(snapshot.state))
       return rejected(
         RefusalCode.NoTransition,
@@ -521,6 +528,16 @@ export function eventRefusal<S extends string, T extends string>(
     return { code: RefusalCode.TimerBound, message: TIMER_BOUND_DETAIL };
   if (!definition.transitions.some((t) => t.trigger === trigger))
     return { code: RefusalCode.NoTransition, message: `'${trigger}' is not an event of '${definition.id}'.` };
+  return null;
+}
+
+// An input or a context built in memory, where no reader held it to MAX_NESTING, is refused before anything recurses
+// over it, as the Rust engine refuses it: the input as INVALID_INPUT, the context as INVALID_CONTEXT. Null when neither.
+function tooDeep(snapshot: Snapshot, input: unknown): AdvanceResult | null {
+  if (input != null && nestsTooDeep(input))
+    return rejected(RefusalCode.InvalidInput, `The input nests deeper than ${MAX_NESTING} arrays and objects.`);
+  if (nestsTooDeep(snapshot.context))
+    return rejected(RefusalCode.InvalidContext, `The context nests deeper than ${MAX_NESTING} arrays and objects.`);
   return null;
 }
 

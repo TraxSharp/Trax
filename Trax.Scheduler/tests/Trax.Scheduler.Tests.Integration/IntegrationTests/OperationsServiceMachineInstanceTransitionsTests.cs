@@ -317,6 +317,105 @@ public class OperationsServiceMachineInstanceTransitionsTests : TestSetup
         missing.Should().BeNull("no row matches");
     }
 
+    // The instance's row as a store write leaves it: last written at updatedAt, created at createdAt.
+    private async Task Written(
+        SnapshotDraft row,
+        DateTimeOffset updatedAt,
+        DateTimeOffset? createdAt
+    )
+    {
+        await DataContext
+            .SnapshotDrafts.Where(x => x.RowId == row.RowId)
+            .ExecuteUpdateAsync(u =>
+                u.SetProperty(x => x.UpdatedAt, updatedAt).SetProperty(x => x.CreatedAt, createdAt)
+            )
+            .ConfigureAwait(false);
+        DataContext.Reset();
+    }
+
+    private async Task<(DateTimeOffset Lookup, DateTimeOffset Listed)> InStateSince(
+        SnapshotDraft row
+    )
+    {
+        var operations = _operations.NotNull();
+        var lookup = await operations
+            .GetMachineInstanceAsync(KeyOf(row), CancellationToken.None)
+            .ConfigureAwait(false);
+        var listed = await operations
+            .GetMachineInstancesAsync(
+                new MachineInstanceQuery(Machine: row.Machine),
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+        return (
+            lookup.NotNull().InStateSince,
+            listed.Items.Should().ContainSingle(i => i.RowId == row.RowId).Subject.InStateSince
+        );
+    }
+
+    [Test]
+    public async Task In_state_since_is_the_transition_into_the_state_not_a_later_write_that_kept_it()
+    {
+        var instance = await Seed(SnapshotOwnerKind.System, "Review");
+        var t0 = new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
+        await History(
+            instance,
+            Row(1, SnapshotTransitionKind.Start, trigger: null, from: null, "Draft", t0),
+            Row(2, SnapshotTransitionKind.Command, "Submit", "Draft", "Review", t0.AddMinutes(1)),
+            // The context written twice in Review: the state is kept.
+            Row(
+                3,
+                SnapshotTransitionKind.Save,
+                trigger: null,
+                "Review",
+                "Review",
+                t0.AddMinutes(5)
+            ),
+            Row(4, SnapshotTransitionKind.Save, trigger: null, "Review", "Review", t0.AddMinutes(9))
+        );
+        await Written(instance, updatedAt: t0.AddMinutes(9), createdAt: t0);
+
+        var (lookup, listed) = await InStateSince(instance);
+
+        lookup.Should().Be(t0.AddMinutes(1), "it entered Review then; two saves kept it there");
+        listed.Should().Be(lookup, "the list and the lookup read it the same way");
+    }
+
+    [Test]
+    public async Task In_state_since_is_the_latest_entry_when_the_instance_came_back_to_its_state()
+    {
+        var instance = await Seed(SnapshotOwnerKind.System, "Draft");
+        var t0 = new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
+        await History(
+            instance,
+            Row(1, SnapshotTransitionKind.Start, trigger: null, from: null, "Draft", t0),
+            Row(2, SnapshotTransitionKind.Command, "Submit", "Draft", "Review", t0.AddMinutes(1)),
+            Row(3, SnapshotTransitionKind.Command, "Reject", "Review", "Draft", t0.AddMinutes(4)),
+            Row(4, SnapshotTransitionKind.Save, trigger: null, "Draft", "Draft", t0.AddMinutes(6))
+        );
+        await Written(instance, updatedAt: t0.AddMinutes(6), createdAt: t0);
+
+        var (lookup, listed) = await InStateSince(instance);
+
+        lookup.Should().Be(t0.AddMinutes(4), "it came back to Draft then, not when it was created");
+        listed.Should().Be(lookup);
+    }
+
+    [Test]
+    public async Task In_state_since_is_when_it_was_created_for_an_instance_with_no_recorded_transition()
+    {
+        var instance = await Seed(SnapshotOwnerKind.System, "Review");
+        var t0 = new DateTimeOffset(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
+        await Written(instance, updatedAt: t0.AddMinutes(9), createdAt: t0);
+
+        var (lookup, listed) = await InStateSince(instance);
+
+        lookup
+            .Should()
+            .Be(t0, "an instance written before the history was kept has only its creation");
+        listed.Should().Be(lookup);
+    }
+
     [Test]
     public void No_transition_an_operator_reads_carries_a_context_a_user_key_or_a_token()
     {

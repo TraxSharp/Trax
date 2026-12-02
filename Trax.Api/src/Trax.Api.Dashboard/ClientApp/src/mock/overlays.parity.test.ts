@@ -111,7 +111,7 @@ describe("work queue / runs", () => {
     expect(many).toEqual({
       success: true,
       count: 1,
-      message: `Cancellation requested for 1 of 2 execution(s). 1 skipped: ${USER_OWNED_RUN_CANCEL_REFUSAL}`,
+      message: `Cancellation requested for 1 of 2 runs. 1 skipped: ${USER_OWNED_RUN_CANCEL_REFUSAL}`,
     });
     for (const [id, flagged] of [[7110, false], [7, true]] as const) {
       const d = await c.query(executionDetailDocument, { id });

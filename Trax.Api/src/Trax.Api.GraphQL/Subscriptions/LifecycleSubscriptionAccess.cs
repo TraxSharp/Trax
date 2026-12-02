@@ -37,11 +37,14 @@ namespace Trax.Api.GraphQL.Subscriptions;
 /// ends.
 /// See <c>docs/adr/0011-subscriptions-carry-the-authorization-of-the-data-they-stream.md</c>.
 /// </para>
+/// <para>
+/// Each check resolves the authorization service in a scope of its own, so a host's scoped
+/// authorization handlers are built for that check and disposed after it.
+/// </para>
 /// </remarks>
 internal sealed class LifecycleSubscriptionAccess(
     GraphQLConfiguration configuration,
     ITrainDiscoveryService discovery,
-    IAuthorizationService authorization,
     TrainLifecycleStreamOptions streamOptions,
     IServiceScopeFactory scopes,
     TimeProvider? time = null
@@ -60,12 +63,16 @@ internal sealed class LifecycleSubscriptionAccess(
     /// <summary>The lifecycle events <paramref name="user"/> may receive.</summary>
     public async ValueTask<LifecycleVisibility> LifecycleFor(ClaimsPrincipal? user)
     {
-        if (await SatisfiesOperationsAsync(user).ConfigureAwait(false))
+        var scope = scopes.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
+
+        if (await SatisfiesOperationsAsync(authorization, user).ConfigureAwait(false))
             return LifecycleVisibility.Operations;
 
         var trains = new HashSet<string>(StringComparer.Ordinal);
         foreach (var train in _broadcastTrains.Value)
-            if (await SatisfiesTrainAsync(user, train).ConfigureAwait(false))
+            if (await SatisfiesTrainAsync(authorization, user, train).ConfigureAwait(false))
                 trains.Add(train.ServiceType.FullName.NotNull());
 
         return new LifecycleVisibility(All: false, trains)
@@ -80,16 +87,26 @@ internal sealed class LifecycleSubscriptionAccess(
     /// authorization when the operations surface is exposed, otherwise any authenticated caller.
     /// </summary>
     public async ValueTask<bool> DataChangesFor(ClaimsPrincipal? user) =>
-        OperationsExposed
-            ? await SatisfiesOperationsAsync(user).ConfigureAwait(false)
-            : IsAuthenticated(user);
+        OperationsExposed ? await OperationsFor(user).ConfigureAwait(false) : IsAuthenticated(user);
 
     /// <summary>
     /// True when <paramref name="user"/> may follow the operator's feeds that exist only in the
     /// operations view, such as <c>onMachineInstanceChanged</c>: the operations surface is exposed
     /// and the subscriber satisfies its gate. Never true for a broadcast subscriber.
     /// </summary>
-    public ValueTask<bool> OperationsFor(ClaimsPrincipal? user) => SatisfiesOperationsAsync(user);
+    public async ValueTask<bool> OperationsFor(ClaimsPrincipal? user)
+    {
+        if (!OperationsExposed)
+            return false;
+
+        var scope = scopes.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        return await SatisfiesOperationsAsync(
+                scope.ServiceProvider.GetRequiredService<IAuthorizationService>(),
+                user
+            )
+            .ConfigureAwait(false);
+    }
 
     /// <summary>
     /// The endpoint policy and <paramref name="stillAuthorized"/>, asked again for
@@ -119,7 +136,10 @@ internal sealed class LifecycleSubscriptionAccess(
     ) =>
         Recheck(user, async _ => (await LifecycleFor(user).ConfigureAwait(false)).Covers(admitted));
 
-    private async ValueTask<bool> SatisfiesOperationsAsync(ClaimsPrincipal? user)
+    private async ValueTask<bool> SatisfiesOperationsAsync(
+        IAuthorizationService authorization,
+        ClaimsPrincipal? user
+    )
     {
         if (!OperationsExposed)
             return false;
@@ -144,6 +164,7 @@ internal sealed class LifecycleSubscriptionAccess(
     }
 
     private async ValueTask<bool> SatisfiesTrainAsync(
+        IAuthorizationService authorization,
         ClaimsPrincipal? user,
         TrainRegistration train
     )

@@ -78,6 +78,12 @@ public sealed record E2EHostOptions
     /// <summary>Stores every run's input and output on its row (<c>SaveTrainParameters</c>), as most hosts do.</summary>
     public bool SaveTrainParameters { get; init; }
 
+    /// <summary>
+    /// Leaves the database as it was created, unmigrated, as a process started to export its client manifest leaves
+    /// it.
+    /// </summary>
+    public bool Unmigrated { get; init; }
+
     /// <summary>The <c>application_name</c> of the host's database sessions.</summary>
     public string? ApplicationName { get; init; }
 

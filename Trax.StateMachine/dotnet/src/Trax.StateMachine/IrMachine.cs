@@ -275,6 +275,8 @@ public sealed class IrMachine
     public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
+            return tooDeep;
         if (!_states.Contains(snapshot.State))
             return Rejected(RefusalCode.NoTransition, $"Unknown state '{snapshot.State}'.");
         if (_outcomes.ContainsKey(trigger))
@@ -325,6 +327,8 @@ public sealed class IrMachine
     public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
+            return tooDeep;
         if (!OutcomeTriggers.TryParse(trigger, out var triggerState, out _))
             return Rejected(RefusalCode.NoTransition, $"Unknown trigger '{trigger}'.");
         if (!_states.Contains(snapshot.State))
@@ -363,6 +367,8 @@ public sealed class IrMachine
     public AdvanceResult ApplyTimer(Snapshot snapshot, string trigger)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        if (EventPlanner.TooDeep(snapshot, input: null) is { } tooDeep)
+            return tooDeep;
         if (!_states.Contains(snapshot.State))
             return Rejected(RefusalCode.NoTransition, $"Unknown state '{snapshot.State}'.");
         if (

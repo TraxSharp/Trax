@@ -48,7 +48,8 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// rejection. Never throws.
     /// </summary>
     /// <remarks>
-    /// Refusals, first match wins: an unknown state or trigger (<c>NO_TRANSITION</c>); an invoked train's
+    /// Refusals, first match wins: an input or a context that nests deeper than 512 arrays and objects
+    /// (<c>INVALID_INPUT</c>, <c>INVALID_CONTEXT</c>); an unknown state or trigger (<c>NO_TRANSITION</c>); an invoked train's
     /// outcome trigger, which only the outcome path applies (<c>OUTCOME_BOUND</c>); a state's timer trigger, which
     /// only the server fires through <see cref="AdvanceTimer"/> (<c>TIMER_BOUND</c>); no edge from the current
     /// state (<c>NO_TRANSITION</c>); an input that does not match the trigger's declared schema
@@ -58,6 +59,8 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// </remarks>
     public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null)
     {
+        if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
+            return tooDeep;
         // Parse the wire tokens into the machine's enum space. Unknown tokens can fire nothing, so
         // they degrade to a handled rejection rather than a throw.
         if (!TryParseState(snapshot.State, out var fromState))
@@ -166,6 +169,8 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// </returns>
     internal AdvanceResult AdvanceTimer(Snapshot snapshot, string trigger)
     {
+        if (EventPlanner.TooDeep(snapshot, input: null) is { } tooDeep)
+            return tooDeep;
         if (!TryParseState(snapshot.State, out var fromState))
             return new AdvanceResult.Rejected(
                 RefusalCode.NoTransition,
@@ -296,6 +301,8 @@ public sealed class SnapshotMachine<TState, TTrigger>
         string? triggerState
     )
     {
+        if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
+            return tooDeep;
         if (!TryParseState(snapshot.State, out var fromState))
             return new AdvanceResult.Rejected(
                 RefusalCode.NoTransition,

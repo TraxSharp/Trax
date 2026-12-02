@@ -89,7 +89,7 @@ public class GroupBrowserTests : ConsoleTest
         await sent;
 
         await Assertions
-            .Expect(Console.Toast("Cancellation requested for 1 execution(s)"))
+            .Expect(Console.Toast("Cancellation requested for 1 run"))
             .ToBeVisibleAsync(new() { Timeout = Render });
         (await CancellationRequested(run.Id)).Should().BeTrue();
     }

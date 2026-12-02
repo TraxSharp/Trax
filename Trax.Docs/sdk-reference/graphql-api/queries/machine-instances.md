@@ -148,7 +148,7 @@ each page, filtered or not, reads in a few milliseconds.
 | `dueAt` | `DateTime` | When its state's timer fires; null when that state has no timer |
 | `overdue` | `Boolean!` | `dueAt` is past by more than the host's timer poll, so the timer should have fired and has not |
 | `waitingOn` | `MachineInstanceWaitingRun` | The run its state waits on: `executionId` (null while still queued), `trainState` (`PENDING` while queued, `CANCELLED` for an entry cancelled before it started) and `workQueueEntryId`. Null when it waits on none |
-| `inStateSince` | `DateTime!` | When it entered its state, as far as Trax records it. No transition log is kept yet, so this is `updatedAt`, and a write that kept the state moves it: show it as "last changed" |
+| `inStateSince` | `DateTime!` | When it entered its state: the time of its latest recorded transition into it, so a write that keeps the state does not move it. With no recorded transition it is `createdAt`, or `updatedAt` when that is null too |
 | `stuck` | `Boolean!` | It cannot move on its own; see [needing attention](#needing-attention) |
 
 ### Needing attention

@@ -36,9 +36,10 @@ function opFor(ir, trigger) {
   return "advance";
 }
 
-function step(name, machine, op, given, when, expect) {
+function step(name, machine, op, given, when, expect, tooDeep) {
   const request = { op, machine, snapshot: given, trigger: when.trigger };
   if (op !== "timer" && when.input !== undefined) request.input = when.input;
+  if (tooDeep !== undefined) request.tooDeep = tooDeep;
   return {
     name,
     request,
@@ -79,7 +80,7 @@ function machineCases(machine) {
   if (existsSync(differential)) cases.push(...differentialCases(machine, ir, readJson(differential).cases));
 
   for (const [file, f] of jsonFiles(join(dir, "fixtures", "advance")))
-    cases.push(step(`${machine}/advance/${file}`, machine, f.op ?? opFor(ir, f.when.trigger), f.given, f.when, f.expect));
+    cases.push(step(`${machine}/advance/${file}`, machine, f.op ?? opFor(ir, f.when.trigger), f.given, f.when, f.expect, f.tooDeep));
 
   for (const [file, f] of jsonFiles(join(dir, "fixtures", "rehydrate")))
     cases.push({

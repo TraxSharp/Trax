@@ -47,6 +47,8 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
 
     private BuiltMachine<TState, TTrigger> Built => _built.Value;
 
+    string IMachineInternals.InitialState => Built.Definition.InitialState.ToString().NotNull();
+
     private BuiltMachine<TState, TTrigger> BuildOnce()
     {
         var builder = new MachineBuilder<TState, TTrigger>();

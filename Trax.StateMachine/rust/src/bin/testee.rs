@@ -186,7 +186,7 @@ fn handle(request: &Value, machines: &mut HashMap<String, Machine>) -> Value {
                     ]),
                 };
             }
-            let Some(snapshot) = request.get("snapshot").and_then(Snapshot::from_value) else {
+            let Some(mut snapshot) = request.get("snapshot").and_then(Snapshot::from_value) else {
                 return error("the request's snapshot is not a snapshot".into());
             };
             if op == "serialize" {
@@ -195,7 +195,19 @@ fn handle(request: &Value, machines: &mut HashMap<String, Machine>) -> Value {
             let Some(trigger) = request.get("trigger").and_then(Value::as_str) else {
                 return error("the request names no trigger".into());
             };
-            let input = request.get("input");
+            // A value nested deeper than any reader takes, built here (PROTOCOL.md, advance, tooDeep).
+            let deep_input;
+            let input = match request.get("tooDeep").and_then(Value::as_str) {
+                Some("input") => {
+                    deep_input = nested_arrays(600);
+                    Some(&deep_input)
+                }
+                Some("context") => {
+                    snapshot.context.insert("deep".into(), nested_arrays(600));
+                    request.get("input")
+                }
+                _ => request.get("input"),
+            };
             let result = match op {
                 "advance" => machine.advance(&snapshot, trigger, input),
                 "outcome" => machine.apply_outcome(&snapshot, trigger, input),
