@@ -8,8 +8,9 @@
 #
 # A suite (packages.json "suites") is a test project, a solution or an npm folder with a job of
 # its own. It runs when a folder it lists upstream is selected (so anything upstream of that
-# folder too), or when a changed file is under one of its paths; on any event but a pull
-# request it always runs.
+# folder too), when a changed file is under one of its paths, or, as the folders do, when a
+# file outside every folder changed (its own job's definition in ci.yml among them); on any
+# event but a pull request it always runs.
 #
 # Usage, from the repository root: ci-changes.sh <event-name>
 # On a pull request the checkout must be the merge commit with its first parent
@@ -25,12 +26,13 @@ all=$(jq -c '[.packages[].folder]' "$config")
 changed=$(mktemp)
 trap 'rm -f "$changed"' EXIT
 echo '[]' > "$changed"
+outside=true
 if [ "$event" = pull_request ]; then
   git diff --name-only HEAD^1 HEAD | jq -R . | jq -sc . > "$changed"
-  selected=$(jq -c --slurpfile changed "$changed" --argjson all "$all" -n '
-    ($changed[0] | map(split("/")[0])) as $tops
-    | if ($tops | any(. as $t | $all | index($t) | not)) then $all
-      else ($tops | unique) end')
+  outside=$(jq -c --slurpfile changed "$changed" --argjson all "$all" -n '
+    $changed[0] | map(split("/")[0]) | any(. as $t | $all | index($t) | not)')
+  selected=$(jq -c --slurpfile changed "$changed" --argjson all "$all" --argjson outside "$outside" -n '
+    if $outside then $all else ($changed[0] | map(split("/")[0]) | unique) end')
 else
   selected=$all
 fi
@@ -49,10 +51,10 @@ dotnet=$(jq -c --argjson selected "$selected" \
 adr=$(jq -c --argjson selected "$selected" \
   '[.packages[] | select(.adr and (.folder as $f | $selected | index($f))) | {folder} + .adr]' "$config")
 
-selected_suites=$(jq -c --argjson selected "$selected" --slurpfile changed "$changed" --arg event "$event" '
+selected_suites=$(jq -c --argjson selected "$selected" --slurpfile changed "$changed" --argjson outside "$outside" '
   ($changed[0]) as $files |
   [(.suites // [])[]
-   | select($event != "pull_request"
+   | select($outside
        or any(.upstream[]; . as $u | $selected | index($u))
        or any(.paths[]; . as $p | $files | any(startswith($p))))]' "$config")
 # A suite with a "dotnet" key runs in the suite job; one without (an npm or Cargo folder) has a job of

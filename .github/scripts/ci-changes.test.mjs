@@ -49,3 +49,24 @@ describe('deploy-cluster', () => {
     assert.ok(!suitesFor('Trax.Effect/src/Trax.Effect/Extensions/EnumerableExtensions.cs').includes('deploy-cluster'));
   });
 });
+
+describe('a change outside every folder', () => {
+  // The workflows, the actions they pin, the root's package pins and SDK: the suites with a job of their
+  // own run on them as the folders do, so a change to a job's own definition is proved by that job.
+  for (const file of ['.github/workflows/ci.yml', 'Directory.Packages.props', 'global.json'])
+    for (const suite of ['egress', 'deploy-cluster', 'state-machine-ts', 'state-machine-rust'])
+      it(`runs ${suite} when ${file} changes`, () => {
+        assert.ok(suitesFor(file).includes(suite));
+      });
+});
+
+describe('deploy-cluster, from the trax tool it deploys with', () => {
+  for (const file of ['Trax.Cli/src/Trax.Cli/Trax.Cli.csproj', 'Trax.Cli/src/Trax.Cli/packages.lock.json'])
+    it(`runs when ${file.split('/').pop()} changes`, () => {
+      assert.ok(suitesFor(file).includes('deploy-cluster'));
+    });
+
+  it('does not run egress for a change in one folder that is not its own', () => {
+    assert.ok(!suitesFor('Trax.Cli/src/Trax.Cli/Trax.Cli.csproj').includes('egress'));
+  });
+});
