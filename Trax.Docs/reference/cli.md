@@ -533,6 +533,8 @@ miss with what it got, what each bar held back, and whether the decision's `Eval
 ```bash
 # Ask a decider on this machine and record its answers beside the features.
 trax machine eval --features ./features --endpoint http://127.0.0.1:8080/v1/decide --model jev-1.13.0
+# Ask a rule decider from an assembly you built instead, such as one standing in for a model.
+trax machine eval --features ./features --decider ./bin/MyApp.dll --decider-type MyApp.KeywordTriage --model keywords-1
 # The CI gate: ask nothing, fail when a recorded answer is stale or a decision is under its floor.
 trax machine eval --features ./features --check --model jev-1.13.0
 ```
@@ -550,6 +552,11 @@ pull request cannot change where the features' text goes. An endpoint that is no
 `--allow-remote`. The API key is read from the environment variable `--api-key-env` names, `TRAX_DECIDER_API_KEY` by
 default. Keep real customer messages out of the features: they are sent to the decider.
 
+`--decider` asks a decider from an assembly instead of System One: a public class implementing `IDecider` with a public
+parameterless constructor, such as a rule table a team uses before a model, or one standing in for a model in a sample.
+It is loaded into the CLI's process and its code runs there, so name only an assembly you built. It is refused with
+`--endpoint`. The model recorded is the one the decider names on its answer, else `--model`.
+
 | Option | |
 | --- | --- |
 | `--features` | Required. The features directory and its lexicon. `--glossary` and `--trains` as for `from-gherkin`. |
@@ -557,6 +564,8 @@ default. Keep real customer messages out of the features: they are sent to the d
 | `--model` | The model to ask, pinned to a version. With `--check`, the model every recorded answer must come from. |
 | `--api-key-env` | The environment variable holding the API key. |
 | `--allow-remote` | Allow an endpoint that is not loopback. |
+| `--decider` | An assembly holding the decider to ask in place of System One. |
+| `--decider-type` | The decider's full type name, when the `--decider` assembly holds several. |
 | `--check` | Ask nothing, write nothing; exit 1 when an answer is stale or a decision is under its floor. |
 
 ### `trax lexicon format`

@@ -404,6 +404,96 @@ public class MachineEvalCommandTests
         connected.Should().Be(1, "the refused run never makes a decider");
     }
 
+    private Task<CommandOutput> EvalFromAssemblyAsync(
+        string? deciderType,
+        string? endpoint = null,
+        string? assembly = null
+    ) =>
+        CommandOutput.OfAsync(
+            (stdout, stderr) =>
+                MachineEvalCommand.RunAsync(
+                    new MachineEvalCommand.Arguments(
+                        Features,
+                        GlossaryPath: null,
+                        Trains: [],
+                        Check: false,
+                        endpoint,
+                        Model,
+                        DeciderAssembly: assembly ?? typeof(RouteKeywordsDecider).Assembly.Location,
+                        DeciderType: deciderType
+                    ),
+                    stdout,
+                    stderr,
+                    _ => throw new InvalidOperationException("--decider asks no System One.")
+                )
+        );
+
+    [Test]
+    public async Task Eval_asks_a_decider_from_an_assembly_and_records_the_model_it_names()
+    {
+        var eval = await EvalFromAssemblyAsync(typeof(RouteKeywordsDecider).FullName)
+            .ConfigureAwait(false);
+
+        eval.ExitCode.Should().Be(0, eval.Stderr);
+        eval.Stdout.Should()
+            .Contain("ticket-route: 5 of 5 routed as the features say (1.00)")
+            .And.Contain("wrote tickets.answers");
+        var answers = await File.ReadAllTextAsync(AnswersPath).ConfigureAwait(false);
+        answers.Should().Contain($"\"model\": \"{RouteKeywordsDecider.Model}\"");
+        var check = await CheckAsync(RouteKeywordsDecider.Model).ConfigureAwait(false);
+        check.ExitCode.Should().Be(0, check.Stderr);
+    }
+
+    [Test]
+    public async Task An_assembly_with_several_deciders_is_refused_until_one_is_named()
+    {
+        var eval = await EvalFromAssemblyAsync(deciderType: null).ConfigureAwait(false);
+
+        eval.ExitCode.Should().Be(1);
+        eval.Stderr.Should()
+            .Contain("--decider-type")
+            .And.Contain(typeof(RouteKeywordsDecider).FullName)
+            .And.Contain(typeof(RefusingDecider).FullName);
+        File.Exists(AnswersPath).Should().BeFalse();
+    }
+
+    [TestCase("Trax.Cli.Tests.Fakes.NoSuchDecider", "is not a decider")]
+    [TestCase("Ingest.Contracts.FetchOutput", "is not a decider")]
+    public async Task A_decider_type_the_assembly_does_not_hold_is_refused(
+        string type,
+        string problem
+    )
+    {
+        var eval = await EvalFromAssemblyAsync(type).ConfigureAwait(false);
+
+        eval.ExitCode.Should().Be(1);
+        eval.Stderr.Should().Contain(problem).And.Contain(type);
+    }
+
+    [Test]
+    public async Task A_decider_assembly_that_does_not_exist_is_refused()
+    {
+        var eval = await EvalFromAssemblyAsync(
+                deciderType: null,
+                assembly: Path.Combine(_dir, "missing.dll")
+            )
+            .ConfigureAwait(false);
+
+        eval.ExitCode.Should().Be(1);
+        eval.Stderr.Should().Contain("missing.dll");
+    }
+
+    [Test]
+    public async Task An_endpoint_and_a_decider_assembly_together_are_refused()
+    {
+        var eval = await EvalFromAssemblyAsync(typeof(RouteKeywordsDecider).FullName, Loopback)
+            .ConfigureAwait(false);
+
+        eval.ExitCode.Should().Be(1);
+        eval.Stderr.Should().Contain("--endpoint").And.Contain("--decider");
+        File.Exists(AnswersPath).Should().BeFalse();
+    }
+
     private Task<CommandOutput> FromGherkinAsync(bool check) =>
         CommandOutput.OfAsync(
             (stdout, stderr) =>

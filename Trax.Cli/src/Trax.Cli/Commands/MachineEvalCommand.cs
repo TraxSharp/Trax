@@ -15,7 +15,8 @@ namespace Trax.Cli.Commands;
 /// <remarks>
 /// The decider and its endpoint come from the command line only, never from the lexicon or the host file, so a change
 /// to the features cannot redirect where their text is sent. An endpoint that is not loopback needs
-/// <c>--allow-remote</c>.
+/// <c>--allow-remote</c>. <c>--decider</c> asks a decider from an assembly instead, such as a rule table standing in
+/// for a model, in this process.
 /// </remarks>
 internal static class MachineEvalCommand
 {
@@ -31,7 +32,9 @@ internal static class MachineEvalCommand
         string? Endpoint,
         string? Model,
         string ApiKeyEnv = DefaultApiKeyEnv,
-        bool AllowRemote = false
+        bool AllowRemote = false,
+        string? DeciderAssembly = null,
+        string? DeciderType = null
     );
 
     internal static Command Create()
@@ -50,6 +53,8 @@ internal static class MachineEvalCommand
             options.Model,
             options.ApiKeyEnv,
             options.AllowRemote,
+            options.Decider,
+            options.DeciderType,
         };
         command.SetAction(
             (parseResult, cancellationToken) =>
@@ -118,6 +123,19 @@ internal static class MachineEvalCommand
                     "Send the features' text to an endpoint that is not on this machine. Without it, only a loopback endpoint is asked.",
             };
 
+        public Option<FileInfo?> Decider { get; } =
+            new("--decider")
+            {
+                Description =
+                    "An assembly (.dll) holding the decider to ask in place of System One: a public IDecider with a public parameterless constructor, such as a rule table. Its code runs in this process; name only an assembly you built.",
+            };
+        public Option<string?> DeciderType { get; } =
+            new("--decider-type")
+            {
+                Description =
+                    "The full name of the decider to ask, when the --decider assembly holds several.",
+            };
+
         public Arguments Arguments(ParseResult parseResult) =>
             new(
                 parseResult.GetRequiredValue(Features).FullName,
@@ -127,7 +145,9 @@ internal static class MachineEvalCommand
                 parseResult.GetValue(Endpoint),
                 parseResult.GetValue(Model),
                 parseResult.GetValue(ApiKeyEnv) ?? DefaultApiKeyEnv,
-                parseResult.GetValue(AllowRemote)
+                parseResult.GetValue(AllowRemote),
+                parseResult.GetValue(Decider)?.FullName,
+                parseResult.GetValue(DeciderType)
             );
     }
 
@@ -212,21 +232,9 @@ internal static class MachineEvalCommand
         CancellationToken cancellationToken
     )
     {
-        if (
-            await OptionsAsync(args, stderr).ConfigureAwait(false) is not { } options
-            || args.Model is not { } model
-        )
+        if (await DeciderAsync(args, connect, stderr).ConfigureAwait(false) is not { } made)
             return 1;
-        IDecider decider;
-        try
-        {
-            decider = (connect ?? (o => new SystemOneDecider(o)))(options);
-        }
-        catch (ArgumentException ex)
-        {
-            await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
-            return 1;
-        }
+        var (decider, model) = made;
         List<AnswerEntry> entries;
         try
         {
@@ -331,6 +339,69 @@ internal static class MachineEvalCommand
                 )
                 .ConfigureAwait(false);
         return stale.Count > 0 || below.Count > 0 ? 1 : 0;
+    }
+
+    // The decider to ask and the model to record, from --decider or from System One's options; null once why not is
+    // written to stderr.
+    private static async Task<(IDecider Decider, string Model)?> DeciderAsync(
+        Arguments args,
+        Func<SystemOneOptions, IDecider>? connect,
+        TextWriter stderr
+    )
+    {
+        if (args.DeciderAssembly is null)
+        {
+            if (
+                await OptionsAsync(args, stderr).ConfigureAwait(false) is not { } options
+                || args.Model is not { } model
+            )
+                return null;
+            try
+            {
+                return ((connect ?? (o => new SystemOneDecider(o)))(options), model);
+            }
+            catch (ArgumentException ex)
+            {
+                await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
+                return null;
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(args.Endpoint))
+        {
+            await stderr
+                .WriteLineAsync(
+                    "Give --endpoint to ask System One, or --decider to ask a decider from an assembly, not both."
+                )
+                .ConfigureAwait(false);
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(args.Model))
+        {
+            await stderr
+                .WriteLineAsync(
+                    "Give the --model to record, pinned to a version: the decider's own name for what answers, which an answer that names its model replaces."
+                )
+                .ConfigureAwait(false);
+            return null;
+        }
+        try
+        {
+            return (DeciderLoader.Load(args.DeciderAssembly, args.DeciderType), args.Model);
+        }
+        catch (InvalidOperationException ex)
+        {
+            await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            return null;
+        }
+        catch (System.Reflection.TargetInvocationException ex)
+        {
+            await stderr
+                .WriteLineAsync(
+                    $"The decider's constructor failed: {ex.InnerException?.Message ?? ex.Message}"
+                )
+                .ConfigureAwait(false);
+            return null;
+        }
     }
 
     // The decider's options, once the endpoint and model are given and the endpoint is allowed; null once why not is
