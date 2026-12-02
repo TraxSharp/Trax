@@ -59,7 +59,7 @@ internal static class DrainCommand
         var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
         var logger = Logger(services);
         var factory = services.GetRequiredService<IDataContextProviderFactory>();
-        var ignored = IgnoredTrains(services);
+        var ignored = DrainIgnoredTrains.Names;
 
         var started = clock.GetUtcNow();
         var deadline = started + timeout;
@@ -309,14 +309,6 @@ internal static class DrainCommand
         services
             .GetService<ILoggerFactory>()
             ?.CreateLogger(typeof(DrainCommand).FullName ?? nameof(DrainCommand));
-
-    /// <summary>The trains every registration of <see cref="DrainIgnoredTrains"/> names.</summary>
-    internal static List<string> IgnoredTrains(IServiceProvider services) =>
-        services
-            .GetServices<DrainIgnoredTrains>()
-            .SelectMany(t => t.Names)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
 
     private static TimeSpan Min(TimeSpan a, TimeSpan b) =>
         a < b ? (a < TimeSpan.Zero ? TimeSpan.Zero : a) : (b < TimeSpan.Zero ? TimeSpan.Zero : b);

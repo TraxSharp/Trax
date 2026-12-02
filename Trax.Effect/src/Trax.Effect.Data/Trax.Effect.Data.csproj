@@ -38,6 +38,10 @@
     <InternalsVisibleTo Include="Trax.Scheduler" />
     <InternalsVisibleTo Include="Trax.Runner.Lambda" />
   </ItemGroup>
+  <!-- The scheduler's tests hold the drain's ignored trains to the scheduler's own. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trax.Scheduler.Tests.Integration" />
+  </ItemGroup>
   <!-- The change feed's startup check is tested against a notice source that reports a given switch. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.StateMachine.Persistence.Integration" />

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Trax.Effect.Configuration.Deploy;
 using Trax.Effect.Data.Services.Drain;
@@ -26,7 +25,7 @@ public partial class OperationsService
             .ReadAsync(context, Clock.GetUtcNow(), ct)
             .ConfigureAwait(false);
         var (items, total) = await DrainStore
-            .BusyAsync(context, DrainIgnoredTrainNames(), ct)
+            .BusyAsync(context, DrainIgnoredTrains.Names, ct)
             .ConfigureAwait(false);
         return new DrainStatus(
             Drained: drain is not null,
@@ -103,12 +102,4 @@ public partial class OperationsService
                 : "No drain was in force; nothing changed."
         );
     }
-
-    // The same list the deploy's drain reads (DrainCommand.IgnoredTrains): the scheduler's own trains only. A train
-    // left out of MaxActiveJobs is still cut off when its host is replaced, so it is busy here too.
-    private IReadOnlyCollection<string> DrainIgnoredTrainNames() =>
-        (_services?.GetServices<DrainIgnoredTrains>() ?? [])
-            .SelectMany(t => t.Names)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
 }

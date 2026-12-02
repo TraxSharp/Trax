@@ -513,6 +513,28 @@ public class DrainCommandTests : TestSetup
     }
 
     [Test]
+    public async Task Without_a_scheduler_the_drain_still_leaves_out_the_schedulers_own_trains()
+    {
+        // The deploy's drain runs on the migrator's image, an api host that may never call AddScheduler; a forced
+        // roll can leave a manifest manager run InProgress until the reaper fails it.
+        await Run(
+            TrainState.InProgress,
+            "Trax.Scheduler.Trains.ManifestManager.IManifestManagerTrain"
+        );
+
+        await DrainCommand.DrainAsync(
+            Scope.ServiceProvider,
+            TimeSpan.FromMilliseconds(200),
+            force: false,
+            settle: TimeSpan.Zero,
+            poll: Fast,
+            CancellationToken.None
+        );
+
+        (await Row()).Should().NotBeNull("nothing the drain waits on is busy");
+    }
+
+    [Test]
     public async Task Resume_ends_the_drain()
     {
         await DrainCommand.DrainAsync(
@@ -703,14 +725,14 @@ public class DrainCommandTests : TestSetup
             .ConfigureAwait(false);
     }
 
-    private async Task<Metadata> Run(TrainState state)
+    private async Task<Metadata> Run(TrainState state, string name = "Drain.Tests.ITrain")
     {
         var context = (IDataContext)DataContextFactory.Create();
         await using var disposal = context.ConfigureAwait(false);
         var metadata = Metadata.Create(
             new CreateMetadata
             {
-                Name = "Drain.Tests.ITrain",
+                Name = name,
                 ExternalId = Guid.NewGuid().ToString("N"),
                 Input = null,
             },
