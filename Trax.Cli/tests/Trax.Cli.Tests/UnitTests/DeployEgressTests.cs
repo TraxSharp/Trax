@@ -185,6 +185,38 @@ public partial class DeployEgressTests
             .WithMessage("*sidecar would be named 'hub-egress', which is another service*");
     }
 
+    [TestCase(DeployEgress.SidecarContainer)]
+    [TestCase(DeployEgress.RulesContainer)]
+    public async Task A_held_service_named_like_its_own_egress_containers_is_refused(string name)
+    {
+        var file = Held();
+        file.Services[name] = new DeployService
+        {
+            Project = "Orders.Reports/Orders.Reports.csproj",
+            Egress = ["api.example.com"],
+        };
+
+        await FluentActions
+            .Awaiting(() => ReadAsync(file))
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage($"*service '{name}' names egress*two containers of one name*");
+    }
+
+    [Test]
+    public async Task A_service_named_egress_that_is_not_held_is_kept()
+    {
+        var file = Held();
+        file.Services[DeployEgress.SidecarContainer] = new DeployService
+        {
+            Project = "Orders.Reports/Orders.Reports.csproj",
+        };
+
+        var read = await ReadAsync(file);
+
+        read.Services.Should().ContainKey(DeployEgress.SidecarContainer);
+    }
+
     [TestCase("ghcr.io/traxsharp/trax-egress:1.2.3")]
     [TestCase("ghcr.io/traxsharp/trax-egress@sha256:abc")]
     [TestCase(

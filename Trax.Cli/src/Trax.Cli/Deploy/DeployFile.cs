@@ -336,13 +336,20 @@ internal sealed partial class DeployFile
     }
 
     /// <summary>
-    /// The first problem with <paramref name="service"/>'s egress, or null: its domains, and its sidecar's name, which
-    /// compose takes as <c>&lt;service&gt;-egress</c> and another service must not have.
+    /// The first problem with <paramref name="service"/>'s egress, or null: its domains, its sidecar's name, which
+    /// compose takes as <c>&lt;service&gt;-egress</c> and another service must not have, and its own name, which on
+    /// Kubernetes and podman sits in one pod beside the containers <c>egress</c> and <c>egress-rules</c>.
     /// </summary>
     private string? CheckEgress(string name, DeployService service)
     {
         if (DeployEgress.Check(name, service.Egress) is { } problem)
             return problem;
+        if (
+            service.Egress is not null
+            && name is DeployEgress.SidecarContainer or DeployEgress.RulesContainer
+        )
+            return $"service '{name}' names egress, so its pod also holds the egress's own '{name}' container, and "
+                + "one pod cannot hold two containers of one name. Rename the service.";
         if (
             service.Egress is not null
             && Services.ContainsKey($"{name}-{DeployEgress.SidecarContainer}")

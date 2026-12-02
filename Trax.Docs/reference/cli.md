@@ -780,6 +780,9 @@ and the service has no network until it restarts. The service itself still gets 
 none it has no limit, and on Kubernetes the app container has no request either.
 | aws (ECS) | Refused, naming the service: Fargate gives a task no `NET_ADMIN`, so the rules cannot be applied. Use the kubernetes target on EKS. |
 
+A held service may not be named `egress` or `egress-rules`: on Kubernetes and podman those are its own pod's egress
+containers, and a pod cannot hold two containers of one name.
+
 The migration, the drain and the resume run the migrator's code, so each is held to the migrator's `egress` too. The app must not run as uid
 61000, which the rules let out. The sidecar refuses to start while another process in the pod runs as 61000, and
 exits when one appears, so an image whose own `USER` is 61000 (`ContainerUser` in the project) fails its health check
