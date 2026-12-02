@@ -138,9 +138,10 @@ jobs:
   build:
     needs: release
     if: needs.release.outputs.released == 'true'
-    # ubuntu-latest, as ci.yml's egress job: on 24.04 a rootless podman 4.9 build cannot resolve names behind
-    # harden-runner, so the image's apk step fails. 26.04 ships qemu as qemu-user-binfmt.
-    runs-on: ubuntu-latest
+    # 26.04, as ci.yml's egress job: on 24.04 a rootless podman 4.9 build cannot resolve names behind
+    # harden-runner, so the image's apk step fails. 26.04 ships qemu as qemu-user-binfmt. Named by release rather
+    # than ubuntu-latest, since the job installs that package from its archive; it moves with ci.yml's egress job.
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     permissions:
       contents: read

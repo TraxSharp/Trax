@@ -1334,9 +1334,11 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.suite-names), 'egress')
     name: egress
-    # ubuntu-latest, as the release's build job: on 24.04 a rootless podman 4.9 build cannot resolve names behind
-    # harden-runner, so the image's apk step fails. 26.04 ships qemu as qemu-user-binfmt.
-    runs-on: ubuntu-latest
+    # 26.04, as the release's build job: on 24.04 a rootless podman 4.9 build cannot resolve names behind
+    # harden-runner, so the image's apk step fails. 26.04 ships qemu as qemu-user-binfmt. Named by release rather
+    # than ubuntu-latest, since the job installs that package from its archive: move both jobs to a new release
+    # together, in a change of its own that runs this job on it.
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read

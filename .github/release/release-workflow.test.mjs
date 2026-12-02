@@ -199,7 +199,9 @@ for a in "$@"; do case "$a" in oci-archive:*) printf archive > "\${a#oci-archive
 
     it('builds the egress image on the same runner image as CI, where podman resolves names behind harden-runner', () => {
       const egress = yaml.load(readFileSync(join(dirname(workflowPath), 'ci.yml'), 'utf8')).jobs.egress;
-      assert.equal(build['runs-on'], 'ubuntu-latest');
+      // Named by its release, not ubuntu-latest: both jobs install qemu-user-binfmt from its archive, and a label
+      // that moved would change the package, podman and the archive hosts with no commit here.
+      assert.equal(build['runs-on'], 'ubuntu-26.04');
       assert.equal(egress['runs-on'], build['runs-on']);
     });
 
