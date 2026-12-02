@@ -153,6 +153,10 @@ sidecar is an ordinary container running `run`, and the `rules` init container r
 sidecar putting the rules back matters: `podman pod restart` gives the pod a new network namespace without running
 init containers again.
 
+`trax deploy` under `"runtime": "podman"` renders that pod but does not work yet: a held service there cannot reach
+Postgres, so the migration stops with "Resource temporarily unavailable". Leave `egress` out of a podman environment
+for now; compose and Kubernetes hold it.
+
 ## Proving it
 
 `check` runs as the app would and probes what the list allows (each must open) and what it must not (each must be
