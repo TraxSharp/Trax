@@ -364,6 +364,74 @@ public class DrainCommandTests : TestSetup
     }
 
     [Test]
+    public async Task A_drain_replaced_just_before_the_refusal_ends_is_left_to_its_owner()
+    {
+        // The replacement lands after the second look and before the refusal's write: only the write's own condition
+        // keeps the operator's drain.
+        await Run(TrainState.InProgress);
+        var services = new HookedServices(
+            Scope.ServiceProvider,
+            AtFinalWrite,
+            ReplaceWithOperatorDrain
+        );
+
+        await FluentActions
+            .Awaiting(() =>
+                DrainCommand.DrainAsync(
+                    services,
+                    TimeSpan.FromTicks(1),
+                    force: false,
+                    settle: TimeSpan.Zero,
+                    poll: Fast,
+                    CancellationToken.None
+                )
+            )
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Still busy*left as it is*");
+        (await Row())
+            .NotNull()
+            .StartedBy.Should()
+            .Be("operator:bob", "a refused deploy ends only its own drain");
+    }
+
+    [Test]
+    public async Task A_drain_replaced_just_before_the_hold_is_not_held_and_refuses()
+    {
+        var services = new HookedServices(
+            Scope.ServiceProvider,
+            AtFinalWrite,
+            ReplaceWithOperatorDrain
+        );
+
+        await FluentActions
+            .Awaiting(() =>
+                DrainCommand.DrainAsync(
+                    services,
+                    TimeSpan.FromSeconds(30),
+                    TimeSpan.FromHours(2),
+                    force: false,
+                    settle: TimeSpan.Zero,
+                    poll: Fast,
+                    CancellationToken.None
+                )
+            )
+            .Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*drain was ended or replaced while it waited*");
+        var row = (await Row()).NotNull();
+        row.StartedBy.Should().Be("operator:bob");
+        DateTime
+            .SpecifyKind(row.Until, DateTimeKind.Utc)
+            .Should()
+            .BeCloseTo(
+                (TimeProvider.System.GetUtcNow() + TimeSpan.FromMinutes(5)).UtcDateTime,
+                TimeSpan.FromMinutes(1),
+                "the operator's drain keeps its own time, not the deploy's hold"
+            );
+    }
+
+    [Test]
     public async Task Resume_ends_the_drain()
     {
         await DrainCommand.DrainAsync(
@@ -473,6 +541,12 @@ public class DrainCommandTests : TestSetup
     /// still its own.
     /// </summary>
     private const int BeforeBusyRead = 4;
+
+    /// <summary>
+    /// Which context the drain opens for its last write, the refusal's end or the hold: after the busy read and the
+    /// second look at whether the drain is still its own.
+    /// </summary>
+    private const int AtFinalWrite = 6;
 
     private async Task ReplaceWithOperatorDrain()
     {

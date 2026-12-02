@@ -104,16 +104,21 @@ internal static class DrainStore
     /// Ends the drain only when it is still <paramref name="owned"/>: started at the same time by the same actor. A drain
     /// set since by someone else is left as it is. Returns whether it ended one.
     /// </summary>
+    /// <remarks>
+    /// One statement with the owner in its condition, so a drain set between a read and the delete is never taken for
+    /// this one. The in-memory provider translates no <c>ExecuteDelete</c> and runs in one process; it reads and deletes.
+    /// </remarks>
     public static async Task<bool> ClearOwnedAsync(
         IDataContext context,
         DrainRow owned,
         CancellationToken ct
     )
     {
-        var row = await context
-            .Drains.FirstOrDefaultAsync(d => d.Id == DrainRow.SingletonId, ct)
-            .ConfigureAwait(false);
-        if (row is null || !SameDrain(row, owned))
+        if (Relational(context))
+            return await Owned(context, owned).ExecuteDeleteAsync(ct).ConfigureAwait(false) == 1;
+
+        var row = await Owned(context, owned).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (row is null)
             return false;
         context.Drains.Remove(row);
         try
@@ -132,6 +137,7 @@ internal static class DrainStore
     /// Sets the drain to lapse at <paramref name="until"/>, keeping when and by whom it was started, only when it is
     /// still <paramref name="owned"/>. Returns whether it did.
     /// </summary>
+    /// <remarks>One statement with the owner in its condition, as <see cref="ClearOwnedAsync"/> is.</remarks>
     public static async Task<bool> HoldOwnedAsync(
         IDataContext context,
         DrainRow owned,
@@ -139,12 +145,16 @@ internal static class DrainStore
         CancellationToken ct
     )
     {
-        var row = await context
-            .Drains.FirstOrDefaultAsync(d => d.Id == DrainRow.SingletonId, ct)
-            .ConfigureAwait(false);
-        if (row is null || !SameDrain(row, owned))
+        var lapses = until.UtcDateTime;
+        if (Relational(context))
+            return await Owned(context, owned)
+                    .ExecuteUpdateAsync(s => s.SetProperty(d => d.Until, lapses), ct)
+                    .ConfigureAwait(false) == 1;
+
+        var row = await Owned(context, owned).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (row is null)
             return false;
-        row.Until = until.UtcDateTime;
+        row.Until = lapses;
         try
         {
             await context.SaveChanges(ct).ConfigureAwait(false);
@@ -156,6 +166,20 @@ internal static class DrainStore
         }
         return true;
     }
+
+    /// <summary>The drain row, only while it is <paramref name="owned"/>: same start, same actor.</summary>
+    private static IQueryable<DrainRow> Owned(IDataContext context, DrainRow owned)
+    {
+        // Postgres takes a timestamptz parameter only as UTC; a time read back from SQLite has no kind.
+        var startedAt = DateTime.SpecifyKind(owned.StartedAt, DateTimeKind.Utc);
+        var startedBy = owned.StartedBy;
+        return context.Drains.Where(d =>
+            d.Id == DrainRow.SingletonId && d.StartedAt == startedAt && d.StartedBy == startedBy
+        );
+    }
+
+    private static bool Relational(IDataContext context) =>
+        context is DbContext db && db.Database.IsRelational();
 
     /// <summary>Whether <paramref name="row"/> is the drain <paramref name="other"/> was read as: same start, same actor.</summary>
     public static bool SameDrain(DrainRow row, DrainRow other) =>

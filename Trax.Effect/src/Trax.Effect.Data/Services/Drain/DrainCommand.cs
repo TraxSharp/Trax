@@ -219,14 +219,17 @@ internal static class DrainCommand
     {
         // Ended whatever cancelled the wait, so a refused deploy leaves the hosts taking work. A drain someone else set
         // since is theirs to end.
-        await WithContextAsync(
+        var ended = await WithContextAsync(
                 factory,
                 c => DrainStore.ClearOwnedAsync(c, mine, CancellationToken.None),
                 CancellationToken.None
             )
             .ConfigureAwait(false);
+        var drain = ended
+            ? "so the drain was ended"
+            : "and the drain in force is no longer this deploy's, so it was left as it is,";
         return new InvalidOperationException(
-            $"Still busy after the drain's timeout of {timeout:c}, so the drain was ended and nothing should be "
+            $"Still busy after the drain's timeout of {timeout:c}, {drain} and nothing should be "
                 + $"replaced. Let it finish, cancel it, or set {TraxDrain.ForceVariable}=true (trax deploy --force) "
                 + $"to replace the hosts anyway:\n{list}"
         );

@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Data.Services.Drain;
 using Trax.Effect.Data.Services.IDataContextFactory;
@@ -63,6 +64,58 @@ public class InMemoryDrainTests : TestSetup
             .Be("operator");
 
         (await DrainStore.ClearAsync(context, Now, CancellationToken.None)).Should().BeTrue();
+        context.Reset();
+        (await context.Drains.CountAsync()).Should().Be(0);
+    }
+
+    [Test]
+    public async Task The_owned_writes_act_only_on_the_drain_they_were_given()
+    {
+        var context = await Context();
+        await using var disposal = context.ConfigureAwait(false);
+        await DrainStore.ClearAsync(context, Now, CancellationToken.None);
+        context.Reset();
+        await DrainStore.SetAsync(
+            context,
+            Now.AddMinutes(20),
+            Now,
+            "deploy",
+            CancellationToken.None
+        );
+        context.Reset();
+        var mine = (await DrainStore.ReadAsync(context, Now, CancellationToken.None)).NotNull();
+        await DrainStore.SetAsync(
+            context,
+            Now.AddMinutes(30),
+            Now.AddMinutes(1),
+            "operator",
+            CancellationToken.None
+        );
+        context.Reset();
+
+        (await DrainStore.HoldOwnedAsync(context, mine, Now.AddHours(2), CancellationToken.None))
+            .Should()
+            .BeFalse();
+        (await DrainStore.ClearOwnedAsync(context, mine, CancellationToken.None))
+            .Should()
+            .BeFalse();
+        context.Reset();
+        var theirs = (await DrainStore.ReadAsync(context, Now, CancellationToken.None)).NotNull();
+        theirs.StartedBy.Should().Be("operator");
+        (await DrainStore.IsDrainedAsync(context, Now.AddMinutes(31), CancellationToken.None))
+            .Should()
+            .BeFalse("the operator's drain kept its own time");
+
+        (await DrainStore.HoldOwnedAsync(context, theirs, Now.AddHours(2), CancellationToken.None))
+            .Should()
+            .BeTrue();
+        context.Reset();
+        (await DrainStore.IsDrainedAsync(context, Now.AddMinutes(31), CancellationToken.None))
+            .Should()
+            .BeTrue();
+        (await DrainStore.ClearOwnedAsync(context, theirs, CancellationToken.None))
+            .Should()
+            .BeTrue();
         context.Reset();
         (await context.Drains.CountAsync()).Should().Be(0);
     }

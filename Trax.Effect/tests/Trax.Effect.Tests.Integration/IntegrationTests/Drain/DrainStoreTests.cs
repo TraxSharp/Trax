@@ -118,6 +118,49 @@ public class DrainStoreTests : TestSetup
     }
 
     [Test]
+    public async Task The_owned_writes_act_only_on_the_drain_they_were_given()
+    {
+        await DrainStore.SetAsync(Db, Now.AddMinutes(20), Now, "deploy", CancellationToken.None);
+        Db.Reset();
+        var mine = (await DrainStore.ReadAsync(Db, Now, CancellationToken.None)).NotNull();
+        await DrainStore.SetAsync(
+            Db,
+            Now.AddMinutes(30),
+            Now.AddMinutes(1),
+            "operator:bob",
+            CancellationToken.None
+        );
+        Db.Reset();
+
+        (await DrainStore.HoldOwnedAsync(Db, mine, Now.AddHours(2), CancellationToken.None))
+            .Should()
+            .BeFalse();
+        (await DrainStore.ClearOwnedAsync(Db, mine, CancellationToken.None)).Should().BeFalse();
+        Db.Reset();
+        var theirs = (await DrainStore.ReadAsync(Db, Now, CancellationToken.None)).NotNull();
+        theirs.StartedBy.Should().Be("operator:bob");
+        DateTime
+            .SpecifyKind(theirs.Until, DateTimeKind.Utc)
+            .Should()
+            .Be(Now.AddMinutes(30).UtcDateTime);
+
+        (await DrainStore.HoldOwnedAsync(Db, theirs, Now.AddHours(2), CancellationToken.None))
+            .Should()
+            .BeTrue();
+        Db.Reset();
+        DateTime
+            .SpecifyKind(
+                (await DrainStore.ReadAsync(Db, Now, CancellationToken.None)).NotNull().Until,
+                DateTimeKind.Utc
+            )
+            .Should()
+            .Be(Now.AddHours(2).UtcDateTime);
+        (await DrainStore.ClearOwnedAsync(Db, theirs, CancellationToken.None)).Should().BeTrue();
+        Db.Reset();
+        (await Db.Drains.CountAsync()).Should().Be(0);
+    }
+
+    [Test]
     public async Task An_instance_is_busy_while_an_effect_is_in_flight_or_its_invoked_run_is_live()
     {
         var live = await Run(TrainState.InProgress);
