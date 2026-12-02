@@ -337,6 +337,37 @@ public class TraxSandboxClientTests
             .Be(SandboxOutcome.Exited);
     }
 
+    [TestCase("{\"echo\":[1]}")]
+    [TestCase("[1,2]")]
+    [TestCase("{\"echo\":")]
+    public async Task RunAsync_OutputThatIsNotTheDeclaredOutput_FailsAsExited(string outputJson)
+    {
+        var launcher = new FakeLauncher(SandboxHosts.Key)
+        {
+            Answer = r => new SandboxRunResponse(
+                r.RunId,
+                SandboxOutcome.Completed,
+                ResultJson: JsonSerializer.Serialize(
+                    new RemoteRunResponse(
+                        0,
+                        OutputJson: outputJson,
+                        OutputType: typeof(HostileOutput).FullName
+                    ),
+                    RemoteRunJson.Write
+                )
+            ),
+        };
+
+        (
+            await FluentActions
+                .Awaiting(() => RunAsync(launcher))
+                .Should()
+                .ThrowAsync<SandboxRunException>()
+        )
+            .Which.Outcome.Should()
+            .Be(SandboxOutcome.Exited);
+    }
+
     [Test]
     public async Task RunAsync_AnswerLargerThanTheCap_IsNotRead()
     {

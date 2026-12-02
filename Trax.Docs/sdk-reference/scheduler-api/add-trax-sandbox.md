@@ -99,6 +99,8 @@ checked by the launcher and again by the hub.
   how it ended and whose message says why, naming the train and the run id. Thrown from a hub
   junction, it fails the hub's run with that reason. Its message is the launcher's, not a train
   author's, so a client is not shown it.
+- An output that does not read as `TOutput` throws `SandboxRunException` with `Exited`, as a
+  result that is not a run response does.
 - A train that ran and failed inside the sandbox throws the failure it recorded, rebuilt as a
   `RemoteRunException` the way a [remote run](/docs/scheduler/remote-error-responses) is, with the
   train author's own message as its public message.

@@ -68,8 +68,28 @@ internal sealed class TraxSandboxClient(
             throw result.ToTrainException();
 
         var files = await ReadFilesAsync(request, response.Archive, ct).ConfigureAwait(false);
-        var output = RemoteRunOutput.Read(result.OutputJson, typeof(TOutput), result.OutputType);
+        var output = ReadOutput<TOutput>(request, result);
         return new SandboxRun<TOutput>(output is TOutput typed ? typed : default, files);
+    }
+
+    /// <summary>
+    /// Reads the output the sandbox wrote into <typeparamref name="TOutput"/>. The sandbox chose
+    /// it, so one that does not fit is a bad answer like any other, not a crash of the hub's run.
+    /// </summary>
+    private static object? ReadOutput<TOutput>(SandboxRunRequest request, RemoteRunResponse result)
+    {
+        try
+        {
+            return RemoteRunOutput.Read(result.OutputJson, typeof(TOutput), result.OutputType);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            throw new SandboxRunException(
+                SandboxOutcome.Exited,
+                $"The sandbox for {request.TrainName} (run {request.RunId}) wrote output that "
+                    + $"is not a {typeof(TOutput).Name}."
+            );
+        }
     }
 
     /// <summary>The longest a hub can wait for an answer: the most a cancellation timer takes.</summary>
