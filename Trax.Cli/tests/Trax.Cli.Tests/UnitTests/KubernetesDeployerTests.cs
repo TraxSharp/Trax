@@ -592,6 +592,9 @@ public class KubernetesDeployerTests
             return Task.FromResult(Deployments.GetValueOrDefault(name));
         }
 
+        /// <summary>What reading the workloads throws, standing for the API failing it.</summary>
+        public Exception? WorkloadsFailure { get; set; }
+
         /// <summary>Called with each Job's name as it is waited on; throws to stand for the API failing the wait.</summary>
         public Action<string>? OnWaitJob { get; set; }
 
@@ -651,6 +654,8 @@ public class KubernetesDeployerTests
         )
         {
             Calls.Add($"workloads {app}");
+            if (WorkloadsFailure is not null)
+                throw WorkloadsFailure;
             return Task.FromResult<IReadOnlyList<KubernetesWorkloadState>>(Workloads);
         }
 

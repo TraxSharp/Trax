@@ -254,6 +254,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -312,6 +313,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -374,6 +376,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -482,6 +485,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -560,6 +564,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -591,6 +596,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -632,6 +638,7 @@ internal static class DeployAwsCommands
     ) =>
         await GuardAsync(
                 stderr,
+                ct,
                 async () =>
                 {
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
@@ -747,7 +754,12 @@ internal static class DeployAwsCommands
         return value.ToString();
     }
 
-    private static async Task<int> GuardAsync(TextWriter stderr, Func<Task> action)
+    // An OperationCanceledException with ct not cancelled is a timeout (an HTTP client's), reported like any failure.
+    private static async Task<int> GuardAsync(
+        TextWriter stderr,
+        CancellationToken ct,
+        Func<Task> action
+    )
     {
         try
         {
@@ -759,6 +771,7 @@ internal static class DeployAwsCommands
                 || ex
                     is Amazon.Runtime.AmazonServiceException
                         or Amazon.Runtime.AmazonClientException
+                || (ex is OperationCanceledException && !ct.IsCancellationRequested)
             )
         {
             await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);

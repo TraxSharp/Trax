@@ -393,6 +393,33 @@ public class KubernetesDrainTests
     }
 
     [Test]
+    public async Task An_HTTP_timeout_during_the_roll_still_rolls_back_and_ends_the_drain()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        var failed = false;
+        cluster.OnWait = target =>
+        {
+            if (!failed && string.Equals(target, "Deployment/hub", StringComparison.Ordinal))
+            {
+                failed = true;
+                throw new TaskCanceledException("The request was canceled due to the timeout");
+            }
+            return Task.CompletedTask;
+        };
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "The request was canceled due to the timeout Every service was rolled back*"
+        );
+        cluster
+            .Calls[^1]
+            .Should()
+            .Be($"wait-job orders-resume-{Tag}", "the hosts are not left drained");
+    }
+
+    [Test]
     public async Task A_resume_Job_the_API_refuses_leaves_the_deploy_done_and_says_the_drain_lapses()
     {
         var (deployer, cluster, said) = Deployer();

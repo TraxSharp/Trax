@@ -167,6 +167,21 @@ public class AwsDrainTests
     }
 
     [Test]
+    public async Task An_HTTP_timeout_during_the_roll_still_ends_the_drain()
+    {
+        var (deployer, aws, _) = Deployer(running: true);
+        aws.FailDeployNumber = 3;
+        aws.FailDeployWith = new TaskCanceledException("The request timed out");
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "The request timed out*"
+        );
+        aws.Calls[^1].Should().Be("run-task resume");
+    }
+
+    [Test]
     public async Task A_resume_task_the_API_refuses_leaves_the_deploy_done_and_says_the_drain_lapses()
     {
         var (deployer, aws, said) = Deployer(running: true);

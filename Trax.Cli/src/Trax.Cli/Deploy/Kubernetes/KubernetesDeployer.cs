@@ -114,7 +114,7 @@ internal sealed class KubernetesDeployer(
         // Any failure, the API's own (a 5xx, a refusal, a dropped connection) included: the services may be half
         // rolled and the hosts drained, so both are put right before the failure is reported.
         catch (Exception failed)
-            when (failed is not OperationCanceledException && !ct.IsCancellationRequested)
+            when (!(failed is OperationCanceledException && ct.IsCancellationRequested))
         {
             var proxySecret = proxySecretBefore is null
                 ? null
@@ -304,7 +304,7 @@ internal sealed class KubernetesDeployer(
                 + $"'kubectl logs -n {ns} job/{job}' for why.";
         }
         catch (Exception ex)
-            when (ex is not OperationCanceledException && !ct.IsCancellationRequested)
+            when (!(ex is OperationCanceledException && ct.IsCancellationRequested))
         {
             return $" Ending the drain failed ({Described(ex)}): it lapses on its own. End it now from the "
                 + "console's scheduler page.";
@@ -431,7 +431,7 @@ internal sealed class KubernetesDeployer(
                         .ConfigureAwait(false);
         }
         catch (Exception rollback)
-            when (rollback is not OperationCanceledException && !ct.IsCancellationRequested)
+            when (!(rollback is OperationCanceledException && ct.IsCancellationRequested))
         {
             return $"Rolling back failed too, so the services are in between versions: {Described(rollback)}";
         }
