@@ -1,0 +1,369 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "roles": [
+        "customer"
+      ]
+    }
+  },
+  "decisions": {
+    "ticket-route": {
+      "question": "Which team should handle this support ticket?",
+      "kind": "choice",
+      "about": "message",
+      "options": [
+        {
+          "name": "Refund",
+          "description": "The customer wants their money back for something they paid for.",
+          "atLeast": 0.7,
+          "costly": true
+        },
+        {
+          "name": "Escalate",
+          "description": "Something is broken or unsafe: an outage, lost data, a break-in to an account or a legal threat."
+        },
+        {
+          "name": "SelfServe",
+          "description": "A how-to question the help centre already answers."
+        }
+      ],
+      "atLeast": 0.5,
+      "eval": {
+        "atLeast": 0.8
+      },
+      "decider": "support-model"
+    },
+    "upset": {
+      "question": "Is the customer upset?",
+      "kind": "yesNo",
+      "about": "message",
+      "options": [
+        {
+          "name": "Yes",
+          "description": "Angry or fed up: complaining about waiting, writing again, or threatening to leave.",
+          "atLeast": 0.7
+        },
+        {
+          "name": "No",
+          "description": "Calm, even when the problem is a serious one."
+        }
+      ],
+      "refusesToGuess": true,
+      "decider": "support-model"
+    },
+    "severity": {
+      "question": "How bad is the problem the customer reports?",
+      "kind": "score",
+      "about": "impact",
+      "options": [
+        {
+          "name": "Minor",
+          "description": "One person is affected, and there is a way around it."
+        },
+        {
+          "name": "Major",
+          "description": "Several people are affected, or there is no way around it."
+        },
+        {
+          "name": "Critical",
+          "description": "Everyone is affected, or data, money or an account is at risk."
+        }
+      ],
+      "atLeast": 0.5,
+      "decider": "support-model"
+    }
+  },
+  "machines": {
+    "ticket": {
+      "ownedBy": "customer",
+      "noun": "ticket",
+      "start": "has a ticket",
+      "initial": "New",
+      "context": [
+        {
+          "name": "impact",
+          "type": "string",
+          "nullable": true,
+          "constraints": []
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "nullable": true,
+          "constraints": []
+        },
+        {
+          "name": "refund",
+          "type": "number",
+          "nullable": false,
+          "constraints": []
+        }
+      ],
+      "initialContext": {
+        "refund": 0
+      },
+      "states": {
+        "New": "is new",
+        "Triaging": "is being triaged",
+        "Refunding": "is with refunds",
+        "WithPerson": "is with a person",
+        "Answered": "has an answer",
+        "Escalated": "is escalated",
+        "Reading": "is being read",
+        "WithLead": "is with a team lead",
+        "Assessing": "is being assessed",
+        "Incident": "is an incident",
+        "Engineering": "is with engineering",
+        "Closed": "is closed"
+      },
+      "triggers": {
+        "Claim": {
+          "phrase": "asks for {refund} back on {subject}",
+          "input": [
+            {
+              "name": "refund",
+              "type": "number",
+              "nullable": false,
+              "constraints": [],
+              "minimum": 0
+            }
+          ],
+          "reduce": {
+            "reduce": "set",
+            "steps": [
+              {
+                "field": "refund",
+                "value": {
+                  "input": "refund"
+                }
+              }
+            ]
+          }
+        },
+        "Send": {
+          "phrase": "sends {subject} saying {message}",
+          "input": [
+            {
+              "name": "message",
+              "type": "string",
+              "nullable": false,
+              "constraints": [
+                {
+                  "rule": "length",
+                  "source": "input",
+                  "field": "message",
+                  "op": "lte",
+                  "value": 2000
+                }
+              ]
+            }
+          ],
+          "reduce": {
+            "reduce": "set",
+            "steps": [
+              {
+                "field": "message",
+                "value": {
+                  "input": "message"
+                }
+              }
+            ]
+          }
+        },
+        "FollowUp": {
+          "phrase": "follows up on {subject} saying {message}",
+          "input": [
+            {
+              "name": "message",
+              "type": "string",
+              "nullable": false,
+              "constraints": [
+                {
+                  "rule": "length",
+                  "source": "input",
+                  "field": "message",
+                  "op": "lte",
+                  "value": 2000
+                }
+              ]
+            }
+          ],
+          "reduce": {
+            "reduce": "set",
+            "steps": [
+              {
+                "field": "message",
+                "value": {
+                  "input": "message"
+                }
+              }
+            ]
+          }
+        },
+        "Report": {
+          "phrase": "reports {impact} on {subject}",
+          "input": [
+            {
+              "name": "impact",
+              "type": "string",
+              "nullable": false,
+              "constraints": [
+                {
+                  "rule": "length",
+                  "source": "input",
+                  "field": "impact",
+                  "op": "lte",
+                  "value": 2000
+                }
+              ]
+            }
+          ],
+          "reduce": {
+            "reduce": "set",
+            "steps": [
+              {
+                "field": "impact",
+                "value": {
+                  "input": "impact"
+                }
+              }
+            ]
+          }
+        },
+        "Close": {
+          "phrase": "closes {subject}"
+        }
+      },
+      "invokes": {
+        "Triaging": {
+          "decides": "ticket-route",
+          "outcomes": {
+            "the ticket goes to refunds": {
+              "outcome": "done",
+              "answers": [
+                "Refund"
+              ],
+              "when": {
+                "rule": "compare",
+                "source": "context",
+                "field": "refund",
+                "op": "lte",
+                "value": 200
+              }
+            },
+            "the ticket goes to a person": {
+              "outcome": "done",
+              "answers": [
+                "Refund"
+              ]
+            },
+            "the ticket is escalated": {
+              "outcome": "done",
+              "answers": [
+                "Escalate"
+              ]
+            },
+            "the ticket gets an article": {
+              "outcome": "done",
+              "answers": [
+                "SelfServe"
+              ]
+            },
+            "the triage is unsure": {
+              "outcome": "unsure"
+            },
+            "the triage fails": {
+              "outcome": "failed"
+            },
+            "the triage is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        },
+        "Reading": {
+          "decides": "upset",
+          "outcomes": {
+            "the customer is upset": {
+              "outcome": "done",
+              "answers": [
+                "Yes"
+              ]
+            },
+            "the customer is calm": {
+              "outcome": "done",
+              "answers": [
+                "No"
+              ]
+            },
+            "the reading fails": {
+              "outcome": "failed"
+            },
+            "the reading is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        },
+        "Assessing": {
+          "decides": "severity",
+          "outcomes": {
+            "the problem is critical": {
+              "outcome": "done",
+              "answers": [
+                "Critical"
+              ]
+            },
+            "the problem is not critical": {
+              "outcome": "done",
+              "answers": [
+                "Minor",
+                "Major"
+              ]
+            },
+            "the assessment is unsure": {
+              "outcome": "unsure"
+            },
+            "the assessment fails": {
+              "outcome": "failed"
+            },
+            "the assessment is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        }
+      }
+    }
+  },
+  "views": {
+    "tickets": {
+      "reads": [
+        {
+          "machine": "ticket"
+        }
+      ],
+      "fields": {
+        "route": {
+          "from": "ticket.state",
+          "labels": {
+            "New": "Not sent yet",
+            "Triaging": "Being triaged",
+            "Refunding": "With the refunds team",
+            "WithPerson": "With a person",
+            "Answered": "Answered from the help centre",
+            "Escalated": "Escalated",
+            "Reading": "Being read",
+            "WithLead": "With a team lead",
+            "Assessing": "Being assessed",
+            "Incident": "An incident",
+            "Engineering": "With engineering",
+            "Closed": "Closed"
+          }
+        },
+        "refund": {
+          "from": "ticket.refund"
+        }
+      }
+    }
+  }
+}

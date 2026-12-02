@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "decision": "ticket-route",
+      "scenario": "A refund over the limit goes to a person",
+      "occurrence": 1,
+      "line": 27,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "6e76c063137e406c598c81816965be670362deb3cd38115a2b643d65a0d8f57e",
+      "answer": {
+        "choice": "Refund",
+        "confidence": 0.9
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "A small refund goes to the refunds team",
+      "occurrence": 1,
+      "line": 17,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "85ee6bbffb6790c282acf5ed99c4d9020b8e1a067f398fe93453909b065d1339",
+      "answer": {
+        "choice": "Refund",
+        "confidence": 0.9
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "A ticket that says too little goes to a person",
+      "occurrence": 1,
+      "line": 49,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "1f32059c9aefff057215d060f71373b28b3ec923365b3927d4e351c1142c0831",
+      "answer": {
+        "choice": "SelfServe",
+        "confidence": 0.2
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "What the ticket says decides where it goes",
+      "row": "0073c9845370034725a14408ca59207695697a4a0b783c91e0b230c7b0db4140",
+      "occurrence": 1,
+      "line": 40,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "c8df8ea9b61248b0b1fd133ddc45f04fce7e35c0ee9ca0b3bafc350df477accc",
+      "answer": {
+        "choice": "Escalate",
+        "confidence": 0.9
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "What the ticket says decides where it goes",
+      "row": "336a6a6b614c7b4e6c4a9eebf126b26b00844efc9ef3c761594bf70e5ae0d6bd",
+      "occurrence": 1,
+      "line": 42,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "a56e5419d7bf2f7e1d140a61a071aab55e2e6491de4d7c8e972f476b67005dec",
+      "answer": {
+        "choice": "SelfServe",
+        "confidence": 0.9
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "What the ticket says decides where it goes",
+      "row": "ab6d7553682447cc89ad619b5db7730682ca770f8f5c38d7552fffd74a5de2cc",
+      "occurrence": 1,
+      "line": 39,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "c76ed2644c86d0e6de72e18d06c8e08b0b727dac282aa95d88887385e3d0166d",
+      "answer": {
+        "choice": "Escalate",
+        "confidence": 0.9
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "What the ticket says decides where it goes",
+      "row": "c57b3d471a6a88fc78f72beeea038aa8cabc8ca789d80871c0864c0f49bd12cb",
+      "occurrence": 1,
+      "line": 41,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "7ab0e5a8eb332b185191a0e477a534974820f5495f99e9b457c7d7d0aa47b401",
+      "answer": {
+        "choice": "SelfServe",
+        "confidence": 0.9
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "What the ticket says decides where it goes",
+      "row": "e4496737b8069062983508471260585d36d9b05d0afab5229c902c28685474a2",
+      "occurrence": 1,
+      "line": 44,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "a887f2c65fd996ec833f8854647f6b32407939490fc3a4760307ac4918c3f974",
+      "answer": {
+        "choice": "SelfServe",
+        "confidence": 0.2
+      }
+    },
+    {
+      "decision": "ticket-route",
+      "scenario": "What the ticket says decides where it goes",
+      "row": "ff3d29385a7f389310522dae512d0a1fb66ff0709d0bb61d7f45645f9cdb1d38",
+      "occurrence": 1,
+      "line": 43,
+      "fingerprint": "979436526d5895cb847a8aef7ea97eae083126773661377f1e20cb853768a7cc",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "6eb18add45860cea24519b1baa3cc7704fdc124e1adb37ec45d44d7a6683dcb5",
+      "answer": {
+        "choice": "Refund",
+        "confidence": 0.9
+      }
+    }
+  ]
+}

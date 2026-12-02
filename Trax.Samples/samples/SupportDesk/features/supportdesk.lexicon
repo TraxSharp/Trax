@@ -1,0 +1,106 @@
+# What the support desk's words mean. `trax machine from-gherkin` elaborates it to machines/glossary.json, with the
+# machines it derives. The three decisions are answered by the decider the host registers under "support-model"; the
+# features say where each answer goes, and `trax machine eval` measures how often the decider gives it.
+Version: 1
+
+Actor: customer "a customer"
+  Roles: customer
+
+Decision: ticket-route "Which team should handle this support ticket?"
+  About: message
+  Option: Refund    "The customer wants their money back for something they paid for." at 0.7 costly
+  Option: Escalate  "Something is broken or unsafe: an outage, lost data, a break-in to an account or a legal threat."
+  Option: SelfServe "A how-to question the help centre already answers."
+  At least: 0.5
+  Eval: at least 0.8
+  Decided by: support-model
+
+Decision: upset "Is the customer upset?" yes or no
+  About: message
+  Option: Yes "Angry or fed up: complaining about waiting, writing again, or threatening to leave." at 0.7
+  Option: No  "Calm, even when the problem is a serious one."
+  Refuses to guess
+  Decided by: support-model
+
+Decision: severity "How bad is the problem the customer reports?" on a scale
+  About: impact
+  Level: Minor    "One person is affected, and there is a way around it."
+  Level: Major    "Several people are affected, or there is no way around it."
+  Level: Critical "Everyone is affected, or data, money or an account is at risk."
+  At least: 0.5
+  Decided by: support-model
+
+Machine: ticket
+  Owned by: customer
+  Started by: "has a ticket"
+  Starts with: refund is 0
+  Context: message may be empty
+  Context: impact may be empty
+
+  State: New         "is new"
+  State: Triaging    "is being triaged"
+  State: Refunding   "is with refunds"
+  State: WithPerson  "is with a person"
+  State: Answered    "has an answer"
+  State: Escalated   "is escalated"
+  State: Reading     "is being read"
+  State: WithLead    "is with a team lead"
+  State: Assessing   "is being assessed"
+  State: Incident    "is an incident"
+  State: Engineering "is with engineering"
+  State: Closed      "is closed"
+
+  Trigger: Claim "asks for {refund} back on {subject}"
+    Input: refund is a number, at least 0
+    Sets: refund
+  Trigger: Send "sends {subject} saying {message}"
+    Input: message is a string, where message is at most 2000 characters long
+    Sets: message
+  Trigger: FollowUp "follows up on {subject} saying {message}"
+    Input: message is a string, where message is at most 2000 characters long
+    Sets: message
+  Trigger: Report "reports {impact} on {subject}"
+    Input: impact is a string, where impact is at most 2000 characters long
+    Sets: impact
+  Trigger: Close "closes {subject}"
+
+  # A refund is costly: the refunds team pays back at most 200 without a person, so a larger one goes to a person
+  # whatever the decider is sure of.
+  Decides: ticket-route in Triaging
+    Outcome: "the ticket goes to refunds"  when Refund and context refund is at most 200
+    Outcome: "the ticket goes to a person" when Refund
+    Outcome: "the ticket is escalated"     when Escalate
+    Outcome: "the ticket gets an article"  when SelfServe
+    Outcome: "the triage is unsure"        when unsure
+    Outcome: "the triage fails"            when it fails
+    Outcome: "the triage is called off"    when it is called off
+
+  Decides: upset in Reading
+    Outcome: "the customer is upset"     when Yes
+    Outcome: "the customer is calm"      when No
+    Outcome: "the reading fails"         when it fails
+    Outcome: "the reading is called off" when it is called off
+
+  Decides: severity in Assessing
+    Outcome: "the problem is critical"      when Critical
+    Outcome: "the problem is not critical"  when Minor or Major
+    Outcome: "the assessment is unsure"     when unsure
+    Outcome: "the assessment fails"         when it fails
+    Outcome: "the assessment is called off" when it is called off
+
+View: "tickets"
+  Reads: ticket
+  Field: route from ticket's state
+    Label: New         "Not sent yet"
+    Label: Triaging    "Being triaged"
+    Label: Refunding   "With the refunds team"
+    Label: WithPerson  "With a person"
+    Label: Answered    "Answered from the help centre"
+    Label: Escalated   "Escalated"
+    Label: Reading     "Being read"
+    Label: WithLead    "With a team lead"
+    Label: Assessing   "Being assessed"
+    Label: Incident    "An incident"
+    Label: Engineering "With engineering"
+    Label: Closed      "Closed"
+  Field: refund from ticket's refund

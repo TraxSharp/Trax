@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\samples\SupportDesk\Trax.Samples.SupportDesk.Api\Trax.Samples.SupportDesk.Api.csproj" />
+    <ProjectReference Include="..\..\lib\Trax.Samples.Shared.Testing\Trax.Samples.Shared.Testing.csproj" />
+    <ProjectReference Include="..\..\..\Trax.StateMachine\dotnet\src\Trax.StateMachine.Gherkin.Reqnroll\Trax.StateMachine.Gherkin.Reqnroll.csproj" />
+    <!-- The trax tool, built first and run as its own process by AnswersTests, as CI runs it. -->
+    <ProjectReference
+      Include="..\..\..\Trax.Cli\src\Trax.Cli\Trax.Cli.csproj"
+      ReferenceOutputAssembly="false"
+      Private="false"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>TraxTool</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../Trax.Cli/src/Trax.Cli/bin/$(Configuration)/net10.0/trax.dll'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Microsoft.Testing.Extensions.VSTestBridge" />
+    <PackageReference Include="Microsoft.Testing.Platform.MSBuild" />
+    <PackageReference Include="NUnit.Analyzers" />
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Reqnroll.NUnit" />
+  </ItemGroup>
+
+  <!-- The sample's own features, lexicon and recorded answers, run as they are: in memory (InMemoryRunTests), against
+       the host (Reqnroll, through the Trax bindings) and checked as CI checks them (AnswersTests). Nothing here
+       restates a step. -->
+  <ItemGroup>
+    <ReqnrollFeatureFiles
+      Include="..\..\samples\SupportDesk\features\*.feature"
+      Link="Features\%(Filename)%(Extension)"
+    />
+    <None
+      Include="..\..\samples\SupportDesk\features\*"
+      LinkBase="features"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None Include="reqnroll.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The client manifest the host exports: the feature bindings send every operation by the id it holds. -->
+  <ItemGroup>
+    <None
+      Include="..\..\samples\SupportDesk\client\manifest.json"
+      Link="client\manifest.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+</Project>
