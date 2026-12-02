@@ -22,6 +22,18 @@ internal sealed record FeatureScenario(
     internal string Id => string.Create(CultureInfo.InvariantCulture, $"{File}:{Line}");
 
     /// <summary>
+    /// The scenario's name as written: an outline's before its placeholders are filled, as Reqnroll titles it. Null when
+    /// it was not read from a file.
+    /// </summary>
+    internal string? Title { get; init; }
+
+    /// <summary>
+    /// An outline row's values by their column, in the order the header gives them; null for a scenario that is not an
+    /// outline's row.
+    /// </summary>
+    internal IReadOnlyList<KeyValuePair<string, string>>? Row { get; init; }
+
+    /// <summary>
     /// The tag of a scenario that needs a handler only the host has (a custom rule's or reduction's C#, an effect's real
     /// receipt): derivation reads its steps and nothing more, an in-memory run skips it, and the host bindings run it.
     /// </summary>

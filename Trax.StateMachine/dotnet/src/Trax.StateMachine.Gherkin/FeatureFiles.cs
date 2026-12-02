@@ -46,6 +46,7 @@ internal static class FeatureFiles
                 path
             );
             var lines = Lines(document);
+            var (titles, rows) = Names(document);
             foreach (var pickle in new PickleCompiler(ids).Compile(document))
             {
                 var steps = ReadSteps(path, pickle, lines, problems);
@@ -61,6 +62,13 @@ internal static class FeatureFiles
                         steps,
                         pickle.Tags.Select(t => t.Name).ToList()
                     )
+                    {
+                        Title = titles.GetValueOrDefault(pickle.AstNodeIds[0]),
+                        Row =
+                            pickle.AstNodeIds.Count > 1
+                                ? rows.GetValueOrDefault(pickle.AstNodeIds[^1])
+                                : null,
+                    }
                 );
             }
         }
@@ -151,5 +159,42 @@ internal static class FeatureFiles
                 }
         }
         return lines;
+    }
+
+    // Every scenario's name as written, and every example row's values by column, by id.
+    private static (
+        Dictionary<string, string> Titles,
+        Dictionary<string, IReadOnlyList<KeyValuePair<string, string>>> Rows
+    ) Names(GherkinDocument document)
+    {
+        var titles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var rows = new Dictionary<string, IReadOnlyList<KeyValuePair<string, string>>>(
+            StringComparer.Ordinal
+        );
+        void Scenario(Scenario scenario)
+        {
+            titles[scenario.Id] = scenario.Name;
+            foreach (var examples in scenario.Examples)
+            {
+                var header = examples.TableHeader?.Cells.Select(c => c.Value).ToList() ?? [];
+                foreach (var row in examples.TableBody)
+                    rows[row.Id] = row
+                        .Cells.Select(
+                            (c, i) =>
+                                KeyValuePair.Create(i < header.Count ? header[i] : "", c.Value)
+                        )
+                        .ToList();
+            }
+        }
+        foreach (var child in document.Feature.Children)
+        {
+            if (child.Scenario is { } scenario)
+                Scenario(scenario);
+            if (child.Rule is { } rule)
+                foreach (var ruleChild in rule.Children)
+                    if (ruleChild.Scenario is { } ruleScenario)
+                        Scenario(ruleScenario);
+        }
+        return (titles, rows);
     }
 }
