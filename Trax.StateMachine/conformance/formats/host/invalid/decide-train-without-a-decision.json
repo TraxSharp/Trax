@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "machines": {
+    "ticket": {
+      "schemaHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "owner": "user",
+      "invokes": {
+        "Triaging": {
+          "train": "Trax.StateMachine.Persistence.Decisions.IDecideTrain",
+          "input": {
+            "about": "message"
+          }
+        }
+      }
+    }
+  }
+}

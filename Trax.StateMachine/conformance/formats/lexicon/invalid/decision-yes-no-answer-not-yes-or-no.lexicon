@@ -1,0 +1,16 @@
+# expect 7: 'Maybe' is not an answer a yes or no decision gives
+Version: 1
+Actor: customer "a customer"
+  Any signed-in
+Decision: urgent "Does this ticket need an answer today?" yes or no
+  About: message
+  Option: Maybe "Perhaps."
+Machine: ticket
+  Owned by: customer
+  Context: message is a string
+  State: Checking "is being checked"
+  Decides: urgent in Checking
+    Outcome: "the ticket is urgent" when Yes
+    Outcome: "the ticket can wait" when No
+    Outcome: "the check fails" when it fails
+    Outcome: "the check is called off" when it is called off

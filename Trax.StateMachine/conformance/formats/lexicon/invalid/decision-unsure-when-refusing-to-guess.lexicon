@@ -1,0 +1,24 @@
+# expect 22: refuses to guess
+Version: 1
+Actor: customer "a customer"
+  Any signed-in
+Decision: route "Which team should handle this ticket?"
+  About: message
+  Option: Refund "The customer wants money back." at 0.7 costly
+  Option: Escalate "An outage or a legal threat."
+  Refuses to guess
+Machine: ticket
+  Owned by: customer
+  Context: message is a string
+  Context: orderTotal is a number
+  State: Triaging "is being triaged"
+  State: Refunding "is with refunds"
+  State: WithPerson "is with a person"
+  State: Stuck "is stuck"
+  Decides: route in Triaging
+    Outcome: "the ticket goes to refunds" when Refund and context orderTotal is at most 200
+    Outcome: "the ticket goes to a person" when Refund
+    Outcome: "the ticket is escalated" when Escalate
+    Outcome: "the triage is unsure" when unsure
+    Outcome: "the ticket cannot be triaged" when it fails
+    Outcome: "the triage is called off" when it is called off

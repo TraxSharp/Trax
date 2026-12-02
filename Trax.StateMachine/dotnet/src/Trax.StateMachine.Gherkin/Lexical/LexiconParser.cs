@@ -65,6 +65,7 @@ internal sealed class LexiconParser
         object? opened = null;
         try
         {
+            NoUrl(line, _open[at].Block);
             var cursor = new Cursor(line);
             opened = Read(line, cursor, _open[at].Block, parent);
             cursor.End();
@@ -114,21 +115,18 @@ internal sealed class LexiconParser
             case "Machine:":
                 return OpenMachine(c, n);
             case "View:":
-            {
-                var view = new LxView(c.Text("the view's name"), n);
-                _doc.Views.Add(view);
-                return view;
-            }
+                return OpenView(c, n);
             case "Reads:":
                 return ReadReads(c, parent, n);
             case "Field:":
                 return ReadViewField(c, parent, n);
             case "Label:":
-            {
-                var label = new LxLabel(c.Word("a state"), c.Text("the label"), n);
-                (parent as LxViewField)?.Labels.Add(label);
+                (parent as LxViewField)?.Labels.Add(
+                    new LxLabel(c.Word("a state"), c.Text("the label"), n)
+                );
                 return null;
-            }
+            case "Decision:":
+                return OpenDecision(c, n);
         }
         return parent switch
         {
@@ -137,6 +135,8 @@ internal sealed class LexiconParser
             LxTrigger trigger => ReadTrigger(line, c, trigger),
             LxGuard guard => ReadGuard(line, c, guard),
             LxRuns runs => ReadRuns(line, c, runs),
+            LxDecision decision => ReadDecision(line, c, decision),
+            LxDecides decides => ReadDecides(line, c, decides),
             _ => Discard(line, c, under),
         };
     }
@@ -225,6 +225,13 @@ internal sealed class LexiconParser
         return machine;
     }
 
+    private LxView OpenView(Cursor c, int n)
+    {
+        var view = new LxView(c.Text("the view's name"), n);
+        _doc.Views.Add(view);
+        return view;
+    }
+
     private static object? ReadReads(Cursor c, object? parent, int n)
     {
         var reads = c.Words("a machine");
@@ -264,6 +271,12 @@ internal sealed class LexiconParser
                 new LxGuard("x", new LxRule([], Connective: null, 0), 0)
             ),
             Block.Runs => ReadRuns(line, c, new LxRuns("X", "X", 0)),
+            Block.Decision => ReadDecision(
+                line,
+                c,
+                new LxDecision("x", "x", DecisionKinds.Choice, 0)
+            ),
+            Block.Decides => ReadDecides(line, c, new LxDecides("x", "X", 0)),
             _ => null,
         };
 
@@ -318,6 +331,8 @@ internal sealed class LexiconParser
                 return NewGuard(c, m, n);
             case "Runs:":
                 return NewRuns(c, m, n);
+            case "Decides:":
+                return NewDecides(c, m, n);
             case "Link:":
                 return AddLink(c, m, n);
             case "Rule:":
@@ -390,6 +405,15 @@ internal sealed class LexiconParser
         var runs = new LxRuns(train, c.Word("the state it runs in"), n);
         m.Runs.Add(runs);
         return runs;
+    }
+
+    private static LxDecides NewDecides(Cursor c, LxMachine m, int n)
+    {
+        var decision = c.Word("the decision");
+        c.Expect("in");
+        var decides = new LxDecides(decision, c.Word("the state that decides"), n);
+        m.Decides.Add(decides);
+        return decides;
     }
 
     private static object? AddLink(Cursor c, LxMachine m, int n)
@@ -612,6 +636,198 @@ internal sealed class LexiconParser
         else
             runs.Outcomes.Add(new LxOutcome(phrase, "done", c.Rule(), n));
         return null;
+    }
+
+    // A decision's words reach the decider, and where it sends them is never the lexicon's to say: no line of a decision,
+    // or of a state's Decides: block, holds a URL.
+    private static void NoUrl(LexLine line, Block under)
+    {
+        if (
+            !string.Equals(line.Keyword.Text, "Decision:", StringComparison.Ordinal)
+            && !string.Equals(line.Keyword.Text, "Decides:", StringComparison.Ordinal)
+            && under is not (Block.Decision or Block.Decides)
+        )
+            return;
+        if (line.Tokens.Any(t => Trax.StateMachine.Features.DeclaredDecision.HasUrl(t.Value)))
+            throw new FormErrorException(
+                "a decision holds no URL. Its words reach the decider, and where the decider sends them is set "
+                    + "where it is run, never in the lexicon."
+            );
+    }
+
+    private LxDecision OpenDecision(Cursor c, int n)
+    {
+        var id = c.Word("the decision's id");
+        var question = c.Text("the question");
+        var kind = DecisionKinds.Choice;
+        if (c.Peek.Is("yes"))
+        {
+            c.Expect("yes");
+            c.Expect("or");
+            c.Expect("no");
+            kind = DecisionKinds.YesNo;
+        }
+        else if (!c.AtEnd)
+        {
+            c.Expect("on");
+            c.Expect("a");
+            c.Expect("scale");
+            kind = DecisionKinds.Score;
+        }
+        var decision = new LxDecision(id, question, kind, n);
+        _doc.Decisions.Add(decision);
+        return decision;
+    }
+
+    private static object? ReadDecision(LexLine line, Cursor c, LxDecision d)
+    {
+        var n = line.Number;
+        switch (line.Keyword.Text)
+        {
+            case "About:":
+                if (d.About is not null)
+                    throw Again("About:", d.AboutLine);
+                d.About = c.Word("the context field it judges");
+                d.AboutLine = n;
+                return null;
+            case "Option:":
+            case "Level:":
+                d.Options.Add(
+                    ReadOption(
+                        c,
+                        string.Equals(line.Keyword.Text, "Level:", StringComparison.Ordinal),
+                        n
+                    )
+                );
+                return null;
+            case "At least:":
+                if (d.AtLeast is not null)
+                    throw Again("At least:", d.AtLeastLine);
+                d.AtLeast = Bar(c);
+                d.AtLeastLine = n;
+                return null;
+            case "Refuses to guess":
+                if (d.RefusesLine != 0)
+                    throw Again("Refuses to guess", d.RefusesLine);
+                d.RefusesLine = n;
+                return null;
+            case "Eval:":
+                if (d.Eval is not null)
+                    throw Again("Eval:", d.EvalLine);
+                c.Expect("at");
+                c.Expect("least");
+                d.Eval = Bar(c);
+                d.EvalLine = n;
+                return null;
+            case "Decided by:":
+                if (d.Decider is not null)
+                    throw Again("Decided by:", d.DeciderLine);
+                d.Decider = c.Word("the decider's key");
+                d.DeciderLine = n;
+                return null;
+        }
+        throw new InvalidOperationException($"{line.Keyword.Text} has no reader under Decision:.");
+    }
+
+    // Option: <Name> "<description>" at <bar> costly, the last three each optional.
+    private static LxOption ReadOption(Cursor c, bool level, int n)
+    {
+        var name = c.Word("the answer's name");
+        var description = c.Peek.Kind == TokenKind.Text ? c.Text("what it means") : null;
+        double? bar = null;
+        if (c.Peek.Is("at"))
+        {
+            c.Expect("at");
+            bar = Bar(c);
+        }
+        var costly = false;
+        if (!c.AtEnd)
+        {
+            c.Expect("costly");
+            costly = true;
+        }
+        return new LxOption(name, description, bar, costly, level, n);
+    }
+
+    // A bar: a confidence from 0 to 1.
+    private static double Bar(Cursor c)
+    {
+        var token = c.Next("a number from 0 to 1");
+        if (!LexiconSyntax.Number(token, out var bar) || bar < 0 || bar > 1)
+            throw c.Form($"'{token}' is where a number from 0 to 1 goes");
+        return bar;
+    }
+
+    private static object? ReadDecides(LexLine line, Cursor c, LxDecides decides)
+    {
+        if (!string.Equals(line.Keyword.Text, "Outcome:", StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                $"{line.Keyword.Text} has no reader under Decides:."
+            );
+        var n = line.Number;
+        var phrase = c.Text("the outcome's phrase");
+        c.Expect("when");
+        if (c.Peek.Is("it"))
+        {
+            decides.Outcomes.Add(new LxDecisionOutcome(phrase, ItFails(c), [], When: null, n));
+            return null;
+        }
+        if (c.Peek.Is("unsure") && c.PeekAt(1).Value.Length == 0)
+        {
+            c.Expect("unsure");
+            decides.Outcomes.Add(new LxDecisionOutcome(phrase, "unsure", [], When: null, n));
+            return null;
+        }
+        if (c.PeekAt(1).Value.Length != 0 && !c.PeekAt(1).Is("and") && !c.PeekAt(1).Is("or"))
+            throw c.Form(
+                "a decision's outcome starts with the answer it takes: 'when <Option>', or 'when <Option> and <rule>'"
+            );
+        var answers = new List<string> { c.Word("the answer it takes") };
+        LxRule? when = null;
+        if (c.Peek.Is("or"))
+        {
+            while (c.Peek.Is("or"))
+            {
+                c.Expect("or");
+                answers.Add(c.Word("the answer it takes"));
+            }
+            if (c.Peek.Is("and"))
+                throw new FormErrorException(
+                    "an outcome that takes several answers has no rule of its own: give each answer its own outcome."
+                );
+        }
+        else if (c.Peek.Is("and"))
+        {
+            c.Expect("and");
+            when = c.Rule();
+            if (string.Equals(when.Connective, "or", StringComparison.Ordinal))
+                throw new FormErrorException(
+                    "a rule joins its parts with 'and' or with 'or', never both on one line, and an answer is "
+                        + "joined to its rule with 'and'. A rule that needs both is a custom rule, written in C# "
+                        + "and named here."
+                );
+        }
+        decides.Outcomes.Add(new LxDecisionOutcome(phrase, "done", answers, when, n));
+        return null;
+    }
+
+    // "it fails" or "it is called off": a decision is never just done, it is done with an answer.
+    private static string ItFails(Cursor c)
+    {
+        c.Expect("it");
+        if (c.Peek.Is("fails"))
+        {
+            c.Expect("fails");
+            return "failed";
+        }
+        c.Expect("is");
+        if (c.Peek.Is("done"))
+            throw c.Form(
+                "a decision is done with an answer, so its outcome says which: 'when <Option>'"
+            );
+        c.Expect("called");
+        c.Expect("off");
+        return "cancelled";
     }
 
     private static string Owner(Cursor c)

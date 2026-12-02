@@ -11,4 +11,5 @@ internal sealed class LxDoc
     internal List<LxType> Types { get; } = [];
     internal List<LxMachine> Machines { get; } = [];
     internal List<LxView> Views { get; } = [];
+    internal List<LxDecision> Decisions { get; } = [];
 }

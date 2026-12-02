@@ -16,4 +16,10 @@ internal sealed record HostInvoke(
     /// server's to set: no context holds it, so no client can write it. A system machine has no owner.
     /// </summary>
     internal const string Owner = "$owner";
+
+    /// <summary>
+    /// The decision the state makes, when <see cref="Train"/> is the library train that asks one
+    /// (<see cref="DeclaredDecision.Train"/>); null for any other train.
+    /// </summary>
+    internal DeclaredDecision? Decision { get; init; }
 }

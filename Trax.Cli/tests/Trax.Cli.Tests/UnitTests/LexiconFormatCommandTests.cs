@@ -100,6 +100,61 @@ public class LexiconFormatCommandTests
     }
 
     [Test]
+    public async Task A_decision_and_the_state_that_makes_it_are_indented_and_lined_up()
+    {
+        const string untidy = """
+            Version: 1
+            Actor: customer "a customer"
+            Any signed-in
+            Decision: route "Which team should handle this ticket?"
+            About: message
+            Option: Refund "The customer wants money back." at 0.7
+            Option: Escalate   "An outage or a legal threat."
+            Refuses to guess
+            Machine: ticket
+            Owned by: customer
+            Context: message is a string
+            State: Triaging "is being triaged"
+            Decides: route in Triaging
+            Outcome: "the ticket goes to a person" when Refund
+            Outcome: "the ticket is escalated" when Escalate
+            Outcome: "the triage fails" when it fails
+            Outcome: "the triage is called off" when it is called off
+            """;
+        await File.WriteAllTextAsync(File_, untidy);
+        var before = Lexicon.Read(File_, untidy).Json;
+
+        (await FormatAsync(File_).ConfigureAwait(false)).Exit.Should().Be(0);
+
+        var formatted = await File.ReadAllTextAsync(File_).ConfigureAwait(false);
+        formatted
+            .Should()
+            .Be(
+                """
+                Version: 1
+                Actor: customer "a customer"
+                  Any signed-in
+                Decision: route "Which team should handle this ticket?"
+                  About: message
+                  Option: Refund   "The customer wants money back." at 0.7
+                  Option: Escalate "An outage or a legal threat."
+                  Refuses to guess
+                Machine: ticket
+                  Owned by: customer
+                  Context: message is a string
+                  State: Triaging "is being triaged"
+                  Decides: route in Triaging
+                    Outcome: "the ticket goes to a person" when Refund
+                    Outcome: "the ticket is escalated"     when Escalate
+                    Outcome: "the triage fails"            when it fails
+                    Outcome: "the triage is called off"    when it is called off
+
+                """.Replace("\r\n", "\n", StringComparison.Ordinal)
+            );
+        Lexicon.Read(File_, formatted).Json.Should().NotBeNull().And.Be(before);
+    }
+
+    [Test]
     public async Task Check_fails_on_a_lexicon_not_in_its_layout_and_writes_nothing()
     {
         var (exit, _, err) = await FormatAsync(File_, check: true).ConfigureAwait(false);

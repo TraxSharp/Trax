@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:trax:state-machine:glossary:1",
   "title": "Trax machine glossary, version 1",
-  "description": "What the words of a set of Gherkin features mean: the actors (each with the noun a feature names a person by: `Ada is a customer`), the machines with the noun or name a feature refers to them by, states, triggers, guards, invoked trains and links, and the views. Machines are derived from the features and this file (Trax.Docs/adr/0058). Normative: the C# reader accepts exactly the documents this schema accepts, then refuses the ones whose names do not agree (a phrase used twice, an owner that is not an actor); the corpus under formats/glossary holds the two to each other. Every object is closed. The field, rule and reduction shapes are the IR's own.",
+  "description": "What the words of a set of Gherkin features mean: the actors (each with the noun a feature names a person by: `Ada is a customer`), the machines with the noun or name a feature refers to them by, states, triggers, guards, invoked trains and links, the decisions they make, and the views. Machines are derived from the features and this file (Trax.Docs/adr/0058). Normative: the C# reader accepts exactly the documents this schema accepts, then refuses the ones whose names do not agree (a phrase used twice, an owner that is not an actor); the corpus under formats/glossary holds the two to each other. Every object is closed. The field, rule and reduction shapes are the IR's own.",
   "type": "object",
   "required": [
     "version",
@@ -21,6 +21,16 @@
       },
       "additionalProperties": {
         "$ref": "#/$defs/actor"
+      }
+    },
+    "decisions": {
+      "description": "Each decision a machine makes, by its name: the question, the one context field the decider judges, its answers and their bars. Only the server reads it: the IR sees an invoking state with outcomes, and an answer's name only where an outcome's rule names it.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/machineId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/decision"
       }
     },
     "machines": {
@@ -245,7 +255,14 @@
             "$ref": "#/$defs/member"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/invoke"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/invoke"
+              },
+              {
+                "$ref": "#/$defs/decidingInvoke"
+              }
+            ]
           }
         },
         "links": {
@@ -523,6 +540,215 @@
         }
       },
       "additionalProperties": false
+    },
+    "bar": {
+      "description": "A confidence, from 0 to 1.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "decision": {
+      "description": "A decision: the question the decider is asked, its kind (one option of a choice, yes or no, or a level of a score, lowest first), the one context field it judges and is given (`about`), its answers with what each means, the bar below which each is not taken and whether it is costly, the bar for the whole decision, whether it refuses to guess (an answer below its bars then fails rather than takes an unsure outcome), the floor its recorded accuracy is held to, and the key of the decider that answers it. The C# reader also refuses an answer named twice and a URL in the question or a description.",
+      "type": "object",
+      "required": [
+        "question",
+        "kind",
+        "about",
+        "options",
+        "decider"
+      ],
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "kind": {
+          "enum": [
+            "choice",
+            "yesNo",
+            "score"
+          ]
+        },
+        "about": {
+          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/decisionOption"
+          }
+        },
+        "atLeast": {
+          "$ref": "#/$defs/bar"
+        },
+        "refusesToGuess": {
+          "const": true
+        },
+        "eval": {
+          "description": "The floor the decision's recorded accuracy on its features' examples is held to.",
+          "type": "object",
+          "required": [
+            "atLeast"
+          ],
+          "properties": {
+            "atLeast": {
+              "$ref": "#/$defs/bar"
+            }
+          },
+          "additionalProperties": false
+        },
+        "decider": {
+          "description": "The key of the decider the host answers the decision with. `default` when the lexicon names none.",
+          "$ref": "#/$defs/machineId"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "yesNo"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "Yes"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "const": "No"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "description"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "decisionOption": {
+      "description": "One answer: its name, what it means (which the decider judges by; a yes or no answer may leave it out), the confidence below which it is not taken, and whether it is costly: an outcome may take a costly answer only on a rule that also reads another context field, with a later outcome taking it when that rule fails.",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/member"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "atLeast": {
+          "$ref": "#/$defs/bar"
+        },
+        "costly": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "decidingInvoke": {
+      "description": "A state that decides (keyed by the state): the decision it makes, by name, and the words for each outcome. It runs the library train Trax.StateMachine.Persistence.Decisions.IDecideTrain, given only the decision's `about` field, which answers `choice` (the answer taken, null when the decider is unsure) and `confidence`; the reader fills in the train, its input and output, each outcome's rule on the answer, and the answer an in-memory run gives for each outcome.",
+      "type": "object",
+      "required": [
+        "decides",
+        "outcomes"
+      ],
+      "properties": {
+        "decides": {
+          "$ref": "#/$defs/machineId"
+        },
+        "outcomes": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/phrase"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/decisionOutcome"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "decisionOutcome": {
+      "description": "Where an answer goes: done with the answers it takes and a rule on the context it also needs, in the order the outcomes are declared, the first that holds; unsure, when the decider is below the bars; failed; or cancelled. The C# reader also refuses a decision with an answer no outcome takes, no unsure outcome (unless it refuses to guess), no failed or cancelled one, a rule on anything but the context, and a costly answer taken on the answer alone.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "outcome",
+            "answers"
+          ],
+          "properties": {
+            "outcome": {
+              "const": "done"
+            },
+            "answers": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/member"
+              }
+            },
+            "when": {
+              "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "outcome"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "unsure",
+                "failed",
+                "cancelled"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "link": {
       "description": "Keyed by its phrase, which names another machine's instance at `{subject}` (`the receipt for {subject}`): the instance whose id this machine's context field holds.",

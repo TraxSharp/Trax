@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:trax:state-machine:host:1",
   "title": "Trax machine host file, version 1",
-  "description": "Everything about a set of derived machines that only the server reads: each machine's owner, who may start, fire and read it, the train each invoking state runs, the policies between machines, the views, and which scenarios produced what. Its machines are paired with their IR files by the IR hash. Derived, never written by hand (Trax.Docs/adr/0058). Normative: the C# reader accepts exactly the documents this schema accepts, then refuses the ones whose names do not agree; the corpus under formats/host holds the two to each other. Every object is closed. A trigger with no entry is not served.",
+  "description": "Everything about a set of derived machines that only the server reads: each machine's owner, who may start, fire and read it, the train each invoking state runs and the decision a deciding one asks, the policies between machines, the views, and which scenarios produced what. Its machines are paired with their IR files by the IR hash. Derived, never written by hand (Trax.Docs/adr/0058). Normative: the C# reader accepts exactly the documents this schema accepts, then refuses the ones whose names do not agree; the corpus under formats/host holds the two to each other. Every object is closed. A trigger with no entry is not served.",
   "type": "object",
   "required": ["version", "machines"],
   "properties": {
@@ -174,9 +174,27 @@
                 "type": "object",
                 "propertyNames": { "$ref": "#/$defs/fieldName" },
                 "additionalProperties": { "$ref": "#/$defs/fieldName" }
+              },
+              "decision": { "$ref": "#/$defs/decision" }
+            },
+            "additionalProperties": false,
+            "if": { "required": ["decision"] },
+            "then": {
+              "required": ["input"],
+              "properties": {
+                "train": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" },
+                "input": {
+                  "type": "object",
+                  "required": ["about"],
+                  "propertyNames": { "const": "about" }
+                }
               }
             },
-            "additionalProperties": false
+            "else": {
+              "properties": {
+                "train": { "not": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" } }
+              }
+            }
           }
         },
         "effects": {
@@ -313,6 +331,68 @@
         "readers": { "$ref": "#/$defs/rule" }
       },
       "additionalProperties": false
+    },
+    "bar": {
+      "description": "A confidence, from 0 to 1.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "decision": {
+      "description": "The decision a state makes, on the invoke of the library train that asks it (Trax.StateMachine.Persistence.Decisions.IDecideTrain), which reads it from here by its name. The train's input is { \"about\": <the judged context field> } and nothing else, so the decider sees only that field; it answers { \"choice\": <the answer taken, or null when unsure>, \"confidence\": <0 to 1> }, and the IR's outcome edges route on that. The question, the descriptions and the bars are here and never in the IR. `kind` is choice (one option), yesNo (options Yes then No) or score (levels, lowest first). An answer's `atLeast` is the confidence in that answer below which it is not taken; the decision's `atLeast` is the bar for any answer; below a bar the answer is unsure, or, with `refusesToGuess`, the run fails. A `costly` answer is one the machine takes only on a rule that also reads another context field. `eval.atLeast` is the floor the decision's recorded accuracy on its features is held to, and `decider` the key of the registered decider that answers it. The C# reader also refuses an answer named twice, a URL in the question or a description, and an input other than the decision's own `about` field.",
+      "type": "object",
+      "required": ["name", "question", "kind", "about", "options", "decider"],
+      "properties": {
+        "name": { "$ref": "#/$defs/machineId" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "kind": { "enum": ["choice", "yesNo", "score"] },
+        "about": { "$ref": "#/$defs/fieldName" },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "#/$defs/member" },
+              "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+              "atLeast": { "$ref": "#/$defs/bar" },
+              "costly": { "const": true }
+            },
+            "additionalProperties": false
+          }
+        },
+        "atLeast": { "$ref": "#/$defs/bar" },
+        "refusesToGuess": { "const": true },
+        "eval": {
+          "type": "object",
+          "required": ["atLeast"],
+          "properties": { "atLeast": { "$ref": "#/$defs/bar" } },
+          "additionalProperties": false
+        },
+        "decider": { "$ref": "#/$defs/machineId" }
+      },
+      "additionalProperties": false,
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "yesNo" } } },
+      "then": {
+        "properties": {
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "prefixItems": [
+              { "type": "object", "properties": { "name": { "const": "Yes" } } },
+              { "type": "object", "properties": { "name": { "const": "No" } } }
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "options": { "type": "array", "items": { "type": "object", "required": ["description"] } }
+        }
+      }
     },
     "scenario": {
       "type": "object",

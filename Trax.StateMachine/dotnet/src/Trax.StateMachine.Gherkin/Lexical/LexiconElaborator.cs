@@ -21,6 +21,13 @@ internal sealed class LexiconElaborator
     private readonly Dictionary<string, LxConstant> _constants = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LxType> _types = new(StringComparer.Ordinal);
     private readonly Dictionary<string, LxMachine> _machines = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, LxDecision> _decisions = new(StringComparer.Ordinal);
+
+    // Each state's context shapes, its own or its machine's, by "<machine>/<state>".
+    private readonly Dictionary<string, Dictionary<string, JsonObject>> _stateShapes = new(
+        StringComparer.Ordinal
+    );
+    private string _machine = "";
 
     private LexiconElaborator(LxDoc doc, Func<string, TrainShape>? trains)
     {
@@ -101,6 +108,8 @@ internal sealed class LexiconElaborator
         root["actors"] = actors;
         Map("/actors", 1);
 
+        AddDecisions(root);
+
         foreach (var machine in _doc.Machines)
             Once(_machines, machine.Id, machine, machine.Line, m => m.Line, "the machine");
         var machines = new JsonObject();
@@ -110,6 +119,18 @@ internal sealed class LexiconElaborator
             Problem(0, "a lexicon names at least one machine: 'Machine: <id>'.");
         root["machines"] = machines;
         Map("/machines", 1);
+        foreach (var decision in _decisions.Values)
+            if (
+                !_doc.Machines.Exists(m =>
+                    m.Decides.Exists(d =>
+                        string.Equals(d.Decision, decision.Id, StringComparison.Ordinal)
+                    )
+                )
+            )
+                Problem(
+                    decision.Line,
+                    $"the decision '{decision.Id}' is made by no machine: add 'Decides: {decision.Id} in <State>' to one, or remove it."
+                );
 
         if (_doc.Views.Count > 0)
         {
@@ -236,6 +257,7 @@ internal sealed class LexiconElaborator
     {
         var at = P("/machines", m.Id);
         Map(at, m.Line);
+        _machine = m.Id;
         var json = new JsonObject();
         var owned = m.OwnedBy is not null;
         var system = m.SystemLine != 0;
@@ -418,36 +440,45 @@ internal sealed class LexiconElaborator
         Dictionary<string, JsonObject> shapes
     )
     {
-        if (m.Runs.Count > 0)
+        if (m.Runs.Count == 0 && m.Decides.Count == 0)
+            return;
+        var invokes = new JsonObject();
+        // The line of the Runs: or Decides: that each state's invoke came from, and whether it ran a train.
+        var seen = new Dictionary<string, (int Line, bool Runs)>(StringComparer.Ordinal);
+        var phrases = new Dictionary<string, int>(StringComparer.Ordinal);
+        var blocks = m
+            .Runs.Select(r => (r.State, r.Line, Runs: (LxRuns?)r, Decides: (LxDecides?)null))
+            .Concat(
+                m.Decides.Select(d =>
+                    (d.State, d.Line, Runs: (LxRuns?)null, Decides: (LxDecides?)d)
+                )
+            )
+            .OrderBy(b => b.Line);
+        foreach (var (state, line, runs, decides) in blocks)
         {
-            var invokes = new JsonObject();
-            var seen = new Dictionary<string, LxRuns>(StringComparer.Ordinal);
-            var phrases = new Dictionary<string, LxOutcome>(StringComparer.Ordinal);
-            foreach (var runs in m.Runs)
+            if (seen.TryGetValue(state, out var earlier))
             {
-                if (!seen.TryGetValue(runs.State, out var earlier))
-                {
-                    seen[runs.State] = runs;
-                    invokes[runs.State] = Invoke(
-                        P(P(at, "invokes"), runs.State),
-                        m,
-                        runs,
-                        outputs[runs],
-                        shapes,
-                        phrases
-                    );
-                }
-                else
-                    Problem(
-                        runs.Line,
-                        string.Create(
+                Problem(
+                    line,
+                    runs is not null && earlier.Runs
+                        ? string.Create(
                             CultureInfo.InvariantCulture,
-                            $"{runs.State} already runs a train, at line {earlier.Line}; a state runs one."
+                            $"{state} already runs a train, at line {earlier.Line}; a state runs one."
                         )
-                    );
+                        : string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"{state} already runs a train or makes a decision, at line {earlier.Line}; a state does one."
+                        )
+                );
+                continue;
             }
-            json["invokes"] = invokes;
+            seen[state] = (line, runs is not null);
+            var p = P(P(at, "invokes"), state);
+            invokes[state] = runs is not null
+                ? Invoke(p, m, runs, outputs[runs], shapes, phrases)
+                : Decides(p, decides.NotNull(), shapes, phrases);
         }
+        json["invokes"] = invokes;
     }
 
     private void AddLinks(JsonObject json, LxMachine m, string at)
@@ -832,6 +863,7 @@ internal sealed class LexiconElaborator
             Map(P(at, "committed"), state.Line);
         }
         Dictionary<string, JsonObject> own = shapes;
+        _stateShapes[$"{_machine}/{state.Name}"] = shapes;
         if (state.Context is { } context)
         {
             var seen = new Dictionary<string, LxField>(StringComparer.Ordinal);
@@ -853,6 +885,7 @@ internal sealed class LexiconElaborator
                 }
             json["context"] = fields;
             Map(P(at, "context"), context[0].Line);
+            _stateShapes[$"{_machine}/{state.Name}"] = own;
         }
         if (state.Requires is { } requires)
         {
@@ -1090,7 +1123,7 @@ internal sealed class LexiconElaborator
         LxRuns runs,
         (JsonArray Fields, JsonArray? Inputs) train,
         Dictionary<string, JsonObject> context,
-        Dictionary<string, LxOutcome> phrases
+        Dictionary<string, int> phrases
     )
     {
         Map(at, runs.Line);
@@ -1119,21 +1152,18 @@ internal sealed class LexiconElaborator
         {
             if (!Once(own, outcome.Phrase, outcome, outcome.Line, o => o.Line, "the outcome"))
                 continue;
-            if (phrases.TryGetValue(outcome.Phrase, out var other))
-            {
-                Problem(
-                    outcome.Line,
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"the outcome '{outcome.Phrase}' is already defined at line {other.Line}."
-                    )
-                );
+            if (!NewPhrase(phrases, outcome.Phrase, outcome.Line))
                 continue;
-            }
-            phrases[outcome.Phrase] = outcome;
             var o = P(P(at, "outcomes"), outcome.Phrase);
             Map(o, outcome.Line);
-            var json1 = OutcomeJson(o, outcome, runs, outputs, reduce);
+            var json1 = OutcomeJson(
+                o,
+                outcome,
+                runs,
+                outputs,
+                reduce,
+                StateShapes(runs.State, context)
+            );
             outcomes[outcome.Phrase] = json1;
 
             if (!string.Equals(outcome.Kind, "done", StringComparison.Ordinal) || output.Count == 0)
@@ -1278,13 +1308,14 @@ internal sealed class LexiconElaborator
         LxOutcome outcome,
         LxRuns runs,
         Dictionary<string, JsonObject> outputs,
-        JsonArray? reduce
+        JsonArray? reduce,
+        Dictionary<string, JsonObject> context
     )
     {
         var json1 = new JsonObject { ["outcome"] = outcome.Kind };
         if (outcome.When is { } when)
         {
-            json1["when"] = Rule(when, "input", outputs, "what the train returns");
+            json1["when"] = Rule(when, "input", outputs, "what the train returns", context);
             Map(P(o, "when"), outcome.Line);
         }
         if (string.Equals(outcome.Kind, "done", StringComparison.Ordinal) && reduce is not null)
@@ -1359,6 +1390,273 @@ internal sealed class LexiconElaborator
                     given[atom.Field] = atom.Value.NotNull();
             }
         return given;
+    }
+
+    // ---------------------------------------------------------------- decisions
+
+    // An outcome's phrase is one step across the machine's invokes.
+    private bool NewPhrase(Dictionary<string, int> phrases, string phrase, int line)
+    {
+        if (phrases.TryGetValue(phrase, out var other))
+        {
+            Problem(
+                line,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the outcome '{phrase}' is already defined at line {other}."
+                )
+            );
+            return false;
+        }
+        phrases[phrase] = line;
+        return true;
+    }
+
+    private Dictionary<string, JsonObject> StateShapes(
+        string state,
+        Dictionary<string, JsonObject> machine
+    ) => _stateShapes.GetValueOrDefault($"{_machine}/{state}") ?? machine;
+
+    private void AddDecisions(JsonObject root)
+    {
+        foreach (var decision in _doc.Decisions)
+            Once(_decisions, decision.Id, decision, decision.Line, d => d.Line, "the decision");
+        if (_decisions.Count == 0)
+            return;
+        var decisions = new JsonObject();
+        foreach (var decision in _decisions.Values)
+            if (Decision(decision) is { } json)
+                decisions[decision.Id] = json;
+        root["decisions"] = decisions;
+        Map("/decisions", _doc.Decisions[0].Line);
+    }
+
+    // A decision, its answers filled in: a yes or no one has Yes and No whether or not lines describe them.
+    private JsonObject? Decision(LxDecision d)
+    {
+        var at = P("/decisions", d.Id);
+        Map(at, d.Line);
+        var problems = _problems.Count;
+        if (!Trax.StateMachine.Features.Names.MachineId.IsMatch(d.Id))
+            Problem(
+                d.Line,
+                $"'{d.Id}' is not a decision's id: lowercase words joined by single hyphens."
+            );
+        if (d.About is null)
+            Problem(
+                d.Line,
+                $"the decision '{d.Id}' says the one context field the decider judges: 'About: <field>'."
+            );
+        var options = Answers(d);
+        if (d.Decider is { } key && !Trax.StateMachine.Features.Names.MachineId.IsMatch(key))
+            Problem(
+                d.DeciderLine,
+                $"'{key}' is not a decider's key: lowercase words joined by single hyphens."
+            );
+        if (_problems.Count > problems)
+            return null;
+
+        MapDecision(at, d, options);
+        return new Trax.StateMachine.Features.DeclaredDecision(
+            d.Id,
+            d.Question,
+            d.Kind,
+            d.About.NotNull(),
+            options
+                .Select(o => new Trax.StateMachine.Features.DeclaredOption(
+                    o.Name,
+                    o.Description,
+                    o.AtLeast,
+                    o.Costly
+                ))
+                .ToList(),
+            d.AtLeast,
+            d.RefusesLine != 0,
+            d.Eval,
+            d.Decider ?? Trax.StateMachine.Features.DeclaredDecision.DefaultDecider
+        ).ToJson(named: false);
+    }
+
+    private void MapDecision(string at, LxDecision d, List<LxOption> options)
+    {
+        Map(P(at, "question"), d.Line);
+        Map(P(at, "kind"), d.Line);
+        Map(P(at, "about"), d.AboutLine);
+        Map(P(at, "options"), d.Options.FirstOrDefault()?.Line ?? d.Line);
+        for (var i = 0; i < options.Count; i++)
+            Map(
+                P(P(at, "options"), i.ToString(CultureInfo.InvariantCulture)),
+                options[i].Line == 0 ? d.Line : options[i].Line
+            );
+        Map(P(at, "atLeast"), d.AtLeastLine);
+        Map(P(at, "refusesToGuess"), d.RefusesLine);
+        Map(P(at, "eval"), d.EvalLine);
+        Map(P(at, "decider"), d.DeciderLine == 0 ? d.Line : d.DeciderLine);
+    }
+
+    private static LxOption Undescribed(string name) =>
+        new(name, Description: null, AtLeast: null, Costly: false, Level: false, Line: 0);
+
+    // The decision's answers in order, each checked against its kind.
+    private List<LxOption> Answers(LxDecision d)
+    {
+        var score = string.Equals(d.Kind, DecisionKinds.Score, StringComparison.Ordinal);
+        var yesNo = string.Equals(d.Kind, DecisionKinds.YesNo, StringComparison.Ordinal);
+        var seen = new Dictionary<string, LxOption>(StringComparer.Ordinal);
+        foreach (var option in d.Options)
+        {
+            if (option.Level != score)
+            {
+                Problem(
+                    option.Line,
+                    score
+                        ? "a score's answers are its levels, lowest first: 'Level: <Name> \"<description>\"'."
+                        : "a choice's answers, and a yes or no one's, are 'Option:' lines; 'Level:' is a score's."
+                );
+                continue;
+            }
+            if (!Once(seen, option.Name, option, option.Line, o => o.Line, "the answer"))
+                continue;
+            if (!Trax.StateMachine.Features.Names.Member.IsMatch(option.Name))
+                Problem(
+                    option.Line,
+                    $"'{option.Name}' is not an answer's name: a capital, then letters and digits."
+                );
+            if (yesNo && option.Name is not ("Yes" or "No"))
+                Problem(
+                    option.Line,
+                    $"'{option.Name}' is not an answer a yes or no decision gives: it gives Yes or No."
+                );
+            if (!yesNo && option.Description is null)
+                Problem(
+                    option.Line,
+                    $"the answer '{option.Name}' says what it means, in quotes: the decider judges by that, not by the name."
+                );
+        }
+        if (yesNo)
+            return
+            [
+                seen.GetValueOrDefault("Yes") ?? Undescribed("Yes"),
+                seen.GetValueOrDefault("No") ?? Undescribed("No"),
+            ];
+        // Counted by the lines written, so a line refused above is not reported twice.
+        if (d.Options.Count < 2)
+            Problem(
+                d.Line,
+                score
+                    ? $"the score '{d.Id}' has at least two levels: 'Level: <Name> \"<description>\"'."
+                    : $"the decision '{d.Id}' has at least two options: 'Option: <Name> \"<description>\"'."
+            );
+        if (d.Options.Count > Trax.StateMachine.Features.DeclaredDecision.MaxOptions)
+            Problem(
+                d.Line,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the decision '{d.Id}' has more than {Trax.StateMachine.Features.DeclaredDecision.MaxOptions} answers."
+                )
+            );
+        return seen.Values.ToList();
+    }
+
+    // A state that decides: the decision by name and where each answer goes. The train, its input and output, and the
+    // rules on the answer follow from the decision and are filled in when the glossary is read.
+    private JsonObject Decides(
+        string at,
+        LxDecides decides,
+        Dictionary<string, JsonObject> shapes,
+        Dictionary<string, int> phrases
+    )
+    {
+        Map(at, decides.Line);
+        Map(P(at, "decides"), decides.Line);
+        var json = new JsonObject { ["decides"] = decides.Decision };
+        var context = StateShapes(decides.State, shapes);
+        _decisions.TryGetValue(decides.Decision, out var decision);
+        if (decision is null)
+            Problem(
+                decides.Line,
+                $"'{decides.Decision}' is not a decision: a 'Decision: {decides.Decision} \"<question>\"' line declares it."
+            );
+        else if (decision.About is { } about && !context.ContainsKey(about))
+            Problem(
+                decides.Line,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"the decision '{decision.Id}' judges '{about}' (line {decision.AboutLine}), which is not a context field of {decides.State} ({Names(context.Keys)})."
+                )
+            );
+        var answers =
+            decision is null ? null
+            : string.Equals(decision.Kind, DecisionKinds.YesNo, StringComparison.Ordinal)
+                ? new List<string> { "Yes", "No" }
+            : decision.Options.Select(o => o.Name).ToList();
+
+        var outcomes = new JsonObject();
+        var own = new Dictionary<string, LxDecisionOutcome>(StringComparer.Ordinal);
+        foreach (var outcome in decides.Outcomes)
+        {
+            if (!Once(own, outcome.Phrase, outcome, outcome.Line, o => o.Line, "the outcome"))
+                continue;
+            if (!NewPhrase(phrases, outcome.Phrase, outcome.Line))
+                continue;
+            outcomes[outcome.Phrase] = DecisionOutcomeJson(
+                P(P(at, "outcomes"), outcome.Phrase),
+                decides,
+                outcome,
+                answers,
+                context
+            );
+        }
+        if (decides.Outcomes.Count == 0)
+            Problem(
+                decides.Line,
+                $"{decides.State} makes a decision and says none of its outcomes: 'Outcome: \"<phrase>\" when <Option>'."
+            );
+        json["outcomes"] = outcomes;
+        Map(P(at, "outcomes"), decides.Outcomes.FirstOrDefault()?.Line ?? decides.Line);
+        return json;
+    }
+
+    private JsonObject DecisionOutcomeJson(
+        string o,
+        LxDecides decides,
+        LxDecisionOutcome outcome,
+        List<string>? answers,
+        Dictionary<string, JsonObject> context
+    )
+    {
+        Map(o, outcome.Line);
+        var json1 = new JsonObject { ["outcome"] = outcome.Kind };
+        if (outcome.Answers.Count > 0)
+        {
+            foreach (
+                var answer in outcome.Answers.Where(a =>
+                    answers is not null && !answers.Contains(a, StringComparer.Ordinal)
+                )
+            )
+                Problem(
+                    outcome.Line,
+                    $"'{answer}' is not an answer the decision '{decides.Decision}' gives ({Names(answers.NotNull())})."
+                );
+            json1["answers"] = Strings(outcome.Answers);
+            Map(P(o, "answers"), outcome.Line);
+        }
+        if (outcome.When is { } when)
+        {
+            foreach (var atom in when.Atoms.Where(a => a.Source is "input"))
+                Problem(
+                    outcome.Line,
+                    $"a decision's outcome reads the answer by its option and the context for the rest, so '{atom.Field}' is never read from 'input'."
+                );
+            json1["when"] = Rule(
+                when,
+                "context",
+                context,
+                $"the context fields of {decides.State}"
+            );
+            Map(P(o, "when"), outcome.Line);
+        }
+        return json1;
     }
 
     // ---------------------------------------------------------------- views
@@ -1562,10 +1860,11 @@ internal sealed class LexiconElaborator
         LxRule rule,
         string source,
         Dictionary<string, JsonObject> fields,
-        string? what
+        string? what,
+        Dictionary<string, JsonObject>? context = null
     )
     {
-        var atoms = rule.Atoms.Select(a => Atom(a, source, fields, what)).ToList();
+        var atoms = rule.Atoms.Select(a => Atom(a, source, fields, what, context)).ToList();
         if (atoms.Count == 1)
             return atoms[0];
         return new JsonObject
@@ -1581,21 +1880,14 @@ internal sealed class LexiconElaborator
         LxAtom atom,
         string source,
         Dictionary<string, JsonObject> fields,
-        string? what
+        string? what,
+        Dictionary<string, JsonObject>? context
     )
     {
         if (string.Equals(atom.Kind, "custom", StringComparison.Ordinal))
             return new JsonObject { ["rule"] = "custom", ["name"] = atom.Name };
         var from = atom.Source ?? source;
-        var shape = string.Equals(from, source, StringComparison.Ordinal)
-            ? fields.GetValueOrDefault(atom.Field)
-            : null;
-        if (
-            what is not null
-            && string.Equals(from, source, StringComparison.Ordinal)
-            && shape is null
-        )
-            Problem(atom.Line, $"'{atom.Field}' is not one of {what} ({Names(fields.Keys)}).");
+        var shape = AtomShape(atom, from, source, fields, what, context);
         var json = new JsonObject { ["source"] = from, ["field"] = atom.Field };
         switch (atom.Kind)
         {
@@ -1638,6 +1930,32 @@ internal sealed class LexiconElaborator
             default:
                 return Leaf(atom.Kind, json);
         }
+    }
+
+    // The shape of the field an atom reads, when it is known, reporting a field that is not there. A rule on what a
+    // train returns may read the context too ('context item'), and the field must be there.
+    private JsonObject? AtomShape(
+        LxAtom atom,
+        string from,
+        string source,
+        Dictionary<string, JsonObject> fields,
+        string? what,
+        Dictionary<string, JsonObject>? context
+    )
+    {
+        if (string.Equals(from, source, StringComparison.Ordinal))
+        {
+            var own = fields.GetValueOrDefault(atom.Field);
+            if (what is not null && own is null)
+                Problem(atom.Line, $"'{atom.Field}' is not one of {what} ({Names(fields.Keys)}).");
+            return own;
+        }
+        if (context is null || !string.Equals(from, "context", StringComparison.Ordinal))
+            return null;
+        var shape = context.GetValueOrDefault(atom.Field);
+        if (shape is null)
+            Problem(atom.Line, $"'{atom.Field}' is not a context field ({Names(context.Keys)}).");
+        return shape;
     }
 
     private JsonObject Compared(LxAtom atom, JsonObject? shape, JsonObject json)

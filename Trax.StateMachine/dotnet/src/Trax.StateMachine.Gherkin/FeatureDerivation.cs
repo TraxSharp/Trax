@@ -296,7 +296,7 @@ internal static class FeatureDerivation
         );
     }
 
-    // The train each invoking state runs, and the input it is given, by state.
+    // The train each invoking state runs, the input it is given and the decision it asks, if any, by state.
     private static JsonObject Invokes(GlossaryMachine machine)
     {
         var invokes = new JsonObject();
@@ -307,7 +307,12 @@ internal static class FeatureDerivation
                 var (field, from) in invoke.Input.OrderBy(kv => kv.Key, StringComparer.Ordinal)
             )
                 input[field] = from;
-            invokes[invoke.State] = new JsonObject { ["train"] = invoke.Train, ["input"] = input };
+            var entry = new JsonObject { ["train"] = invoke.Train, ["input"] = input };
+            // A state that decides carries its decision, which only the server reads: the question, the
+            // descriptions and the bars never reach the IR.
+            if (invoke.Decision is { } decision)
+                entry["decision"] = decision.ToJson(named: true);
+            invokes[invoke.State] = entry;
         }
         return invokes;
     }

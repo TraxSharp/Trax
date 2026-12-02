@@ -1,0 +1,11 @@
+# expect 11: 'missing' is not a context field
+Version: 1
+Actor: member "a member"
+  Any signed-in
+Machine: loan
+  Owned by: member
+  Context: limit is a number
+  State: Borrowing "is being borrowed"
+  Runs: Library.Trains.IBorrow in Borrowing
+    Returns: approved is a boolean
+    Outcome: "the loan goes through" when approved is true and context missing is at most 3

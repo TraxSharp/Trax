@@ -16,4 +16,6 @@ internal enum Block
     Runs,
     View,
     Field,
+    Decision,
+    Decides,
 }
