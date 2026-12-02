@@ -136,13 +136,7 @@ public class InMemoryDrainTests : TestSetup
         );
         context.Reset();
 
-        var theirs = await DrainStore.SetUnlessHeldAsync(
-            context,
-            Now.AddMinutes(60),
-            Now.AddMinutes(1),
-            "deploy",
-            CancellationToken.None
-        );
+        var theirs = (await SetAsDeploy(context, Now.AddMinutes(60), Now.AddMinutes(1)));
         theirs.NotNull().StartedBy.Should().Be("operator");
         context.Reset();
         (await DrainStore.ClearStartedByAsync(context, "deploy", CancellationToken.None))
@@ -155,27 +149,11 @@ public class InMemoryDrainTests : TestSetup
             .StartedBy.Should()
             .Be("operator");
 
-        (
-            await DrainStore.SetUnlessHeldAsync(
-                context,
-                Now.AddMinutes(60),
-                Now.AddMinutes(30),
-                "deploy",
-                CancellationToken.None
-            )
-        )
+        (await SetAsDeploy(context, Now.AddMinutes(60), Now.AddMinutes(30)))
             .Should()
             .BeNull("the operator's drain had lapsed");
         context.Reset();
-        (
-            await DrainStore.SetUnlessHeldAsync(
-                context,
-                Now.AddMinutes(90),
-                Now.AddMinutes(31),
-                "deploy",
-                CancellationToken.None
-            )
-        )
+        (await SetAsDeploy(context, Now.AddMinutes(90), Now.AddMinutes(31)))
             .Should()
             .BeNull("a deploy replaces a deploy's drain");
         context.Reset();
@@ -189,6 +167,12 @@ public class InMemoryDrainTests : TestSetup
         context.Reset();
         (await context.Drains.CountAsync()).Should().Be(0);
     }
+
+    private static Task<Trax.Effect.Models.Drain.Drain?> SetAsDeploy(
+        IDataContext context,
+        DateTimeOffset until,
+        DateTimeOffset now
+    ) => DrainStore.SetUnlessHeldAsync(context, until, now, "deploy", CancellationToken.None);
 
     [Test]
     public async Task The_busy_list_counts_live_runs_and_instances_not_at_rest()
