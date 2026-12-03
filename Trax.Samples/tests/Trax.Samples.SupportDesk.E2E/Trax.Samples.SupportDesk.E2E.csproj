@@ -24,8 +24,15 @@
 
   <!-- The path the reference was actually built to, not one guessed from this project's configuration: a solution
        build gives a project outside the solution its own default configuration. -->
-  <Target Name="AddTraxToolPath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes">
-    <Error Condition="'@(TraxTool)' == ''" Text="The trax tool's project reference produced no output." />
+  <Target
+    Name="AddTraxToolPath"
+    AfterTargets="ResolveProjectReferences"
+    BeforeTargets="GetAssemblyAttributes"
+  >
+    <Error
+      Condition="'@(TraxTool)' == ''"
+      Text="The trax tool's project reference produced no output."
+    />
     <ItemGroup>
       <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
         <_Parameter1>TraxTool</_Parameter1>
