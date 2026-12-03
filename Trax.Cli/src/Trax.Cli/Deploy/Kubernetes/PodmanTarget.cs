@@ -110,7 +110,7 @@ internal static class PodmanTarget
             var service = d.Metadata.Name;
             var name = $"{stack}-{service}";
             var exposed = tailnet && ComposeTarget.Hub(exports[service]);
-            files.Add(($"{name}.yaml", r.Yaml(Local(d, stack))));
+            files.Add(($"{name}.yaml", r.Yaml(UnderInit(Local(d, stack)))));
             var isMigrator = string.Equals(service, migrator, StringComparison.Ordinal);
             files.Add(
                 (
@@ -514,6 +514,39 @@ internal static class PodmanTarget
     }
 
     /// <summary>
+    /// The annotation, suffixed with <c>/&lt;container&gt;</c>, that runs a container of a played pod under podman's
+    /// init (<c>--init</c>), as the first process of its PID namespace in its place.
+    /// </summary>
+    public const string InitAnnotation = "io.podman.annotations.init";
+
+    /// <summary>
+    /// Runs the Trax containers of <paramref name="o"/> under podman's init. As the first process of its PID namespace
+    /// the .NET host cannot abort: the kernel drops the SIGABRT an unhandled exception ends in, glibc's abort falls
+    /// through to an instruction that faults, and the container exits 139, as a crash would (podman 4.9 and 6.2). Under
+    /// the init it exits 134, and the init passes a stop's SIGTERM on. The egress containers are left as they are:
+    /// <c>run</c> reaps its own children when it is the first process.
+    /// </summary>
+    private static T UnderInit<T>(T o)
+        where T : IKubernetesObject<V1ObjectMeta>
+    {
+        // kube play reads this annotation from a Deployment's own metadata, not its template's (podman 4.9 and 6.2).
+        var (meta, pod) = o switch
+        {
+            V1Deployment d => (d.Metadata, d.Spec.Template.Spec),
+            V1Pod p => (p.Metadata, p.Spec),
+            _ => throw new InvalidOperationException($"{o.Kind} is not a pod."),
+        };
+        meta.Annotations ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (
+            var c in pod.Containers.Where(c =>
+                !string.Equals(c.Name, DeployEgress.SidecarContainer, StringComparison.Ordinal)
+            )
+        )
+            meta.Annotations[$"{InitAnnotation}/{c.Name}"] = "true";
+        return o;
+    }
+
+    /// <summary>
     /// The annotation that makes <c>kube play</c> run a pod's init containers on every start of the pod, not only
     /// the first (podman 6.2; the default, <c>once</c>, removes them after their first run).
     /// </summary>
@@ -638,20 +671,22 @@ internal static class PodmanTarget
     {
         var template = job.Spec.Template;
         template.Spec.RestartPolicy = "Never";
-        return Local(
-            new V1Pod
-            {
-                ApiVersion = "v1",
-                Kind = "Pod",
-                Metadata = new V1ObjectMeta
+        return UnderInit(
+            Local(
+                new V1Pod
                 {
-                    Name = $"{kind}-pod",
-                    Labels = template.Metadata.Labels,
-                    Annotations = template.Metadata.Annotations,
+                    ApiVersion = "v1",
+                    Kind = "Pod",
+                    Metadata = new V1ObjectMeta
+                    {
+                        Name = $"{kind}-pod",
+                        Labels = template.Metadata.Labels,
+                        Annotations = template.Metadata.Annotations,
+                    },
+                    Spec = template.Spec,
                 },
-                Spec = template.Spec,
-            },
-            stack
+                stack
+            )
         );
     }
 

@@ -140,6 +140,7 @@ reaches() { podman run --rm --network "$1" --entrypoint pg_isready "$pg" -q -h "
 reaches "$STACK" database || fail "the control failed: a container on the app's network cannot reach Postgres"
 isolate=$(grep -o 'isolate=[a-z]*' "$UNITS/$STACK.network") || fail "the app's network is written without isolation"
 # A network like another Trax stack's, which sets isolate too, is kept out on every podman.
+podman network rm -f "$STACK-probe" >/dev/null 2>&1 || true
 podman network create --opt isolate=true "$STACK-probe" >/dev/null
 ! reaches "$STACK-probe" "$database_ip" || fail "a container on another isolated network reached Postgres ($isolate)"
 if [ "$isolate" = isolate=strict ]; then
@@ -211,5 +212,17 @@ curl -fsS "http://127.0.0.1:$port/trax/health" | grep -q Healthy || fail "the hu
   fail "Postgres restarted during a release that did not change it"
 [ "$(podman inspect --format '{{.State.StartedAt}}' "$STACK-rabbitmq-pod-rabbitmq")" = "$rabbitmq_started" ] ||
   fail "RabbitMQ restarted during a release that did not change it"
+
+say "a stopped hub exits as a stopped process does, not as a crash"
+# Under podman's init the hub's SIGTERM is passed on and an abort is a 134; as the first process of its namespace an
+# unhandled exception exited 139, like a segfault. Podman 4.9's units stop a pod with SIGKILL, so 137 there.
+since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+sleep 1
+systemctl --user stop "$STACK-hub.service"
+code=$(podman events --since "$since" --until 0s --filter event=died --filter "container=$STACK-hub-pod-hub" \
+  --format '{{.ContainerExitCode}}' | tail -n 1)
+allowed="0 143"
+case "$(podman version --format '{{.Client.Version}}')" in 4.*) allowed="$allowed 137" ;; esac
+case " $allowed " in *" $code "*) echo "the hub exited $code" ;; *) fail "the stopped hub exited '$code'" ;; esac
 
 say "podman: every check passed"

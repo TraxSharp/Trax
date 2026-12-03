@@ -56,6 +56,8 @@ What `podman.sh` proves:
    neither the hub nor the worker is restarted until the run ends; then only they restart, Postgres and RabbitMQ keep
    running, the run is left as it was ended and the drain is ended. The podman runtime has no overlap, so the hub is
    down for its restart; that is not measured here.
+5. a stopped hub exits 0 or 143, not 139: it runs under podman's init. On podman 4.9 a unit's stop kills the pod
+   (137), which is allowed there.
 
 What `compose.sh` proves (`ENGINE=docker` by default, `ENGINE=podman` for podman compose):
 
