@@ -138,8 +138,8 @@ public partial class DeployPodmanTests
             .Should()
             .Contain("name: orders-home-migrate")
             .And.Contain("--trax-migrate");
-        files["orders-home-database.yaml"].Should().Contain("image: docker.io/library/postgres:17");
-        files["orders-home-rabbitmq.yaml"].Should().Contain("image: docker.io/library/rabbitmq:4");
+        files["orders-home-database.yaml"].Should().Contain($"image: {DeployImagePins.Postgres}\n");
+        files["orders-home-rabbitmq.yaml"].Should().Contain($"image: {DeployImagePins.RabbitMq}\n");
     }
 
     [TestCase("migrate", "--trax-migrate")]

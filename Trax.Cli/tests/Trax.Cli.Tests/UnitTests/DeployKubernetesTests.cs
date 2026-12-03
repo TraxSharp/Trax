@@ -217,6 +217,18 @@ public partial class DeployKubernetesTests
     }
 
     [Test]
+    public void RabbitMQ_runs_the_pinned_image()
+    {
+        var m = Render(exports: Exports(rabbit: true));
+
+        Pods(m)
+            .Select(p => p.Spec.Containers.Single())
+            .Single(c => c.Name is "rabbitmq")
+            .Image.Should()
+            .Be(DeployImagePins.RabbitMq);
+    }
+
+    [Test]
     public void Every_container_runs_hardened_in_a_user_namespace_of_its_own()
     {
         var m = Render(exports: Exports(rabbit: true));
@@ -401,7 +413,7 @@ public partial class DeployKubernetesTests
 
         set.Metadata.Name.Should().Be("database");
         var container = set.Spec.Template.Spec.Containers.Single();
-        container.Image.Should().Be("postgres:17");
+        container.Image.Should().Be(DeployImagePins.Postgres);
         container
             .SecurityContext.Capabilities.Add.Should()
             .Equal(ServiceHardening.Database(limits: null).AddCapabilities);

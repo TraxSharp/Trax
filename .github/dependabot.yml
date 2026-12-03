@@ -183,6 +183,17 @@ updates:
       deploy-proof-images:
         patterns: ["*"]
         exclude-patterns: ["*k3s*"]
+  # The Postgres and RabbitMQ that trax deploy runs beside an app, pinned by index digest in a Dockerfile the tool
+  # embeds and never builds. A major is a data upgrade (postgres 17 to 18 needs pg_upgrade), so it is taken by hand.
+  - package-ecosystem: "docker"
+    directory: "/Trax.Cli/src/Trax.Cli/Deploy/Images"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+    groups:
+      deploy-images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "docker-compose"
     directories: ["/Trax.Effect", "/Trax.Effect/.devcontainer", "/Trax.Scheduler", "/Trax.Samples"]
     schedule: { interval: "weekly" }

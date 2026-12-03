@@ -1349,7 +1349,7 @@ internal static partial class KubernetesTarget
         {
             var container = Container(
                 Database,
-                "postgres:17",
+                DeployImages.Postgres,
                 ServiceHardening.Database(env.Limits.GetValueOrDefault(DeployFile.BackingDatabase)),
                 nonRoot: false,
                 [
@@ -1398,7 +1398,7 @@ internal static partial class KubernetesTarget
         {
             var container = Container(
                 Broker,
-                "rabbitmq:4",
+                DeployImages.RabbitMq,
                 ServiceHardening.BrokerAsItsUser(
                     env.Limits.GetValueOrDefault(DeployFile.BackingBroker)
                 ),

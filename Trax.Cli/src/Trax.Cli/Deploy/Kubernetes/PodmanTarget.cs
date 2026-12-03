@@ -537,15 +537,11 @@ internal static class PodmanTarget
     }
 
     /// <summary>
-    /// The image podman stores a name under: <c>localhost/</c> for the ones trax built, <c>docker.io/library/</c>
-    /// for the official images.
+    /// The image podman stores a name under: <c>localhost/</c> for the ones trax built, which carry no registry. Every
+    /// other image (<see cref="DeployImages"/>, the egress image) is already named with its registry.
     /// </summary>
     internal static string FullImage(string image) =>
-        image.Contains('/', StringComparison.Ordinal) ? image
-        : image.StartsWith("postgres:", StringComparison.Ordinal)
-        || image.StartsWith("rabbitmq:", StringComparison.Ordinal)
-            ? $"docker.io/library/{image}"
-        : $"localhost/{image}";
+        image.Contains('/', StringComparison.Ordinal) ? image : $"localhost/{image}";
 
     /// <summary>
     /// The migrate, drain and resume pods, each run once. A cluster runs each as a Job; here each is a Pod that never

@@ -67,6 +67,25 @@
     <AssemblyMetadata Include="TraxEgressImage" Value="$(TraxEgressImage)" />
   </ItemGroup>
 
+  <!-- The Postgres and RabbitMQ trax deploy runs, pinned by index digest in Deploy/Images/Dockerfile, which Dependabot
+       bumps. Each pin becomes assembly metadata TraxDeployImage.<stage> (DeployImages); a stage the file does not pin
+       by digest fails the build. -->
+  <Target Name="PinDeployImages" BeforeTargets="GetAssemblyAttributes">
+    <PropertyGroup>
+      <_TraxDeployImages>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)Deploy/Images/Dockerfile'))</_TraxDeployImages>
+      <_TraxPostgresImage>$([System.Text.RegularExpressions.Regex]::Replace($(_TraxDeployImages), '(?ms)\A.*?^FROM ([^\s@]+@sha256:[0-9a-f]{64}) AS postgres\r?$.*\z', '$1'))</_TraxPostgresImage>
+      <_TraxRabbitMqImage>$([System.Text.RegularExpressions.Regex]::Replace($(_TraxDeployImages), '(?ms)\A.*?^FROM ([^\s@]+@sha256:[0-9a-f]{64}) AS rabbitmq\r?$.*\z', '$1'))</_TraxRabbitMqImage>
+    </PropertyGroup>
+    <Error
+      Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch($(_TraxPostgresImage), '^[^\s@]+@sha256:[0-9a-f]{64}$')) Or !$([System.Text.RegularExpressions.Regex]::IsMatch($(_TraxRabbitMqImage), '^[^\s@]+@sha256:[0-9a-f]{64}$'))"
+      Text="Deploy/Images/Dockerfile pins postgres and rabbitmq each by digest: FROM &lt;image&gt;:&lt;tag&gt;@sha256:&lt;digest&gt; AS &lt;stage&gt;."
+    />
+    <ItemGroup>
+      <AssemblyMetadata Include="TraxDeployImage.postgres" Value="$(_TraxPostgresImage)" />
+      <AssemblyMetadata Include="TraxDeployImage.rabbitmq" Value="$(_TraxRabbitMqImage)" />
+    </ItemGroup>
+  </Target>
+
   <!-- The tool ships its dependencies' assemblies, so it carries their licences and copyrights. The file is
        generated from the tool's runtime dependencies by ThirdPartyNoticesTests in Trax.Cli.Tests.Meta. -->
   <ItemGroup>

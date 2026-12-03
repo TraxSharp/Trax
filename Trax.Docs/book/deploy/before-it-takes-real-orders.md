@@ -173,9 +173,9 @@ one before it, as `dotnet trax deploy status --env cluster` shows:
 ```text
 shopfront-cluster in context default:
   hub             1/1 ready  localhost:5001/shopfront-hub:20261125-163506
-  rabbitmq        1/1 ready  rabbitmq:4
+  rabbitmq        1/1 ready  docker.io/library/rabbitmq:4@sha256:081a2fa04e33290157429b45fd6ec58ac4ed4007d7851fdc33d9d18f626699d7
   worker          2/2 ready  localhost:5001/shopfront-worker:20261125-163506
-  database        1/1 ready  postgres:17
+  database        1/1 ready  docker.io/library/postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 ```
 
 The deploy waits five minutes for a Deployment that makes no progress before it gives up. Take the

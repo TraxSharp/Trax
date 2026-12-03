@@ -898,6 +898,12 @@ compose:
 - `resume`, the same image with `--trax-resume` once every service has started, which ends the drain the deploy set.
   A hub that starts while drained leaves it in place.
 
+`database` and `rabbitmq`, here and on Kubernetes and podman, name their image by the digest of its multi-arch
+index (`docker.io/library/postgres:17@sha256:...`), so two deploys of one file run the same Postgres and RabbitMQ on an
+amd64 or an arm64 host. The digests are pinned in `Trax.Cli/src/Trax.Cli/Deploy/Images/Dockerfile`, which Dependabot
+bumps weekly, and a trax renders the ones it was built with. A new major (Postgres 18, RabbitMQ 5) is an upgrade of
+the data, so it is bumped by hand.
+
 Every service drops every Linux capability and runs with `no-new-privileges`, `userns_mode: nomap` (the deploying
 user's own uid is not mapped into the container, so an escape does not land as them) and `pids_limit`: the
 service's `pids`, 512 when it names none. A service that names `memory` gets it as `mem_limit`, with `memswap_limit`

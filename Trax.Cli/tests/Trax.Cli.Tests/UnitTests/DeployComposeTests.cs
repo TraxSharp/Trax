@@ -76,6 +76,7 @@ public partial class DeployComposeTests
     private static Dictionary<string, DeployManifest> Exports() =>
         new(StringComparer.Ordinal) { ["hub"] = Hub(), ["worker"] = Worker() };
 
+    // The images are the pins (DeployImagePins), filled in by Pinned.
     private const string HubAndTwoWorkersCompose = """
         # Written by `trax deploy --target compose` from trax.deploy.json. Running it again overwrites this file.
         # For rootless podman: every service runs with userns_mode nomap, which docker compose does not accept.
@@ -94,7 +95,7 @@ public partial class DeployComposeTests
 
         services:
           database:
-            image: postgres:17
+            image: {postgres}
             environment:
               POSTGRES_DB: orders
               POSTGRES_USER: orders
@@ -121,7 +122,7 @@ public partial class DeployComposeTests
             restart: unless-stopped
 
           rabbitmq:
-            image: rabbitmq:4
+            image: {rabbitmq}
             environment:
               RABBITMQ_DEFAULT_USER: orders
               RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
@@ -271,7 +272,7 @@ public partial class DeployComposeTests
         var files = ComposeTarget.Render(File_(), Exports());
 
         files.Select(f => f.Path).Should().Equal("compose.yaml", ".env.example");
-        files[0].Content.ReplaceLineEndings("\n").Should().Be(HubAndTwoWorkersCompose);
+        files[0].Content.ReplaceLineEndings("\n").Should().Be(Pinned(HubAndTwoWorkersCompose));
         files[1]
             .Content.ReplaceLineEndings("\n")
             .Should()
@@ -346,6 +347,19 @@ public partial class DeployComposeTests
                 StringComparer.Ordinal
             );
     }
+
+    private static string Pinned(string compose) =>
+        compose
+            .Replace(
+                "image: {postgres}",
+                $"image: {DeployImagePins.Postgres}",
+                StringComparison.Ordinal
+            )
+            .Replace(
+                "image: {rabbitmq}",
+                $"image: {DeployImagePins.RabbitMq}",
+                StringComparison.Ordinal
+            );
 
     [GeneratedRegex(
         @"\$\{(?<name>[A-Za-z_][A-Za-z0-9_]*):\?[^}]*\}",
