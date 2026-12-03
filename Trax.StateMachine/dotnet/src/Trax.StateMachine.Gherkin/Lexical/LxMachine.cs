@@ -27,6 +27,7 @@ internal sealed class LxMachine(string id, string? noun, int line)
     internal List<LxTrigger> Triggers { get; } = [];
     internal List<LxGuard> Guards { get; } = [];
     internal List<LxRuns> Runs { get; } = [];
+    internal List<LxDecides> Decides { get; } = [];
     internal List<LxLink> Links { get; } = [];
     internal List<LxHandler> Rules { get; } = [];
     internal List<LxHandler> Reductions { get; } = [];

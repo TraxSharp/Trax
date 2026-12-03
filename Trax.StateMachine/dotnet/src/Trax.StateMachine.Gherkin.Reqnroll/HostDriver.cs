@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -19,13 +20,17 @@ namespace Trax.StateMachine.Gherkin.Reqnroll;
 /// not serve them is not served and a rule that does not admit them is <c>FORBIDDEN</c>, as the host says it. A Given
 /// is written through the host's store and sets off nothing; a step no person takes fires as the host's server does.
 /// Time passing is waited for exactly, at most <see cref="MaxPass"/> a step, then the host is given
-/// <see cref="TraxFeatureDriverOptions.Slack"/> to fire what fell due and run the policies it set off.
+/// <see cref="TraxFeatureDriverOptions.Slack"/> to fire what fell due and run the policies it set off. A decision its
+/// instance is asked waits for the When that names its outcome (<see cref="FeatureDecider"/>); disposing the driver
+/// ends the scenario, and an asking still waiting then gets no answer.
 /// </summary>
 internal sealed class HostDriver(
     TraxFeatureDriverOptions options,
     Glossary glossary,
-    string scenarioId
-) : IScenarioDriver
+    string scenarioId,
+    string feature = "",
+    string? scenario = null
+) : IScenarioDriver, IDisposable
 {
     // Time passing on a host, and the slack that bounds its lag, are real time, as the host runs in it, so they are
     // waited out on the real clock.
@@ -43,6 +48,23 @@ internal sealed class HostDriver(
 
     // The newest history row when the current When began: what any instance entered after it is the When's cascade.
     private long _when;
+
+    // Every instance the scenario named, read by the decider on another thread.
+    private readonly ConcurrentDictionary<Guid, byte> _instances = new();
+    private bool _joined;
+
+    // A decision asked of an instance before its When said the outcome waits here; an answer the When gave before the
+    // asking came waits for it. Both under the lock: the decider asks on the host's thread, the When on the scenario's.
+    private readonly Lock _asks = new();
+    private readonly Dictionary<Guid, TaskCompletionSource<Trax.Core.Decisions.Answer?>> _waiting =
+    [];
+    private readonly Dictionary<Guid, Trax.Core.Decisions.Answer?> _given = [];
+    private bool _ended;
+
+    // How many times each instance's decision was answered in this scenario.
+    private readonly Dictionary<(Guid Instance, string Decision), int> _occurrences = [];
+
+    private readonly ScriptedFeatureAnswers _scripted = new(glossary);
 
     private IReadOnlyDictionary<string, IMachineInternals> Machines =>
         options
@@ -70,8 +92,9 @@ internal sealed class HostDriver(
             .ConfigureAwait(false);
         // A refused start answers a problem and no id.
         if (answer is { Answer: Answer.Moved, Result: { } result })
-            _ids[new InstanceKey(machine, person.Name)] = Guid.Parse(
-                result["id"].NotNull().GetValue<string>()
+            Remember(
+                new InstanceKey(machine, person.Name),
+                Guid.Parse(result["id"].NotNull().GetValue<string>())
             );
         return answer.Answer;
     }
@@ -184,6 +207,7 @@ internal sealed class HostDriver(
     public async ValueTask<Answer> Outcome(
         InstanceKey key,
         string state,
+        string phrase,
         string kind,
         JsonNode? output
     )
@@ -192,8 +216,14 @@ internal sealed class HostDriver(
         // it, from its history, so a state it passed through on the way, or the move out of an earlier visit to the same
         // state, is not mistaken for where this outcome took it.
         var id = await IdOf(key).ConfigureAwait(false);
-        var deadline = RealTime.GetUtcNow() + options.Slack;
         var entered = Entered(await History(key, id).ConfigureAwait(false), state);
+        // A state that decides is answered now, as the When says: its asking has been waiting for it.
+        if (
+            glossary.Machines[key.Machine].Invokes.TryGetValue(state, out var invoke)
+            && invoke.Decision is { } decision
+        )
+            await GiveAnswer(key, id, decision, phrase, kind, output).ConfigureAwait(false);
+        var deadline = RealTime.GetUtcNow() + options.Slack;
         while (true)
         {
             if (LeftBy(await History(key, id).ConfigureAwait(false), state, entered) is { } left)
@@ -213,6 +243,141 @@ internal sealed class HostDriver(
                     )
                 );
             await Task.Delay(100).ConfigureAwait(false);
+        }
+    }
+
+    // The answer the When's outcome takes, from the decision's source, given to the asking that waits for it or kept for
+    // the one to come.
+    private async Task GiveAnswer(
+        InstanceKey key,
+        Guid id,
+        DeclaredDecision decision,
+        string phrase,
+        string kind,
+        JsonNode? output
+    )
+    {
+        if (string.Equals(kind, "cancelled", StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                $"'{phrase}' is the called-off outcome of the decision '{decision.Name}'. A decision is called off "
+                    + "only when the host cancels its run, which a scenario on a host cannot make it do: run this "
+                    + "scenario in memory."
+            );
+        var context = (await Read(key).ConfigureAwait(false))?.Context;
+        var occurrence = _occurrences[(id, decision.Name)] =
+            _occurrences.GetValueOrDefault((id, decision.Name)) + 1;
+        var asking = new FeatureAsking(
+            decision.Name,
+            feature,
+            scenario ?? scenarioId,
+            occurrence,
+            AboutOf(context?[decision.About]),
+            phrase,
+            Failed: string.Equals(kind, "failed", StringComparison.Ordinal),
+            Choice: output?[DeclaredDecision.Choice] is JsonValue choice
+                ? choice.GetValue<string>()
+                : null
+        );
+        var source = options.DecisionAnswers.GetValueOrDefault(decision.Name) ?? _scripted;
+        var answer = await source.Answer(asking, CancellationToken.None).ConfigureAwait(false);
+        lock (_asks)
+        {
+            if (_waiting.Remove(id, out var waiting))
+                waiting.TrySetResult(answer);
+            else
+                _given[id] = answer;
+        }
+    }
+
+    // The judged field's value as the server gives it to the decider: a string's text, anything else's JSON.
+    private static string? AboutOf(JsonNode? value) =>
+        value switch
+        {
+            null => null,
+            JsonValue v when v.GetValueKind() == JsonValueKind.String => v.GetValue<string>(),
+            _ => value.ToJsonString(),
+        };
+
+    /// <summary>
+    /// The instance of this scenario whose current run is the one <paramref name="token"/> names, or null when none of
+    /// its instances waits on it.
+    /// </summary>
+    internal async Task<Guid?> Waiting(string token)
+    {
+        var ids = _instances.Keys.ToList();
+        if (ids.Count == 0)
+            return null;
+        var scope = options.Host.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
+        return await data
+            .SnapshotDrafts.AsNoTracking()
+            .Where(d => d.InvokeToken == token && ids.Contains(d.Id))
+            .Select(d => (Guid?)d.Id)
+            .FirstOrDefaultAsync()
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The answer to a decision <paramref name="instance"/> is asked: the one its When gave, when it came first, or the
+    /// one its When gives. Null, no answer, once the scenario has ended.
+    /// </summary>
+    internal async Task<Trax.Core.Decisions.Answer?> Asked(
+        Guid instance,
+        CancellationToken cancellationToken
+    )
+    {
+        TaskCompletionSource<Trax.Core.Decisions.Answer?> waiting;
+        lock (_asks)
+        {
+            if (_given.Remove(instance, out var given))
+                return given;
+            if (_ended)
+                return null;
+            waiting = new TaskCompletionSource<Trax.Core.Decisions.Answer?>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            _waiting[instance] = waiting;
+        }
+        try
+        {
+            return await waiting.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The run was called off (its state was left): a later When answers the next asking, not this one.
+            lock (_asks)
+                if (_waiting.TryGetValue(instance, out var still) && still == waiting)
+                    _waiting.Remove(instance);
+            throw;
+        }
+    }
+
+    // An instance the scenario names: the decider may find its askings from here on.
+    private Guid Remember(InstanceKey key, Guid id)
+    {
+        _ids[key] = id;
+        _instances[id] = 0;
+        // Only a scenario whose machines decide has askings to answer.
+        if (!_joined && glossary.Decisions.Count > 0)
+        {
+            _joined = true;
+            FeatureDecider.Instance.Join(this);
+        }
+        return id;
+    }
+
+    /// <summary>Ends the scenario: an asking still waiting gets no answer, and none comes to it after.</summary>
+    public void Dispose()
+    {
+        FeatureDecider.Instance.Leave(this);
+        lock (_asks)
+        {
+            _ended = true;
+            foreach (var waiting in _waiting.Values)
+                waiting.TrySetResult(null);
+            _waiting.Clear();
+            _given.Clear();
         }
     }
 
@@ -423,14 +588,14 @@ internal sealed class HostDriver(
                 .ServiceProvider.GetRequiredService<IMachineInstances>()
                 .Start(key.Machine, MachineKey.Of([.. key.Parts]))
                 .ConfigureAwait(false);
-            return _ids[key] = started.Id;
+            return Remember(key, started.Id);
         }
         if (key.Owner is null)
         {
             var systemKey =
                 _host.Machines[key.Machine].SystemKey
                 ?? throw new InvalidOperationException($"{key.Machine} has no system key.");
-            return _ids[key] = SystemInstanceStarter.IdOf(key.Machine, systemKey);
+            return Remember(key, SystemInstanceStarter.IdOf(key.Machine, systemKey));
         }
         var owner = new Person(key.Owner, Actor(key.Owner, key.Machine));
         if (await Start(owner, key.Machine).ConfigureAwait(false) is not Answer.Moved)

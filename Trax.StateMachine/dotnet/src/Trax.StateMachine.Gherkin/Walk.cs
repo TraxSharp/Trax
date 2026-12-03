@@ -327,7 +327,8 @@ internal sealed class Walk
             Fail(
                 step.Line,
                 waiting.Count == 0
-                    ? $"'{step.Text}' is an outcome of {o.State}, and no {_glossary.Machines[o.Machine].Reference} in this scenario is in it."
+                    ? Undecided(step, o)
+                        ?? $"'{step.Text}' is an outcome of {o.State}, and no {_glossary.Machines[o.Machine].Reference} in this scenario is in it."
                     : $"'{step.Text}' is an outcome of {o.State}, and more than one {_glossary.Machines[o.Machine].Reference} here is in it."
             );
             return;
@@ -340,6 +341,27 @@ internal sealed class Walk
             Input: null,
             step.Line
         );
+    }
+
+    // When the machine waits on a decision in another state, the outcome the When names is one that decision lacks:
+    // said with the outcomes it has, or null when no instance of the machine waits on a decision.
+    private string? Undecided(FeatureStep step, Meaning.Outcome o)
+    {
+        var machine = _glossary.Machines[o.Machine];
+        foreach (
+            var instance in _instances.Where(i =>
+                string.Equals(i.Key.Machine, o.Machine, StringComparison.Ordinal)
+            )
+        )
+            if (
+                instance.Value.State is { } state
+                && machine.Invokes.TryGetValue(state, out var deciding)
+                && deciding.Decision is { } decision
+            )
+                return $"'{step.Text}' is not an outcome of the decision '{decision.Name}' {machine.Reference} waits on in {state}: "
+                    + string.Join(", ", deciding.Outcomes.Keys.Select(k => $"'{k}'"))
+                    + $" are. It is an outcome of {o.State}.";
+        return null;
     }
 
     private void Then(FeatureStep step, Meaning meaning)

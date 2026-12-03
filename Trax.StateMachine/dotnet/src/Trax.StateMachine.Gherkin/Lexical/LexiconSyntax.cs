@@ -13,6 +13,7 @@ internal static class LexiconSyntax
 {
     private static readonly Block[] Root = [Block.Root];
     private static readonly Block[] Machine = [Block.Machine];
+    private static readonly Block[] Decision = [Block.Decision];
 
     /// <summary>Every keyword, in the order the grammar (<c>conformance/lexicon.md</c>) lists them.</summary>
     internal static readonly IReadOnlyList<Keyword> Keywords =
@@ -83,9 +84,11 @@ internal static class LexiconSyntax
         new("Example:", "Example: <field> is <value>, <field> is <value>", [Block.Runs]),
         new(
             "Outcome:",
-            "Outcome: \"<phrase>\" when <rule>  or  when it is done  or  when it fails  or  when it is called off",
-            [Block.Runs]
+            "Outcome: \"<phrase>\" when <rule>  or  when it is done  or  when it fails  or  when it is called off  "
+                + "(under Decides: when <Option>, when <Option> and <rule>, when <Option> or <Option>, when unsure)",
+            [Block.Runs, Block.Decides]
         ),
+        new("Decides:", "Decides: <decision> in <State>", Machine, Block.Decides),
         new("Link:", "Link: \"<phrase>\" to <machine> by <context field>", Machine),
         new("Rule:", "Rule: <name> with <Type>, example true", Machine),
         new("Reduction:", "Reduction: <name> with <Type>, example <field> is <value>", Machine),
@@ -93,6 +96,20 @@ internal static class LexiconSyntax
         new("Reads:", "Reads: <machine>, <machine>", [Block.View]),
         new("Field:", "Field: <name> from <machine>'s <field or state>", [Block.View], Block.Field),
         new("Label:", "Label: <State> \"<label>\"", [Block.Field]),
+        new(
+            "Decision:",
+            "Decision: <id> \"<question>\"  or  Decision: <id> \"<question>\" yes or no  or  "
+                + "Decision: <id> \"<question>\" on a scale",
+            Root,
+            Block.Decision
+        ),
+        new("About:", "About: <context field>", Decision),
+        new("Option:", "Option: <Name> \"<description>\" at <0 to 1> costly", Decision),
+        new("Level:", "Level: <Name> \"<description>\" at <0 to 1> costly", Decision),
+        new("At least:", "At least: <0 to 1>", Decision),
+        new("Refuses to guess", "Refuses to guess", Decision),
+        new("Eval:", "Eval: at least <0 to 1>", Decision),
+        new("Decided by:", "Decided by: <decider>", Decision),
     ];
 
     // Longest first, so "System keyed by:" is tried before "System".

@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "anyAuthenticated": true
+    }
+  },
+  "decisions": {
+    "ticket-route": {
+      "question": "Which team should handle this support ticket?",
+      "kind": "choice",
+      "about": "message",
+      "options": [
+        {
+          "name": "Refund",
+          "description": "The customer wants their money back for an order.",
+          "atLeast": 0.7,
+          "costly": true
+        },
+        {
+          "name": "Escalate",
+          "description": "An outage, a security problem or a legal threat."
+        },
+        {
+          "name": "SelfServe",
+          "description": "A how-to question the help centre already answers."
+        }
+      ],
+      "atLeast": 0.5,
+      "eval": {
+        "atLeast": 0.9
+      },
+      "decider": "support-model"
+    },
+    "urgent": {
+      "question": "Does this ticket need an answer today?",
+      "kind": "yesNo",
+      "about": "message",
+      "options": [
+        {
+          "name": "Yes",
+          "description": "A deadline today, or the customer cannot work.",
+          "atLeast": 0.8
+        },
+        {
+          "name": "No"
+        }
+      ],
+      "refusesToGuess": true,
+      "decider": "default"
+    },
+    "priority": {
+      "question": "How soon does this ticket need an answer?",
+      "kind": "score",
+      "about": "message",
+      "options": [
+        {
+          "name": "Low",
+          "description": "It can wait a week."
+        },
+        {
+          "name": "Normal",
+          "description": "It wants an answer this week."
+        },
+        {
+          "name": "High",
+          "description": "It wants an answer today."
+        }
+      ],
+      "decider": "default"
+    }
+  },
+  "machines": {
+    "ticket": {
+      "ownedBy": "customer",
+      "noun": "ticket",
+      "initial": "Triaging",
+      "context": [
+        {
+          "name": "message",
+          "type": "string",
+          "nullable": false,
+          "constraints": []
+        },
+        {
+          "name": "orderTotal",
+          "type": "number",
+          "nullable": false,
+          "constraints": []
+        }
+      ],
+      "states": {
+        "Triaging": "is being triaged",
+        "Refunding": "is with refunds",
+        "WithPerson": "is with a person",
+        "Escalated": "is escalated",
+        "Answered": "is answered",
+        "Stuck": "is stuck",
+        "Checking": "is being checked",
+        "Urgent": "is urgent",
+        "Waiting": "is waiting",
+        "Ranking": "is being ranked",
+        "Ranked": "is ranked"
+      },
+      "invokes": {
+        "Triaging": {
+          "decides": "ticket-route",
+          "outcomes": {
+            "the ticket goes to refunds": {
+              "outcome": "done",
+              "answers": [
+                "Refund"
+              ],
+              "when": {
+                "rule": "compare",
+                "source": "context",
+                "field": "orderTotal",
+                "op": "lte",
+                "value": 200
+              }
+            },
+            "the ticket goes to a person": {
+              "outcome": "done",
+              "answers": [
+                "Refund"
+              ]
+            },
+            "the ticket is escalated": {
+              "outcome": "done",
+              "answers": [
+                "Escalate"
+              ]
+            },
+            "the ticket gets an article": {
+              "outcome": "done",
+              "answers": [
+                "SelfServe"
+              ]
+            },
+            "the triage is unsure": {
+              "outcome": "unsure"
+            },
+            "the ticket cannot be triaged": {
+              "outcome": "failed"
+            },
+            "the triage is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        },
+        "Checking": {
+          "decides": "urgent",
+          "outcomes": {
+            "the ticket is urgent": {
+              "outcome": "done",
+              "answers": [
+                "Yes"
+              ]
+            },
+            "the ticket can wait": {
+              "outcome": "done",
+              "answers": [
+                "No"
+              ]
+            },
+            "the check fails": {
+              "outcome": "failed"
+            },
+            "the check is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        },
+        "Ranking": {
+          "decides": "priority",
+          "outcomes": {
+            "the ticket is ranked low": {
+              "outcome": "done",
+              "answers": [
+                "Low",
+                "Normal"
+              ]
+            },
+            "the ticket is ranked high": {
+              "outcome": "done",
+              "answers": [
+                "High"
+              ]
+            },
+            "the ranking is unsure": {
+              "outcome": "unsure"
+            },
+            "the ranking fails": {
+              "outcome": "failed"
+            },
+            "the ranking is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        }
+      }
+    }
+  }
+}

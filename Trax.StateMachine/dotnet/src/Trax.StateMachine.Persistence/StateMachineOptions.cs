@@ -271,6 +271,20 @@ public sealed class StateMachineOptions
         return this;
     }
 
+    /// <summary>
+    /// Configure how many decisions one owner may set off in a window, for the machines <see cref="ServeFeatures"/>
+    /// serves whose states decide: a budget for every user, one shared by the system-owned instances, a budget of its
+    /// own for a decision, and what a refused client is told. A host that never calls it has the defaults of
+    /// <see cref="DecisionBudgetOptions"/>, never no budget.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is null.</exception>
+    public StateMachineOptions DecisionBudget(Action<DecisionBudgetOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        ConfigureDecisionBudget = configure;
+        return this;
+    }
+
     /// <summary>The most instances of one machine a view returns unless the host sets <see cref="ViewRowLimit"/>: 100.</summary>
     public const int DefaultViewRowLimit = 100;
 
@@ -297,6 +311,8 @@ public sealed class StateMachineOptions
     internal Assembly[] FeatureTrainAssemblies { get; private set; } = [];
 
     internal Action<PolicyRunnerOptions>? ConfigurePolicyRunner { get; private set; }
+
+    internal Action<DecisionBudgetOptions>? ConfigureDecisionBudget { get; private set; }
 
     /// <summary>Whether <see cref="ExposeGenericStateMachineMutations"/> opted in to the generic mutations.</summary>
     internal bool GenericMutationsExposed { get; private set; }

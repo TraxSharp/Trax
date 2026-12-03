@@ -66,6 +66,13 @@ internal sealed partial class LexiconSource(string path, IReadOnlyDictionary<str
         ["reads"] = "Reads:",
         ["fields"] = "Field:",
         ["labels"] = "Label:",
+        ["decisions"] = "Decision:",
+        ["decides"] = "Decides:",
+        ["about"] = "About:",
+        ["options"] = "Option:",
+        ["eval"] = "Eval:",
+        ["decider"] = "Decided by:",
+        ["refusesToGuess"] = "Refuses to guess",
     };
 
     /// <summary>
@@ -92,7 +99,7 @@ internal sealed partial class LexiconSource(string path, IReadOnlyDictionary<str
 
     // A pointer the reader names inside its message: "is also at /machines/order/states/Draft: a step …".
     [GeneratedRegex(
-        @"(?<pointer>/(?:actors|machines|views)/.*?)(?<end>:\s|\.$|$)",
+        @"(?<pointer>/(?:actors|decisions|machines|views)/.*?)(?<end>:\s|\.$|$)",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000
     )]

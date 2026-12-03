@@ -1,14 +1,18 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Trax.Core.Decisions;
+using Trax.Core.Exceptions;
+using Trax.Core.Extensions;
 using Trax.Core.Functional;
 using Trax.Core.Junction;
+using Trax.Core.Monad;
 using Trax.Core.Train;
 
 namespace Trax.Core.Tests.Unit.UnitTests.Decisions;
 
 /// <summary>
-/// The deciders Trax ships, the key a question is asked under, and the order an enum's levels
-/// are offered in.
+/// The deciders Trax ships, the key a question is asked under, the order an enum's levels are
+/// offered in, and questions whose options are data rather than an enum.
 /// </summary>
 public class DeciderTests : TestSetup
 {
@@ -277,6 +281,424 @@ public class DeciderTests : TestSetup
 
     #endregion
 
+    #region Questions whose options are data
+
+    private static DataQuestion TicketRoute(string? decidedBy = null) =>
+        new(
+            DataQuestionKind.Choice,
+            "ticket-route",
+            "Which team should handle this support ticket?",
+            [
+                new DataOption(
+                    "Refund",
+                    "The customer wants their money back for an order.",
+                    RequireConfidence: 0.7
+                ),
+                new DataOption("Escalate", "An outage, a security problem or a legal threat."),
+                new DataOption("SelfServe", "A how-to question the help centre already answers."),
+            ]
+        )
+        {
+            DecidedBy = decidedBy,
+        };
+
+    private static ScriptedDecider Routes(string choice, double confidence) =>
+        new ScriptedDecider().Answer("ticket-route", _ => new ChoiceAnswer(choice, confidence));
+
+    [Test]
+    public async Task Data_AChoiceWithABar_TakesWhatClearsItMarksWhatFallsBelowAndRefusesAnUnknownOption()
+    {
+        var observer = new DataObserver();
+        var question = TicketRoute();
+
+        var sure = await new DataTrain(
+            q => q.Ask(question),
+            Routes("Refund", 0.8),
+            observer
+        ).RunEither("my order arrived broken, I want my money back");
+        var unsure = await new DataTrain(
+            q => q.Ask(question),
+            Routes("Refund", 0.6),
+            observer
+        ).RunEither("not sure this is right");
+        var unfit = await new DataTrain(
+            q => q.Ask(question),
+            Routes("Banana", 0.9),
+            observer
+        ).RunEither("x");
+
+        sure.Unwrap()
+            .Should()
+            .Be(
+                new DataDecision(
+                    "ticket-route",
+                    "Refund",
+                    0.8,
+                    Unsure: false,
+                    Probabilities: null,
+                    Model: null
+                )
+            );
+        unsure.Unwrap().Should().Match<DataDecision>(d => d.Choice == "Refund" && d.Unsure);
+
+        var failure = unfit.Swap().ValueUnsafe();
+        failure.Message.Should().Contain("'Banana', which is not one of its options");
+        ((TrainExceptionData)failure.Data["TrainExceptionData"].NotNull())
+            .FailureClass.Should()
+            .Be(FailureClass.Transient, "a model asked again may well answer properly");
+
+        observer
+            .Made.Select(m => m.Answer)
+            .Should()
+            .Equal(new ChoiceAnswer("Refund", 0.8), new ChoiceAnswer("Refund", 0.6));
+        observer.Made.Should().AllSatisfy(m => m.QuestionType.Should().Be(typeof(DataDecision)));
+        observer
+            .Refused.Should()
+            .ContainSingle()
+            .Which.Reason.Should()
+            .Contain("'Banana', which is not one of its options");
+    }
+
+    [Test]
+    public async Task Data_TheDeciderIsAskedTheQuestionATypedChoiceWouldAsk()
+    {
+        var decider = Routes("Escalate", 1);
+
+        await new DataTrain(q => q.Ask(TicketRoute()), decider, new DataObserver()).RunEither("x");
+
+        decider
+            .Requests.Single()
+            .Questions.Single()
+            .Should()
+            .BeEquivalentTo(
+                new ChoiceQuestion(
+                    "ticket-route",
+                    "Which team should handle this support ticket?",
+                    [
+                        new Criterion(
+                            "Refund",
+                            "The customer wants their money back for an order."
+                        ),
+                        new Criterion(
+                            "Escalate",
+                            "An outage, a security problem or a legal threat."
+                        ),
+                        new Criterion(
+                            "SelfServe",
+                            "A how-to question the help centre already answers."
+                        ),
+                    ]
+                )
+            );
+    }
+
+    [Test]
+    public async Task Data_BuiltFromTheStateWhenItRuns_IsAskedOfTheDeciderItsKeyNames()
+    {
+        var triage = Routes("SelfServe", 0.9);
+        var services = new ServiceCollection();
+        services.AddSingleton<IDecider>(
+            new ScriptedDecider().Throws(
+                new InvalidOperationException("the unkeyed decider was asked")
+            )
+        );
+        services.AddKeyedSingleton<IDecider>("triage", triage);
+        await using var provider = services.BuildServiceProvider();
+
+        var result = await new DataTrain(
+            q =>
+                q.Ask(state =>
+                    string.Equals(state, "ticket", StringComparison.Ordinal)
+                        ? TicketRoute("triage")
+                        : TicketRoute()
+                ),
+            provider,
+            new DataObserver()
+        ).RunEither("ticket");
+
+        result.Unwrap().Choice.Should().Be("SelfServe");
+        triage.Requests.Should().ContainSingle().Which.State.Should().Be("ticket");
+    }
+
+    [Test]
+    public async Task Data_ADeciderKeyNothingIsRegisteredUnder_IsRefusedPermanently()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IDecider>(Routes("Refund", 1));
+        await using var provider = services.BuildServiceProvider();
+
+        var result = await new DataTrain(
+            q => q.Ask(_ => TicketRoute("nobody")),
+            provider,
+            new DataObserver()
+        ).RunEither("x");
+
+        var failure = result.Swap().ValueUnsafe();
+        failure.Message.Should().Contain("needs a decider registered under the key 'nobody'");
+        ((TrainExceptionData)failure.Data["TrainExceptionData"].NotNull())
+            .FailureClass.Should()
+            .Be(FailureClass.Permanent);
+    }
+
+    [TestCase(0.2, "No", 0.8, false)]
+    [TestCase(0.85, "Yes", 0.85, true)]
+    [TestCase(0.95, "Yes", 0.95, false)]
+    public async Task Data_AYesNo_TakesTheSideTheProbabilityFallsOnAndItsBar(
+        double probability,
+        string side,
+        double confidence,
+        bool unsure
+    )
+    {
+        var question = new DataQuestion(
+            DataQuestionKind.YesNo,
+            "urgent",
+            "Does the ticket need an answer today?",
+            [new DataOption("Yes", "It does.", RequireConfidence: 0.9)]
+        );
+        var decider = new ScriptedDecider().Answer("urgent", _ => new YesNoAnswer(probability));
+
+        var result = await new DataTrain(
+            q => q.Ask(question),
+            decider,
+            new DataObserver()
+        ).RunEither("x");
+
+        result
+            .Unwrap()
+            .Should()
+            .Match<DataDecision>(d =>
+                d.Choice == side && Math.Abs(d.Confidence - confidence) < 1e-9 && d.Unsure == unsure
+            );
+        decider
+            .Requests.Single()
+            .Questions.Single()
+            .Should()
+            .Be(
+                new YesNoQuestion(
+                    "urgent",
+                    "Does the ticket need an answer today?",
+                    "It does.",
+                    No: null
+                )
+            );
+    }
+
+    [Test]
+    public async Task Data_AScore_RoundsToItsNearestLevelAndKeepsThePosition()
+    {
+        var question = new DataQuestion(
+            DataQuestionKind.Score,
+            "severity",
+            "How severe is the outage?",
+            [new DataOption("Low"), new DataOption("Medium"), new DataOption("High")]
+        )
+        {
+            RequireConfidence = 0.5,
+        };
+        var decider = new ScriptedDecider().Answer("severity", _ => new ScoreAnswer(1.6, 0.4));
+
+        var result = await new DataTrain(
+            q => q.Ask(question),
+            decider,
+            new DataObserver()
+        ).RunEither("x");
+
+        result
+            .Unwrap()
+            .Should()
+            .Match<DataDecision>(d =>
+                d.Choice == "High" && d.Score == 1.6 && d.Confidence == 0.4 && d.Unsure
+            );
+    }
+
+    [Test]
+    public async Task Data_ARecordedAnswer_IsReplayedInsteadOfAskingAgain()
+    {
+        var journal = new DataJournal();
+        var question = TicketRoute();
+
+        (
+            await new DataTrain(q => q.Ask(question), Routes("Refund", 0.8), journal).RunEither(
+                "same state"
+            )
+        )
+            .IsRight.Should()
+            .BeTrue();
+
+        var again = Routes("Escalate", 1);
+        var replayed = await new DataTrain(q => q.Ask(question), again, journal).RunEither(
+            "same state"
+        );
+
+        replayed.Unwrap().Choice.Should().Be("Refund");
+        again.Requests.Should().BeEmpty();
+        journal.Made[^1].Replayed.Should().BeTrue();
+    }
+
+    [TestCaseSource(nameof(UnworkableDataQuestions))]
+    public void Data_ADeclarationThatCannotWork_SaysWhy(DataQuestion question, string reason) =>
+        question.Problems().Should().Contain(p => p.Contains(reason));
+
+    private static TestCaseData DataCase(string name, DataQuestion question, string reason) =>
+        new TestCaseData(question, reason).SetName($"Data_Refuses_{name}");
+
+    private static DataQuestion DataChoice(params DataOption[] options) =>
+        new(DataQuestionKind.Choice, "route", "Which way?", options);
+
+    private static IEnumerable<TestCaseData> UnworkableDataQuestions() =>
+        UnworkableDataDeclarations().Concat(UnworkableDataOptions());
+
+    private static IEnumerable<TestCaseData> UnworkableDataDeclarations()
+    {
+        yield return DataCase(
+            "AKeyThatCannotBeSent",
+            DataChoice(new DataOption("A")) with
+            {
+                Key = "a key",
+            },
+            "asks under the question key 'a key'"
+        );
+        yield return DataCase(
+            "NoWords",
+            DataChoice(new DataOption("A")) with
+            {
+                Asking = " ",
+            },
+            "asks nothing under the question key 'route'"
+        );
+        yield return DataCase(
+            "AKindTraxDoesNotAsk",
+            DataChoice(new DataOption("A")) with
+            {
+                Kind = (DataQuestionKind)9,
+            },
+            "not a kind Trax asks"
+        );
+    }
+
+    private static IEnumerable<TestCaseData> UnworkableDataOptions()
+    {
+        yield return DataCase("NoOptions", DataChoice(), "offers no options");
+        yield return DataCase(
+            "AnOptionTwice",
+            DataChoice(new DataOption("A"), new DataOption("A")),
+            "offers the option 'A' twice"
+        );
+        yield return DataCase(
+            "AnOptionNameThatCannotBeSent",
+            DataChoice(new DataOption("A B")),
+            "offers an option named 'A B'"
+        );
+        yield return DataCase(
+            "ABarAboveOne",
+            DataChoice(new DataOption("A", RequireConfidence: 1.5)),
+            "requires a confidence of 1.5 for 'A'"
+        );
+        yield return DataCase(
+            "AQuestionBarThatIsNotANumber",
+            DataChoice(new DataOption("A")) with
+            {
+                RequireConfidence = double.NaN,
+            },
+            "requires a confidence of NaN for 'route'"
+        );
+        yield return DataCase(
+            "ADeciderKeyThatCannotBeSent",
+            DataChoice(new DataOption("A")) with
+            {
+                DecidedBy = "",
+            },
+            "names the decider key ''"
+        );
+        yield return DataCase(
+            "AScoreOnOneLevel",
+            new DataQuestion(DataQuestionKind.Score, "s", "How much?", [new DataOption("Only")]),
+            "fewer than two levels"
+        );
+        yield return DataCase(
+            "AYesNoWithAThirdSide",
+            new DataQuestion(DataQuestionKind.YesNo, "y", "Is it?", [new DataOption("Maybe")]),
+            "whose options can only be Yes and No"
+        );
+    }
+
+    [Test]
+    public void Data_AWorkableDeclaration_HasNoProblems() =>
+        TicketRoute("triage").Problems().Should().BeEmpty();
+
+    [Test]
+    public void Data_ADeclarationThatCannotWork_IsRefusedWhenTheChainIsRead() =>
+        ChainVerification
+            .Verify(
+                new DataTrain(
+                    q => q.Ask(TicketRoute() with { Options = [] }),
+                    new ScriptedDecider(),
+                    new DataObserver()
+                ).DeclaredChain(),
+                typeof(string),
+                typeof(DataDecision)
+            )
+            .Should()
+            .Contain(f =>
+                f.IsRefusal && f.Reason.Contains("offers no options under 'ticket-route'")
+            );
+
+    [Test]
+    public async Task Data_BuiltWhenItRunsWithProblems_IsRefusedPermanentlyBeforeTheDeciderIsAsked()
+    {
+        var decider = Routes("Refund", 1);
+
+        var result = await new DataTrain(
+            q => q.Ask(_ => TicketRoute() with { Key = "not a key" }),
+            decider,
+            new DataObserver()
+        ).RunEither("x");
+
+        var failure = result.Swap().ValueUnsafe();
+        failure.Message.Should().Contain("asks under the question key 'not a key'");
+        ((TrainExceptionData)failure.Data["TrainExceptionData"].NotNull())
+            .FailureClass.Should()
+            .Be(FailureClass.Permanent);
+        decider.Requests.Should().BeEmpty();
+    }
+
+    [Test]
+    public void Data_BuiltWhenItRuns_IsReadAsADecideThatPutsADataDecisionInMemory() =>
+        ChainVerification
+            .Verify(
+                new DataTrain(
+                    q => q.Ask(_ => TicketRoute()),
+                    new ScriptedDecider(),
+                    new DataObserver()
+                ).DeclaredChain(),
+                typeof(string),
+                typeof(DataDecision)
+            )
+            .Should()
+            .BeEmpty();
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Data_AskedAlongsideAnotherQuestion_IsRefused(bool builtWhenRun) =>
+        ChainVerification
+            .Verify(
+                new DataTrain(
+                    q =>
+                        builtWhenRun
+                            ? q.Choice<Lane>().Ask(_ => TicketRoute())
+                            : q.Choice<Lane>().Ask(TicketRoute()),
+                    new ScriptedDecider(),
+                    new DataObserver()
+                ).DeclaredChain(),
+                typeof(string),
+                typeof(DataDecision)
+            )
+            .Should()
+            .Contain(f => f.IsRefusal && f.Reason.Contains("alongside other questions"));
+
+    #endregion
+
     #region Fixtures
 
     /// <summary>Two enums with one name, nested in different types.</summary>
@@ -327,6 +749,93 @@ public class DeciderTests : TestSetup
     {
         Large = ulong.MaxValue,
         Small = 1,
+    }
+
+    private sealed class DataTrain : Train<string, DataDecision>
+    {
+        private readonly Func<Questions<string>, Questions<string>> _questions;
+        private readonly IServiceProvider? _services;
+        private readonly IDecider? _decider;
+        private readonly IDecisionObserver _observer;
+
+        public DataTrain(
+            Func<Questions<string>, Questions<string>> questions,
+            IDecider decider,
+            IDecisionObserver observer
+        )
+        {
+            _questions = questions;
+            _decider = decider;
+            _observer = observer;
+        }
+
+        public DataTrain(
+            Func<Questions<string>, Questions<string>> questions,
+            IServiceProvider services,
+            IDecisionObserver observer
+        )
+        {
+            _questions = questions;
+            _services = services;
+            _observer = observer;
+        }
+
+        protected override Task<Either<Exception, DataDecision>> Junctions()
+        {
+            var monad = _services is not null
+                ? AddServices<IServiceProvider, IDecisionObserver>(_services, _observer)
+                : AddServices<IDecider, IDecisionObserver>(_decider.NotNull(), _observer);
+
+            if (_observer is IDecisionReplay replay)
+                monad = monad.AddServices(replay);
+
+            return monad.Decide<string>(_questions).Resolve();
+        }
+    }
+
+    private class DataObserver : IDecisionObserver
+    {
+        public List<DecisionMade> Made { get; } = [];
+
+        public List<DecisionRefused> Refused { get; } = [];
+
+        public Task Decided(DecisionMade decision, CancellationToken cancellationToken)
+        {
+            Made.Add(decision);
+            return Task.CompletedTask;
+        }
+
+        public Task Routed(TrackRouted routing, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        Task IDecisionObserver.Refused(DecisionRefused refusal, CancellationToken cancellationToken)
+        {
+            Refused.Add(refusal);
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>Records each answer with its fingerprint and state hash, and replays it by key.</summary>
+    private sealed class DataJournal : DataObserver, IDecisionReplay
+    {
+        public Task<RecordedAnswer?> Replay(
+            string train,
+            string runId,
+            string key,
+            int occurrence,
+            CancellationToken cancellationToken
+        ) =>
+            Task.FromResult(
+                Made.LastOrDefault(m =>
+                    string.Equals(m.Question.Key, key, StringComparison.Ordinal)
+                )
+                    is { } made
+                    ? new RecordedAnswer(made.Answer, made.Fingerprint)
+                    {
+                        StateHash = made.StateHash,
+                    }
+                    : null
+            );
     }
 
     private sealed class PriorityTrain(IDecider decider) : Train<string, bool>

@@ -251,6 +251,68 @@ public class DecisionTests : TestSetup
     }
 
     [Test]
+    public void DeclaredChain_ASwitchOnAnEarlierDecideLeavingAMemberWithNoTrack_IsRefusedNamingIt() =>
+        Verify(
+                Train(t =>
+                    t.Decide<string>(q => q.Choice<Level>())
+                        .Switch<Level>(s =>
+                            s.When(Level.Low, l => l.Chain<StringToBool>())
+                                .When(Level.Medium, m => m.Chain<StringToBool>())
+                        )
+                )
+            )
+            .Should()
+            .ContainSingle(f => f.IsRefusal)
+            .Which.Reason.Should()
+            .Contain("has no track for 'High' and no Otherwise");
+
+    [Test]
+    public void DeclaredChain_ASwitchInsideATrackOnADecideBeforeIt_IsRefusedNamingEveryMemberLeft() =>
+        Verify(
+                Train(t =>
+                    t.Decide<string>(q => q.Choice<Level>().YesNo<Flag>())
+                        .Gate<Flag>(g =>
+                            g.Yes(y => y.Chain<StringToBool>())
+                                .No(n =>
+                                    n.Switch<Level>(s =>
+                                        s.When(Level.Low, l => l.Chain<StringToBool>())
+                                    )
+                                )
+                        )
+                )
+            )
+            .Should()
+            .Contain(f => f.IsRefusal && f.Reason.Contains("has no track for 'Medium' or 'High'"));
+
+    [Test]
+    public void DeclaredChain_ASwitchOnAnEarlierDecideWithOtherwise_IsNoProblem() =>
+        Verify(
+                Train(t =>
+                    t.Decide<string>(q => q.Choice<Level>())
+                        .Switch<Level>(s =>
+                            s.When(Level.Low, l => l.Chain<StringToBool>())
+                                .When(Level.Medium, m => m.Chain<StringToBool>())
+                                .Otherwise(o => o.Chain<StringToBool>())
+                        )
+                )
+            )
+            .Should()
+            .BeEmpty();
+
+    [Test]
+    public void DeclaredChain_ASwitchThatAsksItsOwnQuestionWithTracksForSomeMembers_IsNoProblem() =>
+        Verify(
+                Train(t =>
+                    t.Switch<string, Level>(s =>
+                        s.When(Level.Low, l => l.Chain<StringToBool>())
+                            .When(Level.Medium, m => m.Chain<StringToBool>())
+                    )
+                )
+            )
+            .Should()
+            .BeEmpty("it offers the decider only the members it has tracks for");
+
+    [Test]
     public void DeclaredChain_AStateJsonCannotReadBack_IsNoProblemWithoutShadows() =>
         Verify(
                 Train(t =>

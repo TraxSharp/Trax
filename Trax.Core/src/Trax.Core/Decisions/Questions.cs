@@ -38,12 +38,42 @@ public sealed class Questions<TState>
 
     private bool _deciderNamed;
 
+    /// <summary>The question built from the state when the step runs, when it asks one.</summary>
+    private Func<TState, DataQuestion>? _builtWhenRun;
+
+    /// <summary>
+    /// True when the question is built from the state when the step runs, so it is not known
+    /// while the chain is read.
+    /// </summary>
+    internal bool AsksWhenRun => _builtWhenRun is not null;
+
+    /// <summary>
+    /// The key of the keyed <see cref="IDecider"/> a data question names, or null for
+    /// <see cref="Decider"/>.
+    /// </summary>
+    internal string? DeciderKey { get; private set; }
+
     /// <summary>What is wrong with the declaration, phrased for whoever has to fix it.</summary>
     internal IEnumerable<string> Problems =>
         _problems
             .Concat(_specs.Select(s => s.Problem).OfType<string>())
-            .Concat(_specs.Count == 0 ? ["asks no questions. Add one."] : [])
+            .Concat(_specs.Count == 0 && !AsksWhenRun ? ["asks no questions. Add one."] : [])
+            .Concat(DataAlongsideOthers())
             .Concat(UncopyableState());
+
+    /// <summary>
+    /// A data question asked with others. Memory holds one <see cref="DataDecision"/>, so its
+    /// decision would overwrite another's, and the decider it names could not answer the rest.
+    /// </summary>
+    private IEnumerable<string> DataAlongsideOthers()
+    {
+        if (
+            (_specs.Count > 1 && _specs.Exists(s => s is DataSpec))
+            || (AsksWhenRun && _specs.Count > 0)
+        )
+            yield return "asks a question whose options are data alongside other questions. "
+                + "Ask it in a Decide of its own: Memory holds one DataDecision at a time.";
+    }
 
     /// <summary>
     /// A state the shadows cannot each be handed a copy of, when its type alone says so.
@@ -81,17 +111,99 @@ public sealed class Questions<TState>
     ) => Add(new YesNoSpec<TQuestion>(asking, yes, no));
 
     /// <summary>
+    /// Asks a question whose options are data, and puts its <see cref="DataDecision"/> in Memory.
+    /// </summary>
+    /// <remarks>
+    /// The <c>Decide</c> asks nothing else. The decider is the keyed one
+    /// <see cref="DataQuestion.DecidedBy"/> names, when it names one. What is wrong with the
+    /// question (<see cref="DataQuestion.Problems"/>) is refused when the chain is read and when it
+    /// runs.
+    /// </remarks>
+    /// <param name="question">The question.</param>
+    public Questions<TState> Ask(DataQuestion question)
+    {
+        if (question is null)
+        {
+            _problems.Add("asks a data question that is null.");
+            return this;
+        }
+
+        if (question.DecidedBy is { } key)
+        {
+            NameDecider();
+            DeciderKey = key;
+        }
+
+        return Add(new DataSpec(question));
+    }
+
+    /// <summary>
+    /// Asks a question whose options are data, built from the state when the step runs, and puts
+    /// its <see cref="DataDecision"/> in Memory. For a train that asks a question it reads by name,
+    /// such as one a file declares, where the name is in the state.
+    /// </summary>
+    /// <remarks>
+    /// <para>The question is not known while the chain is read, so the startup check sees only
+    /// that the step decides from <typeparamref name="TState"/> and puts a
+    /// <see cref="DataDecision"/> in Memory; it neither vets the question nor checks for its
+    /// decider. Both are checked when the step runs: a question with
+    /// <see cref="DataQuestion.Problems"/>, or one whose decider is not registered, is refused,
+    /// classified permanent. Whatever <paramref name="question"/> throws fails the step as a
+    /// junction's failure does. The <c>Decide</c> asks nothing else.</para>
+    /// </remarks>
+    /// <param name="question">Builds the question from the state the step decides from.</param>
+    public Questions<TState> Ask(Func<TState, DataQuestion> question)
+    {
+        if (question is null)
+            _problems.Add("asks a data question built by a null function.");
+        else if (_builtWhenRun is not null)
+            _problems.Add(
+                "builds a data question when it runs twice. Ask each in a Decide of its own."
+            );
+        else
+            _builtWhenRun = question;
+
+        return this;
+    }
+
+    /// <summary>
+    /// The questions as they are asked about <paramref name="state"/>: the question built from
+    /// it in place of the function that builds it, and everything else as declared.
+    /// </summary>
+    internal Questions<TState> Built(TState state)
+    {
+        var built = new Questions<TState>
+        {
+            Decider = Decider,
+            ShadowWait = ShadowWait,
+            _deciderNamed = _deciderNamed,
+            DeciderKey = DeciderKey,
+        };
+
+        built._problems.AddRange(_problems);
+        built._shadows.AddRange(_shadows);
+        built._specs.AddRange(_specs);
+
+        return _builtWhenRun is { } build ? built.Ask(build(state)) : built;
+    }
+
+    /// <summary>
     /// Asks <typeparamref name="TDecider"/> instead of the registered <see cref="IDecider"/>.
     /// </summary>
     public Questions<TState> DecidedBy<TDecider>()
         where TDecider : class, IDecider
     {
+        NameDecider();
+        Decider = typeof(TDecider);
+        return this;
+    }
+
+    private void NameDecider()
+    {
         if (_deciderNamed)
             _problems.Add("names DecidedBy twice. One decider answers a Decide.");
 
         _deciderNamed = true;
-        Decider = typeof(TDecider);
-        return this;
     }
 
     /// <summary>

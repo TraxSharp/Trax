@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "decision": "upset",
+      "scenario": "A calm follow-up stays with the person",
+      "occurrence": 1,
+      "line": 21,
+      "fingerprint": "68f58b3d9c8c1e55b66c672bed16e5b09bd8fa68c90a84ba04c3551f096ef899",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "e1e270f475f9a09357503e432c2e760357c35aaec899e5e38737a9eb6115c879",
+      "answer": {
+        "choice": "No",
+        "confidence": 0.9,
+        "probabilities": {
+          "No": 0.9,
+          "Yes": 0.09999999999999998
+        }
+      }
+    },
+    {
+      "decision": "upset",
+      "scenario": "An article that did not help goes to a person",
+      "occurrence": 1,
+      "line": 28,
+      "fingerprint": "68f58b3d9c8c1e55b66c672bed16e5b09bd8fa68c90a84ba04c3551f096ef899",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "fd5c8fac74adef4e09a67e44bd00270fb7b6a8d34909377af4dac171e60b7015",
+      "answer": {
+        "choice": "No",
+        "confidence": 0.9,
+        "probabilities": {
+          "No": 0.9,
+          "Yes": 0.09999999999999998
+        }
+      }
+    },
+    {
+      "decision": "upset",
+      "scenario": "An upset customer goes to a team lead",
+      "occurrence": 1,
+      "line": 13,
+      "fingerprint": "68f58b3d9c8c1e55b66c672bed16e5b09bd8fa68c90a84ba04c3551f096ef899",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "5a0a9002b91b01bc57541a325a6cf7ad2fb8254fa1fd505da30d28bb82a42f2f",
+      "answer": {
+        "choice": "Yes",
+        "confidence": 0.9,
+        "probabilities": {
+          "No": 0.09999999999999998,
+          "Yes": 0.9
+        }
+      }
+    }
+  ]
+}

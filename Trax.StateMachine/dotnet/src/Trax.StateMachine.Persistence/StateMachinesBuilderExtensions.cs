@@ -105,6 +105,32 @@ public static class StateMachinesBuilderExtensions
         return builder;
     }
 
+    // Registers the machines served from features, configured by the options only they read; those options without
+    // ServeFeatures are refused rather than ignored.
+    private static void AddServed(
+        IServiceCollection services,
+        StateMachineOptions options,
+        IrDirectory.Loaded? served
+    )
+    {
+        if (served is not null)
+            services.AddIrMachinesFrom(
+                served,
+                options.ConfigurePolicyRunner,
+                options.ConfigureDecisionBudget
+            );
+        else if (options.ConfigurePolicyRunner is not null)
+            throw new InvalidOperationException(
+                "StateMachineOptions.PolicyRunner configures the policies of machines served from features, and "
+                    + "ServeFeatures was not called. Call ServeFeatures(\"machines/\") too, or drop PolicyRunner."
+            );
+        else if (options.ConfigureDecisionBudget is not null)
+            throw new InvalidOperationException(
+                "StateMachineOptions.DecisionBudget configures the decisions of machines served from features, and "
+                    + "ServeFeatures was not called. Call ServeFeatures(\"machines/\") too, or drop DecisionBudget."
+            );
+    }
+
     // Discover the machines and wire the store, the effect-claim ledger, the exactly-once runner, the machine
     // registry, and the six generic stateMachine mutation routes.
     private static void RegisterMachinesAndStores(
@@ -116,13 +142,7 @@ public static class StateMachinesBuilderExtensions
     )
     {
         // Machines served from features are registered as the host's own, before discovery reads them.
-        if (served is not null)
-            services.AddIrMachinesFrom(served, options.ConfigurePolicyRunner);
-        else if (options.ConfigurePolicyRunner is not null)
-            throw new InvalidOperationException(
-                "StateMachineOptions.PolicyRunner configures the policies of machines served from features, and "
-                    + "ServeFeatures was not called. Call ServeFeatures(\"machines/\") too, or drop PolicyRunner."
-            );
+        AddServed(services, options, served);
 
         // The InMemory provider has no transactions, so it cannot count a user's drafts and insert one atomically: a
         // cap the host sets there is refused rather than held loosely, and the default is not applied.

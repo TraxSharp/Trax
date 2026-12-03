@@ -4,11 +4,14 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Trax.Core.Decisions;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
 using Trax.Effect.Services.ServiceTrain;
 using Trax.StateMachine.Features;
+using Trax.StateMachine.Persistence.Decisions;
 using Trax.StateMachine.Persistence.FromIr;
 using Trax.StateMachine.Persistence.Integration.Fakes;
 using Trax.StateMachine.Persistence.Integration.Fixtures;
@@ -235,6 +238,156 @@ public class IrMachineHostTests(StoreProvider provider)
             (await scope.ServiceProvider.GetRequiredService<IInvokedRunOutcomes>().Deliver(token))
                 .Should()
                 .Be("Cancelled", "the cancelled outcome's edge goes where the IR says");
+    }
+
+    [Test]
+    public async Task A_state_that_decides_queues_the_library_train_with_the_judged_field_alone()
+    {
+        var dir = await TicketMachines.Write();
+        try
+        {
+            var launcher = new RecordingLauncher();
+            using var host = InstanceHost.Create(
+                provider,
+                launcher: launcher,
+                options: o => o.ServeFeatures(dir),
+                services: s => s.AddKeyedSingleton<IDecider>("default", new ScriptedDecider())
+            );
+            var user = NewUser();
+            var id = await SendTicket(host, user, "I want my money back");
+
+            var launch = launcher
+                .Launches.Should()
+                .ContainSingle(l => l.InvokedBy.InstanceId == id)
+                .Subject;
+            launch.TrainType.Should().Be(typeof(IDecideTrain));
+            launch
+                .Input.Should()
+                .Be(
+                    new DecisionAsking(
+                        "ticket",
+                        "Triaging",
+                        "ticket-route",
+                        "I want my money back"
+                    ),
+                    "the server names the decision, and the decider is given the judged field and nothing else"
+                );
+            launch.StarterHash.Should().NotBeNull("the run is counted against the ticket's owner");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task A_host_with_no_decider_for_a_decisions_key_is_refused_at_startup()
+    {
+        var dir = await TicketMachines.Write();
+        try
+        {
+            using var host = InstanceHost.Create(
+                provider,
+                launcher: new RecordingLauncher(),
+                options: o => o.ServeFeatures(dir),
+                services: s => s.AddKeyedSingleton<IDecider>("other", new ScriptedDecider())
+            );
+
+            var check = host
+                .Services.GetServices<IHostedService>()
+                .OfType<DecidersStartupValidator>()
+                .Should()
+                .ContainSingle()
+                .Subject;
+            var act = () => check.StartingAsync(CancellationToken.None);
+
+            await act.Should()
+                .ThrowAsync<InvalidOperationException>()
+                .WithMessage("*'default' answers 'ticket-route'*no IDecider is registered*");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task A_host_with_the_decider_for_every_key_starts()
+    {
+        var dir = await TicketMachines.Write();
+        try
+        {
+            using var host = InstanceHost.Create(
+                provider,
+                launcher: new RecordingLauncher(),
+                options: o => o.ServeFeatures(dir),
+                services: s => s.AddKeyedSingleton<IDecider>("default", new ScriptedDecider())
+            );
+
+            var check = host
+                .Services.GetServices<IHostedService>()
+                .OfType<DecidersStartupValidator>()
+                .Single();
+            await check.StartingAsync(CancellationToken.None);
+            using var scope = host.Scope();
+            scope
+                .ServiceProvider.GetService<IDecideTrain>()
+                .Should()
+                .NotBeNull("the host serves a decision, so it runs the train that asks it");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
+    public void A_host_that_serves_no_decision_registers_neither_the_train_nor_its_check()
+    {
+        using var scope = _host.NotNull().Scope();
+
+        scope.ServiceProvider.GetService<IDecideTrain>().Should().BeNull();
+        _host
+            .NotNull()
+            .Services.GetServices<IHostedService>()
+            .OfType<DecidersStartupValidator>()
+            .Should()
+            .BeEmpty("a host whose machines decide nothing starts as it did before");
+    }
+
+    // Starts user's ticket and sends message on it, which enters Triaging; answers the ticket's id.
+    internal static async Task<Guid> SendTicket(InstanceHost host, string user, string message)
+    {
+        using var scope = host.Scope();
+        var service = host.Service(scope, "ticket");
+        var id = (
+            await service
+                .Start(
+                    DeskRoles.Client(user),
+                    new JsonObject(),
+                    requestId: Guid.NewGuid().ToString("N")
+                )
+                .ConfigureAwait(false)
+        )
+            .Should()
+            .BeOfType<StartOutcome.Started>()
+            .Subject.Id;
+        (
+            await service
+                .Advance(
+                    DeskRoles.Client(user),
+                    id,
+                    "Send",
+                    new JsonObject { ["message"] = message },
+                    requestId: Guid.NewGuid().ToString("N")
+                )
+                .ConfigureAwait(false)
+        )
+            .Should()
+            .BeOfType<AdvanceOutcome.Advanced>()
+            .Which.Snapshot.State.Should()
+            .Be("Triaging");
+        return id;
     }
 
     private static async Task<JsonObject> Ir(string name, string id)

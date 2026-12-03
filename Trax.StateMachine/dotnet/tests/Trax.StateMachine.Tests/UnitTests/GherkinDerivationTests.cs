@@ -292,6 +292,45 @@ public class GherkinDerivationTests
         derived.Problems.Should().ContainSingle().Which.Message.Should().Contain("Name the person");
     }
 
+    // The rule is about how a step is phrased. What a person says, quoted, is a value, and may say anything.
+    [Test]
+    public void A_quoted_value_in_the_first_person_is_a_value_not_the_step_speaking_as_I()
+    {
+        var feature =
+            TicketsBackground
+            + """
+
+                  Scenario: A refund asked for in the customer's own words
+                    When Ada sends "I was charged twice, I want my money back" for an order of "50" on her ticket
+                    Then Ada's ticket is being triaged
+                """
+            + "\n";
+
+        var (glossary, derived) = DeriveTickets(Triage + feature[TicketsBackground.Length..]);
+
+        derived.Problems.Should().BeEmpty();
+        FeatureMachines
+            .Run(glossary, [new FeatureFile("tickets.feature", feature)], derived)
+            .Passed.Should()
+            .BeTrue();
+    }
+
+    [TestCase("When I send \"my order never came\" for an order of \"50\" on Ada's ticket")]
+    [TestCase("When Ada sends \"it never came\" for an order of \"50\" on my ticket")]
+    public void A_step_that_speaks_as_I_outside_its_quoted_values_is_still_refused(string step)
+    {
+        var feature = Triage + "\n  Scenario: In the first person\n    " + step + "\n";
+
+        var (_, derived) = DeriveTickets(feature);
+
+        derived
+            .Problems.Should()
+            .ContainSingle()
+            .Which.Message.Should()
+            .Contain("speaks as 'I'")
+            .And.Contain("Name the person");
+    }
+
     [Test]
     public async Task Two_scenarios_that_disagree_are_refused_naming_both()
     {
@@ -404,6 +443,230 @@ public class GherkinDerivationTests
         );
 
         derived.Problems.Should().ContainSingle().Which.Message.Should().Contain("answers no act");
+    }
+
+    // A ticket decides which team takes it on its message alone; refunds are costly, so the order's total decides
+    // whether a refund goes to the refunds team or to a person.
+    private const string Tickets = """
+        Version: 1
+
+        Actor: customer "a customer"
+          Any signed-in
+
+        Decision: ticket-route "Which team should handle this support ticket?"
+          About: message
+          Option: Refund   "The customer wants their money back for an order." at 0.7 costly
+          Option: Escalate "An outage, a security problem or a legal threat."
+          At least: 0.5
+
+        Decision: urgent "Does this ticket need an answer today?" yes or no
+          About: message
+          Option: Yes "A deadline today, or the customer cannot work." at 0.8
+          Refuses to guess
+
+        Machine: ticket
+          Owned by: customer
+          Started by: "has a ticket"
+          Context: message is a string
+          Context: orderTotal is a number
+          State: New        "is new"
+          State: Triaging   "is being triaged"
+          State: Refunding  "is with refunds"
+          State: WithPerson "is with a person"
+          State: Escalated  "is escalated"
+          State: Stuck      "is stuck"
+          State: Checking   "is being checked"
+          State: Urgent     "is urgent"
+          State: Waiting    "is waiting"
+          Trigger: Send "sends {message} for an order of {orderTotal} on {subject}"
+            Input: message is a string
+            Input: orderTotal is a number
+            Sets: message, orderTotal
+          Trigger: Check "{subject} is checked"
+
+          Decides: ticket-route in Triaging
+            Outcome: "the ticket goes to refunds"   when Refund and context orderTotal is at most 200
+            Outcome: "the ticket goes to a person"  when Refund
+            Outcome: "the ticket is escalated"      when Escalate
+            Outcome: "the triage is unsure"         when unsure
+            Outcome: "the ticket cannot be triaged" when it fails
+            Outcome: "the triage is called off"     when it is called off
+
+          Decides: urgent in Checking
+            Outcome: "the ticket is urgent"    when Yes
+            Outcome: "the ticket can wait"     when No
+            Outcome: "the check fails"         when it fails
+            Outcome: "the check is called off" when it is called off
+        """;
+
+    private static string Sent(string name, string total, string outcome, string then) =>
+        $"""
+
+              Scenario: {name}
+                When Ada sends "please refund order 1234" for an order of "{total}" on her ticket
+                Then Ada's ticket is being triaged
+                When {outcome}
+                Then Ada's ticket {then}
+            """;
+
+    private static string Checked(string outcome, string then) =>
+        $"""
+
+              Scenario: {outcome}
+                Given Ada's ticket is new
+                When Ada's ticket is checked
+                Then Ada's ticket is being checked
+                When {outcome}
+                Then Ada's ticket {then}
+            """;
+
+    private const string TicketsBackground = """
+        Feature: Triage
+          Background:
+            Given Ada is a customer
+            And Ada has a ticket
+        """;
+
+    // Every outcome of both decisions, the costly answer's two among them, each driven by the order its scenario sends.
+    private static readonly string Triage =
+        TicketsBackground
+        + Sent(
+            "A small refund goes to refunds",
+            "50",
+            "the ticket goes to refunds",
+            "is with refunds"
+        )
+        + Sent(
+            "A refund over the limit goes to a person",
+            "500",
+            "the ticket goes to a person",
+            "is with a person"
+        )
+        + Sent("An outage is escalated", "0", "the ticket is escalated", "is escalated")
+        + Sent(
+            "An unsure triage goes to a person",
+            "50",
+            "the triage is unsure",
+            "is with a person"
+        )
+        + Sent("A failed triage is stuck", "50", "the ticket cannot be triaged", "is stuck")
+        + Sent("A triage called off is stuck", "50", "the triage is called off", "is stuck")
+        + Checked("the ticket is urgent", "is urgent")
+        + Checked("the ticket can wait", "is waiting")
+        + Checked("the check fails", "is stuck")
+        + Checked("the check is called off", "is stuck")
+        + "\n";
+
+    private static (FeatureGlossary Glossary, DerivedMachines Derived) DeriveTickets(string feature)
+    {
+        var reading = Lexicon.Read("tickets.lexicon", Tickets);
+        reading.Problems.Should().BeEmpty();
+        var glossary = reading.Glossary.NotNull();
+        return (
+            glossary,
+            FeatureMachines.Derive(glossary, [new FeatureFile("tickets.feature", feature)])
+        );
+    }
+
+    [Test]
+    public void A_decisions_outcomes_play_in_memory_each_from_the_when_that_names_it()
+    {
+        var (glossary, derived) = DeriveTickets(Triage);
+
+        derived.Problems.Should().BeEmpty();
+        var run = FeatureMachines.Run(
+            glossary,
+            [new FeatureFile("tickets.feature", Triage)],
+            derived
+        );
+        run.Scenarios.Should().HaveCount(10);
+        run.Passed.Should()
+            .BeTrue(
+                string.Join(
+                    '\n',
+                    run.Scenarios.SelectMany(s => s.Steps.Select(t => $"{s.Name}: {t}"))
+                )
+            );
+    }
+
+    [Test]
+    public void A_costly_answer_the_order_does_not_allow_goes_to_its_fallback_not_its_outcome()
+    {
+        var feature =
+            TicketsBackground
+            + Sent("A large refund", "500", "the ticket goes to refunds", "is with refunds")
+            + "\n";
+        var (glossary, derived) = DeriveTickets(Triage);
+
+        var run = FeatureMachines.Run(
+            glossary,
+            [new FeatureFile("tickets.feature", feature)],
+            derived
+        );
+
+        run.Scenarios.Should()
+            .ContainSingle()
+            .Which.Status.Should()
+            .Be(
+                FeatureStatus.Failed,
+                "an order of 500 is over the refund's limit, so it goes to a person"
+            );
+    }
+
+    [Test]
+    public void A_when_naming_an_outcome_the_decision_lacks_is_refused_at_its_line()
+    {
+        var feature =
+            Triage
+            + """
+                  Scenario: Urgent while triaging
+                    When Ada sends "my order never came" for an order of "50" on her ticket
+                    Then Ada's ticket is being triaged
+                    When the ticket is urgent
+                    Then Ada's ticket is urgent
+                """;
+
+        var (_, derived) = DeriveTickets(feature);
+
+        var problem = derived.Problems.Should().ContainSingle().Subject;
+        problem.File.Should().Be("tickets.feature");
+        problem
+            .Line.Should()
+            .Be(
+                feature
+                    .Split('\n')
+                    .ToList()
+                    .FindLastIndex(l =>
+                        l.Contains("When the ticket is urgent", StringComparison.Ordinal)
+                    ) + 1
+            );
+        problem.Message.Should().Contain("ticket-route").And.Contain("the ticket goes to refunds");
+    }
+
+    [Test]
+    public void A_decision_outcome_no_scenario_shows_is_a_problem_at_its_line_in_the_lexicon()
+    {
+        var feature = Triage.Replace(
+            Sent("An outage is escalated", "0", "the ticket is escalated", "is escalated"),
+            "",
+            StringComparison.Ordinal
+        );
+
+        var (_, derived) = DeriveTickets(feature);
+
+        var problem = derived.Problems.Should().ContainSingle().Subject;
+        problem.File.Should().Be("tickets.lexicon");
+        problem
+            .Line.Should()
+            .Be(
+                Tickets
+                    .Split('\n')
+                    .ToList()
+                    .FindIndex(l =>
+                        l.Contains("\"the ticket is escalated\"", StringComparison.Ordinal)
+                    ) + 1
+            );
+        problem.Message.Should().Contain("the ticket is escalated");
     }
 
     private static async Task<Derived> Derive(string feature) =>

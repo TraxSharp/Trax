@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "answers": [
+    {
+      "decision": "severity",
+      "scenario": "An assessment that is unsure goes to engineering",
+      "occurrence": 1,
+      "line": 34,
+      "fingerprint": "b377a1bffcb20d378fc677b397978b2bba95bd7c0782453dfa3c0ea90e1c6c1c",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "ee2268d1d2be08ad08676e60645adb8ddb2ffccbcda63e462081e040dabe7d34",
+      "answer": {
+        "choice": "Minor",
+        "confidence": 0.2,
+        "score": 0
+      }
+    },
+    {
+      "decision": "severity",
+      "scenario": "An incident shows on the customer\u0027s tickets",
+      "occurrence": 1,
+      "line": 27,
+      "fingerprint": "b377a1bffcb20d378fc677b397978b2bba95bd7c0782453dfa3c0ea90e1c6c1c",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "bcf348096f5933fff6f1b6b0ccea589e6743a157894d98a6ad93f8cc0eb0c86f",
+      "answer": {
+        "choice": "Critical",
+        "confidence": 0.9,
+        "score": 2
+      }
+    },
+    {
+      "decision": "severity",
+      "scenario": "How bad the problem is decides who takes it",
+      "row": "29e780b8a5b7fb494c5e487e8ed25b9aa8efab3d2e8e8c30592cffbbb45edd3e",
+      "occurrence": 1,
+      "line": 19,
+      "fingerprint": "b377a1bffcb20d378fc677b397978b2bba95bd7c0782453dfa3c0ea90e1c6c1c",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "0e76a45000738c2c8e651dd4d3d3d8cd26943ffa9187e7bd61f687aadbb30d94",
+      "answer": {
+        "choice": "Critical",
+        "confidence": 0.9,
+        "score": 2
+      }
+    },
+    {
+      "decision": "severity",
+      "scenario": "How bad the problem is decides who takes it",
+      "row": "44f909915c7c1a7ab8c24798e77c4ea3fa1787ba386a6a47e3bcd46c1b6a69f2",
+      "occurrence": 1,
+      "line": 20,
+      "fingerprint": "b377a1bffcb20d378fc677b397978b2bba95bd7c0782453dfa3c0ea90e1c6c1c",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "e85de5d561d657284da83726e0c61cdbac966aa984c35027460ca414f60aaaa3",
+      "answer": {
+        "choice": "Critical",
+        "confidence": 0.9,
+        "score": 2
+      }
+    },
+    {
+      "decision": "severity",
+      "scenario": "How bad the problem is decides who takes it",
+      "row": "bd4cb711adc5f208864b132b7b5171fff103b1f19b1430f5de9d6c63e1bbd530",
+      "occurrence": 1,
+      "line": 21,
+      "fingerprint": "b377a1bffcb20d378fc677b397978b2bba95bd7c0782453dfa3c0ea90e1c6c1c",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "2c96613508b902f8bc7a254c0a0f7fe444ff32c7b1a16f99dedf25ec3d775808",
+      "answer": {
+        "choice": "Major",
+        "confidence": 0.9,
+        "score": 1
+      }
+    },
+    {
+      "decision": "severity",
+      "scenario": "How bad the problem is decides who takes it",
+      "row": "f8ab3797c0629658e062fe6c21bceeb2d85357b479cbe5b13b6717ba71e736f9",
+      "occurrence": 1,
+      "line": 22,
+      "fingerprint": "b377a1bffcb20d378fc677b397978b2bba95bd7c0782453dfa3c0ea90e1c6c1c",
+      "decider": "support-model",
+      "model": "keyword-triage-1",
+      "textSha256": "a21661ef3c4bdf77e7482facf15444b3e6605266de54123b0aa7dd8a3da7971e",
+      "answer": {
+        "choice": "Minor",
+        "confidence": 0.9,
+        "score": 0
+      }
+    }
+  ]
+}

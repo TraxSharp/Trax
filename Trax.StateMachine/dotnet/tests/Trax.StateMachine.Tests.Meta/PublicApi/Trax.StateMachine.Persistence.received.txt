@@ -89,6 +89,20 @@ namespace Trax.StateMachine.Persistence
         public string? ContentFingerprint { get; init; }
         public string Receipt { get; init; }
     }
+    public sealed class DecisionBudgetOptions
+    {
+        public const int DefaultPerOwner = 60;
+        public const string DefaultRefusalMessage = "Too many requests like this one in a short time. Wait a little, then try again.";
+        public const int DefaultSystemOwned = 600;
+        public static readonly System.TimeSpan DefaultWindow;
+        public static readonly System.TimeSpan MaxWindow;
+        public DecisionBudgetOptions() { }
+        public int PerOwner { get; set; }
+        public string RefusalMessage { get; set; }
+        public int SystemOwned { get; set; }
+        public System.TimeSpan Window { get; set; }
+        public Trax.StateMachine.Persistence.DecisionBudgetOptions Decision(string name, int perOwner, int? systemOwned = default) { }
+    }
     public abstract class DiscardOutcome : System.IEquatable<Trax.StateMachine.Persistence.DiscardOutcome>
     {
         public sealed class Discarded : Trax.StateMachine.Persistence.DiscardOutcome, System.IEquatable<Trax.StateMachine.Persistence.DiscardOutcome.Discarded>
@@ -430,6 +444,7 @@ namespace Trax.StateMachine.Persistence
         public System.TimeSpan? MaxDraftLifetime { get; set; }
         public int? MaxDraftsPerUser { get; set; }
         public int ViewRowLimit { get; set; }
+        public Trax.StateMachine.Persistence.StateMachineOptions DecisionBudget(System.Action<Trax.StateMachine.Persistence.DecisionBudgetOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions ExposeGenericStateMachineMutations(System.Action<Trax.StateMachine.Persistence.GenericStateMachineMutationOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions PolicyRunner(System.Action<Trax.StateMachine.Persistence.PolicyRunnerOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions ServeFeatures(string directory, params System.Reflection.Assembly[] trainAssemblies) { }
@@ -455,6 +470,29 @@ namespace Trax.StateMachine.Persistence
         public System.Guid Token { get; init; }
         public System.DateTimeOffset UpdatedAt { get; init; }
     }
+}
+namespace Trax.StateMachine.Persistence.Decisions
+{
+    public sealed class DecisionAbout : System.IEquatable<Trax.StateMachine.Persistence.Decisions.DecisionAbout>
+    {
+        public DecisionAbout(string About) { }
+        public string About { get; init; }
+    }
+    public sealed class DecisionAsking : System.IEquatable<Trax.StateMachine.Persistence.Decisions.DecisionAsking>
+    {
+        public DecisionAsking(string Machine, string State, string Decision, string? About) { }
+        public string? About { get; init; }
+        public string Decision { get; init; }
+        public string Machine { get; init; }
+        public string State { get; init; }
+    }
+    public sealed class DecisionChosen : System.IEquatable<Trax.StateMachine.Persistence.Decisions.DecisionChosen>
+    {
+        public DecisionChosen(string? Choice, double Confidence) { }
+        public string? Choice { get; init; }
+        public double Confidence { get; init; }
+    }
+    public interface IDecideTrain : System.IDisposable, Trax.Core.Route.IRoute<Trax.StateMachine.Persistence.Decisions.DecisionAsking, Trax.StateMachine.Persistence.Decisions.DecisionChosen>, Trax.Effect.Services.ServiceTrain.IServiceTrain<Trax.StateMachine.Persistence.Decisions.DecisionAsking, Trax.StateMachine.Persistence.Decisions.DecisionChosen> { }
 }
 namespace Trax.StateMachine.Persistence.Mutations
 {

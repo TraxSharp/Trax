@@ -28,6 +28,17 @@ public sealed class TraxFeatureSteps(ScenarioContext scenario, FeatureContext fe
     [Then(@"^(.*)$")]
     public Task Then(string text) => Step(StepKind.Then, text);
 
+    /// <summary>
+    /// Ends the scenario on the host: a decision one of its instances is still asked, with no When to name its
+    /// outcome, gets no answer.
+    /// </summary>
+    [AfterScenario]
+    public void End()
+    {
+        if (scenario.TryGetValue<HostFeatureRun>(SessionKey, out var run))
+            run.Dispose();
+    }
+
     private Task Step(StepKind kind, string text)
     {
         if (!scenario.TryGetValue<HostFeatureRun>(SessionKey, out var run))
@@ -35,7 +46,9 @@ public sealed class TraxFeatureSteps(ScenarioContext scenario, FeatureContext fe
             run = new HostFeatureRun(
                 TraxFeatures.Options,
                 $"{feature.FeatureInfo.Title}/{scenario.ScenarioInfo.Title}/{Guid.NewGuid():N}",
-                HostFeatureRun.IsMachineFeature(feature.FeatureInfo.FolderPath)
+                HostFeatureRun.IsMachineFeature(feature.FeatureInfo.FolderPath),
+                feature.FeatureInfo.Title,
+                scenario.ScenarioInfo.Title
             );
             scenario.Set(run, SessionKey);
         }

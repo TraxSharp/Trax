@@ -4,9 +4,12 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Trax.Core.Exceptions;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
+using Trax.StateMachine.Features;
+using Trax.StateMachine.Persistence.Decisions;
 
 namespace Trax.StateMachine.Persistence;
 
@@ -33,7 +36,8 @@ internal sealed class InvokeOutcomeDelivery(
     IMachineInstanceStore store,
     InvokeOutbox outbox,
     IEnumerable<IMachine> machines,
-    ILogger<InvokeOutcomeDelivery> logger
+    ILogger<InvokeOutcomeDelivery> logger,
+    TimeProvider clock
 )
 {
     // A row whose concurrency token moves between the read and the write (an ordinary self-loop advance of the
@@ -390,8 +394,26 @@ internal sealed class InvokeOutcomeDelivery(
         );
     }
 
-    /// <summary>How the run <paramref name="invokeToken"/> names ended, or null while it has not.</summary>
+    /// <summary>
+    /// How the run <paramref name="invokeToken"/> names ended, or null while it has not. A decision whose decider
+    /// failed has not ended while it has runs left: its entry is queued again here, so the state keeps waiting rather
+    /// than taking its failed outcome for an outage (<see cref="DecisionRetries"/>).
+    /// </summary>
     internal async Task<InvokedRunEnd?> ReadEnd(
+        string invokeToken,
+        CancellationToken cancellationToken
+    )
+    {
+        var end = await ReadRecordedEnd(invokeToken, cancellationToken).ConfigureAwait(false);
+        return
+            end is { Kind: InvokeOutcomeKind.Failed }
+            && await AskedAgain(invokeToken, cancellationToken).ConfigureAwait(false)
+            ? null
+            : end;
+    }
+
+    // How the run ended, as its entry and its run record it.
+    private async Task<InvokedRunEnd?> ReadRecordedEnd(
         string invokeToken,
         CancellationToken cancellationToken
     )
@@ -452,6 +474,87 @@ internal sealed class InvokeOutcomeDelivery(
             return null;
 
         return End(entry.State, entry.InvokeOutput, entry.Oversize ?? false);
+    }
+
+    // Queues the entry of a failed decision's run again, after a backoff, when the decider's failure is one to retry
+    // and the asking has had fewer than DecisionRetries.MaxRuns runs. The update is conditional on the entry still
+    // naming that failed run, so however many hosts deliver it, it is requeued once. True when the asking goes on
+    // (requeued here or by another host); false when the failure is its end.
+    private async Task<bool> AskedAgain(string invokeToken, CancellationToken cancellationToken)
+    {
+        var failed = await context
+            .WorkQueues.AsNoTracking()
+            .Where(w =>
+                w.ExternalId == invokeToken
+                && w.TrainName == DeclaredDecision.Train
+                && w.Status == WorkQueueStatus.Dispatched
+                && w.Metadata != null
+                && w.Metadata.TrainState == TrainState.Failed
+            )
+            .OrderByDescending(w => w.Id)
+            .Select(w => new
+            {
+                w.Id,
+                w.MetadataId,
+                w.TrainName,
+                FailureException = w.Metadata == null ? null : w.Metadata.FailureException,
+                FailureClass = w.Metadata == null ? null : (FailureClass?)w.Metadata.FailureClass,
+            })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return failed is not null
+            && DecisionRetries.Retries(
+                failed.TrainName,
+                failed.FailureException,
+                failed.FailureClass ?? FailureClass.Unclassified
+            )
+            && await RequeueDecision(failed.Id, failed.MetadataId, invokeToken, cancellationToken)
+                .ConfigureAwait(false);
+    }
+
+    private async Task<bool> RequeueDecision(
+        long entryId,
+        long? runId,
+        string invokeToken,
+        CancellationToken cancellationToken
+    )
+    {
+        var failed = await context
+            .Metadatas.AsNoTracking()
+            .CountAsync(
+                m =>
+                    m.ExternalId == invokeToken
+                    && m.TrainState == TrainState.Failed
+                    && m.FailureException != RequeuedDispatch,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (failed >= DecisionRetries.MaxRuns)
+            return false;
+
+        var at = clock.GetUtcNow().UtcDateTime + DecisionRetries.Backoff(failed);
+        var requeued = await context
+            .WorkQueues.Where(w =>
+                w.Id == entryId && w.Status == WorkQueueStatus.Dispatched && w.MetadataId == runId
+            )
+            .ExecuteUpdateAsync(
+                u =>
+                    u.SetProperty(w => w.Status, WorkQueueStatus.Queued)
+                        .SetProperty(w => w.MetadataId, (long?)null)
+                        .SetProperty(w => w.DispatchedAt, (DateTime?)null)
+                        .SetProperty(w => w.ScheduledAt, at),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+        if (requeued > 0)
+            logger.LogWarning(
+                "The decider of run {RunId} failed; its asking is queued again, run {Run} of {MaxRuns}, at {At}.",
+                invokeToken,
+                failed + 1,
+                DecisionRetries.MaxRuns,
+                at
+            );
+        return true;
     }
 
     // The end of the latest run recorded under the token that is not a requeued dispatch, for a token whose entry

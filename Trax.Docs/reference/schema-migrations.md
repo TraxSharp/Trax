@@ -753,3 +753,12 @@ leave the hosts paused for good. See
 The table is new and starts empty. A host on the previous version does not read it, so during the rolling deploy that
 brings this migration in, the old hosts keep dispatching while the drain is set: the first deploy of this version
 drains only the hosts already on it. Every later deploy drains them all.
+
+## Machine-queued work by starter (092, SQLite 051)
+
+`092_work_queue_invoked_train_starter_index.sql` (SQLite `051`) adds `ix_work_queue_invoked_train_starter` on
+`trax.work_queue (train_name, starter_hash, created_at)`, partial over the entries a state machine's invoking state
+queued (`invoking_machine` set). The [decision budget](/docs/sdk-reference/statemachine-api/decide-train#budget) reads
+it on every write that enters a deciding state, to count the decisions one user, or every system-owned instance
+together, set off in the last window. On Postgres it is built `CONCURRENTLY`, so runs keep being queued while it
+builds. Nothing is backfilled, and nothing changes for a host on the previous version.

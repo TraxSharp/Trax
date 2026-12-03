@@ -18,6 +18,10 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureStepFailedException.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/HostFeatureRun.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureScenario.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/IFeatureAnswers.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureAsking.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureDecider.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/ScriptedFeatureAnswers.cs
 ---
 
 # Feature bindings
@@ -35,6 +39,10 @@ a feature about what the machines do not cover, registers the few steps the lexi
 | --- | --- |
 | `TraxFeatures.Configure(Action<TraxFeatureDriverOptions> configure)` | Sets what the bindings run against. Call it once from a `[BeforeTestRun]` hook, after the host under test has started. Without `Host`, `Client`, `Glossary` and `Credential` it throws an `ArgumentException`. |
 | `TraxFeatureDriverOptions` | `Host`, the host's services; `Client`, an `HttpClient` to it (`WebApplicationFactory.CreateClient()`); `GraphQLPath`, `/trax/graphql` by default; `Glossary`, a `FeatureGlossary`, the `Glossary` of the features directory's [`Lexicon.ReadDirectory`](/docs/sdk-reference/statemachine-api/feature-machines#lexicon); `Credential`, a person's credential; `Slack`, how long past its due time a timer, policy or invoked train may take on the host before a Then is read anyway, five seconds by default; `Manifest`, the host's `ClientManifest`, to send every operation by its persisted id. |
+| `TraxFeatures.Decider` | The `IDecider` a host under feature test registers under every key its decisions name, in place of a model: `services.AddKeyedSingleton<IDecider>("default", TraxFeatures.Decider)`. It answers each decision the features reach from the When that names its outcome. |
+| `TraxFeatureDriverOptions.Answers(string decision, IFeatureAnswers answers)` | Answers one decision, by its name in the lexicon, from another source, such as answers recorded from a live decider. Every other decision is still answered from its When. Returns the options. An empty name, or a decision given a second source, throws an `ArgumentException`; `Configure` throws one for a name the glossary does not declare. |
+| `IFeatureAnswers` | A source of answers: `Answer(FeatureAsking asking, CancellationToken)` returns the Trax.Core `Answer` the decider gives, or null for none, which fails the run as a decider that skipped the question would. |
+| `FeatureAsking` | One asking of a decision in a scenario: `Decision`, `Feature` and `Scenario` (titles), `Occurrence` (the instance's how-manyth asking of it in the scenario, from 1), `About` (the judged value, as the decider is given it), `Outcome` (the phrase the When names), `Failed` (whether that is the failed outcome) and `Choice` (the answer the outcome takes, null for the unsure and the failed one). |
 | `TraxFeatureDriverOptions.Given/When/Then(string pattern, Func<FeatureScenario, Match, Task> step)` | Registers a step of the test project's own. `pattern` is a regular expression matched against the whole step text, its groups in the `Match`. Returns the options, so calls chain. A malformed pattern, or one registered twice for the same keyword, throws an `ArgumentException`. |
 | `FeatureScenario` | The scenario a registered step runs in. `Services`, the host's services; `Credential(person)`, the credential the glossary's steps send for that person; `SendAsync(person, request)`, a request sent on `Client` with it; `InstanceOf(person, machine)`, the id of the person's instance of a machine (its glossary id), or null when the scenario has not started one for them; `Items`, a bag the scenario's steps share. A person the scenario has not introduced throws an `ArgumentException` from `Credential`, `SendAsync` and `InstanceOf` alike. |
 | `FeatureActor` | The actor a credential is made for: its `Name`, its `Roles`, and `AnyAuthenticated` for an actor any signed-in caller is. |
@@ -62,7 +70,7 @@ a feature about what the machines do not cover, registers the few steps the lexi
   phrases) matches the text, so it never changes what a glossary step means, and a step two registered patterns match fails as ambiguous. Register
   steps through `TraxFeatures.Configure`, never with Reqnroll's own `[Given]`, `[When]` or `[Then]`: the binding matches
   every step, so Reqnroll would report both as ambiguous. A registered step speaks of people by name, as the glossary
-  does; a step that says "I" fails. A glossary Then after a registered When checks the last step the glossary ran.
+  does; a step that says "I" outside its quoted values fails. A glossary Then after a registered When checks the last step the glossary ran.
 - **A spec fails where a machine feature is pending.** A machine feature is one whose file is under a folder named
   `features`, any case, subfolders included, as derivation reads every feature under it. The path is the file's own,
   as Reqnroll's `FeatureInfo.FolderPath` gives it; a `Link` on the item does not change it. Every other feature is a
@@ -73,6 +81,16 @@ a feature about what the machines do not cover, registers the few steps the lexi
   and run the policies it owes. One step waits at most ten minutes; a step that says more is refused, so run a
   scenario with longer waits in memory (`trax machine run`). A Then after an invoked train reads the instance's transition history for where the
   train's outcome took it.
+- **A decision is answered by the scenario, not a model.** A state that decides asks when it is entered, before the
+  When that names its outcome (`When the ticket goes to refunds`) is read. `TraxFeatures.Decider` holds the asking,
+  found by the run that asks it and so by the scenario whose instance it is, until that When, then answers with the
+  answer the outcome takes, fully sure; the unsure outcome is an answer under its bar, and the failed one is no answer,
+  so the host takes its own failed outcome. The host's rules still route the answer: a costly option over its guard's
+  limit goes to its fallback, whichever of the two the When names, so the Then after it says where the context sends
+  it. This proves the routing, not the judgment. An asking that no running scenario owns, or one still waiting when its
+  scenario ends, gets no answer. A decision is called off only when the host cancels its run, so a When naming the
+  called-off outcome fails on a host; run that scenario in memory. A decision with no bar has no unsure answer, so its
+  unsure outcome fails on a host too.
 - **Reqnroll sends telemetry; the bindings do not.** Reqnroll, which this package brings in, sends usage data when
   it generates a test project's feature code at build time and when a test run starts. Set the environment variable
   `REQNROLL_TELEMETRY_ENABLED` to `0` (any value but `1` turns it off) for the build and the tests, on developer

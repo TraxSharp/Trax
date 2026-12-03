@@ -104,7 +104,11 @@ to the shadows.
 
 A SHA-256 over one asking of a question as the chain declares it: the step, the state's type, the
 kind of question, its key, its words, and every option or level with its description (or what yes
-and no mean). It never covers the state's value.
+and no mean). It never covers the state's value, the bars, or which decider answers.
+
+A question whose options are data gives the same fingerprint as a typed question with the same
+key, words and options, and `DataQuestion.Fingerprint(stateType)` computes it without a run, so a
+tool can tell whether an answer a host recorded was given to the declaration it is reading.
 
 ## Replay checks
 

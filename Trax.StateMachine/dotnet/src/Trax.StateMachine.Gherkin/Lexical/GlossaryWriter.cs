@@ -16,7 +16,20 @@ internal static class GlossaryWriter
 {
     private static readonly Dictionary<string, string[]> Order = new(StringComparer.Ordinal)
     {
-        ["root"] = ["version", "actors", "machines", "views"],
+        ["root"] = ["version", "actors", "decisions", "machines", "views"],
+        ["decision"] =
+        [
+            "question",
+            "kind",
+            "about",
+            "options",
+            "atLeast",
+            "refusesToGuess",
+            "eval",
+            "decider",
+        ],
+        ["option"] = ["name", "description", "atLeast", "costly"],
+        ["eval"] = ["atLeast"],
         ["actor"] = ["noun", "roles", "anyAuthenticated"],
         ["machine"] =
         [
@@ -44,8 +57,8 @@ internal static class GlossaryWriter
         ["effect"] = ["type", "keyPrefix", "example"],
         ["handler"] = ["type", "example"],
         ["guard"] = ["holds", "fails", "rule"],
-        ["invoke"] = ["train", "input", "output", "outcomes", "examples"],
-        ["outcome"] = ["outcome", "when", "reduce"],
+        ["invoke"] = ["decides", "train", "input", "output", "outcomes", "examples"],
+        ["outcome"] = ["outcome", "answers", "when", "reduce"],
         ["link"] = ["machine", "field"],
         ["view"] = ["reads", "fields"],
         ["read"] = ["machine", "key"],
@@ -131,8 +144,22 @@ internal static class GlossaryWriter
                 key switch
                 {
                     "actors" => Map(value, a => As(a, o => Kind(o, "actor", (_, v) => Copy(v)))),
+                    "decisions" => Map(value, d => As(d, Decision)),
                     "machines" => Map(value, m => As(m, Machine)),
                     "views" => Map(value, v => As(v, View)),
+                    _ => Copy(value),
+                }
+        );
+
+    private static JsonNode? Decision(JsonObject decision) =>
+        Kind(
+            decision,
+            "decision",
+            (key, value) =>
+                key switch
+                {
+                    "options" => List(value, o => As(o, x => Kind(x, "option", (_, v) => Copy(v)))),
+                    "eval" => As(value, e => Kind(e, "eval", (_, v) => Copy(v))),
                     _ => Copy(value),
                 }
         );

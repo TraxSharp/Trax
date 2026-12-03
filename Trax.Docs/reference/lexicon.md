@@ -95,6 +95,7 @@ View: "orders"
 | `Type:` | `Type: Square` | nothing: a type a field names (`is a Square`) |
 | `Machine:` | `Machine: answer-sheet`, or `Machine: shop "the shop"` | `machines.<id>`; its noun, or a system machine's name, is the id with hyphens as spaces unless quoted |
 | `View:` | `View: "the shop sign"` | `views.<name>` |
+| `Decision:` | `Decision: ticket-route "Which team should handle this ticket?"`, `… "<question>" yes or no`, `… "<question>" on a scale` | `decisions.<id>`, `kind` `choice`, `yesNo` or `score` |
 
 ## Under `Actor:`
 
@@ -135,6 +136,7 @@ problem at its `Has:` line.
 | `Trigger:` | `Trigger: Fire "fires at {square} in {subject}"` | `triggers.Fire` |
 | `Guard:` | `Guard: hasLoaves when loaves is more than 0` | `guards.hasLoaves.rule` |
 | `Runs:` | `Runs: FireShot in Firing`, or `Runs: Bakery.Trains.ITakePayment in Paying` | `invokes.Firing`, train `<Trains in>.IFireShotTrain` or the dotted name as written |
+| `Decides:` | `Decides: ticket-route in Triaging` | `invokes.Triaging.decides`; a state runs a train or makes a decision, not both |
 | `Link:` | `Link: "the receipt for {subject}" to order by orderId` | `links` |
 | `Rule:` | `Rule: checkout:priced with Shop.Rules.TotalIsPriced, example true` | `rules` |
 | `Reduction:` | `Reduction: checkout:add-item with Shop.Rules.AddItem, example items is ["bread"]` | `reductions` |
@@ -189,6 +191,91 @@ Given the train assemblies (`trax machine from-gherkin --trains`, or `Lexicon.Re
 format, nullability or values is a problem at its line; one that agrees is what the glossary holds, so it is the same
 with the assemblies and without. A train whose types do not load is a problem at its `Runs:` line.
 
+## Under `Decision:`
+
+A decision is a question a decider answers about one context field, with every answer it may give declared. What
+it is for, and what it does not protect against, is in [Semantic control flow](/docs/core/semantic-control-flow).
+
+| Keyword | Form | Glossary |
+| --- | --- | --- |
+| `About:` | `About: message`, required | `about`: the one context field the decider is given and judges |
+| `Option:` | `Option: Refund "The customer wants their money back." at 0.7 costly`; `at` and `costly` may be left out | `options`, in the order written |
+| `Level:` | `Level: Minor "One person is affected."`, lowest first | `options` of a score |
+| `At least:` | `At least: 0.5` | `atLeast`: the confidence below which no answer is taken |
+| `Refuses to guess` | alone on its line | `refusesToGuess: true` |
+| `Eval:` | `Eval: at least 0.9` | `eval.atLeast`: the floor the decision's recorded accuracy is held to |
+| `Decided by:` | `Decided by: support-model` | `decider`: the key of the `IDecider` the host registers; `default` without it |
+
+```text from=Trax.Samples/samples/SupportDesk/features/supportdesk.lexicon
+Decision: ticket-route "Which team should handle this support ticket?"
+  About: message
+  Option: Refund    "The customer wants their money back for something they paid for." at 0.7 costly
+  Option: Escalate  "Something is broken or unsafe: an outage, lost data, a break-in to an account or a legal threat."
+  Option: SelfServe "A how-to question the help centre already answers."
+  At least: 0.5
+  Eval: at least 0.8
+  Decided by: support-model
+```
+
+- **The words are the declaration.** Every option and level says what it means in quotes, since the decider judges
+  by the description, not the name. Rewording one changes the decision's fingerprint, so its recorded answers go
+  stale, but not the machine's IR: the question, descriptions and bars go into `host.json` only.
+- **A choice** has at least two `Option:` lines and **a score** at least two `Level:` lines, and neither more than 64;
+  a `Level:` under a choice, or an `Option:` under a score, is a problem. **A yes or no** answers `Yes` or `No`, and
+  its `Option:` lines may only describe, bar or mark those two (`Option: Yes "A deadline today." at 0.8`); there the
+  description may be left out.
+- **A bar** is a confidence from 0 to 1. `at` on an option is that answer's bar, and `At least:` the bar for every
+  answer that sets none. An answer under its bar is unsure. With `Refuses to guess` an unsure answer fails instead,
+  and the decision has no `unsure` outcome.
+- **`costly`** marks an answer that costs something when it is wrong. Its outcome must be guarded by the context, as
+  [Under `Decides:`](#under-decides) says, because a bar is not a guard: the text the decider reads can talk it into
+  any confidence.
+- **`Eval: at least`** is checked against the answers `trax machine eval` recorded, not against a live decider:
+  [`from-gherkin --check`](/docs/reference/cli#trax-machine-eval) fails when their accuracy is under it.
+- **`Decided by:`** names a key, never an endpoint. Where the decider runs is the host's registration and the eval's
+  flags, so a change to the lexicon cannot send the features' text anywhere new.
+- No line of a decision holds a URL, and an option named twice is a problem at the second.
+- The `About:` field is a context field of every state that makes the decision, or a problem at the `Decides:` line.
+  The decider is given that value and nothing else of the instance.
+- A decision no machine makes is a problem at its line.
+
+## Under `Decides:`
+
+| Keyword | Form | Glossary |
+| --- | --- | --- |
+| `Outcome:` | `Outcome: "the ticket goes to refunds" when Refund and context refund is at most 200`, `… when Refund`, `… when Minor or Major`, `… when unsure`, `… when it fails`, `… when it is called off` | `outcomes`: `done` with its `answers` and `when`, `unsure`, `failed`, `cancelled` |
+
+```text from=Trax.Samples/samples/SupportDesk/features/supportdesk.lexicon
+Decides: ticket-route in Triaging
+  Outcome: "the ticket goes to refunds"  when Refund and context refund is at most 200
+  Outcome: "the ticket goes to a person" when Refund
+  Outcome: "the ticket is escalated"     when Escalate
+  Outcome: "the ticket gets an article"  when SelfServe
+  Outcome: "the triage is unsure"        when unsure
+  Outcome: "the triage fails"            when it fails
+  Outcome: "the triage is called off"    when it is called off
+```
+
+- Outcomes are tried in the order written, and the first that holds is taken.
+- A done outcome names one or more answers of the decision, joined by `or`, then optionally `and` a rule on the
+  context (`context` may be written or left out). An answer the decision does not have is a problem, and so is
+  `when it is done`: a decision's done outcomes say which answer they take.
+- The rule reads the deciding state's context fields only. `input` is a problem, since the decision has no input of
+  its own, and so is a field the state does not have.
+- Every answer has an outcome, and so do a failure (`when it fails`) and a cancellation (`when it is called off`), once
+  each. So does an unsure answer, once, unless the decision refuses to guess; then `when unsure` is a problem.
+- **A `costly` answer is taken only where the context agrees.** The first outcome that takes it has a rule on a
+  context field other than the `About:` one, or a custom rule, and a later outcome takes the same answer when that
+  rule fails, with no rule of its own or with the opposite one (`at most 200` and `more than 200`). An outcome that
+  takes a costly answer on the answer alone, or one with no outcome to catch it, is a problem.
+- When the machines are derived, an outcome that no scenario's When names is a problem: every answer is routed, so
+  each outcome needs a scenario that shows where it goes.
+
+The state runs the library train [`IDecideTrain`](/docs/sdk-reference/statemachine-api/decide-train), given only the
+`About:` field, which returns `choice` (the answer taken, or nothing when unsure) and `confidence`. Derivation writes
+the decision onto the state's invoke in `host.json`. The IR sees an invoking state whose outcomes name an answer only
+where their rules do, so rewording a question or moving a bar leaves the IR's hash alone.
+
 ## Under `View:` and `Field:`
 
 | Keyword | Form | Glossary |
@@ -239,7 +326,7 @@ needs both is a custom rule, written in C#, named in the lexicon (`checkout:pric
 | `checkout:priced holds` | `custom` |
 
 A field is read from the context in `Requires:`, `Guard:` and `where`, and from what the train returns in an
-outcome's `when`. `input item` and `context item` say which where it is not the default: a guard on the trigger's
+outcome's `when`, except under `Decides:`, where it is read from the context. `input item` and `context item` say which where it is not the default: a guard on the trigger's
 input reads `input item is not empty`. The IR rules are in
 [the IR format](/docs/sdk-reference/statemachine-api/ir-format#transitions).
 

@@ -32,6 +32,7 @@ internal static class MachineCommand
             CreateUsage(),
             CreateExplain(),
             CreateDiagram(),
+            MachineEvalCommand.Create(),
         };
     }
 
@@ -339,7 +340,7 @@ internal static class MachineCommand
         var checkOption = new Option<bool>("--check")
         {
             Description =
-                "Write nothing; exit 1 if any file in --out differs from what the features derive, access.txt included.",
+                "Write nothing; exit 1 if any file in --out differs from what the features derive, access.txt included, or if the features' recorded .answers are stale or under a decision's Eval: at least floor.",
         };
         var command = new Command(
             "from-gherkin",
@@ -391,25 +392,15 @@ internal static class MachineCommand
             var result = await FeatureDirectory
                 .DeriveAsync(featuresDir, glossaryPath, trains)
                 .ConfigureAwait(false);
-            foreach (var step in result.UiSteps)
-                await stdout
-                    .WriteLineAsync($"not derived (about the UI): {step}")
-                    .ConfigureAwait(false);
-            // A warning is printed and stops nothing, --check included.
-            foreach (var warning in result.Warnings)
-                await stderr.WriteLineAsync($"warning: {warning}").ConfigureAwait(false);
-            if (result.Problems.Count > 0)
-            {
-                foreach (var problem in result.Problems)
-                    await stderr.WriteLineAsync(problem).ConfigureAwait(false);
-                await stderr
-                    .WriteLineAsync(
-                        $"{result.Problems.Count} problem(s); nothing was {(check ? "checked" : "written")}."
-                    )
-                    .ConfigureAwait(false);
+            if (!await DerivedAsync(result, check, stdout, stderr).ConfigureAwait(false))
                 return 1;
-            }
-            return await CheckOrWriteDerivedAsync(outDir, result.Files, check, stdout, stderr)
+            return await CheckOrWriteDerivedAsync(
+                    outDir,
+                    result.Files,
+                    check ? (featuresDir, glossaryPath, trains) : null,
+                    stdout,
+                    stderr
+                )
                 .ConfigureAwait(false);
         }
         catch (FeatureMachinesException ex)
@@ -427,6 +418,57 @@ internal static class MachineCommand
             await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
             return 1;
         }
+    }
+
+    // Writes the steps not derived and the warnings, and the problems: false when there are any.
+    private static async Task<bool> DerivedAsync(
+        FeatureDirectory.Result result,
+        bool check,
+        TextWriter stdout,
+        TextWriter stderr
+    )
+    {
+        foreach (var step in result.UiSteps)
+            await stdout
+                .WriteLineAsync($"not derived (about the UI): {step}")
+                .ConfigureAwait(false);
+        // A warning is printed and stops nothing, --check included.
+        foreach (var warning in result.Warnings)
+            await stderr.WriteLineAsync($"warning: {warning}").ConfigureAwait(false);
+        if (result.Problems.Count == 0)
+            return true;
+        foreach (var problem in result.Problems)
+            await stderr.WriteLineAsync(problem).ConfigureAwait(false);
+        await stderr
+            .WriteLineAsync(
+                $"{result.Problems.Count} problem(s); nothing was {(check ? "checked" : "written")}."
+            )
+            .ConfigureAwait(false);
+        return false;
+    }
+
+    // Answers recorded for the features' decisions are checked with the machines: a stale one, or a decision under its
+    // floor, fails the check as a stale machine does. False once what does not stand is written to stderr.
+    private static async Task<bool> AnswersStandAsync(
+        string featuresDir,
+        string? glossaryPath,
+        IReadOnlyList<string>? trains,
+        TextWriter stderr
+    )
+    {
+        var answers = await MachineEvalCommand
+            .StaleAnswersAsync(featuresDir, glossaryPath, trains ?? [])
+            .ConfigureAwait(false);
+        if (answers.Count == 0)
+            return true;
+        foreach (var line in answers)
+            await stderr.WriteLineAsync(line).ConfigureAwait(false);
+        await stderr
+            .WriteLineAsync(
+                "The recorded answers do not stand: run `trax machine eval` and commit the .answers files it writes."
+            )
+            .ConfigureAwait(false);
+        return false;
     }
 
     // --out is the command's: what it does not derive there it removes, a glossary it was told to read included.
@@ -458,28 +500,35 @@ internal static class MachineCommand
         return false;
     }
 
+    // With check, the features it was derived from, whose recorded answers are checked too.
     private static async Task<int> CheckOrWriteDerivedAsync(
         string outDir,
         IReadOnlyDictionary<string, string> files,
-        bool check,
+        (string Features, string? Glossary, IReadOnlyList<string>? Trains)? check,
         TextWriter stdout,
         TextWriter stderr
     )
     {
-        if (check)
+        if (check is { } source)
         {
             var drift = await FeatureDirectory.CheckAsync(outDir, files).ConfigureAwait(false);
             foreach (var line in drift)
                 await stderr.WriteLineAsync(line).ConfigureAwait(false);
             if (drift.Count > 0)
-            {
                 await stderr
                     .WriteLineAsync(
                         "Run `trax machine from-gherkin` without --check and commit what it writes."
                     )
                     .ConfigureAwait(false);
+            var answers = await AnswersStandAsync(
+                    source.Features,
+                    source.Glossary,
+                    source.Trains,
+                    stderr
+                )
+                .ConfigureAwait(false);
+            if (drift.Count > 0 || !answers)
                 return 1;
-            }
             await stdout.WriteLineAsync($"{outDir} is up to date.").ConfigureAwait(false);
             return 0;
         }

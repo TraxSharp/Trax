@@ -76,6 +76,29 @@ public sealed class TraxFeatureDriverOptions
 
     internal List<RegisteredStep> Steps { get; } = [];
 
+    /// <summary>The sources registered for single decisions, by decision name.</summary>
+    internal Dictionary<string, IFeatureAnswers> DecisionAnswers { get; } =
+        new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Answers the decision <paramref name="decision"/> (its name in the lexicon) from <paramref name="answers"/>
+    /// rather than from the When that names its outcome, such as from answers recorded from a live decider. Every
+    /// other decision is still answered from its When. The When still says which outcome the scenario expects, so a
+    /// recorded answer that routes elsewhere fails the Then after it.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="decision"/> is empty, or already has a source.</exception>
+    public TraxFeatureDriverOptions Answers(string decision, IFeatureAnswers answers)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(decision);
+        ArgumentNullException.ThrowIfNull(answers);
+        if (!DecisionAnswers.TryAdd(decision, answers))
+            throw new ArgumentException(
+                $"The decision '{decision}' already has a source of answers.",
+                nameof(decision)
+            );
+        return this;
+    }
+
     /// <summary>
     /// Registers a Given of the test project's own, for a step the glossary does not read. The binding reads every step
     /// with the glossary first and runs a registered step only when no phrase matches, so a registered step never

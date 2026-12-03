@@ -22,29 +22,42 @@ internal sealed partial record Glossary(
 
     private const string Document = "glossary";
 
+    /// <summary>The decisions the machines make, by name.</summary>
+    internal IReadOnlyDictionary<string, DeclaredDecision> Decisions { get; init; } =
+        new Dictionary<string, DeclaredDecision>(StringComparer.Ordinal);
+
     /// <summary>Reads a glossary from its JSON text.</summary>
     /// <exception cref="FormatException">The text is not a glossary this reader accepts; the message names the key.</exception>
     internal static Glossary Read(string json)
     {
         var at = new At(Document, "");
         var root = At.Parse(json, Document);
-        at.Closed(root, "version", "actors", "machines", "views");
+        at.Closed(root, "version", "actors", "decisions", "machines", "views");
         if (at["version"].Number(at.Required(root, "version")) != Version)
             throw at["version"].Fail($"must be {Version}.");
 
         var actors = Map(at["actors"], at.Required(root, "actors"), 1, Names.WordAt, ReadActor);
+        var decisions = root.ContainsKey("decisions")
+            ? Map(
+                at["decisions"],
+                root["decisions"],
+                0,
+                Names.MachineIdAt,
+                (a, name, decision) => DeclaredDecision.Read(a, decision, name)
+            )
+            : new Dictionary<string, DeclaredDecision>(StringComparer.Ordinal);
         var machines = Map(
             at["machines"],
             at.Required(root, "machines"),
             1,
             Names.MachineIdAt,
-            ReadMachine
+            (a, id, machine) => ReadMachine(a, id, machine, decisions)
         );
         var views = root.ContainsKey("views")
             ? Map(at["views"], root["views"], 0, Names.PhraseAt, ReadView)
             : new Dictionary<string, GlossaryView>(StringComparer.Ordinal);
 
-        var glossary = new Glossary(actors, machines, views);
+        var glossary = new Glossary(actors, machines, views) { Decisions = decisions };
         glossary.Check(at);
         return glossary;
     }
@@ -88,7 +101,12 @@ internal sealed partial record Glossary(
         return new GlossaryActor(name, noun, roles, any);
     }
 
-    private static GlossaryMachine ReadMachine(At at, string id, JsonObject machine)
+    private static GlossaryMachine ReadMachine(
+        At at,
+        string id,
+        JsonObject machine,
+        IReadOnlyDictionary<string, DeclaredDecision> decisions
+    )
     {
         CloseMachine(at, machine);
         var head = ReadMachineHead(at, machine);
@@ -108,9 +126,7 @@ internal sealed partial record Glossary(
         var guards = machine.ContainsKey("guards")
             ? Map(at["guards"], machine["guards"], 0, Names.WordAt, ReadGuard)
             : new(StringComparer.Ordinal);
-        var invokes = machine.ContainsKey("invokes")
-            ? Map(at["invokes"], machine["invokes"], 0, Names.MemberAt, ReadInvoke)
-            : new(StringComparer.Ordinal);
+        var invokes = ReadInvokes(at, machine, decisions);
         var links = machine.ContainsKey("links")
             ? Map(at["links"], machine["links"], 0, Names.PhraseAt, ReadLink)
             : new(StringComparer.Ordinal);
@@ -402,6 +418,25 @@ internal sealed partial record Glossary(
         return new GlossaryGuard(name, Phrase("holds"), Phrase("fails"), rule);
     }
 
+    // Each state's invoke: a train it runs, or a decision it makes.
+    private static Dictionary<string, GlossaryInvoke> ReadInvokes(
+        At at,
+        JsonObject machine,
+        IReadOnlyDictionary<string, DeclaredDecision> decisions
+    ) =>
+        machine.ContainsKey("invokes")
+            ? Map(
+                at["invokes"],
+                machine["invokes"],
+                0,
+                Names.MemberAt,
+                (a, state, invoke) =>
+                    invoke.ContainsKey("decides")
+                        ? ReadDecides(a, state, invoke, decisions)
+                        : ReadInvoke(a, state, invoke)
+            )
+            : new(StringComparer.Ordinal);
+
     private static GlossaryInvoke ReadInvoke(At at, string state, JsonObject invoke)
     {
         at.Closed(invoke, "train", "input", "output", "outcomes", "examples");
@@ -490,6 +525,7 @@ internal sealed partial record Glossary(
 
         Features.Views.CheckNames(at["views"], Views.Values.Select(v => (v.Name, v.Reads)));
         CheckViews(at, systemKeys);
+        CheckDecisionsUsed(at);
     }
 
     private static void Unique(Dictionary<string, string> seen, At where, string phrase)
@@ -528,7 +564,11 @@ internal sealed partial record Glossary(
             CheckTrigger(m, machine, trigger, steps);
 
         foreach (var invoke in machine.Invokes.Values)
+        {
+            if (invoke.Decision is { } decision)
+                CheckDecides(m["invokes"][invoke.State], machine, invoke, decision);
             CheckInvoke(m, machine, invoke, steps);
+        }
 
         foreach (var link in machine.Links.Values)
             CheckLink(m, machine, link, steps);

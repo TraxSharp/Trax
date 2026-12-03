@@ -20,6 +20,8 @@ internal static class LexiconFormatter
         "State:",
         "Trigger:",
         "Outcome:",
+        "Option:",
+        "Level:",
         "Label:",
         "Rule:",
         "Reduction:",

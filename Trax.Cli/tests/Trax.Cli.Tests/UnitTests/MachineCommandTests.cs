@@ -54,6 +54,7 @@ public class MachineCommandTests
                 "usage",
                 "explain",
                 "diagram",
+                "eval",
             ]);
 
         var generate = command.Subcommands.Single(c =>

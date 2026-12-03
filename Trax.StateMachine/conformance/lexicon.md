@@ -42,6 +42,7 @@ and only the .NET tooling writes it.
 | `Type:` | `Type: Square` | nothing: a type a field names (`is a Square`) |
 | `Machine:` | `Machine: answer-sheet`, or `Machine: shop "the shop"` | `machines.<id>`; its noun (or a system machine's name) is the id with hyphens as spaces unless quoted |
 | `View:` | `View: "the shop sign"` | `views.<name>` |
+| `Decision:` | `Decision: ticket-route "Which team should handle this ticket?"`, `… "<question>" yes or no`, `… "<question>" on a scale` | `decisions.<id>`, `kind` `choice`, `yesNo` or `score` |
 
 ### Under `Actor:`
 
@@ -82,6 +83,7 @@ itself, directly or through another type, is a problem at the `Has:` line: it ha
 | `Trigger:` | `Trigger: Fire "fires at {square} in {subject}"` | `triggers.Fire` |
 | `Guard:` | `Guard: hasLoaves when loaves is more than 0` | `guards.hasLoaves.rule` |
 | `Runs:` | `Runs: FireShot in Firing`, or `Runs: Bakery.Trains.ITakePayment in Paying` | `invokes.Firing`, train `<Trains in>.IFireShotTrain` or the dotted name as written |
+| `Decides:` | `Decides: ticket-route in Triaging` | `invokes.Triaging.decides`; a state runs a train or makes a decision, not both |
 | `Link:` | `Link: "the receipt for {subject}" to order by orderId` | `links` |
 | `Rule:` | `Rule: checkout:priced with Shop.Rules.TotalIsPriced, example true` | `rules` |
 | `Reduction:` | `Reduction: checkout:add-item with Shop.Rules.AddItem, example items is ["bread"]` | `reductions` |
@@ -130,6 +132,47 @@ A guard that reads only the trigger's input may leave both out.
 | `Sets:` | `Sets: shots to EmptyBoard` | a set step on every done outcome, from an output field, a constant or a value |
 | `Example:` | `Example: fleet is "f-1", board is EmptyBoard` | each done outcome's `examples` entry, where its `when` does not give the value |
 | `Outcome:` | `Outcome: "the shot misses" when result is "miss"`, `… when it is done`, `… when it fails`, `… when it is called off` | `outcomes`, `done` with its `when`, `done`, `failed`, `cancelled` |
+
+### Under `Decision:`
+
+A decision is a question a decider answers about one context field, with every answer it may give declared. The
+decider is a model or a rule table registered on the host; the lexicon never says where it runs.
+
+| Keyword | Form | Glossary |
+| --- | --- | --- |
+| `About:` | `About: message`, required | `about`: the one context field the decider is given and judges |
+| `Option:` | `Option: Refund "The customer wants their money back." at 0.7 costly`; `at` and `costly` may be left out | `options`, in the order written |
+| `Level:` | `Level: Low "It can wait a week."`, lowest first | `options` of a score |
+| `At least:` | `At least: 0.5` | `atLeast`: the confidence below which no answer is taken |
+| `Refuses to guess` | alone | `refusesToGuess: true`: an answer below the bars fails, and there is no `unsure` outcome |
+| `Eval:` | `Eval: at least 0.9` | `eval.atLeast`: the floor the decision's recorded accuracy is held to |
+| `Decided by:` | `Decided by: support-model` | `decider`; `default` without it |
+
+A choice has at least two `Option:` lines and a score at least two `Level:` lines, each with what it means in quotes:
+the decider judges by the description, not by the name. A yes or no decision answers `Yes` or `No`, and its
+`Option:` lines may only describe, bar or mark those two (`Option: Yes "A deadline today." at 0.8`). A bar is a
+confidence from 0 to 1 in that answer. No line of a decision, or of a `Decides:` block, holds a URL.
+
+### Under `Decides:`
+
+| Keyword | Form | Glossary |
+| --- | --- | --- |
+| `Outcome:` | `Outcome: "the ticket goes to refunds" when Refund and context orderTotal is at most 200`, `… when Refund`, `… when Low or Normal`, `… when unsure`, `… when it fails`, `… when it is called off` | `outcomes`: `done` with its `answers` and `when`, `unsure`, `failed`, `cancelled` |
+
+Outcomes are tried in the order written, and the first that holds is taken. A rule after an answer reads the context
+(`context` may be written or left out) and joins its parts with `and`. Every answer has an outcome, and so do a failure
+and a cancellation, once each; so does an unsure answer, once, unless the decision refuses to guess. An answer marked
+`costly` is taken only where the context agrees: the first outcome that takes it reads a context field other than the
+`About:` one, or a custom rule, and a later outcome takes the same answer when that rule fails, with no rule of its own
+or with the opposite one (`at most 200` and `more than 200`). A decision no machine makes is a problem at its line,
+and so, when the machines are derived, is an outcome of a decision that no scenario shows: every answer is routed, so
+each outcome needs a scenario whose When names it and whose Then says where it goes.
+
+The state runs the library train `Trax.StateMachine.Persistence.Decisions.IDecideTrain`, given only the `About:` field,
+which answers `choice` (the answer taken, or nothing when unsure) and `confidence`. The glossary reader fills that in;
+derivation writes the decision, with its name, onto the state's invoke in the host file, and the IR sees an invoking
+state whose outcomes name an answer only where their rules do, so rewording a question or a description, or moving a
+bar, leaves the IR's hash alone.
 
 ### Under `View:` and `Field:`
 
@@ -182,7 +225,8 @@ line.
 
 A field is read from the context in `Requires:`, `Guard:` and `where`, and from what the train returns in an
 outcome's `when`. `input item` and `context item` say which, where it is not the default (a guard on the trigger's
-input reads `input item is not empty`).
+input reads `input item is not empty`). A field an outcome's `when` reads from the context is one of the invoking
+state's context fields, or a problem at its line.
 
 ## Values
 

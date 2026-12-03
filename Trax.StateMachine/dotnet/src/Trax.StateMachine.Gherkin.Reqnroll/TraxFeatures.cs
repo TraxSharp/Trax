@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using Trax.Core.Decisions;
 
 namespace Trax.StateMachine.Gherkin.Reqnroll;
 
@@ -23,8 +23,28 @@ public static class TraxFeatures
                 "TraxFeatures.Configure needs Host, Client, Glossary and Credential set.",
                 nameof(configure)
             );
+        var unknown = options
+            .DecisionAnswers.Keys.Where(d => !options.Glossary.Inner.Decisions.ContainsKey(d))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (unknown.Count > 0)
+            throw new ArgumentException(
+                "TraxFeatureDriverOptions.Answers names "
+                    + string.Join(", ", unknown.Select(d => $"'{d}'"))
+                    + ", which the glossary does not declare as a decision.",
+                nameof(configure)
+            );
         s_options = options;
     }
+
+    /// <summary>
+    /// The decider a host under feature test registers under every key its decisions name, in place of a model
+    /// (<c>services.AddKeyedSingleton&lt;IDecider&gt;("default", TraxFeatures.Decider)</c>). A decision is asked when
+    /// its state is entered; this one holds the asking until the scenario's When names the outcome, then answers with
+    /// the answer that outcome takes, so the features check the routing with no model. An asking no running scenario
+    /// owns gets no answer, and its run fails.
+    /// </summary>
+    public static IDecider Decider => FeatureDecider.Instance;
 
     internal static TraxFeatureDriverOptions Options =>
         s_options

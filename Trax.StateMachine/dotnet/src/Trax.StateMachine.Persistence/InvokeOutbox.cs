@@ -63,16 +63,16 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
                 async (context, store) =>
                 {
                     if (
-                        entering is { Spawn: null }
-                        && await OverLimit(
+                        await OverLimits(
                                 context,
                                 owner,
+                                next,
                                 leavingToken,
-                                entering.Limit,
+                                entering,
                                 cancellationToken
                             )
-                            .ConfigureAwait(false)
-                            is { } refused
+                            .ConfigureAwait(false) is
+                        { } refused
                     )
                         return refused;
 
@@ -134,16 +134,16 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
                 async (context, store) =>
                 {
                     if (
-                        entering is { Spawn: null }
-                        && await OverLimit(
+                        await OverLimits(
                                 context,
                                 owner,
+                                snapshot,
                                 leavingToken: null,
-                                entering.Limit,
+                                entering,
                                 cancellationToken
                             )
-                            .ConfigureAwait(false)
-                            is { } refused
+                            .ConfigureAwait(false) is
+                        { } refused
                     )
                         return refused;
 
@@ -265,16 +265,15 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
                 )
             );
 
-        if (entering is { Spawn: null })
-            return await OverLimit(
-                    context,
-                    owner,
-                    leavingToken: invokeToken,
-                    entering.Limit,
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-        return null;
+        return await OverLimits(
+                context,
+                owner,
+                next,
+                leavingToken: invokeToken,
+                entering,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -389,16 +388,16 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
             return full;
 
         if (
-            entering is { Spawn: null }
-            && await OverLimit(
+            await OverLimits(
                     context,
                     owner,
+                    snapshot,
                     leavingToken: null,
-                    entering.Limit,
+                    entering,
                     cancellationToken
                 )
-                .ConfigureAwait(false)
-                is { } refused
+                .ConfigureAwait(false) is
+            { } refused
         )
             return new CreateWrite.Refused(refused.Code, refused.Message, refused.Exception);
 
@@ -516,6 +515,33 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
 
     private sealed record PreparedSpawn(string Token, Guid ChildId, Snapshot Child)
         : Prepared(Token);
+
+    // Why the owner may not enter the state entering runs: past their live-run cap, or past their decision budget when
+    // the state decides. Null when they may, and for a spawn, which neither counts.
+    private async Task<InvokeWrite.Refused?> OverLimits(
+        IDataContext context,
+        DraftOwner owner,
+        Snapshot entered,
+        string? leavingToken,
+        EnteringInvoke? entering,
+        CancellationToken cancellationToken
+    )
+    {
+        if (entering is not { Spawn: null })
+            return null;
+        return await OverLimit(context, owner, leavingToken, entering.Limit, cancellationToken)
+                .ConfigureAwait(false)
+            ?? await Decisions
+                .DecisionBudget.Refusal(
+                    services,
+                    context,
+                    owner,
+                    entered,
+                    entering,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+    }
 
     private object Prepare(
         EnteringInvoke entering,
@@ -737,6 +763,17 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
                         + "such a machine."
                 )
             );
+
+        // A policy, a timer or a seed that would enter a deciding state is held to the system-owned budget; a refusal
+        // clears the timer or drops the fire, logged, and is not tried again.
+        if (
+            entering is not null
+            && await Decisions
+                .DecisionBudget.Refusal(services, context, owner, next, entering, cancellationToken)
+                .ConfigureAwait(false)
+                is { } spent
+        )
+            return spent;
 
         var launch = entering is null
             ? null

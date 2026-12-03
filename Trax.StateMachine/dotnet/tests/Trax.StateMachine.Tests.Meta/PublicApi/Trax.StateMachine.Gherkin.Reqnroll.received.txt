@@ -7,6 +7,18 @@ namespace Trax.StateMachine.Gherkin.Reqnroll
         public string Name { get; init; }
         public System.Collections.Generic.IReadOnlyList<string> Roles { get; init; }
     }
+    public sealed class FeatureAsking : System.IEquatable<Trax.StateMachine.Gherkin.Reqnroll.FeatureAsking>
+    {
+        public FeatureAsking(string Decision, string Feature, string Scenario, int Occurrence, string? About, string Outcome, bool Failed, string? Choice) { }
+        public string? About { get; init; }
+        public string? Choice { get; init; }
+        public string Decision { get; init; }
+        public bool Failed { get; init; }
+        public string Feature { get; init; }
+        public int Occurrence { get; init; }
+        public string Outcome { get; init; }
+        public string Scenario { get; init; }
+    }
     public sealed class FeatureCredential : System.IEquatable<Trax.StateMachine.Gherkin.Reqnroll.FeatureCredential>
     {
         public FeatureCredential(System.Collections.Generic.IReadOnlyDictionary<string, string> Headers) { }
@@ -24,6 +36,10 @@ namespace Trax.StateMachine.Gherkin.Reqnroll
     {
         public FeatureStepFailedException(string message) { }
     }
+    public interface IFeatureAnswers
+    {
+        System.Threading.Tasks.ValueTask<Trax.Core.Decisions.Answer?> Answer(Trax.StateMachine.Gherkin.Reqnroll.FeatureAsking asking, System.Threading.CancellationToken cancellationToken);
+    }
     public sealed class TraxFeatureDriverOptions
     {
         public TraxFeatureDriverOptions() { }
@@ -34,6 +50,7 @@ namespace Trax.StateMachine.Gherkin.Reqnroll
         public System.IServiceProvider Host { get; set; }
         public Trax.StateMachine.ClientManifest? Manifest { get; set; }
         public System.TimeSpan Slack { get; set; }
+        public Trax.StateMachine.Gherkin.Reqnroll.TraxFeatureDriverOptions Answers(string decision, Trax.StateMachine.Gherkin.Reqnroll.IFeatureAnswers answers) { }
         public Trax.StateMachine.Gherkin.Reqnroll.TraxFeatureDriverOptions Given(string pattern, System.Func<Trax.StateMachine.Gherkin.Reqnroll.FeatureScenario, System.Text.RegularExpressions.Match, System.Threading.Tasks.Task> step) { }
         public Trax.StateMachine.Gherkin.Reqnroll.TraxFeatureDriverOptions Then(string pattern, System.Func<Trax.StateMachine.Gherkin.Reqnroll.FeatureScenario, System.Text.RegularExpressions.Match, System.Threading.Tasks.Task> step) { }
         public Trax.StateMachine.Gherkin.Reqnroll.TraxFeatureDriverOptions When(string pattern, System.Func<Trax.StateMachine.Gherkin.Reqnroll.FeatureScenario, System.Text.RegularExpressions.Match, System.Threading.Tasks.Task> step) { }
@@ -42,6 +59,8 @@ namespace Trax.StateMachine.Gherkin.Reqnroll
     public sealed class TraxFeatureSteps
     {
         public TraxFeatureSteps(Reqnroll.ScenarioContext scenario, Reqnroll.FeatureContext feature) { }
+        [Reqnroll.AfterScenario(new string[0])]
+        public void End() { }
         [Reqnroll.Given("^(.*)$")]
         public System.Threading.Tasks.Task Given(string text) { }
         [Reqnroll.Then("^(.*)$")]
@@ -51,6 +70,7 @@ namespace Trax.StateMachine.Gherkin.Reqnroll
     }
     public static class TraxFeatures
     {
+        public static Trax.Core.Decisions.IDecider Decider { get; }
         public static void Configure(System.Action<Trax.StateMachine.Gherkin.Reqnroll.TraxFeatureDriverOptions> configure) { }
     }
 }

@@ -601,13 +601,20 @@ internal static class Merge
         foreach (var kind in new[] { "done", "failed", "cancelled" })
         {
             var edges = new JsonArray();
+            var unshown = false;
             foreach (
                 var outcome in invoke.Outcomes.Values.Where(o =>
                     string.Equals(o.Kind, kind, StringComparison.Ordinal)
                 )
             )
+            {
                 if (OutcomeEdge(machine, invoke, outcome, observed, problems) is { } edge)
                     edges.Add(edge);
+                else if (Unshown(machine, invoke, outcome, observed, problems))
+                    unshown = true;
+            }
+            if (unshown)
+                continue;
             if (edges.Count == 0)
             {
                 problems.Add(
@@ -633,6 +640,40 @@ internal static class Merge
             outcomes[$"{invoke.State}.{kind}"] = entry;
         }
         return outcomes;
+    }
+
+    // A decision's every answer is routed, so an outcome of one that no scenario shows would leave the answer it takes
+    // with nowhere to go: a problem at the outcome's line, rather than an edge left out. True when it is one.
+    private static bool Unshown(
+        GlossaryMachine machine,
+        GlossaryInvoke invoke,
+        GlossaryOutcome outcome,
+        List<OutcomeObservation> observed,
+        List<Problem> problems
+    )
+    {
+        if (
+            invoke.Decision is not { } decision
+            || observed.Exists(o =>
+                string.Equals(o.State, invoke.State, StringComparison.Ordinal)
+                && string.Equals(o.Phrase, outcome.Phrase, StringComparison.Ordinal)
+            )
+        )
+            return false;
+        problems.Add(
+            new Problem(
+                Problem.Glossary,
+                0,
+                $"{machine.Id}: '{outcome.Phrase}' is an outcome of the decision '{decision.Name}' in {invoke.State}, "
+                    + "and no scenario shows it. Every outcome of a decision is routed, so add a scenario whose When "
+                    + "names it and whose Then says where it goes."
+            )
+            {
+                Pointer =
+                    $"/machines/{machine.Id}/invokes/{invoke.State}/outcomes/{outcome.Phrase}",
+            }
+        );
+        return true;
     }
 
     // Where one outcome of an invoked train goes, or null when the scenarios disagree or never say.

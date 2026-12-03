@@ -1,0 +1,9 @@
+@customer: roles customer
+ticket Claim: customer
+ticket Close: customer
+ticket FollowUp: customer
+ticket Report: customer
+ticket Send: customer
+ticket read: customer
+ticket start: customer
+view tickets: customer

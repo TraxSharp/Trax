@@ -17,16 +17,19 @@ using Trax.Api.GraphQL.Extensions;
 using Trax.Api.GraphQL.PersistedOperations;
 using Trax.Api.StateMachine.E2E.Fakes;
 using Trax.Core.Extensions;
+using Trax.Effect.Data.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Effect.Extensions;
 using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Effect.Provider.Json.Extensions;
 using Trax.Effect.Provider.Parameter.Extensions;
+using Trax.Mediator.Configuration;
 using Trax.Mediator.Extensions;
 using Trax.Mediator.Services.TrainDiscovery;
 using Trax.Mediator.Services.TrainExecution;
 using Trax.Scheduler.Configuration;
+using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.JobSubmitter;
 using Trax.Scheduler.Services.Operations;
 using Trax.Scheduler.Services.TraxScheduler;
@@ -174,8 +177,13 @@ public static class E2EHost
         services.AddTrax(trax =>
             trax.AddEffects(effects =>
                 {
-                    var configured = (options.Unmigrated ? effects.SkipMigrations() : effects)
-                        .UsePostgres(connectionString)
+                    var withData = (
+                        options.Unmigrated ? effects.SkipMigrations() : effects
+                    ).UsePostgres(connectionString);
+                    // A host that runs a machine's decisions records them, as every worker that runs one must.
+                    var configured = (
+                        options.RunInvokedTrains ? withData.AddDecisionRecording() : withData
+                    )
                         .AddJson()
                         .AddJunctionProgress();
                     return options.SaveTrainParameters
@@ -184,6 +192,7 @@ public static class E2EHost
                 })
                 .AddStateMachines(options.Machines)
                 .AddMediator(typeof(E2EHost).Assembly)
+                .RunningInvokedTrains(options.RunInvokedTrains)
         );
         // The machines, registered by hand: the ones the test serves as their marked subclasses.
         E2EMachines.Register(services, options.Served);
@@ -209,6 +218,19 @@ public static class E2EHost
 
         options.Services?.Invoke(services);
     }
+
+    // Runs the trains machines invoke on this host's own workers, polled often, when the test asks for it.
+    private static TraxBuilderWithMediator RunningInvokedTrains(
+        this TraxBuilderWithMediator mediator,
+        bool run
+    ) =>
+        run
+            ? mediator.AddScheduler(scheduler =>
+                scheduler.ConfigureLocalWorkers(workers =>
+                    workers.PollingInterval = TimeSpan.FromMilliseconds(100)
+                )
+            )
+            : mediator;
 
     private static void AddApiKeys(IServiceCollection services) =>
         services.AddTraxApiKeyAuth(keys =>

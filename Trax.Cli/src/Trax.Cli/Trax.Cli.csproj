@@ -42,6 +42,8 @@
     <PackageReference Include="KubernetesClient" />
     <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Trax.StateMachine.Persistence.csproj" />
     <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin/Trax.StateMachine.Gherkin.csproj" />
+    <!-- trax machine eval asks a System One decider, at an endpoint given on the command line only. -->
+    <ProjectReference Include="../../../Trax.Effect/src/Trax.Effect.Decisions.SystemOne/Trax.Effect.Decisions.SystemOne.csproj" />
   </ItemGroup>
 
   <ItemGroup>

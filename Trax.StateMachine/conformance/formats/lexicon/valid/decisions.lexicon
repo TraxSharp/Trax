@@ -1,0 +1,62 @@
+Version: 1
+
+Actor: customer "a customer"
+  Any signed-in
+
+Decision: ticket-route "Which team should handle this support ticket?"
+  About: message
+  Option: Refund    "The customer wants their money back for an order." at 0.7 costly
+  Option: Escalate  "An outage, a security problem or a legal threat."
+  Option: SelfServe "A how-to question the help centre already answers."
+  At least: 0.5
+  Eval: at least 0.9
+  Decided by: support-model
+
+Decision: urgent "Does this ticket need an answer today?" yes or no
+  About: message
+  Option: Yes "A deadline today, or the customer cannot work." at 0.8
+  Refuses to guess
+
+Decision: priority "How soon does this ticket need an answer?" on a scale
+  About: message
+  Level: Low    "It can wait a week."
+  Level: Normal "It wants an answer this week."
+  Level: High   "It wants an answer today."
+
+Machine: ticket
+  Owned by: customer
+  Context: message is a string
+  Context: orderTotal is a number
+  State: Triaging   "is being triaged"
+  State: Refunding  "is with refunds"
+  State: WithPerson "is with a person"
+  State: Escalated  "is escalated"
+  State: Answered   "is answered"
+  State: Stuck      "is stuck"
+  State: Checking   "is being checked"
+  State: Urgent     "is urgent"
+  State: Waiting    "is waiting"
+  State: Ranking    "is being ranked"
+  State: Ranked     "is ranked"
+
+  Decides: ticket-route in Triaging
+    Outcome: "the ticket goes to refunds"   when Refund and context orderTotal is at most 200
+    Outcome: "the ticket goes to a person"  when Refund
+    Outcome: "the ticket is escalated"      when Escalate
+    Outcome: "the ticket gets an article"   when SelfServe
+    Outcome: "the triage is unsure"         when unsure
+    Outcome: "the ticket cannot be triaged" when it fails
+    Outcome: "the triage is called off"     when it is called off
+
+  Decides: urgent in Checking
+    Outcome: "the ticket is urgent"    when Yes
+    Outcome: "the ticket can wait"     when No
+    Outcome: "the check fails"         when it fails
+    Outcome: "the check is called off" when it is called off
+
+  Decides: priority in Ranking
+    Outcome: "the ticket is ranked low"  when Low or Normal
+    Outcome: "the ticket is ranked high" when High
+    Outcome: "the ranking is unsure"     when unsure
+    Outcome: "the ranking fails"         when it fails
+    Outcome: "the ranking is called off" when it is called off

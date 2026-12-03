@@ -122,7 +122,8 @@ refusal_codes! {
     /// The draft's action already ran on content that has changed since; its result is recorded only once that content
     /// is restored.
     DraftChanged = "DRAFT_CHANGED",
-    /// The owner already has as many invoked runs live as one owner may, so the step that starts another is refused.
+    /// The owner already has as many invoked runs live as one owner may, or has set off as many decisions in the window
+    /// as their decision budget allows, so the step that starts another is refused.
     InvokeLimitReached = "INVOKE_LIMIT_REACHED",
     /// The user entering the state may not run the train it invokes.
     InvokeForbidden = "INVOKE_FORBIDDEN",

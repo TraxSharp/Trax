@@ -92,6 +92,8 @@ The [Glossary](/docs/reference/glossary) gives every Trax name its plain meaning
 - [What Trax does](/docs/what-trax-does): every capability, with where to learn and read about it.
 - [Trains](/docs/core): trains, junctions, and how a chain runs.
 - [Decisions](/docs/core/decisions): a branch in a chain as a typed question a rule or a model answers.
+- [Semantic control flow](/docs/core/semantic-control-flow): a model judges, and the paths it can send a run
+  down are the ones you declared.
 - [Checkpoints and branches](/docs/core/checkpoints-and-branches): steps side by side, and resuming a
   failed run.
 - [Recording runs](/docs/effect): what an effect is and how runs get recorded.

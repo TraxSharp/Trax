@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "machines": {
+    "ticket": {
+      "schemaHash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "owner": "user",
+      "invokes": {
+        "Triaging": {
+          "train": "Trax.StateMachine.Persistence.Decisions.IDecideTrain",
+          "input": {
+            "about": "message",
+            "orderTotal": "orderTotal"
+          },
+          "decision": {
+            "name": "route",
+            "question": "Which team should handle this ticket?",
+            "kind": "choice",
+            "about": "message",
+            "options": [
+              {
+                "name": "Refund",
+                "description": "The customer wants money back.",
+                "atLeast": 0.7,
+                "costly": true
+              },
+              {
+                "name": "Escalate",
+                "description": "An outage or a legal threat."
+              }
+            ],
+            "atLeast": 0.5,
+            "eval": {
+              "atLeast": 0.9
+            },
+            "decider": "support-model"
+          }
+        }
+      }
+    }
+  }
+}

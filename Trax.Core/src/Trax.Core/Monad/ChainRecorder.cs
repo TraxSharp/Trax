@@ -22,12 +22,37 @@ public sealed class ChainRecorder
     /// </summary>
     internal ChainRecorder(ChainRecorder chain)
     {
+        _chain = chain;
         _questionKeys = chain._questionKeys;
         InBranch = chain.InBranch;
         _shortCircuitBefore = chain.AfterShortCircuit;
     }
 
     private readonly bool _shortCircuitBefore;
+
+    /// <summary>The chain a track or branch recorder belongs to, or null for the train's own.</summary>
+    private readonly ChainRecorder? _chain;
+
+    /// <summary>
+    /// The options the latest choice recorded for each decision type offered, in this chain.
+    /// </summary>
+    private readonly Dictionary<Type, IReadOnlyList<string>> _offered = [];
+
+    /// <summary>
+    /// Notes that the step being recorded decides <paramref name="decision"/> as a choice between
+    /// <paramref name="options"/>, so a later <c>Switch</c> on it can be checked for a track for
+    /// each.
+    /// </summary>
+    internal void NoteOffered(Type decision, IReadOnlyList<string> options) =>
+        _offered[decision] = options;
+
+    /// <summary>
+    /// The options the choice that decided <paramref name="decision"/> offered, from the latest
+    /// step that decided it in this chain or, failing that, in the chain this track or branch
+    /// belongs to; null when no step recorded here decided it.
+    /// </summary>
+    internal IReadOnlyList<string>? Offered(Type decision) =>
+        _offered.GetValueOrDefault(decision) ?? _chain?.Offered(decision);
 
     /// <summary>
     /// True when a <c>ShortCircuit</c> comes before the step about to be recorded, in this chain

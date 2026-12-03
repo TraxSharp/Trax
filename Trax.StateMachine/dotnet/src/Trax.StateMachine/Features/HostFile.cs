@@ -230,7 +230,7 @@ internal sealed record HostFile(
                 var v = at["invokes"][state];
                 Names.MemberAt(v, JsonValue.Create(state));
                 var invoke = v.Object(node);
-                v.Closed(invoke, "train", "input");
+                v.Closed(invoke, "train", "input", "decision");
                 var input = new Dictionary<string, string>(StringComparer.Ordinal);
                 if (invoke.ContainsKey("input"))
                     foreach (var (field, from) in v["input"].Object(invoke["input"]))
@@ -238,13 +238,48 @@ internal sealed record HostFile(
                         Names.FieldNameAt(v["input"][field], JsonValue.Create(field));
                         input[field] = Names.FieldNameAt(v["input"][field], from);
                     }
-                invokes[state] = new HostInvoke(
-                    state,
-                    Names.TrainAt(v["train"], v.Required(invoke, "train")),
-                    input
-                );
+                var train = Names.TrainAt(v["train"], v.Required(invoke, "train"));
+                var decision = invoke.ContainsKey("decision")
+                    ? DeclaredDecision.Read(
+                        v["decision"],
+                        v["decision"].Object(invoke["decision"]),
+                        name: null
+                    )
+                    : null;
+                CheckDecision(v, train, input, decision);
+                invokes[state] = new HostInvoke(state, train, input) { Decision = decision };
             }
         return invokes;
+    }
+
+    // The library train that asks a decision runs with one, given only the judged field; any other train has none.
+    private static void CheckDecision(
+        At v,
+        string train,
+        Dictionary<string, string> input,
+        DeclaredDecision? decision
+    )
+    {
+        var asks = string.Equals(train, DeclaredDecision.Train, StringComparison.Ordinal);
+        if (decision is null)
+        {
+            if (asks)
+                throw v["train"]
+                    .Fail("is the train that asks a decision, and no 'decision' is given.");
+            return;
+        }
+        if (!asks)
+            throw v["decision"]
+                .Fail($"is asked only by {DeclaredDecision.Train}, and the train is {train}.");
+        if (
+            input.Count != 1
+            || !input.TryGetValue(DeclaredDecision.AboutInput, out var about)
+            || !string.Equals(about, decision.About, StringComparison.Ordinal)
+        )
+            throw v["input"]
+                .Fail(
+                    $"must be {{ \"{DeclaredDecision.AboutInput}\": \"{decision.About}\" }}: the decider is given the judged field and nothing else."
+                );
     }
 
     private static (

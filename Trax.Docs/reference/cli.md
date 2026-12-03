@@ -484,10 +484,10 @@ that never happened.
 
 ### Machines from features
 
-`trax machine from-gherkin`, `run`, `missing`, `usage`, `explain` and `diagram` work on
+`trax machine from-gherkin`, `run`, `missing`, `usage`, `explain`, `eval` and `diagram` work on
 [machines written as features](/docs/statemachine/write-machines-as-features), from a features directory and its
-[lexicon](/docs/reference/lexicon), the one `*.lexicon` file in it. The five that read features (`from-gherkin`,
-`run`, `missing`, `usage` and `explain`) elaborate the lexicon to the glossary on every run, and refuse a directory
+[lexicon](/docs/reference/lexicon), the one `*.lexicon` file in it. The six that read features (`from-gherkin`,
+`run`, `missing`, `usage`, `explain` and `eval`) elaborate the lexicon to the glossary on every run, and refuse a directory
 with no lexicon, two lexicons, or a lexicon beside a `glossary.json`. `--glossary <file>` reads a glossary's JSON
 instead, for features not yet written with a lexicon; then `from-gherkin` writes no `glossary.json`, and removes one
 already in `--out`. `--trains <dll>`, repeatable, gives the train assemblies the lexicon reads each train's input and
@@ -515,12 +515,58 @@ trax machine diagram --machines ./machines --format html --out board.html
 
 | Command | Options |
 | --- | --- |
-| `from-gherkin` | `--features` (required), `--glossary` (a glossary's JSON file, read in place of the lexicon), `--trains` (a train assembly, repeatable), `--out` (required: a directory holding only what the command writes, one `<machine>.ir.json` per machine, `host.json`, `access.txt` and `glossary.json`; a machine that no longer derives has its IR removed), `--check` (write nothing; exit 1 when any file in `--out`, `glossary.json` and `access.txt` included, differs). |
+| `from-gherkin` | `--features` (required), `--glossary` (a glossary's JSON file, read in place of the lexicon), `--trains` (a train assembly, repeatable), `--out` (required: a directory holding only what the command writes, one `<machine>.ir.json` per machine, `host.json`, `access.txt` and `glossary.json`; a machine that no longer derives has its IR removed), `--check` (write nothing; exit 1 when any file in `--out`, `glossary.json` and `access.txt` included, differs, or when the features' `.answers` files are stale or a decision is under its `Eval: at least` floor). |
 | `run` | `--features`, `--glossary`, `--trains`, `--machines` (required), locations as `file:line`, `--tags` (a tag expression), `--name` (a regular expression, repeatable), `--format` (`pretty`, `json` or `junit`), `--report` (a file), `--strict` (fail on steps about the UI too), `--dry-run`, `--fail-fast`. An undefined step always fails, and so does a selection that runs no scenario: one that matches none, or one whose every scenario is tagged `@host`, which only the host bindings run. A `@host` scenario selected beside others is skipped and does not fail the run. |
 | `missing` | `--features`, `--glossary`, `--trains`, `--kind` (`machine`, `trigger`, `state`, `guard`, `refusal`, `outcome`, `view` or `grant`, repeatable), `--out` (the stubs, as one feature). It refuses features that do not derive. |
 | `usage` | `--features`, `--glossary`, `--trains`, `--unused`. |
 | `explain` | `--features`, `--glossary`, `--trains`, `--scenario` (a name to contain, any case, or a `file:line`). It derives in memory and writes nothing; features that do not derive are their problems and exit 1. |
 | `diagram` | `--machines` (required), `--format` (`html`, `mermaid` or `json`), `--out`. |
+
+### `trax machine eval`
+
+The features check a decision's routing with no model: each When that names an outcome answers it. `eval` checks the
+judgment instead. Every time a scenario reaches a decision and its When names a done or unsure outcome, that is a
+labelled case: `eval` plays the scenarios in memory, asks a live decider each case with the judged field as the host
+would, and reports per decision how many answers route where the features say, by the answer each case expects, each
+miss with what it got, what each bar held back, and whether the decision's `Eval: at least` floor is met.
+
+```bash
+# Ask a decider on this machine and record its answers beside the features.
+trax machine eval --features ./features --endpoint http://127.0.0.1:8080/v1/decide --model jev-1.13.0
+# Ask a rule decider from an assembly you built instead, such as one standing in for a model.
+trax machine eval --features ./features --decider ./bin/MyApp.dll --decider-type MyApp.KeywordTriage --model keywords-1
+# The CI gate: ask nothing, fail when a recorded answer is stale or a decision is under its floor.
+trax machine eval --features ./features --check --model jev-1.13.0
+```
+
+It writes `<name>.answers` beside each `<name>.feature` with a case, and removes any other `.answers` file under
+`--features`. Each entry is keyed by the decision, the scenario's name as written, an outline row's values (hashed) and
+which asking in the scenario it is, and holds the answer (option, confidence, probabilities, never words), the
+decision's fingerprint, the decider key and model, and the SHA-256 of the judged text, never the text. `--check` fails
+when the question or its options were reworded, the decider key, the model (when `--model` is given) or the text
+changed, a scenario was added or is gone, or the recorded answers route under the floor. `from-gherkin --check` makes
+the same check whenever an `.answers` file exists. Only the CLI reads the file; a host never replays it.
+
+The decider is System One, and its endpoint comes from `--endpoint` only, never from the lexicon or `host.json`, so a
+pull request cannot change where the features' text goes. An endpoint that is not loopback is refused without
+`--allow-remote`. The API key is read from the environment variable `--api-key-env` names, `TRAX_DECIDER_API_KEY` by
+default. Keep real customer messages out of the features: they are sent to the decider.
+
+`--decider` asks a decider from an assembly instead of System One: a public class implementing `IDecider` with a public
+parameterless constructor, such as a rule table a team uses before a model, or one standing in for a model in a sample.
+It is loaded into the CLI's process and its code runs there, so name only an assembly you built. It is refused with
+`--endpoint`. The model recorded is the one the decider names on its answer, else `--model`.
+
+| Option | |
+| --- | --- |
+| `--features` | Required. The features directory and its lexicon. `--glossary` and `--trains` as for `from-gherkin`. |
+| `--endpoint` | The System One decider's URL. |
+| `--model` | The model to ask, pinned to a version. With `--check`, the model every recorded answer must come from. |
+| `--api-key-env` | The environment variable holding the API key. |
+| `--allow-remote` | Allow an endpoint that is not loopback. |
+| `--decider` | An assembly holding the decider to ask in place of System One. |
+| `--decider-type` | The decider's full type name, when the `--decider` assembly holds several. |
+| `--check` | Ask nothing, write nothing; exit 1 when an answer is stale or a decision is under its floor. |
 
 ### `trax lexicon format`
 

@@ -302,6 +302,27 @@ public class CustomStepsTests
     }
 
     [Test]
+    public async Task A_registered_step_may_quote_someone_speaking_as_I()
+    {
+        string? said = null;
+        var options = Options()
+            .Then(
+                @"Ada reads ""(?<said>[^""]*)"" in the reply",
+                (_, match) =>
+                {
+                    said = match.Groups["said"].Value;
+                    return Task.CompletedTask;
+                }
+            );
+        var run = Run(options, machineFeature: true);
+
+        await run.Step(StepKind.Given, "Ada is a payer");
+        await run.Step(StepKind.Then, "Ada reads \"I am sorry, my mistake\" in the reply");
+
+        said.Should().Be("I am sorry, my mistake");
+    }
+
+    [Test]
     public void A_pattern_registered_twice_or_malformed_is_refused()
     {
         var options = Options().Given(@"Ada waits", (_, _) => Task.CompletedTask);
