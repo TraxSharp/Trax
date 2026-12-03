@@ -12,20 +12,27 @@
     <ProjectReference Include="..\..\samples\SupportDesk\Trax.Samples.SupportDesk.Api\Trax.Samples.SupportDesk.Api.csproj" />
     <ProjectReference Include="..\..\lib\Trax.Samples.Shared.Testing\Trax.Samples.Shared.Testing.csproj" />
     <ProjectReference Include="..\..\..\Trax.StateMachine\dotnet\src\Trax.StateMachine.Gherkin.Reqnroll\Trax.StateMachine.Gherkin.Reqnroll.csproj" />
-    <!-- The trax tool, built first and run as its own process by AnswersTests, as CI runs it. -->
+    <!-- The trax tool, built first and run as its own process by AnswersTests, as CI runs it. Its output lands in
+         TraxTool rather than the references. -->
     <ProjectReference
       Include="..\..\..\Trax.Cli\src\Trax.Cli\Trax.Cli.csproj"
       ReferenceOutputAssembly="false"
       Private="false"
+      OutputItemType="TraxTool"
     />
   </ItemGroup>
 
-  <ItemGroup>
-    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>TraxTool</_Parameter1>
-      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../Trax.Cli/src/Trax.Cli/bin/$(Configuration)/net10.0/trax.dll'))</_Parameter2>
-    </AssemblyAttribute>
-  </ItemGroup>
+  <!-- The path the reference was actually built to, not one guessed from this project's configuration: a solution
+       build gives a project outside the solution its own default configuration. -->
+  <Target Name="AddTraxToolPath" AfterTargets="ResolveProjectReferences" BeforeTargets="GetAssemblyAttributes">
+    <Error Condition="'@(TraxTool)' == ''" Text="The trax tool's project reference produced no output." />
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>TraxTool</_Parameter1>
+        <_Parameter2>@(TraxTool->'%(FullPath)')</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
