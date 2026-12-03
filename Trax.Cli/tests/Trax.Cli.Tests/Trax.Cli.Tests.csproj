@@ -39,6 +39,13 @@
     <None Include="../../../.github/dependabot.yml" Link="DeployImages/dependabot.yml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- The images CI runs as service containers, pinned for Dependabot, and the workflow that names them again. -->
+    <None Include="../../../.github/ci/services/Dockerfile" Link="CiServices/Dockerfile">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="../../../.github/workflows/ci.yml" Link="CiServices/ci.yml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Fixtures/Schemas/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
