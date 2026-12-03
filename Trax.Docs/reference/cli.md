@@ -818,7 +818,7 @@ Every target says what it does with it:
 |---|---|
 | compose | A sidecar, `<service>-egress`, applies the rules, gives up root and every capability, and serves; the service joins its network and PID namespaces (`network_mode: "service:<service>-egress"`, `pid: "container:<app>-<service>-egress"`) and starts once it is healthy. A hub's port is published on the sidecar, which owns the namespace. A held service runs one copy: its copies would share the sidecar's namespace and its ports, so a `count` over 1 is refused. |
 | kubernetes | An init container, `egress-rules`, applies the rules as root with `NET_ADMIN` and nothing else, and exits; a native sidecar, `egress` (an init container with `restartPolicy: Always`), serves as uid 61000 with no capability, and the app starts once its startup probe passes. The pod shares one PID namespace (`shareProcessNamespace: true`). A ValidatingAdmissionPolicy keeps `NET_ADMIN` to that init container. |
-| kubernetes, `runtime: podman` | The same pod, with the sidecar, `egress`, as an ordinary container that runs `run`, since `kube play` does not run native sidecars, and without the shared PID namespace, which rootless podman cannot start under `--userns=nomap`. `kube play` starts the app beside the sidecar, not once it answers, so the `egress-rules` init container runs `hold`: until the sidecar has replaced its table and listens, nothing leaves and the app's lookups and connections are dropped, not refused, so the app sends them again. A held service's first lookup can take a few seconds longer for it. |
+| kubernetes, `runtime: podman` | The same pod, with the sidecar, `egress`, as an ordinary container that runs `run`, since `kube play` does not run native sidecars, and without the shared PID namespace, which rootless podman cannot start under `--userns=nomap`. `kube play` starts the app beside the sidecar, not once it answers, so the `egress-rules` init container runs `hold`: until the sidecar has replaced its table and listens, nothing leaves and the app's lookups and connections are dropped, not refused, so the app sends them again. A held service's first lookup can take a few seconds longer for it. The sidecar cannot see the app's processes, so the deploy refuses a held service whose image runs as uid 61000 (below). |
 | aws (ECS) | Refused, naming the service: Fargate gives a task no `NET_ADMIN`, so the rules cannot be applied. Use the kubernetes target on EKS. |
 
 The rules container and the sidecar each get 128 MiB of memory (as request and limit on Kubernetes), whatever the
@@ -833,7 +833,11 @@ The migration, the drain and the resume run the migrator's code, so each is held
 61000, which the rules let out. The sidecar refuses to start while another process in the pod runs as 61000, and
 exits when one appears, so an image whose own `USER` is 61000 (`ContainerUser` in the project) fails its health check
 instead of running unheld. It sees the app's processes on compose and Kubernetes, where the app shares its PID
-namespace, and not under `runtime: podman`. On a cluster the admission policy also refuses any container but the
+namespace, and not under `runtime: podman`, where rootless podman cannot start a pod that shares one under
+`--userns=nomap`. There the deploy reads the `User` of each held service's image once it is built, and refuses the
+service when that is uid 61000 or a name (which could be 61000), before anything is written: give the image a
+numeric user (`ContainerUser`). That covers what the image says, not a process that switches to the uid later; the
+app keeps every capability dropped and `no-new-privileges`, so it cannot switch on its own. On a cluster the admission policy also refuses any container but the
 egress sidecar that asks for the uid (`runAsUser`).
 
 `init` makes a service of every web or console project under the directory that references a `Trax.*` package,

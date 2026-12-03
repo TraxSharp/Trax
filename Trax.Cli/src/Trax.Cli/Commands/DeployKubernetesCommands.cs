@@ -499,6 +499,15 @@ internal static class DeployKubernetesCommands
                     DeployEnvironment.Podman
                 )
                 .ConfigureAwait(false);
+            if (service.Egress is not null)
+            {
+                var image = PodmanTarget.FullImage($"{ComposeTarget.ImageName(file, name)}:{tag}");
+                PodmanTarget.RefuseEgressUser(
+                    name,
+                    image,
+                    await Images.UserAsync(image, DeployEnvironment.Podman).ConfigureAwait(false)
+                );
+            }
         }
         await WritePodmanAsync(stack, dir, secretYaml, secretPath, stdout, CancellationToken.None)
             .ConfigureAwait(false);

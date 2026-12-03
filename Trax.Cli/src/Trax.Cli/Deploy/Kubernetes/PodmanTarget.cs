@@ -546,6 +546,39 @@ internal static class PodmanTarget
     }
 
     /// <summary>
+    /// Refuses <paramref name="service"/>, held to its egress, when <paramref name="image"/> runs as the egress uid,
+    /// which the rules let out, or names its user, which may be it. On Kubernetes and compose the sidecar sees the
+    /// app's processes and refuses to serve beside one of that uid; <c>kube play</c> under <c>--userns=nomap</c>
+    /// cannot start a pod that shares its PID namespace, so here the image's own <c>User</c> is all there is to read.
+    /// </summary>
+    public static void RefuseEgressUser(string service, string image, string user)
+    {
+        var uid = user.Split(':')[0];
+        if (uid.Length == 0)
+            return;
+        if (!uid.All(char.IsAsciiDigit))
+            throw new InvalidOperationException(
+                $"Service '{service}' names egress, and its image {image} runs as the user '{user}', a name "
+                    + $"trax cannot tell from the egress uid ({DeployEgress.Uid}), which the rules let out. Under "
+                    + "podman the egress sidecar cannot see the app's processes to check, so give the image a "
+                    + "numeric user (ContainerUser in the project). Nothing was written."
+            );
+        if (
+            string.Equals(
+                uid.TrimStart('0'),
+                DeployEgress.Uid.ToString(CultureInfo.InvariantCulture),
+                StringComparison.Ordinal
+            )
+        )
+            throw new InvalidOperationException(
+                $"Service '{service}' names egress, and its image {image} runs as uid {DeployEgress.Uid}, the "
+                    + "egress's own uid, which the rules let out. Under podman the egress sidecar cannot see the "
+                    + "app's processes, so nothing else would stop it: give the image another user "
+                    + "(ContainerUser in the project). Nothing was written."
+            );
+    }
+
+    /// <summary>
     /// The image podman stores a name under: <c>localhost/</c> for the ones trax built, which carry no registry. Every
     /// other image (<see cref="DeployImages"/>, the egress image) is already named with its registry.
     /// </summary>

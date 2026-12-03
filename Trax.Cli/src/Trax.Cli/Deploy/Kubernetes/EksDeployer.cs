@@ -278,5 +278,10 @@ internal sealed class EksDeployer(
             throw new InvalidOperationException(
                 "On EKS the images are pushed to ECR before the manifests are applied."
             );
+
+        public Task<string> UserAsync(string image, string localRuntime) =>
+            throw new InvalidOperationException(
+                "On EKS the pod's own process namespace holds the egress uid check."
+            );
     }
 }

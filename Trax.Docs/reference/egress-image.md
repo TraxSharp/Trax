@@ -100,7 +100,8 @@ the stack then fails its health check instead of running. That covers an image w
 policy can see, and a process that switches to it later. It works only when the app shares the sidecar's PID
 namespace: `shareProcessNamespace: true` on Kubernetes, `pid: "container:<sidecar>"` under compose. `trax deploy`
 renders both. Under `podman kube play` it cannot (rootless podman will not start a pod that shares its PID namespace
-under `--userns=nomap`), so there the sidecar sees only its own container.
+under `--userns=nomap`), so there the sidecar sees only its own container, and `trax deploy` reads the `User` of each
+held service's image instead, refusing uid 61000 and any name.
 
 Sharing the PID namespace lets the app list the sidecar's processes and read their command lines and status, which
 are world-readable. Their environment, open files and root directory are not: reading them needs the same uid as

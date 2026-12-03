@@ -118,6 +118,8 @@ container adding `SYS_PTRACE`, and, in a held pod, an app container and a `kubec
 
 ## Changelog
 
+- **2026-12-03**: Under `runtime: podman`, where the sidecar cannot see the app's processes, the deploy refuses a held
+  service whose image runs as the egress uid or names its user.
 - **2026-12-03**: Under `podman kube play` the init container runs `hold`, which drops what the app sends until the
   sidecar listens, and `run` listens before it applies the rules: the app there starts beside the sidecar.
 - **2026-11-25**: On EKS, Secrets Manager is allowed by the foundation's VPC endpoint, not its public name.

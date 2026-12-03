@@ -439,6 +439,13 @@ public class KubernetesDeployerTests
 
         public List<string?> LocalRuntimes { get; } = [];
 
+        public List<string> Tags { get; } = [];
+
+        /// <summary>The user each repository's image runs as; <c>1654</c>, the .NET images' own, when not set.</summary>
+        public Dictionary<string, string> Users { get; } = new(StringComparer.Ordinal);
+
+        public List<string> UsersRead { get; } = [];
+
         public Task PublishAsync(
             string projectPath,
             string? registry,
@@ -449,7 +456,17 @@ public class KubernetesDeployerTests
         {
             Published.Add(repository);
             LocalRuntimes.Add(localRuntime);
+            if (!Tags.Contains(tag, StringComparer.Ordinal))
+                Tags.Add(tag);
             return Task.CompletedTask;
+        }
+
+        public Task<string> UserAsync(string image, string localRuntime)
+        {
+            UsersRead.Add(image);
+            var repository = image[(image.IndexOf('/', StringComparison.Ordinal) + 1)..];
+            repository = repository[..repository.IndexOf(':', StringComparison.Ordinal)];
+            return Task.FromResult(Users.GetValueOrDefault(repository, "1654"));
         }
     }
 
