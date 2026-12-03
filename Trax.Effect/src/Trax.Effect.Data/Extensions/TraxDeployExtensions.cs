@@ -43,8 +43,8 @@ public static class TraxDeployExtensions
     /// <c>--trax-export-deploy &lt;path&gt;</c>, which runs the host's startup checks, writes its
     /// <see cref="DeployManifest"/> to the path and returns without serving; with <c>--trax-drain [timeout]</c>, which
     /// stops every host sharing the database from starting new work and waits for what is busy (see
-    /// <see cref="TraxDrain"/>), or <c>--trax-resume</c>, which ends that (a drain that refuses logs why, sets the exit
-    /// code to 1 and disposes the host); or with <c>--trax-migrate</c>. Then
+    /// <see cref="TraxDrain"/>), or <c>--trax-resume</c>, which ends that (a drain that refuses logs why, disposes the
+    /// host and throws, so the process ends non-zero whatever <c>Main</c> returns); or with <c>--trax-migrate</c>. Then
     /// Trax's schema has already been migrated while services were registered; this applies the migrations of every
     /// context named with <see cref="MigrateOnDeploy{TContext}"/>, in the order they were named, logs what each did,
     /// and returns without starting the host, so no hosted service runs and nothing listens.
@@ -83,7 +83,6 @@ public static class TraxDeployExtensions
     /// <param name="processArgs">The process's own command line, read for <c>--trax-drain</c> and <c>--trax-resume</c>.</param>
     /// <param name="forceVariable">The value of <c>TRAX_DRAIN_FORCE</c>.</param>
     /// <param name="holdVariable">The value of <c>TRAX_DRAIN_HOLD</c>.</param>
-    /// <param name="setExitCode">Sets the process's exit code; null sets <see cref="Environment.ExitCode"/>.</param>
     internal static async Task RunTraxAsync(
         this IHost host,
         string[]? args,
@@ -92,8 +91,7 @@ public static class TraxDeployExtensions
         CancellationToken cancellationToken,
         IReadOnlyList<string>? processArgs = null,
         string? forceVariable = null,
-        string? holdVariable = null,
-        Action<int>? setExitCode = null
+        string? holdVariable = null
     )
     {
         var exportPath = (args is null ? null : TraxDeployExport.PathIn(args)) ?? processExportPath;
@@ -122,7 +120,6 @@ public static class TraxDeployExtensions
                     drainArgs,
                     forceVariable,
                     holdVariable,
-                    setExitCode,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -151,14 +148,13 @@ public static class TraxDeployExtensions
 
     /// <summary>
     /// Drains with the timeout <paramref name="drainArgs"/> name, or resumes when they ask for <c>--trax-resume</c>. A
-    /// drain that refuses is reported by <see cref="RefusedAsync"/>.
+    /// drain that refuses is reported by <see cref="RefusedAsync"/> and then escapes.
     /// </summary>
     private static async Task DrainOrResumeAsync(
         IHost host,
         IReadOnlyList<string> drainArgs,
         string? forceVariable,
         string? holdVariable,
-        Action<int>? setExitCode,
         CancellationToken cancellationToken
     )
     {
@@ -185,25 +181,22 @@ public static class TraxDeployExtensions
         }
         catch (DrainRefusedException refused)
         {
-            await RefusedAsync(host, refused, setExitCode).ConfigureAwait(false);
+            await RefusedAsync(host, refused).ConfigureAwait(false);
+            throw;
         }
     }
 
     /// <summary>
-    /// Reports a drain's refusal as its message alone, with no stack trace, and sets the exit code to 1, so the deploy
-    /// moves nothing and its log reads as a refusal rather than a crash. The host, never started, is disposed so its
-    /// loggers write out what they hold before the process ends.
+    /// Logs a drain's refusal as its message alone, with no stack trace, so the deploy's log reads as a refusal rather
+    /// than a crash. The host, never started, is disposed so its loggers write out what they hold before the refusal
+    /// escapes and ends the process. Setting the exit code instead would not do: a <c>Main</c> that returns its own
+    /// overrides it, and the deploy would roll over the work the drain refused for.
     /// </summary>
-    private static async Task RefusedAsync(
-        IHost host,
-        DrainRefusedException refused,
-        Action<int>? setExitCode
-    )
+    private static async Task RefusedAsync(IHost host, DrainRefusedException refused)
     {
         host.Services.GetService<ILoggerFactory>()
             ?.CreateLogger(typeof(DrainCommand).FullName ?? nameof(DrainCommand))
             .LogError("{Refusal}", refused.Message);
-        (setExitCode ?? (code => Environment.ExitCode = code))(1);
         if (host is IAsyncDisposable async)
             await async.DisposeAsync().ConfigureAwait(false);
         else

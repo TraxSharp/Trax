@@ -641,25 +641,26 @@ public class DrainCommandTests : TestSetup
     }
 
     [Test]
-    public async Task RunTraxAsync_refused_by_an_operators_drain_exits_non_zero_with_its_message_and_no_stack_trace()
+    public async Task RunTraxAsync_refused_by_an_operators_drain_escapes_with_its_message_logged_once()
     {
         await ReplaceWithOperatorDrain();
         var logs = new CapturedLogs();
         var host = new UnstartedHost(new LoggingServices(Scope.ServiceProvider, logs));
-        int? exited = null;
 
-        await host.RunTraxAsync(
-            args: [TraxDrain.Argument, "00:01:00"],
-            processExportPath: null,
-            processMigrates: false,
-            CancellationToken.None,
-            processArgs: null,
-            forceVariable: null,
-            holdVariable: null,
-            setExitCode: code => exited = code
-        );
+        var act = async () =>
+            await host.RunTraxAsync(
+                    args: [TraxDrain.Argument, "00:01:00"],
+                    processExportPath: null,
+                    processMigrates: false,
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
 
-        exited.Should().Be(1, "the deploy reads the exit code and rolls nothing");
+        // Escaping, the refusal ends the process non-zero whatever Main returns after RunTraxAsync.
+        (await act.Should().ThrowAsync<DrainRefusedException>())
+            .Which.ToString()
+            .Should()
+            .NotContain(" at ", "the runtime prints it as one line, not a crash with a stack trace");
         logs.Errors.Should()
             .ContainSingle()
             .Which.Should()
@@ -671,25 +672,22 @@ public class DrainCommandTests : TestSetup
     }
 
     [Test]
-    public async Task RunTraxAsync_refused_with_work_busy_at_the_timeout_exits_non_zero_with_the_list()
+    public async Task RunTraxAsync_refused_with_work_busy_at_the_timeout_escapes_with_the_list()
     {
         var run = await Run(TrainState.InProgress);
         var logs = new CapturedLogs();
         var host = new UnstartedHost(new LoggingServices(Scope.ServiceProvider, logs));
-        int? exited = null;
 
-        await host.RunTraxAsync(
-            args: [TraxDrain.Argument, "00:00:01"],
-            processExportPath: null,
-            processMigrates: false,
-            CancellationToken.None,
-            processArgs: null,
-            forceVariable: null,
-            holdVariable: null,
-            setExitCode: code => exited = code
-        );
+        var act = async () =>
+            await host.RunTraxAsync(
+                    args: [TraxDrain.Argument, "00:00:01"],
+                    processExportPath: null,
+                    processMigrates: false,
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
 
-        exited.Should().Be(1);
+        await act.Should().ThrowAsync<DrainRefusedException>();
         logs.Errors.Should()
             .ContainSingle()
             .Which.Should()
