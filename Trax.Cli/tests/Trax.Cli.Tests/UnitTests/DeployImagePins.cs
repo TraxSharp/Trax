@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Trax.Cli.Tests.UnitTests;
 
 /// <summary>
-/// The Postgres and RabbitMQ references pinned in <c>src/Trax.Cli/Deploy/Images/Dockerfile</c>, read once before the
+/// The Postgres, RabbitMQ, Caddy and Tailscale references pinned in <c>src/Trax.Cli/Deploy/Images/Dockerfile</c>, read once before the
 /// unit tests from the copy beside the test binary, with a parser of the tests' own, so a renderer that names any
 /// other image fails the test that renders it.
 /// </summary>
@@ -18,6 +18,10 @@ public partial class DeployImagePins
     internal static string Postgres => Pin("postgres");
 
     internal static string RabbitMq => Pin("rabbitmq");
+
+    internal static string Caddy => Pin("caddy");
+
+    internal static string Tailscale => Pin("tailscale");
 
     [OneTimeSetUp]
     public async Task ReadPins()

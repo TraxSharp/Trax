@@ -898,11 +898,12 @@ compose:
 - `resume`, the same image with `--trax-resume` once every service has started, which ends the drain the deploy set.
   A hub that starts while drained leaves it in place.
 
-`database` and `rabbitmq`, here and on Kubernetes and podman, name their image by the digest of its multi-arch
-index (`docker.io/library/postgres:17@sha256:...`), so two deploys of one file run the same Postgres and RabbitMQ on an
-amd64 or an arm64 host. The digests are pinned in `Trax.Cli/src/Trax.Cli/Deploy/Images/Dockerfile`, which Dependabot
-bumps weekly, and a trax renders the ones it was built with. A new major (Postgres 18, RabbitMQ 5) is an upgrade of
-the data, so it is bumped by hand.
+`database` and `rabbitmq`, here and on Kubernetes and podman, and the Caddy edge and Tailscale sidecar of a tailnet
+exposure, name their image by the digest of its multi-arch index (`docker.io/library/postgres:17@sha256:...`), so two
+deploys of one file run the same images on an amd64 or an arm64 host. The digests are pinned in
+`Trax.Cli/src/Trax.Cli/Deploy/Images/Dockerfile`, which Dependabot bumps weekly (Caddy and Tailscale to a new minor or
+patch release too), and a trax renders the ones it was built with. A new major is bumped by hand: for Postgres and
+RabbitMQ it is an upgrade of the data.
 
 Every service drops every Linux capability and runs with `no-new-privileges`, `userns_mode: nomap` (the deploying
 user's own uid is not mapped into the container, so an escape does not land as them) and `pids_limit`: the
@@ -1269,9 +1270,9 @@ holds its own.
 
 Beside the app it renders:
 
-- the ConfigMap, Deployment and Service `tailnet`: Caddy (`caddy:2.11.9`) as an unprivileged user with every
-  capability dropped and a read-only root, which forwards every request to the hub and sets `Trax-Proxy-Secret` on
-  it, replacing any copy the caller sent. This edge exists because Tailscale serve, which the operator's proxy runs,
+- the ConfigMap, Deployment and Service `tailnet`: Caddy (`caddy:2.11.9` by its index digest) as an unprivileged
+  user with every capability dropped and a read-only root, which forwards every request to the hub and sets
+  `Trax-Proxy-Secret` on it, replacing any copy the caller sent. This edge exists because Tailscale serve, which the operator's proxy runs,
   fills in who the caller is but cannot add a header of its own;
 - the Ingress `tailnet` with `ingressClassName: tailscale` and the edge as its backend, which the operator turns into
   a proxy pod on the tailnet at `https://<hostname>.<tailnet>.ts.net`;
@@ -1441,8 +1442,8 @@ restarted unit stops its pod before the new one starts, so a release here always
 for none, deploy to a cluster, one machine included (see [one machine, no downtime](/docs/reference/deploy-to-one-machine-with-no-downtime)).
 
 With `"exposure": "tailnet"` the hub is published on no host port. A pod of its own, `<app>-<env>-tailnet`, runs
-beside it instead: Tailscale (`tailscale/tailscale:v1.104.7`) in userspace networking, so it needs no capability and
-no `/dev/net/tun`, which joins the tailnet as `tailnet.hostname` and serves HTTPS to the edge; and the same Caddy
+beside it instead: Tailscale (`tailscale/tailscale:v1.104.7` by its index digest) in userspace networking, so it
+needs no capability and no `/dev/net/tun`, which joins the tailnet as `tailnet.hostname` and serves HTTPS to the edge; and the same Caddy
 edge, listening only on a Unix socket in that pod, which passes to the hub by its name on the app's network. In
 userspace networking tailscaled hands any tailnet connection that serve does not take to `127.0.0.1` on the same
 port, so nothing in that pod listens on TCP, and the hub, in another pod, is not on its loopback. A container on the

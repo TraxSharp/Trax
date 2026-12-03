@@ -84,7 +84,7 @@ internal static partial class KubernetesTarget
     {
         var container = Renderer.Container(
             KubernetesTailnet.EdgeName,
-            KubernetesTailnet.CaddyImage,
+            DeployImages.Caddy,
             new ServiceHardening(
                 [],
                 ServiceHardening.MinimumMemoryMiB,
@@ -152,7 +152,7 @@ internal static partial class KubernetesTarget
     {
         var container = Renderer.Container(
             "tailscale",
-            KubernetesTailnet.TailscaleImage,
+            DeployImages.Tailscale,
             new ServiceHardening(
                 [],
                 MemoryMiB: 256,
@@ -839,7 +839,7 @@ internal static partial class KubernetesTarget
         {
             var container = Container(
                 name,
-                KubernetesTailnet.CaddyImage,
+                DeployImages.Caddy,
                 new ServiceHardening(
                     [],
                     ServiceHardening.MinimumMemoryMiB,

@@ -237,7 +237,7 @@ public class DeployTailnetTests
         pod.Spec.HostUsers.Should().BeFalse();
         pod.Spec.AutomountServiceAccountToken.Should().BeFalse();
         var caddy = pod.Spec.Containers.Single();
-        caddy.Image.Should().Be(KubernetesTailnet.CaddyImage);
+        caddy.Image.Should().Be(DeployImagePins.Caddy);
         caddy.SecurityContext.RunAsNonRoot.Should().BeTrue();
         caddy.SecurityContext.RunAsUser.Should().Be(KubernetesTailnet.EdgeUser);
         caddy.SecurityContext.AllowPrivilegeEscalation.Should().BeFalse();
@@ -839,7 +839,7 @@ public class DeployTailnetTests
         cluster.Deployments["hub"] = KubernetesDeployerTests.Running("hub", "orders-hub:old");
         cluster.Deployments[KubernetesTailnet.EdgeName] = KubernetesDeployerTests.Running(
             KubernetesTailnet.EdgeName,
-            KubernetesTailnet.CaddyImage
+            DeployImagePins.Caddy
         );
         return cluster;
     }
@@ -1076,11 +1076,11 @@ public class DeployTailnetTests
         var hub = files["orders-home-hub.yaml"];
         var tailnet = files["orders-home-tailnet.yaml"];
 
-        hub.Should().NotContain(KubernetesTailnet.CaddyImage);
-        hub.Should().NotContain(KubernetesTailnet.TailscaleImage);
+        hub.Should().NotContain(DeployImagePins.Caddy);
+        hub.Should().NotContain(DeployImagePins.Tailscale);
         tailnet.Should().Contain("kind: ConfigMap").And.Contain("kind: PersistentVolumeClaim");
-        tailnet.Should().Contain($"image: {KubernetesTailnet.CaddyImage}");
-        tailnet.Should().Contain($"image: {KubernetesTailnet.TailscaleImage}");
+        tailnet.Should().Contain($"image: {DeployImagePins.Caddy}");
+        tailnet.Should().Contain($"image: {DeployImagePins.Tailscale}");
         tailnet.Should().Contain("TS_USERSPACE").And.Contain("TS_AUTHKEY");
         tailnet
             .Should()

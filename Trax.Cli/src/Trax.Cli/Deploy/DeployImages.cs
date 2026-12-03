@@ -3,10 +3,10 @@ using System.Reflection;
 namespace Trax.Cli.Deploy;
 
 /// <summary>
-/// The Postgres and RabbitMQ trax deploy runs beside the app, as <c>Deploy/Images/Dockerfile</c> pins them: each by the
+/// The images trax deploy runs beside the app, as <c>Deploy/Images/Dockerfile</c> pins them: each by the
 /// digest of its multi-arch index, so two deploys of one file run one image on any host. The build copies each pin
 /// into the assembly's metadata (<c>PinDeployImages</c> in the project file) and Dependabot bumps the file, so it is the
-/// one place either image is named.
+/// one place any of them is named.
 /// </summary>
 internal static class DeployImages
 {
@@ -18,6 +18,15 @@ internal static class DeployImages
 
     /// <summary>RabbitMQ 4, for the broker a compose, podman or try environment runs when a host connects to one.</summary>
     public static string RabbitMq => Pin("rabbitmq");
+
+    /// <summary>
+    /// Caddy, for a tailnet exposure's edge on a cluster and under podman. Its binary carries only a permitted
+    /// capability, so it runs with every one dropped.
+    /// </summary>
+    public static string Caddy => Pin("caddy");
+
+    /// <summary>Tailscale, for a tailnet exposure's sidecar under podman.</summary>
+    public static string Tailscale => Pin("tailscale");
 
     private static string Pin(string stage) =>
         typeof(DeployImages)
