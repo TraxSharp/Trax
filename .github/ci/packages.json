@@ -64,6 +64,22 @@
   ],
   "suites": [
     {
+      "name": "api-stress",
+      "folder": "Trax.Api",
+      "project": "tests/Trax.Api.Tests.Stress",
+      "upstream": [],
+      "paths": [
+        "Trax.Api/tests/Trax.Api.Tests.Stress/"
+      ],
+      "dotnet": {
+        "postgres": "trax",
+        "rabbitmq": false,
+        "databases": [],
+        "timeout": 20,
+        "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none"
+      }
+    },
+    {
       "name": "console-browser",
       "folder": "Trax.Samples",
       "project": "tests/Trax.Samples.ApiDashboard.Browser",

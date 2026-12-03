@@ -154,6 +154,12 @@ Trax.Scheduler stress suites do: a normal `dotnet test` skips it and `--filter T
 it. Put the attribute on the concrete class, because NUnit does not inherit `[Explicit]` or
 `[Ignore]` from a base class.
 
+The Trax.Api stress suite seeds millions of rows before its first test, which takes longer than
+the five minutes the Trax.Api job lets a test go quiet before it ends the run. It has a row of its
+own in `.github/ci/packages.json`, the `api-stress` suite, with a longer hang timeout; run it by
+that name with the Stress filter. In CI the suite's job only builds it, since every fixture is
+`[Explicit]`.
+
 ## Tests written before their code
 
 A test written ahead of the code it tests is marked `[Red("what it waits for")]` on each test

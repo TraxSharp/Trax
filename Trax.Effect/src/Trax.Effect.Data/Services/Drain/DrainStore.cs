@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Trax.Effect.Configuration.Deploy;
 using Trax.Effect.Data.Services.DataContext;
+using Trax.Effect.Data.Utils;
 using Trax.Effect.Enums;
 using DrainRow = Trax.Effect.Models.Drain.Drain;
 
@@ -331,19 +332,8 @@ internal static class DrainStore
         CancellationToken ct
     )
     {
-        var ignored = ignoredTrains.ToList();
-        var liveRuns = context.Metadatas.Where(m =>
-            (m.TrainState == TrainState.Pending || m.TrainState == TrainState.InProgress)
-            && !ignored.Contains(m.Name)
-            && !(
-                m.TrainState == TrainState.Pending
-                && context.BackgroundJobs.Any(j => j.MetadataId == m.Id && j.FetchedAt == null)
-            )
-        );
-        var busyInstances = context.SnapshotDrafts.Where(d =>
-            d.EffectToken != null
-            || (d.InvokeToken != null && liveRuns.Any(m => m.ExternalId == d.InvokeToken))
-        );
+        var liveRuns = LiveRuns(context, ignoredTrains);
+        var busyInstances = BusyInstances(context, ignoredTrains);
 
         var runTotal = await liveRuns.CountAsync(ct).ConfigureAwait(false);
         var instanceTotal = await busyInstances.CountAsync(ct).ConfigureAwait(false);
@@ -354,6 +344,47 @@ internal static class DrainStore
             items.AddRange(await BusyInstancesAsync(busyInstances, room, ct).ConfigureAwait(false));
 
         return (items, runTotal + instanceTotal);
+    }
+
+    /// <summary>The runs a drain waits on: Pending or InProgress, less those <see cref="BusyAsync"/> leaves out.</summary>
+    internal static IQueryable<Effect.Models.Metadata.Metadata> LiveRuns(
+        IDataContext context,
+        IReadOnlyCollection<string> ignoredTrains
+    )
+    {
+        var ignored = ignoredTrains.ToList();
+        return context.Metadatas.Where(m =>
+            (m.TrainState == TrainState.Pending || m.TrainState == TrainState.InProgress)
+            && !ignored.Contains(m.Name)
+            && !(
+                m.TrainState == TrainState.Pending
+                && context.BackgroundJobs.Any(j => j.MetadataId == m.Id && j.FetchedAt == null)
+            )
+        );
+    }
+
+    /// <summary>The machine instances a drain waits on: an effect in flight, or the run it invoked is live.</summary>
+    /// <remarks>
+    /// The invoked run is found through <see cref="RunExternalId.Of"/>, so Postgres reads the text token as the run
+    /// column's <c>character(32)</c> and each lookup uses <c>ix_metadata_external_id</c>. Compared as they are, the
+    /// token and the column meet as text, which casts the run's column, and every instance holding a token read every
+    /// live run. The plain comparison beside it keeps the match exact.
+    /// </remarks>
+    internal static IQueryable<Effect.Models.SnapshotDraft.SnapshotDraft> BusyInstances(
+        IDataContext context,
+        IReadOnlyCollection<string> ignoredTrains
+    )
+    {
+        var liveRuns = LiveRuns(context, ignoredTrains);
+        return context.SnapshotDrafts.Where(d =>
+            d.EffectToken != null
+            || (
+                d.InvokeToken != null
+                && liveRuns.Any(m =>
+                    m.ExternalId == RunExternalId.Of(d.InvokeToken) && m.ExternalId == d.InvokeToken
+                )
+            )
+        );
     }
 
     private static async Task<List<DrainBusyItem>> BusyRunsAsync(
