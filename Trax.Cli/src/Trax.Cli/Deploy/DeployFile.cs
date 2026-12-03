@@ -95,20 +95,7 @@ internal sealed partial class DeployFile
             throw new InvalidOperationException(
                 Problem($"profile '{env.Profile}' is not production or try.")
             );
-        foreach (var accepted in env.AcceptUnenforced)
-            if (
-                !string.Equals(
-                    accepted,
-                    DeployEnvironment.NetworkIsolation,
-                    StringComparison.Ordinal
-                )
-            )
-                throw new InvalidOperationException(
-                    Problem(
-                        $"acceptUnenforced names '{accepted}', which is not a protection trax knows. It takes "
-                            + $"'{DeployEnvironment.NetworkIsolation}'."
-                    )
-                );
+        CheckAcceptUnenforced(env, Problem);
         foreach (var (service, entry) in Services)
             if (CheckEgress(service, entry) is { } egress)
                 throw new InvalidOperationException(Problem(egress));
@@ -130,6 +117,25 @@ internal sealed partial class DeployFile
         if (!string.Equals(env.Target, DeployEnvironment.Compose, StringComparison.Ordinal))
             CheckSettings(env, Problem);
         return env;
+    }
+
+    /// <summary>Refuses a name under <c>acceptUnenforced</c> that is not a protection trax knows.</summary>
+    private static void CheckAcceptUnenforced(DeployEnvironment env, Func<string, string> problem)
+    {
+        foreach (var accepted in env.AcceptUnenforced)
+            if (
+                !string.Equals(
+                    accepted,
+                    DeployEnvironment.NetworkIsolation,
+                    StringComparison.Ordinal
+                )
+            )
+                throw new InvalidOperationException(
+                    problem(
+                        $"acceptUnenforced names '{accepted}', which is not a protection trax knows. It takes "
+                            + $"'{DeployEnvironment.NetworkIsolation}'."
+                    )
+                );
     }
 
     private void CheckSettings(DeployEnvironment env, Func<string, string> problem)
