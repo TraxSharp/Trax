@@ -691,9 +691,11 @@ internal static class DeployKubernetesCommands
                     )
             );
         lines.Add("  systemctl --user daemon-reload");
-        var restart =
-            "systemctl --user restart "
-            + string.Join(' ', release.Restart.Select(u => $"{u}.service"));
+        var units = string.Join(' ', release.Restart.Select(u => $"{u}.service"));
+        var restart = release.RecreateNetwork
+            ? $"systemctl --user stop {units} && {PodmanTarget.Podman} network rm -f {stack.Name} && "
+                + $"systemctl --user restart {stack.Name}-network.service {units}"
+            : $"systemctl --user restart {units}";
         // The new proxy secret goes live only in the step that restarts its readers, so a drain that refuses, or a
         // unit that restarts on its own before the install, leaves them all on the value they run with.
         if (RotatesProxySecret(stack, release))
@@ -711,6 +713,11 @@ internal static class DeployKubernetesCommands
         {
             if (kept.Count > 0)
                 lines.Add($"Unchanged, left running: {string.Join(", ", kept)}.");
+            if (release.RecreateNetwork)
+                lines.Add(
+                    "The network changed, and podman keeps a network that exists as it was, so the restart stops "
+                        + "every unit, removes the network and creates it again before starting them."
+                );
             lines.Add(
                 "Each restarted service stops before its new version starts, so it is down for that moment; for no "
                     + "downtime, deploy to a cluster."
