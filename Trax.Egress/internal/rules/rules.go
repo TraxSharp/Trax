@@ -22,6 +22,9 @@ import (
 // Table is the nftables table the egress owns.
 const Table = "trax_egress"
 
+// Mark is the conntrack mark the rules give the connections the egress uid opens ("trax" in ASCII).
+const Mark = 0x74726178
+
 // Config is what the rules are written from.
 type Config struct {
 	// UID is the egress's own uid: its resolver and proxy run as it, and only it is let out.
@@ -93,7 +96,19 @@ func Render(c Config) (string, error) {
 	// The pod's own addresses are routed through lo too.
 	w("    oif \"lo\" ip daddr != 127.0.0.0/8 accept")
 	w("    oif \"lo\" meta nfproto ipv6 accept")
-	w("    ct state established,related accept")
+	// A connection is let out on its own standing only where the pod answers it (a client of a port the app
+	// serves), for the ICMP errors about it, or where the egress uid opened it under these rules. The app's own
+	// connections all land on 127.0.0.1 above, so one the app opened before these rules were applied (under
+	// `podman pod restart` the app starts beside the sidecar with no table) is refused here, not carried on.
+	w("    ct direction reply accept")
+	w("    ct state related accept")
+	// The egress uid's connections are marked as they open, before its chain decides on them: a connection the
+	// chain refuses is dropped before conntrack confirms it, so no marked entry outlives it. Its later packets leave
+	// on the mark, among them those the kernel sends with no socket behind them (the ACK of a connection in
+	// TIME_WAIT, a reset), which meta skuid does not match. Only a rule sets a connection's mark, and the app has
+	// no NET_ADMIN. The accept comes first, or a new connection would leave on the mark it was just given.
+	w("    ct direction original ct mark %#x accept", Mark)
+	w("    meta skuid %d ct state new ct mark set %#x", c.UID, Mark)
 	w("    meta skuid %d jump egress", c.UID)
 	w("    counter reject")
 	w("  }")

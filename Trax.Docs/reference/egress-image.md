@@ -23,7 +23,10 @@ The image runs twice in a pod (or once, under compose; see [Commands](#commands)
 1. **`rules`**, as root with `NET_ADMIN`, writes one nftables table into the pod's network namespace and exits. The
    table's output policy is drop. Every process but the egress's own (uid 61000) has its DNS sent to the egress
    resolver and its IPv4 TCP sent to the egress proxy, whatever address it dialled. Everything else it sends is
-   refused: UDP other than DNS, IPv6, and loopback addresses other than 127.0.0.1.
+   refused: UDP other than DNS, IPv6, and loopback addresses other than 127.0.0.1. A connection is let out on its
+   own standing only in the direction that answers one made to the pod, or where uid 61000 opened it under the
+   table (conntrack mark `0x74726178`), so a connection the app opened before the table was in place carries
+   nothing more out once it is.
 2. **`serve`**, as uid 61000 with no capability, runs the resolver and the proxy on loopback.
 
 The app keeps every capability dropped, so it cannot change the rules. If `serve` is not running, nothing leaves the

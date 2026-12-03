@@ -120,6 +120,9 @@ container adding `SYS_PTRACE`, and, in a held pod, an app container and a `kubec
 
 ## Changelog
 
+- **2026-12-03**: The rules let an established connection out only in the direction that answers one made to the pod,
+  or where the egress uid opened it under them (a conntrack mark), so one the app opened before they were applied,
+  as under `podman pod restart`, is refused once they are.
 - **2026-12-03**: Under `runtime: podman`, where the sidecar cannot see the app's processes, the deploy refuses a held
   service whose image runs as the egress uid or names its user.
 - **2026-12-03**: Under `podman kube play` the init container runs `hold`, which drops what the app sends until the

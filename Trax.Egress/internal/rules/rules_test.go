@@ -92,6 +92,51 @@ func TestTheFilterDropsByDefaultAndOnlyLetsTheEgressOut(t *testing.T) {
 	}
 }
 
+// A connection the app opened before the rules were in place (under `podman pod restart` the app starts beside the
+// sidecar with no table) must not keep going once they are: only packets answering a connection made to the pod,
+// and the ICMP errors about a connection, are let out on the strength of the connection alone.
+func TestTheFilterLetsOutOnlyRepliesOfAnEstablishedConnection(t *testing.T) {
+	filter := section(render(t), "chain filter_output")
+	if strings.Contains(filter, "established") {
+		t.Errorf("filter_output lets out an established connection whichever way it was opened:\n%s", filter)
+	}
+	jump := strings.Index(filter, "meta skuid 61000 jump egress")
+	for _, want := range []string{"    ct direction reply accept", "    ct state related accept"} {
+		i := strings.Index(filter, want)
+		if i < 0 {
+			t.Errorf("filter_output lacks %q:\n%s", want, filter)
+		} else if jump < 0 || i > jump {
+			t.Errorf("%q does not come before the egress uid's jump:\n%s", want, filter)
+		}
+	}
+}
+
+// The egress uid's own connections are marked as they open, so the packets of them the kernel sends with no socket
+// behind them (the ACK of a connection in TIME_WAIT, a reset) still leave; meta skuid does not match those.
+func TestTheEgressUidsConnectionsAreLetOutByTheirMark(t *testing.T) {
+	filter := section(render(t), "chain filter_output")
+	order := []string{
+		"    ct direction reply accept",
+		"    ct state related accept",
+		// Before the mark is set, or a new connection would be let out on the mark it was just given, unchecked.
+		"    ct direction original ct mark 0x74726178 accept",
+		"    meta skuid 61000 ct state new ct mark set 0x74726178",
+		"    meta skuid 61000 jump egress",
+		"    counter reject",
+	}
+	at := 0
+	for _, want := range order {
+		i := strings.Index(filter[at:], want)
+		if i < 0 {
+			t.Fatalf("filter_output lacks %q after position %d:\n%s", want, at, filter)
+		}
+		at += i + len(want)
+	}
+	if strings.Count(filter, "ct mark set") != 1 {
+		t.Errorf("filter_output marks a connection that is not a new one of the egress uid:\n%s", filter)
+	}
+}
+
 func TestSetsHoldTheNameserversAndPins(t *testing.T) {
 	s := render(t)
 	for _, want := range []string{
