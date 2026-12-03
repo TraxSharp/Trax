@@ -3,7 +3,7 @@ services:
     container_name: trax_database
     # The same images the CI workflows run, pinned by digest so a pull cannot change what
     # runs under the tag. Dependabot's docker-compose updates move them.
-    image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     shm_size: 512m
     # The test projects run in parallel against this one server, and their pools and LISTEN
