@@ -215,14 +215,18 @@ curl -fsS "http://127.0.0.1:$port/trax/health" | grep -q Healthy || fail "the hu
 
 say "a stopped hub exits as a stopped process does, not as a crash"
 # Under podman's init the hub's SIGTERM is passed on and an abort is a 134; as the first process of its namespace an
-# unhandled exception exited 139, like a segfault. Podman 4.9's units stop a pod with SIGKILL, so 137 there.
+# unhandled exception exited 139, like a segfault. The hub's own container is stopped, not its unit: podman 4.9 stops
+# a unit's pod with SIGKILL (137), which would pass whether the init is there or not. podman stop sends the TERM on
+# every version and marks the container stopped by the user, so its restart policy leaves it down; the egress sidecar
+# keeps the pod, and so the unit, running. A hub that outlives the grace period is killed, exits 137 and fails here.
+# The .NET host handles SIGTERM as the first process too, so a clean exit alone does not show the init; podman's
+# record of the container does.
+[ "$(podman inspect --format '{{.HostConfig.Init}}' "$STACK-hub-pod-hub")" = true ] || fail "the hub runs without podman's init"
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 sleep 1
-systemctl --user stop "$STACK-hub.service"
+podman stop -t 60 "$STACK-hub-pod-hub" >/dev/null
 code=$(podman events --since "$since" --until 0s --filter event=died --filter "container=$STACK-hub-pod-hub" \
   --format '{{.ContainerExitCode}}' | tail -n 1)
-allowed="0 143"
-case "$(podman version --format '{{.Client.Version}}')" in 4.*) allowed="$allowed 137" ;; esac
-case " $allowed " in *" $code "*) echo "the hub exited $code" ;; *) fail "the stopped hub exited '$code'" ;; esac
+case "$code" in 0 | 143) echo "the hub exited $code" ;; *) fail "the stopped hub exited '$code'" ;; esac
 
 say "podman: every check passed"
