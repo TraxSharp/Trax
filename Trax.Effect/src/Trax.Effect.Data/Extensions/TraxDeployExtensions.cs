@@ -148,9 +148,38 @@ public static class TraxDeployExtensions
 
     /// <summary>
     /// Drains with the timeout <paramref name="drainArgs"/> name, or resumes when they ask for <c>--trax-resume</c>. A
-    /// drain that refuses is reported by <see cref="RefusedAsync"/> and then escapes.
+    /// drain that refuses is logged as its message alone, so the log reads as a refusal rather than a crash, and then
+    /// escapes. Setting the exit code instead would not do: a <c>Main</c> that returns its own overrides it, and the
+    /// deploy would roll over the work the drain refused for. The host, never started, is disposed either way.
     /// </summary>
     private static async Task DrainOrResumeAsync(
+        IHost host,
+        IReadOnlyList<string> drainArgs,
+        string? forceVariable,
+        string? holdVariable,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await DrainOrResumeUndisposedAsync(
+                    host,
+                    drainArgs,
+                    forceVariable,
+                    holdVariable,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            // The never-started host's loggers write out what they hold, the forced drain's busy list and the
+            // resume's note on an operator's drain among them, before the process ends.
+            await DisposeAsync(host).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task DrainOrResumeUndisposedAsync(
         IHost host,
         IReadOnlyList<string> drainArgs,
         string? forceVariable,
@@ -181,22 +210,15 @@ public static class TraxDeployExtensions
         }
         catch (DrainRefusedException refused)
         {
-            await RefusedAsync(host, refused).ConfigureAwait(false);
+            host.Services.GetService<ILoggerFactory>()
+                ?.CreateLogger(typeof(DrainCommand).FullName ?? nameof(DrainCommand))
+                .LogError("{Refusal}", refused.Message);
             throw;
         }
     }
 
-    /// <summary>
-    /// Logs a drain's refusal as its message alone, with no stack trace, so the deploy's log reads as a refusal rather
-    /// than a crash. The host, never started, is disposed so its loggers write out what they hold before the refusal
-    /// escapes and ends the process. Setting the exit code instead would not do: a <c>Main</c> that returns its own
-    /// overrides it, and the deploy would roll over the work the drain refused for.
-    /// </summary>
-    private static async Task RefusedAsync(IHost host, DrainRefusedException refused)
+    private static async Task DisposeAsync(IHost host)
     {
-        host.Services.GetService<ILoggerFactory>()
-            ?.CreateLogger(typeof(DrainCommand).FullName ?? nameof(DrainCommand))
-            .LogError("{Refusal}", refused.Message);
         if (host is IAsyncDisposable async)
             await async.DisposeAsync().ConfigureAwait(false);
         else

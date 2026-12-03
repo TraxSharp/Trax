@@ -660,7 +660,10 @@ public class DrainCommandTests : TestSetup
         (await act.Should().ThrowAsync<DrainRefusedException>())
             .Which.ToString()
             .Should()
-            .NotContain(" at ", "the runtime prints it as one line, not a crash with a stack trace");
+            .NotContain(
+                " at ",
+                "the runtime prints it as one line, not a crash with a stack trace"
+            );
         logs.Errors.Should()
             .ContainSingle()
             .Which.Should()
@@ -695,6 +698,29 @@ public class DrainCommandTests : TestSetup
             .And.Contain($"run {run.Id.ToString(CultureInfo.InvariantCulture)} ");
         logs.Exceptions.Should().BeEmpty();
         (await Row()).Should().BeNull("a refused deploy ends its own drain");
+    }
+
+    [TestCase(TraxDrain.Argument, "00:01:00")]
+    [TestCase(TraxDrain.ResumeArgument, null)]
+    public async Task RunTraxAsync_disposes_the_host_when_it_drains_or_resumes(
+        string flag,
+        string? timeout
+    )
+    {
+        var host = new UnstartedHost(Scope.ServiceProvider);
+
+        await host.RunTraxAsync(
+            args: timeout is null ? [flag] : [flag, timeout],
+            processExportPath: null,
+            processMigrates: false,
+            CancellationToken.None
+        );
+
+        host.Started.Should().BeFalse();
+        host.Disposed.Should()
+            .BeTrue(
+                "disposing the host flushes the last lines the deploy reads, the busy list among them"
+            );
     }
 
     /// <summary>

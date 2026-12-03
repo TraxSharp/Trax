@@ -81,8 +81,8 @@ A process started with `--trax-drain`:
 4. Past the timeout, it ends its own drain and refuses, naming what is busy (the first 50, and how many more). With
    `TRAX_DRAIN_FORCE=true` it logs the list instead and exits as though drained, with the drain held the same way.
 
-A refusal is logged as an error with its message alone, no stack trace, and `RunTraxAsync` disposes the host, so its
-log is written out, then throws. The runtime prints the refusal as one line and the process ends non-zero, whatever
+A refusal is logged as an error with its message alone, no stack trace, then thrown. `RunTraxAsync` disposes the host
+after every drain and resume, refused or not, so its log is written out before the process ends. The runtime prints the refusal as one line and the process ends non-zero, whatever
 `Main` would have returned after `RunTraxAsync`. The deploy rolls nothing and reads the cause from the log.
 
 Cancelled or killed, it leaves the drain to lapse at its time. A process started with `--trax-resume` ends only a drain
