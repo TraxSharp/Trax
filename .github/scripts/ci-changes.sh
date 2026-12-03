@@ -10,7 +10,8 @@
 # its own. It runs when a folder it lists upstream is selected (so anything upstream of that
 # folder too), when a changed file is under one of its paths, or, as the folders do, when a
 # file outside every folder changed (its own job's definition in ci.yml among them); on any
-# event but a pull request it always runs.
+# event but a pull request it always runs. A suite with "ci": false never runs here: it is a row
+# for trax-test and for running by hand, such as a stress suite whose fixtures are all [Explicit].
 #
 # Usage, from the repository root: ci-changes.sh <event-name>
 # On a pull request the checkout must be the merge commit with its first parent
@@ -54,6 +55,7 @@ adr=$(jq -c --argjson selected "$selected" \
 selected_suites=$(jq -c --argjson selected "$selected" --slurpfile changed "$changed" --argjson outside "$outside" '
   ($changed[0]) as $files |
   [(.suites // [])[]
+   | select(.ci != false)
    | select($outside
        or any(.upstream[]; . as $u | $selected | index($u))
        or any(.paths[]; . as $p | $files | any(startswith($p))))]' "$config")

@@ -70,3 +70,17 @@ describe('deploy-cluster, from the trax tool it deploys with', () => {
     assert.ok(!suitesFor('Trax.Cli/src/Trax.Cli/Trax.Cli.csproj').includes('egress'));
   });
 });
+
+describe('a suite with "ci": false', () => {
+  // api-stress is a row for trax-test and for running by hand: every fixture is [Explicit], so a CI
+  // job would build it and run nothing.
+  for (const file of ['Trax.Api/tests/Trax.Api.Tests.Stress/Fixture.cs', '.github/workflows/ci.yml'])
+    it(`does not run api-stress when ${file} changes`, () => {
+      assert.ok(!suitesFor(file).includes('api-stress'));
+    });
+
+  it('is still a suite in packages.json', () => {
+    const config = JSON.parse(readFileSync(join(root, '.github/ci/packages.json'), 'utf8'));
+    assert.equal(config.suites.find((s) => s.name === 'api-stress')?.ci, false);
+  });
+});
