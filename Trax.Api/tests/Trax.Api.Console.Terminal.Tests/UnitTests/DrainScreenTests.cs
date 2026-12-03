@@ -140,6 +140,13 @@ public class DrainScreenTests
 
         _host.Sent("DrainHosts").Should().BeEmpty();
         _prompts.Asked.Should().Contain("Drain: A drain lasts from 1 to 1440 minutes.");
+        _prompts
+            .Asked.Should()
+            .Contain(
+                a => a.StartsWith("Drain every host: For 30 minutes", StringComparison.Ordinal),
+                "the cancelled press was asked to confirm, rather than sent with no question"
+            );
+        _status.Should().NotContain("Drain: sending...");
     }
 
     [Test]
@@ -201,5 +208,60 @@ public class DrainScreenTests
         await terminal.Press(Key.D6);
         (await terminal.OnUi(() => window.DrainTab.HasFocus)).Should().BeTrue("6 is the drain tab");
         await terminal.UntilShown("set by alice");
+    }
+
+    [Test]
+    public async Task The_drain_tab_is_read_again_when_the_host_announces_a_drain_change()
+    {
+        var host = HostData.Console().Answer("Drain", NotDrained);
+        var (terminal, _) = await TerminalHarness.StartAsync(app => new MainWindow(
+            new ConsoleContext(
+                app,
+                new TraxClient(host),
+                new Uri("https://ops.example.com/trax/graphql")
+            ),
+            state: null,
+            banner: "ready"
+        ));
+        await using var _ = terminal;
+        await terminal.Until(() => host.Sent("Drain").Count >= 1, "the drain is read at start");
+        await terminal.Until(() => host.Follows("OnDataChanged"), "changes are followed");
+        var before = host.Sent("Drain").Count;
+
+        host.Push(
+            "OnDataChanged",
+            """{"onDataChanged":{"domain":"SCHEDULER_CONFIG","timestamp":"2026-12-03T17:00:00Z"}}"""
+        );
+
+        await terminal.Until(
+            () => host.Sent("Drain").Count > before,
+            "another operator's drain shows without F5"
+        );
+    }
+
+    [Test]
+    public async Task While_work_is_busy_the_drain_is_read_again_until_nothing_is()
+    {
+        await Open(Drained);
+        var before = _host.Sent("Drain").Count;
+
+        await _terminal.NotNull().OnUi(() => _terminal.NotNull().Time.Advance(DrainScreen.Poll));
+        await _terminal
+            .NotNull()
+            .Until(() => _host.Sent("Drain").Count > before, "the busy list is read again");
+    }
+
+    [Test]
+    public async Task With_nothing_busy_the_drain_is_not_polled()
+    {
+        await Open(NotDrained);
+        var before = _host.Sent("Drain").Count;
+
+        await _terminal
+            .NotNull()
+            .OnUi(() => _terminal.NotNull().Time.Advance(DrainScreen.Poll * 3));
+        await _terminal.NotNull().OnUi(() => { });
+
+        _host.Sent("Drain").Should().HaveCount(before);
     }
 }

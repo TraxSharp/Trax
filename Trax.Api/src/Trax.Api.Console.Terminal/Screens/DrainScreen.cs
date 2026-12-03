@@ -10,8 +10,8 @@ namespace Trax.Api.Console.Terminal.Screens;
 
 /// <summary>
 /// The drain, as the browser console's scheduler page shows it: whether the hosts are drained, until when and by whom,
-/// the work a drain waits on, and Drain (d, for so many minutes) and Resume (u), through the same Drain, DrainHosts and
-/// ResumeHosts documents.
+/// the work a drain waits on, read again every <see cref="Poll"/> while any is busy, and Drain (d, for so many minutes)
+/// and Resume (u), through the same Drain, DrainHosts and ResumeHosts documents.
 /// </summary>
 internal sealed class DrainScreen : View
 {
@@ -26,6 +26,13 @@ internal sealed class DrainScreen : View
     private readonly Label _busyHeader;
     private readonly ObservableCollection<string> _busyLines = [];
     private int _loading;
+    private bool _polling;
+
+    /// <summary>
+    /// How often the drain is read again while work is busy, so the list empties as runs finish: finishing work
+    /// announces no drain change.
+    /// </summary>
+    public static readonly TimeSpan Poll = TimeSpan.FromSeconds(5);
 
     public DrainScreen(ConsoleContext context)
     {
@@ -98,6 +105,8 @@ internal sealed class DrainScreen : View
                 CultureInfo.InvariantCulture,
                 $"Busy: {drain.BusyTotal} {(drain.BusyTotal == 1 ? "item" : "items")}"
             );
+        if (drain.BusyTotal > 0)
+            PollSoon();
         _busyLines.Clear();
         foreach (var item in drain.Busy)
             _busyLines.Add(
@@ -106,6 +115,24 @@ internal sealed class DrainScreen : View
                         + $"{item.State}  since {Wire.Time(item.Since)}  {item.Host ?? "-"}"
                 )
             );
+    }
+
+    // One read at a time is pending; the answer schedules the next while anything is still busy.
+    private void PollSoon()
+    {
+        if (_polling)
+            return;
+        _polling = true;
+        _context.App.AddTimeout(
+            Poll,
+            () =>
+            {
+                _polling = false;
+                if (!_context.Closed.IsCancellationRequested)
+                    Refresh();
+                return false;
+            }
+        );
     }
 
     /// <summary>Who set a drain, in words: a deploy, or the operator it names.</summary>

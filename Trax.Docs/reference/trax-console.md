@@ -86,7 +86,8 @@ operations surface sends a machine no command.
 The drain tab is the browser console's drain and resume panel: whether the hosts are drained, until when and who set
 it (a deploy or an operator), and the work a drain waits on, the first 50 items and how many in all. `d` drains every
 host for the minutes you give (1 to 1440, 20 offered) and `u` resumes them, whoever set the drain, each after you
-confirm. It sends the same documents the browser sends, and is read again when the scheduler's settings change.
+confirm. It sends the same documents the browser sends, and is read again when the scheduler's settings change and
+every 5 seconds while anything is busy, so the list empties as the work finishes.
 
 ```
                                  ╭─────────╮                          ╭───────────╮
