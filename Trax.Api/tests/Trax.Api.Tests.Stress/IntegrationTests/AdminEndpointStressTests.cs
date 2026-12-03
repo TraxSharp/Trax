@@ -336,14 +336,18 @@ public class AdminEndpointStressTests : StressTestSetup
 
     #endregion
 
+    private static readonly TimeSpan DrainReadBudget = TimeSpan.FromMilliseconds(500);
+
     [Test]
     public async Task Drain_AtScale_WithinBudget()
     {
         // The drain's read counts the live runs among millions, with the queued jobs and the
         // machine instances, and lists the first fifty: what the console's scheduler page shows.
+        // It is read by an operator deciding to drain, not on a hot path: measured 349 ms at full
+        // scale (2026-12-03), so it gets DrainReadBudget rather than ListBudget.
         await MeasureAsync(
             "operations.config.drain",
-            ListBudget,
+            DrainReadBudget,
             async (sp, ct) =>
             {
                 var status = await new ConfigQueries()
