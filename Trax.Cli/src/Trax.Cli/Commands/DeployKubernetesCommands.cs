@@ -168,6 +168,9 @@ internal static class DeployKubernetesCommands
                         .ConfigureAwait(false);
                     if (OnPodman(file, environment))
                     {
+                        // The plan writes where a deploy does, so it renders the network the deploy would.
+                        var isolate = await PodmanIsolationAsync(file, environment, stdout)
+                            .ConfigureAwait(false);
                         await WritePodmanAsync(
                                 PodmanTarget.Render(
                                     file,
@@ -178,7 +181,8 @@ internal static class DeployKubernetesCommands
                                     PodmanTarget.SecretPath(
                                         ConfigHome(),
                                         file.StackName(environment)
-                                    )
+                                    ),
+                                    isolate: isolate
                                 ),
                                 PodmanTarget.DeployDirectory(root, file.StackName(environment)),
                                 secretYaml: null,
@@ -483,6 +487,7 @@ internal static class DeployKubernetesCommands
         bool force
     )
     {
+        var isolate = await PodmanIsolationAsync(file, environment, stdout).ConfigureAwait(false);
         var root = Path.GetDirectoryName(Path.GetFullPath(filePath)).NotNull();
         var stackName = file.StackName(environment);
         var exports = await DeployCommand
@@ -493,8 +498,6 @@ internal static class DeployKubernetesCommands
             .ConfigureAwait(false);
         var dir = PodmanTarget.DeployDirectory(root, stackName);
         var secretPath = PodmanTarget.SecretPath(ConfigHome(), stackName);
-        var backend = await NetworkBackend().ConfigureAwait(false);
-        var isolate = PodmanTarget.Isolation(backend);
         var stack = PodmanTarget.Render(
             file,
             environment,
@@ -514,8 +517,40 @@ internal static class DeployKubernetesCommands
         await BuildPodmanImagesAsync(file, filePath, tag, stdout).ConfigureAwait(false);
         await WritePodmanAsync(stack, dir, secretYaml, secretPath, stdout, CancellationToken.None)
             .ConfigureAwait(false);
-        if (!string.Equals(isolate, PodmanTarget.StrictIsolation, StringComparison.Ordinal))
-            await stdout.WriteLineAsync(PeerIsolationNote(backend)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The isolation this host's podman takes for the environment's network (<see cref="PodmanTarget.Isolation"/>).
+    /// Where it is less than <see cref="PodmanTarget.StrictIsolation"/>, a production environment refuses unless its
+    /// <c>acceptUnenforced</c> names <see cref="DeployEnvironment.NetworkIsolation"/>, before anything is built or
+    /// written; otherwise the deploy says what it leaves open.
+    /// </summary>
+    private static async Task<string> PodmanIsolationAsync(
+        DeployFile file,
+        string environment,
+        TextWriter stdout
+    )
+    {
+        var env = file.Environment(environment);
+        var backend = await NetworkBackend().ConfigureAwait(false);
+        var isolate = PodmanTarget.Isolation(backend);
+        if (string.Equals(isolate, PodmanTarget.StrictIsolation, StringComparison.Ordinal))
+            return isolate;
+        if (
+            string.Equals(env.Profile, DeployEnvironment.Production, StringComparison.Ordinal)
+            && !env.AcceptUnenforced.Contains(
+                DeployEnvironment.NetworkIsolation,
+                StringComparer.Ordinal
+            )
+        )
+            throw new InvalidOperationException(
+                $"Environment '{environment}': {PeerIsolationNote(backend)} A production environment refuses that. "
+                    + "Upgrade netavark to 1.7 or later, or list "
+                    + $"\"{DeployEnvironment.NetworkIsolation}\" under the environment's \"acceptUnenforced\" to "
+                    + "deploy with it kept apart from other Trax stacks only. Nothing was built or written."
+            );
+        await stdout.WriteLineAsync(PeerIsolationNote(backend)).ConfigureAwait(false);
+        return isolate;
     }
 
     /// <summary>

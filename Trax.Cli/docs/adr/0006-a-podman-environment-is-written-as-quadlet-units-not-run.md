@@ -61,6 +61,9 @@ once by hand on podman 6.2.0 (Quadlet's dry run, the Postgres pod with its Secre
 
 ## Changelog
 
+- **2026-12-03**: Below netavark 1.7 a `production` environment refuses unless `acceptUnenforced` names
+  `network-isolation`; `plan` renders the network the deploy would; a changed network file is removed and created
+  again by the install lines, since Quadlet never changes a network that exists.
 - **2026-12-03**: Trax containers run under podman's init, so an abort exits 134 rather than 139.
 - **2026-12-03**: The environment's network is isolated: `isolate=strict` from netavark 1.7, `isolate=true` before it.
 - **2026-11-23**: Recorded.

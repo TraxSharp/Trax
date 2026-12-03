@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Trax.Cli.Commands;
+using Trax.Cli.Deploy;
 using Trax.Cli.Deploy.Kubernetes;
 
 namespace Trax.Cli.Tests.UnitTests;
@@ -9,7 +10,8 @@ namespace Trax.Cli.Tests.UnitTests;
 /// network from every other with <c>isolate=strict</c> (measured on podman 5.7 with netavark 1.16 and podman 6.2 with
 /// netavark 2.1). Netavark before 1.7 (podman 4.9 on Ubuntu 24.04 has 1.4) refuses <c>strict</c> when a container
 /// starts, and its <c>isolate=true</c> separates the network only from other networks that set it, which every other
-/// Trax stack does; a container on a network without it still reaches the app, and the deploy says so.
+/// Trax stack does; a container on a network without it still reaches the app. A try environment deploys and says so;
+/// a production one refuses unless its <c>acceptUnenforced</c> names <c>network-isolation</c>.
 /// </summary>
 public partial class DeployPodmanTests
 {
@@ -65,5 +67,146 @@ public partial class DeployPodmanTests
             .Contain("netavark 1.4.0")
             .And.Contain("isolate=strict")
             .And.Contain("a container on podman's default network");
+    }
+
+    private static DeployFile Production(params string[] accepted)
+    {
+        var file = File_();
+        var env = file.Environments["home"];
+        env.Profile = DeployEnvironment.Production;
+        env.Database = new DeployEnvironmentDatabase { Secret = "orders-db", Key = "OrdersDb" };
+        env.AcceptUnenforced.AddRange(accepted);
+        return file;
+    }
+
+    private async Task<string> WriteProductionAsync(params string[] accepted)
+    {
+        var path = await WriteAsync(Production(accepted)).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(_dir, ".env"), "OrdersDb=Host=db\nStripe__ApiKey=sk\n")
+            .ConfigureAwait(false);
+        return path;
+    }
+
+    [Test]
+    public async Task A_production_deploy_on_an_old_network_backend_is_refused_before_anything_is_built()
+    {
+        DeployKubernetesCommands.NetworkBackend = () => Task.FromResult("netavark 1.4.0");
+        var path = await WriteProductionAsync().ConfigureAwait(false);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await DeployAsync(path, stdout, stderr).ConfigureAwait(false);
+
+        exit.Should().Be(1, stdout.ToString());
+        stderr
+            .ToString()
+            .Should()
+            .Contain("netavark 1.4.0")
+            .And.Contain("podman's default network")
+            .And.Contain("\"acceptUnenforced\"")
+            .And.Contain(DeployEnvironment.NetworkIsolation);
+        ((KubernetesDeployerTests.FakeImages)DeployKubernetesCommands.Images)
+            .Published.Should()
+            .BeEmpty();
+        Directory.Exists(Path.Combine(_dir, ".trax")).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task A_production_deploy_that_accepts_peer_isolation_writes_it_and_says_what_it_leaves_open()
+    {
+        DeployKubernetesCommands.NetworkBackend = () => Task.FromResult("netavark 1.4.0");
+        var path = await WriteProductionAsync(DeployEnvironment.NetworkIsolation)
+            .ConfigureAwait(false);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await DeployAsync(path, stdout, stderr).ConfigureAwait(false);
+
+        exit.Should().Be(0, stderr.ToString());
+        (
+            await File.ReadAllTextAsync(
+                    Path.Combine(_dir, ".trax", "deploy", "podman", Stack, $"{Stack}.network")
+                )
+                .ConfigureAwait(false)
+        )
+            .Should()
+            .Contain("Options=isolate=true\n");
+        stdout.ToString().Should().Contain("a container on podman's default network");
+    }
+
+    [Test]
+    public async Task A_production_deploy_on_a_current_network_backend_needs_no_acceptance()
+    {
+        var path = await WriteProductionAsync().ConfigureAwait(false);
+        using var stderr = new StringWriter();
+
+        (await DeployAsync(path, TextWriter.Null, stderr).ConfigureAwait(false))
+            .Should()
+            .Be(0, stderr.ToString());
+    }
+
+    [Test]
+    public void An_unenforced_protection_trax_does_not_know_is_refused()
+    {
+        var file = Production("network");
+
+        var act = () => file.Environment("home");
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage($"*acceptUnenforced names 'network'*{DeployEnvironment.NetworkIsolation}*");
+    }
+
+    [Test]
+    public async Task A_plan_on_an_old_network_backend_writes_what_a_deploy_would_and_says_so()
+    {
+        DeployKubernetesCommands.NetworkBackend = () => Task.FromResult("netavark 1.4.0");
+        var path = await WriteAsync(File_()).ConfigureAwait(false);
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+
+        var exit = await DeployAwsCommands
+            .PlanAsync(
+                path,
+                "home",
+                new DeployKubernetesTests.Exporter(DeployKubernetesTests.Exports(), _dir),
+                stdout,
+                stderr,
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+
+        exit.Should().Be(0, stderr.ToString());
+        (
+            await File.ReadAllTextAsync(
+                    Path.Combine(_dir, ".trax", "deploy", "podman", Stack, $"{Stack}.network")
+                )
+                .ConfigureAwait(false)
+        )
+            .Should()
+            .Contain("Options=isolate=true\n", "a deploy after the plan must not see the network change");
+        stdout.ToString().Should().Contain("a container on podman's default network");
+    }
+
+    [Test]
+    public async Task A_production_plan_on_an_old_network_backend_is_refused_as_the_deploy_would_be()
+    {
+        DeployKubernetesCommands.NetworkBackend = () => Task.FromResult("netavark 1.4.0");
+        var path = await WriteProductionAsync().ConfigureAwait(false);
+        using var stderr = new StringWriter();
+
+        var exit = await DeployAwsCommands
+            .PlanAsync(
+                path,
+                "home",
+                new DeployKubernetesTests.Exporter(DeployKubernetesTests.Exports(), _dir),
+                TextWriter.Null,
+                stderr,
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+
+        exit.Should().Be(1);
+        stderr.ToString().Should().Contain(DeployEnvironment.NetworkIsolation);
     }
 }
