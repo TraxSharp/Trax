@@ -334,6 +334,33 @@ public class KubernetesDrainTests
     }
 
     [Test]
+    public async Task A_drain_ended_or_replaced_while_it_waited_says_so_and_does_not_offer_force()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.JobResults["-drain-"] = new KubernetesJobResult(
+            Succeeded: false,
+            "BackoffLimitExceeded",
+            "fail: Trax.Effect.Data.Services.Drain.DrainCommand[0]\n      The drain was ended or replaced while it "
+                + "waited, so the hosts may be taking work again and nothing should be replaced. Deploy again to "
+                + "drain afresh."
+        );
+
+        var act = () => Deploy(deployer);
+
+        var thrown = (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message;
+        thrown
+            .Should()
+            .Contain("or set a drain of their own while it waited")
+            .And.Contain("trax deploy --env staging")
+            .And.NotContain("--force", "forcing would take over a drain an operator just set")
+            .And.NotContain("Work still busy at the timeout ends the drain");
+        cluster
+            .Calls.Should()
+            .NotContain(c => c.StartsWith("apply Deployment", StringComparison.Ordinal));
+    }
+
+    [Test]
     public async Task A_cluster_error_while_waiting_for_the_drain_ends_it_and_moves_no_service()
     {
         var (deployer, cluster, _) = Deployer();

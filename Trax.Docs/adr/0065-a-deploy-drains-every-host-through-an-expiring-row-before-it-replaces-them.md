@@ -94,8 +94,10 @@ manifest manager, a worker, a lapsed row, misfire after the drain, the starting 
 
 ## Changelog
 
-- **2026-12-03**: A refused drain exits 1 with its message logged and no stack trace, rather than crashing, and the
-  deploy's hint follows the cause its log names: an operator's drain in force says to resume it or use `--force`.
+- **2026-12-03**: A refused drain logs its message alone and then escapes `RunTraxAsync`, printed as one line with no
+  stack trace, so the process ends non-zero whatever `Main` returns. The deploy's hint follows the cause its log
+  names: an operator's drain in force says to resume it or use `--force`, a drain ended or replaced while it waited
+  says to look at the drain and deploy again.
 - **2026-12-02**: The reaper counts a heartbeat for a left-out train's run only from a process that started before the
   run. A replacement that reused the instance id kept the dead process's run alive, and every later drain waited on it.
 - **2026-12-02**: A deploy no longer ends or replaces a drain an operator set. Its drain overwrote one in force,
