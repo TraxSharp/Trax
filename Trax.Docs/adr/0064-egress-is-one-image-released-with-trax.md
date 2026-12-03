@@ -98,7 +98,9 @@ domains, which is what an app that calls one model API and one package feed need
   and the sidecar refuses to serve beside a process of that uid, which catches an image whose own `USER` is 61000.
   It looks once a second, so a process that switches to the uid has up to a second before the sidecar stops, and on
   Kubernetes the app keeps running, unready, once it has. Under `podman kube play` the pod cannot share its PID
-  namespace (rootless podman under `--userns=nomap`), so there the sidecar sees nothing but itself.
+  namespace (rootless podman under `--userns=nomap`), so there the sidecar sees nothing but itself. The deploy reads
+  the user each held service's image runs as instead and refuses 61000 or a name it cannot check. A process that
+  switches to the uid later is not caught there; dropped capabilities and `no-new-privileges` are what stop it.
 - The app can list the sidecar's processes and read their command lines. Their environment and open files stay
   closed to it: those need the sidecar's uid.
 - The image is built for amd64 only until the release builds more.
