@@ -9,7 +9,7 @@
 > app has a place, so you only have to write what it does. [Docs](https://traxsharp.net/docs) · [Getting started](https://traxsharp.net/docs/getting-started) · [Repository](https://github.com/TraxSharp/Trax)
 
 `trax-console` is the Trax operations console in a terminal: runs, dead letters, the work queue, manifests, a run's
-trace and machine instances, read and acted on over SSH or anywhere without a browser. It sends only the documents the
+trace, machine instances and the drain, read and acted on over SSH or anywhere without a browser. It sends only the documents the
 browser console sends, so a host that serves the console has nothing new to allow, and the operations gate decides
 every request.
 

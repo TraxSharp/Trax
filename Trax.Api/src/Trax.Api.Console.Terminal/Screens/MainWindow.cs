@@ -11,7 +11,7 @@ using Trax.Client;
 namespace Trax.Api.Console.Terminal.Screens;
 
 /// <summary>
-/// The console's window: a tab per list and the machines, the live feed of run state changes, the status line, and
+/// The console's window: a tab per list, the machines and the drain, the live feed of run state changes, the status line, and
 /// the streams that keep the lists current.
 /// </summary>
 internal sealed class MainWindow : Window
@@ -25,6 +25,7 @@ internal sealed class MainWindow : Window
     private readonly Tabs _tabs;
     private readonly List<ListScreen> _lists = [];
     private readonly MachinesScreen _machines;
+    private readonly DrainScreen _drain;
     private readonly ObservableCollection<string> _feed = [];
     private readonly Label _status;
     private readonly List<IDisposable> _streams = [];
@@ -47,6 +48,8 @@ internal sealed class MainWindow : Window
         }
         _machines = new MachinesScreen(context);
         _tabs.Add(_machines);
+        _drain = new DrainScreen(context);
+        _tabs.Add(_drain);
         _tabs.ValueChanged += (_, _) => ShowHelp();
 
         var feed = NewFeed();
@@ -70,8 +73,8 @@ internal sealed class MainWindow : Window
         context.Tab = MoveTab;
         context.Quit = () => _context.App.RequestStop();
 
-        if (state is not null && state.Tab < _lists.Count + 1)
-            _tabs.Value = state.Tab < _lists.Count ? _lists[state.Tab] : _machines;
+        if (state is not null && state.Tab < TabViews.Count)
+            _tabs.Value = TabViews[state.Tab];
         // Nothing is read until the window runs: an answer handed to the UI thread before its loop exists would be
         // applied on whichever thread it arrived on, while the first frame draws.
         IsRunningChanged += (_, e) =>
@@ -114,9 +117,7 @@ internal sealed class MainWindow : Window
     /// <summary>Where the window is, to open it again where it was.</summary>
     public ConsoleState State =>
         new(
-            _tabs.Value is ListScreen screen ? _lists.IndexOf(screen)
-                : _tabs.Value == _machines ? _lists.Count
-                : 0,
+            _tabs.Value is { } tab ? Math.Max(0, TabViews.ToList().IndexOf(tab)) : 0,
             _lists.ToDictionary(l => l.List.Name, l => l.State, StringComparer.Ordinal)
         );
 
@@ -126,8 +127,11 @@ internal sealed class MainWindow : Window
     /// <summary>The live feed's lines, newest last.</summary>
     public IReadOnlyList<string> Feed => _feed;
 
-    // Every tab, in order: the lists, then the machines.
-    private IReadOnlyList<View> TabViews => [.. _lists, _machines];
+    /// <summary>The drain tab.</summary>
+    public DrainScreen DrainTab => _drain;
+
+    // Every tab, in order: the lists, then the machines, then the drain.
+    private IReadOnlyList<View> TabViews => [.. _lists, _machines, _drain];
 
     private void MoveTab(int? by, int? to)
     {
@@ -146,6 +150,7 @@ internal sealed class MainWindow : Window
         {
             ListScreen screen => screen.Help,
             MachinesScreen machines => machines.Help,
+            DrainScreen drain => drain.Help,
             _ => "",
         };
 
@@ -153,7 +158,7 @@ internal sealed class MainWindow : Window
         _context.Prompts.Show(
             "Keys",
             [
-                "Tabs           h / l, or 1 to 5",
+                "Tabs           h / l, or 1 to 6",
                 "Move           j / k, g / G for top and end, Ctrl+d / Ctrl+u half a page (or the arrows)",
                 "Sideways       H / L, in a graph wider than the screen",
                 "Graphs         r draws a machine across or down",
@@ -165,6 +170,7 @@ internal sealed class MainWindow : Window
                 "Source         o, on a row that names a train, inside a checkout ($VISUAL or $EDITOR)",
                 "All matching   b, an action on every row the filter matches, run by the host",
                 "Refresh        F5",
+                "Drain          d drains every host for so many minutes, u resumes them (the Drain tab)",
                 "Close, quit    q closes a trace or an instance, and quits the console (or Ctrl+Q)",
                 "",
                 .. Catalog.All.SelectMany(l =>
@@ -178,6 +184,7 @@ internal sealed class MainWindow : Window
         foreach (var screen in _lists)
             screen.Refresh();
         _machines.Refresh();
+        _drain.Refresh();
     }
 
     private void ReadAdminTrains(Action then) =>
@@ -225,6 +232,8 @@ internal sealed class MainWindow : Window
                                 )
                             )
                                 Soon(screen);
+                            if (next.Data.OnDataChanged.Domain == ChangeDomain.SchedulerConfig)
+                                _drain.Refresh();
                             break;
                         case TraxStreamEvent<OnDataChangedResult>.Resumed:
                             RefreshAll();
