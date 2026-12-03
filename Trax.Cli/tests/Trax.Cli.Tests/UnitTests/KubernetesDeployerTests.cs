@@ -446,6 +446,9 @@ public class KubernetesDeployerTests
 
         public List<string> UsersRead { get; } = [];
 
+        /// <summary>What reading an image's user throws, as a failed <c>image inspect</c> does; nothing when null.</summary>
+        public Exception? UserFailure { get; set; }
+
         public Task PublishAsync(
             string projectPath,
             string? registry,
@@ -464,6 +467,8 @@ public class KubernetesDeployerTests
         public Task<string> UserAsync(string image, string localRuntime)
         {
             UsersRead.Add(image);
+            if (UserFailure is not null)
+                return Task.FromException<string>(UserFailure);
             var repository = image[(image.IndexOf('/', StringComparison.Ordinal) + 1)..];
             repository = repository[..repository.IndexOf(':', StringComparison.Ordinal)];
             return Task.FromResult(Users.GetValueOrDefault(repository, "1654"));
