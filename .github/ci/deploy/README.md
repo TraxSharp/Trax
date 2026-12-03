@@ -47,8 +47,12 @@ What `podman.sh` proves:
    RabbitMQ, run the migration and serve a healthy hub on `127.0.0.1` and a worker, both with a read-only root and
    both held to the sample's empty egress list, so the migration, the hub and the worker reached Postgres and
    RabbitMQ through their egress sidecars;
-2. a worker finishes a run of the hub's schedule, and the hub and the worker are both connected to RabbitMQ;
-3. a release that changes only the images drains first: with a run InProgress, the drain pod reports it busy and
+2. the app's network keeps other containers out: a container on it reaches Postgres (the control), one on a network
+   isolated as another Trax stack's is does not, and where the deploy wrote `isolate=strict` (netavark 1.7 or later)
+   neither does one on podman's default network; where it wrote `isolate=true` (the runner's podman 4.9 with netavark
+   1.4), the deploy said what that leaves open;
+3. a worker finishes a run of the hub's schedule, and the hub and the worker are both connected to RabbitMQ;
+4. a release that changes only the images drains first: with a run InProgress, the drain pod reports it busy and
    neither the hub nor the worker is restarted until the run ends; then only they restart, Postgres and RabbitMQ keep
    running, the run is left as it was ended and the drain is ended. The podman runtime has no overlap, so the hub is
    down for its restart; that is not measured here.

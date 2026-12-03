@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Trax.Cli.Deploy;
 using Trax.Cli.Deploy.Aws;
@@ -21,6 +22,22 @@ internal static class DeployKubernetesCommands
         () => new KubernetesDeployClient(Clock);
 
     internal static IContainerImagePublisher Images { get; set; } = new DotnetContainerPublisher();
+
+    /// <summary>This host's podman network backend and its version, as <c>podman info</c> names it.</summary>
+    internal static Func<Task<string>> NetworkBackend { get; set; } = PodmanNetworkBackendAsync;
+
+    internal static async Task<string> PodmanNetworkBackendAsync()
+    {
+        var psi = new ProcessStartInfo(PodmanTarget.Podman) { UseShellExecute = false };
+        foreach (var arg in new[] { "info", "--format", "{{.Host.NetworkBackendInfo.Version}}" })
+            psi.ArgumentList.Add(arg);
+        var (exit, stdout, stderr) = await ChildProcess.RunAsync(psi).ConfigureAwait(false);
+        return exit == 0
+            ? stdout.Trim()
+            : throw new InvalidOperationException(
+                $"Could not ask podman for its network backend: {stderr.Trim()}"
+            );
+    }
 
     /// <summary>How a deploy mints a tailnet exposure's proxy secret; tests swap in a fixed one.</summary>
     internal static Func<string> MintProxySecret { get; set; } = KubernetesTailnet.MintSecret;
@@ -476,13 +493,42 @@ internal static class DeployKubernetesCommands
             .ConfigureAwait(false);
         var dir = PodmanTarget.DeployDirectory(root, stackName);
         var secretPath = PodmanTarget.SecretPath(ConfigHome(), stackName);
-        var stack = PodmanTarget.Render(file, environment, exports, tag, dir, secretPath, force);
+        var backend = await NetworkBackend().ConfigureAwait(false);
+        var isolate = PodmanTarget.Isolation(backend);
+        var stack = PodmanTarget.Render(
+            file,
+            environment,
+            exports,
+            tag,
+            dir,
+            secretPath,
+            force,
+            isolate
+        );
         var envFile = Path.Combine(root, ".env");
         var secretYaml = PodmanTarget.SecretYaml(
             stack,
             await DotEnv.ReadAsync(envFile).ConfigureAwait(false),
             envFile
         );
+        await BuildPodmanImagesAsync(file, filePath, tag, stdout).ConfigureAwait(false);
+        await WritePodmanAsync(stack, dir, secretYaml, secretPath, stdout, CancellationToken.None)
+            .ConfigureAwait(false);
+        if (!string.Equals(isolate, PodmanTarget.StrictIsolation, StringComparison.Ordinal))
+            await stdout.WriteLineAsync(PeerIsolationNote(backend)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Builds every service's image into this host's podman, and refuses a held service whose image runs as the
+    /// egress uid (<see cref="PodmanTarget.RefuseEgressUser"/>) before anything is written.
+    /// </summary>
+    private static async Task BuildPodmanImagesAsync(
+        DeployFile file,
+        string filePath,
+        string tag,
+        TextWriter stdout
+    )
+    {
         foreach (var (name, service) in file.Services)
         {
             await stdout
@@ -509,9 +555,14 @@ internal static class DeployKubernetesCommands
                 );
             }
         }
-        await WritePodmanAsync(stack, dir, secretYaml, secretPath, stdout, CancellationToken.None)
-            .ConfigureAwait(false);
     }
+
+    /// <summary>What a deploy says when the host's netavark takes only <see cref="PodmanTarget.PeerIsolation"/>.</summary>
+    private static string PeerIsolationNote(string backend) =>
+        $"This host's podman network backend is '{backend}', which cannot isolate a network from every other "
+        + "(isolate=strict needs netavark 1.7 or later). The app's network is isolated from other Trax stacks only: "
+        + "a container on podman's default network, or on any other network without isolate, can still reach its "
+        + "Postgres and RabbitMQ.";
 
     /// <summary>
     /// Writes the stack's files under <paramref name="dir"/>, replacing what an earlier run wrote there, and the

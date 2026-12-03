@@ -43,6 +43,7 @@ public partial class DeployPodmanTests
             await File.WriteAllTextAsync(project, "<Project />").ConfigureAwait(false);
         }
         _configHome = DeployKubernetesCommands.ConfigHome;
+        DeployKubernetesCommands.NetworkBackend = () => Task.FromResult("netavark 2.1.0");
         DeployKubernetesCommands.ConfigHome = () => _config;
         DeployKubernetesCommands.Images = new KubernetesDeployerTests.FakeImages();
         DeployKubernetesCommands.Client = () =>
@@ -53,6 +54,8 @@ public partial class DeployPodmanTests
     public void TearDown()
     {
         DeployKubernetesCommands.ConfigHome = _configHome;
+        DeployKubernetesCommands.NetworkBackend =
+            DeployKubernetesCommands.PodmanNetworkBackendAsync;
         DeployKubernetesCommands.Images = new DotnetContainerPublisher();
         DeployKubernetesCommands.Client = () =>
             new KubernetesDeployClient(DeployKubernetesCommands.Clock);

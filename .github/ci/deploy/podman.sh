@@ -45,7 +45,7 @@ cleanup() {
   rm -f "$UNITS/$STACK"*.kube "$UNITS/$STACK.network"
   systemctl --user daemon-reload 2>/dev/null || true
   podman pod rm -f -a --filter "name=$STACK" >/dev/null 2>&1 || true
-  podman network rm -f "$STACK" >/dev/null 2>&1 || true
+  podman network rm -f "$STACK" "$STACK-probe" >/dev/null 2>&1 || true
   [ -n "${install:-}" ] && kill "$install" 2>/dev/null || true
   podman volume rm -f "$STACK-data" >/dev/null 2>&1 || true
   rm -rf "$DIR/.trax" "$DIR/.env" "$FILE" "${XDG_CONFIG_HOME:-$HOME/.config}/trax/$STACK"
@@ -87,6 +87,7 @@ jq --arg i "$egress_image" '.egressImage = $i' "$DIR/trax.deploy.json" > "$FILE"
 
 say "first deploy writes the units"
 out=$("${TRAX[@]}" deploy --env home --file "$FILE" 2>&1) || { echo "$out"; fail "the first deploy failed"; }
+first=$out
 echo "$out" | tail -n 8
 for unit in database rabbitmq hub worker; do
   echo "$out" | grep -Eq "systemctl --user restart .*$STACK-$unit.service" || fail "a first release does not start $unit"
@@ -129,6 +130,27 @@ for svc in hub worker; do
 done
 [ "$(podman inspect --format '{{.State.ExitCode}}' "$STACK-migrate-pod-egress-rules" 2>/dev/null)" = 0 ] ||
   fail "the migration was not held to its egress"
+
+say "the app's network keeps other containers out"
+# pg_isready, from Postgres's own image, run on another network against the database's address: 0 is a connection.
+pg=$(podman inspect --format '{{.ImageName}}' "$STACK-database-pod-database")
+database_ip=$(podman inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
+  "$(podman pod inspect --format '{{.InfraContainerID}}' "$STACK-database-pod")")
+reaches() { podman run --rm --network "$1" --entrypoint pg_isready "$pg" -q -h "$2" -p 5432 -t 3; }
+reaches "$STACK" database || fail "the control failed: a container on the app's network cannot reach Postgres"
+isolate=$(grep -o 'isolate=[a-z]*' "$UNITS/$STACK.network") || fail "the app's network is written without isolation"
+# A network like another Trax stack's, which sets isolate too, is kept out on every podman.
+podman network create --opt isolate=true "$STACK-probe" >/dev/null
+! reaches "$STACK-probe" "$database_ip" || fail "a container on another isolated network reached Postgres ($isolate)"
+if [ "$isolate" = isolate=strict ]; then
+  ! reaches podman "$database_ip" || fail "a container on podman's default network reached Postgres ($isolate)"
+  echo "kept out: another stack's network and podman's default network ($isolate)"
+else
+  # Netavark before 1.7 takes only isolate=true, which leaves networks without it free to reach the app's.
+  echo "$first" | grep -q "a container on podman's default network" ||
+    fail "the deploy wrote $isolate and did not say what it leaves open"
+  echo "kept out: another stack's network; podman's default network is not, as the deploy said ($isolate)"
+fi
 
 say "a worker runs the hub's schedule and reports through RabbitMQ"
 psql() { podman exec "$STACK-database-pod-database" psql -U "$APP" -d "$APP" -tAq -c "$1"; }

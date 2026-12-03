@@ -10,7 +10,8 @@ namespace Trax.Cli.Deploy.Kubernetes;
 /// <summary>
 /// Renders a kubernetes environment with <c>"runtime": "podman"</c> for one host: the manifests a cluster would get,
 /// in the subset <c>podman kube play</c> runs, each pod under a Quadlet <c>.kube</c> unit on a network of the app's
-/// own. What only a cluster reads is left out: the Namespace (the network separates apps), the Services (each
+/// own. What only a cluster reads is left out: the Namespace (the network, isolated as far as the host's netavark
+/// allows, see <see cref="Isolation"/>, separates apps), the Services (each
 /// container answers by its own name on that network, the name a Service gives it on a cluster), and
 /// <c>hostUsers</c> (rootless podman cannot map it; every unit runs <c>UserNS=nomap</c>, as compose does). Postgres
 /// is a Deployment of one with a claim, since <c>kube play</c> has no StatefulSet. The migration runs in the
@@ -86,13 +87,14 @@ internal static class PodmanTarget
         string tag,
         string directory,
         string secretPath,
-        bool force = false
+        bool force = false,
+        string isolate = StrictIsolation
     )
     {
         var env = PodmanEnvironment(file, environment);
         var cluster = KubernetesTarget.Render(file, environment, exports, tag, eks: null, force);
         var stack = file.StackName(environment);
-        var r = new Units(file, environment, stack, directory, secretPath);
+        var r = new Units(file, environment, stack, directory, secretPath, isolate);
 
         var files = new List<(string Path, string Content)> { ($"{stack}.network", r.Network()) };
         files.AddRange(OneShots(cluster, stack, r));
@@ -184,6 +186,35 @@ internal static class PodmanTarget
             )
         );
         return name;
+    }
+
+    /// <summary>
+    /// The app's network isolated from every other: netavark drops what crosses between it and any other network, the
+    /// replies included, so a container elsewhere on the host cannot reach its Postgres. Netavark 1.7 and later.
+    /// </summary>
+    public const string StrictIsolation = "strict";
+
+    /// <summary>
+    /// The app's network isolated only from other networks that set <c>isolate</c>, as every other Trax stack's does.
+    /// What netavark before 1.7 takes (podman 4.9 on Ubuntu 24.04 has 1.4, which refuses <c>strict</c> when a
+    /// container starts); a container on a network without it, podman's default among them, still reaches the app.
+    /// </summary>
+    public const string PeerIsolation = "true";
+
+    /// <summary>
+    /// The isolation <paramref name="backend"/> takes, as <c>podman info</c> names it (<c>netavark 1.4.0</c>):
+    /// <see cref="StrictIsolation"/> from netavark 1.7, <see cref="PeerIsolation"/> for anything older or unknown.
+    /// </summary>
+    public static string Isolation(string backend)
+    {
+        var parts = backend.Trim().Split(' ');
+        return
+            parts.Length == 2
+            && string.Equals(parts[0], "netavark", StringComparison.Ordinal)
+            && Version.TryParse(parts[1].Split('-')[0], out var version)
+            && version >= new Version(1, 7)
+            ? StrictIsolation
+            : PeerIsolation;
     }
 
     /// <summary>The environment, refused when it does not run under podman.</summary>
@@ -685,7 +716,8 @@ internal static class PodmanTarget
         string environment,
         string stack,
         string directory,
-        string secretPath
+        string secretPath,
+        string isolate
     )
     {
         public string SecretPath => secretPath;
@@ -698,7 +730,8 @@ internal static class PodmanTarget
             $"# Written by `trax deploy --env {environment}` from trax.deploy.json, for podman kube play.\n"
             + string.Join("---\n", objects.Select(Document));
 
-        public string Network() => Header + "\n[Network]\n" + $"NetworkName={stack}\n";
+        public string Network() =>
+            Header + "\n[Network]\n" + $"NetworkName={stack}\n" + $"Options=isolate={isolate}\n";
 
         public string Kube(
             string name,
