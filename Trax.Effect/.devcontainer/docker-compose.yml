@@ -7,7 +7,7 @@ services:
       - ..:/workspace:cached
     command: sleep infinity
   database:
-    image: postgres:17@sha256:2203e6282d9e7de7c24d7da234e2a744fb325df366a3fd8ed940e8abbee39527  # postgres:17
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9  # postgres:17
     environment:
       POSTGRES_USER: trax
       POSTGRES_PASSWORD: trax123
