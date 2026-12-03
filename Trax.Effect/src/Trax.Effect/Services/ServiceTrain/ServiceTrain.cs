@@ -154,6 +154,7 @@ public abstract class ServiceTrain<TIn, TOut> : Train<TIn, TOut>, IServiceTrain<
     public IDisposable EnterQueueHooks(Metadata metadata)
     {
         ArgumentNullException.ThrowIfNull(metadata);
+        RefuseOutsideItsHost();
 
         if (Metadata is not null)
             throw new InvalidOperationException(
@@ -541,9 +542,13 @@ public abstract class ServiceTrain<TIn, TOut> : Train<TIn, TOut>, IServiceTrain<
 
     /// <summary>
     /// Runs the registered OnStarted hooks, then the train's own override, whose failure is logged.
+    /// A train confined to another host is refused first, before any of its own code and inside
+    /// the run's try, so the refusal is recorded as the run's failure.
     /// </summary>
     private async Task RunStartedHooks()
     {
+        RefuseOutsideItsHost();
+
         Metadata.AssertLoaded();
         LifecycleHookRunner.AssertLoaded();
 
@@ -1277,12 +1282,32 @@ public abstract class ServiceTrain<TIn, TOut> : Train<TIn, TOut>, IServiceTrain<
     /// through dependency injection rather than needing a parameterless constructor. Sealed with
     /// <c>Run</c>: the monad is what the chain runs on, so a service train does not replace it.
     /// </summary>
-    protected sealed override Monad<TIn, TOut> NewMonad() =>
+    protected sealed override Monad<TIn, TOut> NewMonad()
+    {
+        // RunEither starts the junctions without Run, so the confinement is checked here as well.
+        // Reading the chain runs none of them.
+        if (!IsDeclaringChain)
+            RefuseOutsideItsHost();
+
         // A train run without a container (reading its declared chain, say) gets the monad a
         // plain train gets.
-        ServiceProvider is { } services
+        return ServiceProvider is { } services
             ? new(this, services, CancellationToken)
             : new(this, CancellationToken);
+    }
+
+    /// <summary>
+    /// Refuses to go on when the train's class, or a class it derives from, carries a
+    /// <see cref="TraxConfinedAttribute"/> whose host service this process has not registered. A
+    /// train with no container is refused too.
+    /// </summary>
+    /// <exception cref="TrainException">The train is confined to a host this process is not.</exception>
+    private void RefuseOutsideItsHost()
+    {
+        foreach (var confined in TrainConfinement.Of(GetType()))
+            if (ServiceProvider?.GetService(confined.Host) is null)
+                throw new TrainException(confined.Refusal(GetType()));
+    }
 
     /// <summary>
     /// Releases the run: clears the in-memory input and output objects, disposes the effect, junction effect and

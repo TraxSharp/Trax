@@ -181,6 +181,24 @@ public class DeployKubernetesCommandsTests
     }
 
     [Test]
+    public async Task A_request_that_times_out_is_reported_as_a_failure_not_a_stack_trace()
+    {
+        _cluster.WorkloadsFailure = new TaskCanceledException("The request timed out");
+        using var stderr = new StringWriter();
+
+        var exit = await DeployKubernetesCommands.StatusAsync(
+            _path,
+            "staging",
+            TextWriter.Null,
+            stderr,
+            CancellationToken.None
+        );
+
+        exit.Should().Be(1);
+        stderr.ToString().Should().Contain("The request timed out");
+    }
+
+    [Test]
     public async Task Status_of_a_namespace_that_does_not_exist_says_so()
     {
         _cluster.Namespace = null;

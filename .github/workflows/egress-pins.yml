@@ -1,0 +1,50 @@
+name: Egress pins
+
+# The egress image pins nftables, ca-certificates and their dependencies to exact Alpine builds
+# (Trax.Egress/Dockerfile). Alpine keeps only a branch's newest build of a package, so a security
+# rebuild removes the pinned one; Dependabot bumps the base image's digest, not these pins, and the
+# egress job in ci.yml runs only when Trax.Egress changes. This checks the pins against what the
+# pinned base installs today, every week, and fails with the set to pin when they differ, so a fix
+# Alpine shipped shows here and not as a failed apk step in a release's CI run.
+on:
+  schedule:
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  apk-pins:
+    # The runner ci.yml's egress job builds on: on 24.04 a rootless podman 4.9 container cannot
+    # resolve names behind harden-runner.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: Trax.Egress
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a  # v2.22.4
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            registry-1.docker.io:443
+            auth.docker.io:443
+            production.cloudflare.docker.com:443
+            production.cloudfront.docker.com:443
+            docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
+            docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
+            dl-cdn.alpinelinux.org:443
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The pins are what the base installs today
+        run: test/apk-pins.sh

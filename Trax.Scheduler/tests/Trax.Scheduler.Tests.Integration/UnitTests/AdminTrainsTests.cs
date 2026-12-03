@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Trax.Core.Extensions;
+using Trax.Effect.Data.Services.Drain;
 using Trax.Scheduler.Configuration;
 
 namespace Trax.Scheduler.Tests.Integration.UnitTests;
@@ -26,6 +27,14 @@ public class AdminTrainsTests
         {
             AdminTrains.FullNames.Should().Contain(type.FullName.NotNull());
         }
+    }
+
+    [Test]
+    public void A_drain_leaves_out_exactly_the_admin_trains()
+    {
+        // The drain names them in Trax.Effect.Data, which cannot see these types, so a deploy's drain on a host
+        // without AddScheduler leaves them out too (Trax.Docs/adr/0065).
+        DrainIgnoredTrains.Names.Should().BeEquivalentTo(AdminTrains.FullNames);
     }
 
     [Test]
