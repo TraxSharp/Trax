@@ -909,6 +909,13 @@ deploys of one file run the same images on an amd64 or an arm64 host. The digest
 patch release too), and a trax renders the ones it was built with. A new major is bumped by hand: for Postgres and
 RabbitMQ it is an upgrade of the data.
 
+So deploying with a newer trax can restart Postgres and RabbitMQ. Postgres keeps its data on its volume; a restart
+ends its open transactions, and the broker drops the lifecycle events it held. On Kubernetes a database or broker an
+earlier deploy created is applied only once the hosts are drained, and under podman a release that restarts either
+drains first, so no running work is cut off. Compose cannot order it that way, since the drain needs the database:
+`compose up` replaces a database whose image changed before the drain runs, and work running then fails. Stop the
+work first, or deploy a trax upgrade at a quiet time.
+
 Every service drops every Linux capability and runs with `no-new-privileges`, `userns_mode: nomap` (the deploying
 user's own uid is not mapped into the container, so an escape does not land as them) and `pids_limit`: the
 service's `pids`, 512 when it names none. A service that names `memory` gets it as `mem_limit`, with `memswap_limit`

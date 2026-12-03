@@ -72,25 +72,42 @@ internal sealed class KubernetesDeployer(
         await ApplyAndWaitAsync(manifests.NamespaceName, manifests.Policies, ct)
             .ConfigureAwait(false);
         await ProveTailnetPolicyAsync(manifests, ct).ConfigureAwait(false);
-        await ApplyAndWaitAsync(manifests.NamespaceName, manifests.Backing, ct)
-            .ConfigureAwait(false);
-        await MigrateAsync(environment, manifests, ct).ConfigureAwait(false);
         var before = await DeploymentsBeforeAsync(manifests, ct).ConfigureAwait(false);
         // A first deploy has nothing running to drain.
         var drained = before.Values.Any(d => d is not null);
+        // A database or broker an earlier deploy created is applied only once the hosts are drained: a trax upgrade
+        // moves their pinned images, and the restart would cut off the work running on them. One that does not exist
+        // yet is created now, since the migration may need it.
+        var existing = drained
+            ? (await cluster.ListAsync(manifests.NamespaceName, ct).ConfigureAwait(false))
+                .Select(o => $"{o.Kind}/{o.Name}")
+                .ToHashSet(StringComparer.Ordinal)
+            : [];
+        var afterDrain = manifests
+            .Backing.Where(o => existing.Contains($"{o.Kind}/{o.Metadata.Name}"))
+            .ToList();
+        await ApplyAndWaitAsync(
+                manifests.NamespaceName,
+                [.. manifests.Backing.Except(afterDrain)],
+                ct
+            )
+            .ConfigureAwait(false);
+        await MigrateAsync(environment, manifests, ct).ConfigureAwait(false);
         if (drained)
             await DrainAsync(environment, env.DrainTimeoutValue(), manifests, ct)
                 .ConfigureAwait(false);
 
-        await RollAsync(file, manifests, before, drained, tag, ct).ConfigureAwait(false);
+        await RollAsync(file, manifests, before, drained, tag, afterDrain, ct)
+            .ConfigureAwait(false);
         if (!ReferenceEquals(admission, manifests.Admission))
             await NarrowEgressAdmissionAsync(manifests, ct).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Rotates the tailnet proxy's secret and rolls the services onto <paramref name="tag"/>, then ends the drain when
-    /// the deploy <paramref name="drained"/>. Any failure puts every service and the secret back first, and ends the
-    /// drain too.
+    /// Applies <paramref name="backing"/> (the database and broker an earlier deploy created), rotates the tailnet
+    /// proxy's secret and rolls the services onto <paramref name="tag"/>, then ends the drain when the deploy
+    /// <paramref name="drained"/>. Any failure puts every service and the secret back first, and ends the drain too;
+    /// the database and broker keep the image they were given.
     /// </summary>
     private async Task RollAsync(
         DeployFile file,
@@ -98,12 +115,18 @@ internal sealed class KubernetesDeployer(
         IReadOnlyDictionary<string, V1Deployment?> before,
         bool drained,
         string tag,
+        IReadOnlyList<k8s.IKubernetesObject<V1ObjectMeta>> backing,
         CancellationToken ct
     )
     {
         string? proxySecretBefore = null;
         try
         {
+            if (backing.Count > 0)
+            {
+                say("Applying the database and broker while the hosts are drained...");
+                await ApplyAndWaitAsync(manifests.NamespaceName, backing, ct).ConfigureAwait(false);
+            }
             // After the drain: one rotated ahead of a refused drain is a value no running pod has.
             proxySecretBefore = await ProxySecretBeforeAsync(manifests, ct).ConfigureAwait(false);
             await RotateProxySecretAsync(file, manifests, ct).ConfigureAwait(false);

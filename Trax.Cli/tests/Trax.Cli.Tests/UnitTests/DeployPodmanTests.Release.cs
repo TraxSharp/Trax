@@ -90,6 +90,25 @@ public partial class DeployPodmanTests
     }
 
     [Test]
+    public void A_release_that_restarts_only_the_database_drains_first()
+    {
+        var stack = RenderAt(Tag);
+        var before = Files(stack);
+        before[$"{Stack}-database.yaml"] = "kind: Pod\n";
+
+        var release = stack.ReleaseFrom(before, secretsChanged: false);
+
+        release.Restart.Should().Equal($"{Stack}-database");
+        release
+            .Drain.Should()
+            .BeTrue("a new Postgres image restarts the database under the running work");
+        DeployKubernetesCommands
+            .InstallHint(stack, Dir, release)
+            .Should()
+            .Contain($"{PodmanTarget.Podman} wait {Stack}-drain-pod-drain");
+    }
+
+    [Test]
     public void A_changed_migration_restarts_the_unit_that_runs_it()
     {
         var stack = RenderAt(Tag);

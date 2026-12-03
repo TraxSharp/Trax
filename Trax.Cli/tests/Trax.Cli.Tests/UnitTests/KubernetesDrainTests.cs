@@ -271,6 +271,64 @@ public class KubernetesDrainTests
     }
 
     [Test]
+    public async Task A_database_and_broker_that_exist_are_applied_only_once_the_hosts_are_drained()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.Existing.AddRange([
+            new KubernetesObjectState("StatefulSet", "database", "orders"),
+            new KubernetesObjectState("Service", "database", "orders"),
+        ]);
+
+        await Deploy(deployer);
+
+        var calls = cluster.Calls;
+        int At(string call) => calls.IndexOf(call);
+        // A trax upgrade moves the pinned Postgres digest, so this apply restarts the database: never under running work.
+        At("apply StatefulSet/database")
+            .Should()
+            .BeGreaterThan(At($"wait-job orders-drain-{Tag}"))
+            .And.BeLessThan(At("apply Deployment/hub"));
+    }
+
+    [Test]
+    public async Task A_database_the_running_services_do_not_have_yet_is_created_before_the_migration()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+
+        await Deploy(deployer);
+
+        var calls = cluster.Calls;
+        calls
+            .IndexOf("apply StatefulSet/database")
+            .Should()
+            .BeLessThan(
+                calls.IndexOf($"create-job orders-migrate-{Tag}"),
+                "the migration needs it"
+            );
+    }
+
+    [Test]
+    public async Task A_roll_that_fails_while_replacing_the_database_ends_the_drain()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.Existing.Add(new KubernetesObjectState("StatefulSet", "database", "orders"));
+        cluster.FailRollout = "StatefulSet/database";
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "*StatefulSet database did not roll out*"
+        );
+        cluster.Calls.Should().Contain($"wait-job orders-resume-{Tag}");
+        cluster
+            .Calls.Should()
+            .NotContain("apply Service/hub", "the new version never started rolling");
+    }
+
+    [Test]
     public async Task A_drain_with_work_still_busy_refuses_naming_it_and_moves_no_service()
     {
         var (deployer, cluster, _) = Deployer();

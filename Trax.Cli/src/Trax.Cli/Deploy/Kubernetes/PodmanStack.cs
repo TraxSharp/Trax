@@ -30,7 +30,7 @@ internal sealed record PodmanStack(
     /// are as they were keeps running, so a release that changes only the app's images leaves Postgres and RabbitMQ
     /// up. With no earlier files every unit starts. <see cref="Release.Removed"/> lists the units an earlier deploy
     /// wrote that this one does not, to stop and remove. <see cref="Release.Drain"/> says the hosts are drained before
-    /// the restart: an earlier deploy's units run, and the release restarts one of the app's own.
+    /// the restart: an earlier deploy's units run, and the release restarts any of them, Postgres and RabbitMQ included.
     /// </summary>
     public Release ReleaseFrom(IReadOnlyDictionary<string, string> previous, bool secretsChanged)
     {
@@ -71,11 +71,9 @@ internal sealed record PodmanStack(
                 )
             )
             .ToList();
-        return new Release(
-            restart,
-            removed,
-            Drain: restart.Exists(u => ServiceUnits.Contains(u, StringComparer.Ordinal))
-        );
+        // A restart of Postgres or RabbitMQ alone drains too: their pinned images move with a trax upgrade, and the
+        // restart would cut off the work running on them.
+        return new Release(restart, removed, Drain: restart.Count > 0 && ServiceUnits.Count > 0);
     }
 
     /// <summary>
