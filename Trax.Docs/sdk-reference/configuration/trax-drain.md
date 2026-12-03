@@ -71,16 +71,19 @@ A process started with `--trax-drain`:
 
 1. sets the drain to lapse at now plus the timeout plus the hold (`TRAX_DRAIN_HOLD`, or `Margin`), replacing a drain
    an earlier deploy set or one that has lapsed. A drain an operator set that is still in force is theirs: the process
-   throws, naming who set it and until when, and leaves it as it is. With `TRAX_DRAIN_FORCE=true` it takes it over;
+   refuses, naming who set it and until when, and leaves it as it is. With `TRAX_DRAIN_FORCE=true` it takes it over;
 2. waits 5 seconds, so a host that read the row just before it was set finishes its cycle and its work shows;
 3. reads the busy list every 2 seconds. When it is empty, the process sets the drain to lapse the hold from then,
    keeping when and by whom it was started, and exits, leaving the drain in place for the roll. Before each read, and again once a read comes back empty or past the timeout, it checks the drain in force
    is still its own; ended (Resume in the console, another deploy's `--trax-resume`) or replaced by another drain,
-   it throws without touching the row, so the deploy refuses rather than roll over work the hosts may have started
+   it refuses without touching the row, so the deploy refuses rather than roll over work the hosts may have started
    meanwhile.
-4. Past the timeout, it ends its own drain and throws, naming what is busy (the first 50, and how many more), so the
-   process exits non-zero and the deploy refuses. With `TRAX_DRAIN_FORCE=true` it logs the list instead and exits as
-   though drained, with the drain held the same way.
+4. Past the timeout, it ends its own drain and refuses, naming what is busy (the first 50, and how many more). With
+   `TRAX_DRAIN_FORCE=true` it logs the list instead and exits as though drained, with the drain held the same way.
+
+A refusal is logged as an error with its message alone, no stack trace, and `RunTraxAsync` sets the exit code to 1 and
+disposes the host, so its log is written out, then returns. The deploy rolls nothing and reads the cause from the log.
+A host whose `Main` returns its own exit code must not return 0 after `RunTraxAsync`: return `Environment.ExitCode`.
 
 Cancelled or killed, it leaves the drain to lapse at its time. A process started with `--trax-resume` ends only a drain
 a deploy set (`StartedBy` is `deploy`). A drain an operator set is left in place, and the process logs who set it and

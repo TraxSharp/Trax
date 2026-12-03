@@ -272,11 +272,12 @@ internal sealed class KubernetesDeployer(
             throw new InvalidOperationException(
                 $"The drain failed{(drain.Reason is null ? "" : $" ({drain.Reason})")}, so no service was moved to "
                     + $"the new version. The end of its log, which names any work still busy or a drain an operator set:\n{drain.LogTail}\n"
-                    + "Work still busy at the timeout ends the drain, so the hosts take work again. Let it finish or "
-                    + $"cancel it, raise drainTimeout, or run 'trax deploy --env {environment} --force' to roll "
-                    + "anyway. A drain that failed some other way lapses on its own after the timeout and "
-                    + $"{DrainHold(manifests.Services.OfType<V1Deployment>().Count()):c}, or Resume on the "
-                    + $"console's scheduler page ends it. All of its log: 'kubectl logs -n {ns} job/{job}'."
+                    + DrainFailureHint.For(
+                        drain.LogTail,
+                        environment,
+                        DrainHold(manifests.Services.OfType<V1Deployment>().Count())
+                    )
+                    + $" All of its log: 'kubectl logs -n {ns} job/{job}'."
             );
     }
 

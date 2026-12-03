@@ -285,7 +285,7 @@ public class KubernetesDrainTests
 
         (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
             "The drain failed (BackoffLimitExceeded), so no service was moved*run 42 Orders.IBillTrain*"
-                + "*trax deploy --env staging --force*"
+                + "*Work still busy at the timeout ends the drain*trax deploy --env staging --force*"
         );
         cluster
             .Calls.Should()
@@ -295,6 +295,41 @@ public class KubernetesDrainTests
             .NotContain(
                 c => c.Contains("-resume-", StringComparison.Ordinal),
                 "the drain ended itself when it refused"
+            );
+    }
+
+    [Test]
+    public async Task A_drain_refused_by_an_operators_drain_says_to_resume_it_not_that_it_ended()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.JobResults["-drain-"] = new KubernetesJobResult(
+            Succeeded: false,
+            "BackoffLimitExceeded",
+            "fail: Trax.Effect.Data.Services.Drain.DrainCommand[0]\n      A drain alice set is in force until "
+                + "2026-12-02 18:00:00Z, so the deploy did not drain and nothing should be replaced."
+        );
+
+        var act = () => Deploy(deployer);
+
+        var thrown = (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message;
+        thrown.Should().Contain("A drain alice set is in force");
+        thrown
+            .Should()
+            .Contain("Resume")
+            .And.Contain("trax deploy --env staging --force")
+            .And.NotContain(
+                "Work still busy at the timeout ends the drain",
+                "an operator's drain is still in force; the deploy did not end it"
+            );
+        cluster
+            .Calls.Should()
+            .NotContain(c => c.StartsWith("apply Deployment", StringComparison.Ordinal));
+        cluster
+            .Calls.Should()
+            .NotContain(
+                c => c.Contains("-resume-", StringComparison.Ordinal),
+                "the operator's drain is theirs to end"
             );
     }
 

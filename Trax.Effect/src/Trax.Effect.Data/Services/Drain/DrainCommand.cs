@@ -180,7 +180,7 @@ internal static class DrainCommand
         {
             var lapses = DateTime.SpecifyKind(theirs.Until, DateTimeKind.Utc);
             if (!force)
-                throw new InvalidOperationException(
+                throw new DrainRefusedException(
                     $"A drain {theirs.StartedBy} set is in force until {lapses:u}, so the deploy did not drain and "
                         + "nothing should be replaced. Resume it (Resume on the console's scheduler page) and deploy "
                         + $"again, or set {TraxDrain.ForceVariable}=true (trax deploy --force) to take it over."
@@ -230,7 +230,7 @@ internal static class DrainCommand
         throw Replaced();
     }
 
-    private static InvalidOperationException Replaced() =>
+    private static DrainRefusedException Replaced() =>
         new(
             "The drain was ended or replaced while it waited, so the hosts may be taking work again and nothing "
                 + "should be replaced. Deploy again to drain afresh."
@@ -240,7 +240,7 @@ internal static class DrainCommand
     /// Ends the drain, if it is still <paramref name="mine"/>, once its timeout passed with <paramref name="list"/>
     /// busy, and returns the refusal naming the list.
     /// </summary>
-    private static async Task<InvalidOperationException> RefusedAsync(
+    private static async Task<DrainRefusedException> RefusedAsync(
         IDataContextProviderFactory factory,
         TimeSpan timeout,
         DrainRow mine,
@@ -258,7 +258,7 @@ internal static class DrainCommand
         var drain = ended
             ? "so the drain was ended"
             : "and the drain in force is no longer this deploy's, so it was left as it is,";
-        return new InvalidOperationException(
+        return new DrainRefusedException(
             $"Still busy after the drain's timeout of {timeout:c}, {drain} and nothing should be "
                 + $"replaced. Let it finish, cancel it, or set {TraxDrain.ForceVariable}=true (trax deploy --force) "
                 + $"to replace the hosts anyway:\n{list}"
