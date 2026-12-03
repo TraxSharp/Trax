@@ -98,7 +98,9 @@ domains, which is what an app that calls one model API and one package feed need
   and the sidecar refuses to serve beside a process of that uid, which catches an image whose own `USER` is 61000.
   It looks once a second, so a process that switches to the uid has up to a second before the sidecar stops, and on
   Kubernetes the app keeps running, unready, once it has. Under `podman kube play` the pod cannot share its PID
-  namespace (rootless podman under `--userns=nomap`), so there the sidecar sees nothing but itself.
+  namespace (rootless podman under `--userns=nomap`), so there the sidecar sees nothing but itself. The deploy reads
+  the user each held service's image runs as instead and refuses 61000 or a name it cannot check. A process that
+  switches to the uid later is not caught there; dropped capabilities and `no-new-privileges` are what stop it.
 - The app can list the sidecar's processes and read their command lines. Their environment and open files stay
   closed to it: those need the sidecar's uid.
 - The image is built for amd64 only until the release builds more.
@@ -118,6 +120,13 @@ container adding `SYS_PTRACE`, and, in a held pod, an app container and a `kubec
 
 ## Changelog
 
+- **2026-12-03**: The rules let an established connection out only in the direction that answers one made to the pod,
+  or where the egress uid opened it under them (a conntrack mark), so one the app opened before they were applied,
+  as under `podman pod restart`, is refused once they are.
+- **2026-12-03**: Under `runtime: podman`, where the sidecar cannot see the app's processes, the deploy refuses a held
+  service whose image runs as the egress uid or names its user.
+- **2026-12-03**: Under `podman kube play` the init container runs `hold`, which drops what the app sends until the
+  sidecar listens, and `run` listens before it applies the rules: the app there starts beside the sidecar.
 - **2026-11-25**: On EKS, Secrets Manager is allowed by the foundation's VPC endpoint, not its public name.
 - **2026-11-25**: In a held pod the admission policy refuses a container that keeps SETUID or SETGID or may gain
   privileges.

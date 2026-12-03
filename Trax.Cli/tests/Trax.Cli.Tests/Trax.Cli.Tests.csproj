@@ -31,6 +31,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The images trax deploy runs beside the app, read back here to check what it renders against them, and the
+         Dependabot config that bumps them. -->
+    <None Include="../../src/Trax.Cli/Deploy/Images/Dockerfile" Link="DeployImages/Dockerfile">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="../../../.github/dependabot.yml" Link="DeployImages/dependabot.yml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- The images CI runs as service containers, pinned for Dependabot, and the workflow that names them again. -->
+    <None Include="../../../.github/ci/services/Dockerfile" Link="CiServices/Dockerfile">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="../../../.github/workflows/ci.yml" Link="CiServices/ci.yml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Fixtures/Schemas/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

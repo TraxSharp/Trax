@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Trax.Cli.Deploy;
 using Trax.Cli.Deploy.Aws;
@@ -21,6 +22,22 @@ internal static class DeployKubernetesCommands
         () => new KubernetesDeployClient(Clock);
 
     internal static IContainerImagePublisher Images { get; set; } = new DotnetContainerPublisher();
+
+    /// <summary>This host's podman network backend and its version, as <c>podman info</c> names it.</summary>
+    internal static Func<Task<string>> NetworkBackend { get; set; } = PodmanNetworkBackendAsync;
+
+    internal static async Task<string> PodmanNetworkBackendAsync()
+    {
+        var psi = new ProcessStartInfo(PodmanTarget.Podman) { UseShellExecute = false };
+        foreach (var arg in new[] { "info", "--format", "{{.Host.NetworkBackendInfo.Version}}" })
+            psi.ArgumentList.Add(arg);
+        var (exit, stdout, stderr) = await ChildProcess.RunAsync(psi).ConfigureAwait(false);
+        return exit == 0
+            ? stdout.Trim()
+            : throw new InvalidOperationException(
+                $"Could not ask podman for its network backend: {stderr.Trim()}"
+            );
+    }
 
     /// <summary>How a deploy mints a tailnet exposure's proxy secret; tests swap in a fixed one.</summary>
     internal static Func<string> MintProxySecret { get; set; } = KubernetesTailnet.MintSecret;
@@ -151,6 +168,9 @@ internal static class DeployKubernetesCommands
                         .ConfigureAwait(false);
                     if (OnPodman(file, environment))
                     {
+                        // The plan writes where a deploy does, so it renders the network the deploy would.
+                        var isolate = await PodmanIsolationAsync(file, environment, stdout)
+                            .ConfigureAwait(false);
                         await WritePodmanAsync(
                                 PodmanTarget.Render(
                                     file,
@@ -161,7 +181,8 @@ internal static class DeployKubernetesCommands
                                     PodmanTarget.SecretPath(
                                         ConfigHome(),
                                         file.StackName(environment)
-                                    )
+                                    ),
+                                    isolate: isolate
                                 ),
                                 PodmanTarget.DeployDirectory(root, file.StackName(environment)),
                                 secretYaml: null,
@@ -466,6 +487,7 @@ internal static class DeployKubernetesCommands
         bool force
     )
     {
+        var isolate = await PodmanIsolationAsync(file, environment, stdout).ConfigureAwait(false);
         var root = Path.GetDirectoryName(Path.GetFullPath(filePath)).NotNull();
         var stackName = file.StackName(environment);
         var exports = await DeployCommand
@@ -476,13 +498,72 @@ internal static class DeployKubernetesCommands
             .ConfigureAwait(false);
         var dir = PodmanTarget.DeployDirectory(root, stackName);
         var secretPath = PodmanTarget.SecretPath(ConfigHome(), stackName);
-        var stack = PodmanTarget.Render(file, environment, exports, tag, dir, secretPath, force);
+        var stack = PodmanTarget.Render(
+            file,
+            environment,
+            exports,
+            tag,
+            dir,
+            secretPath,
+            force,
+            isolate
+        );
         var envFile = Path.Combine(root, ".env");
         var secretYaml = PodmanTarget.SecretYaml(
             stack,
             await DotEnv.ReadAsync(envFile).ConfigureAwait(false),
             envFile
         );
+        await BuildPodmanImagesAsync(file, filePath, tag, stdout).ConfigureAwait(false);
+        await WritePodmanAsync(stack, dir, secretYaml, secretPath, stdout, CancellationToken.None)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The isolation this host's podman takes for the environment's network (<see cref="PodmanTarget.Isolation"/>).
+    /// Where it is less than <see cref="PodmanTarget.StrictIsolation"/>, a production environment refuses unless its
+    /// <c>acceptUnenforced</c> names <see cref="DeployEnvironment.NetworkIsolation"/>, before anything is built or
+    /// written; otherwise the deploy says what it leaves open.
+    /// </summary>
+    private static async Task<string> PodmanIsolationAsync(
+        DeployFile file,
+        string environment,
+        TextWriter stdout
+    )
+    {
+        var env = file.Environment(environment);
+        var backend = await NetworkBackend().ConfigureAwait(false);
+        var isolate = PodmanTarget.Isolation(backend);
+        if (string.Equals(isolate, PodmanTarget.StrictIsolation, StringComparison.Ordinal))
+            return isolate;
+        if (
+            string.Equals(env.Profile, DeployEnvironment.Production, StringComparison.Ordinal)
+            && !env.AcceptUnenforced.Contains(
+                DeployEnvironment.NetworkIsolation,
+                StringComparer.Ordinal
+            )
+        )
+            throw new InvalidOperationException(
+                $"Environment '{environment}': {PeerIsolationNote(backend)} A production environment refuses that. "
+                    + "Upgrade netavark to 1.7 or later, or list "
+                    + $"\"{DeployEnvironment.NetworkIsolation}\" under the environment's \"acceptUnenforced\" to "
+                    + "deploy with it kept apart from other Trax stacks only. Nothing was built or written."
+            );
+        await stdout.WriteLineAsync(PeerIsolationNote(backend)).ConfigureAwait(false);
+        return isolate;
+    }
+
+    /// <summary>
+    /// Builds every service's image into this host's podman, and refuses a held service whose image runs as the
+    /// egress uid (<see cref="PodmanTarget.RefuseEgressUser"/>) before anything is written.
+    /// </summary>
+    private static async Task BuildPodmanImagesAsync(
+        DeployFile file,
+        string filePath,
+        string tag,
+        TextWriter stdout
+    )
+    {
         foreach (var (name, service) in file.Services)
         {
             await stdout
@@ -499,10 +580,24 @@ internal static class DeployKubernetesCommands
                     DeployEnvironment.Podman
                 )
                 .ConfigureAwait(false);
+            if (service.Egress is not null)
+            {
+                var image = PodmanTarget.FullImage($"{ComposeTarget.ImageName(file, name)}:{tag}");
+                PodmanTarget.RefuseEgressUser(
+                    name,
+                    image,
+                    await Images.UserAsync(image, DeployEnvironment.Podman).ConfigureAwait(false)
+                );
+            }
         }
-        await WritePodmanAsync(stack, dir, secretYaml, secretPath, stdout, CancellationToken.None)
-            .ConfigureAwait(false);
     }
+
+    /// <summary>What a deploy says when the host's netavark takes only <see cref="PodmanTarget.PeerIsolation"/>.</summary>
+    private static string PeerIsolationNote(string backend) =>
+        $"This host's podman network backend is '{backend}', which cannot isolate a network from every other "
+        + "(isolate=strict needs netavark 1.7 or later). The app's network is isolated from other Trax stacks only: "
+        + "a container on podman's default network, or on any other network without isolate, can still reach its "
+        + "Postgres and RabbitMQ.";
 
     /// <summary>
     /// Writes the stack's files under <paramref name="dir"/>, replacing what an earlier run wrote there, and the
@@ -596,9 +691,11 @@ internal static class DeployKubernetesCommands
                     )
             );
         lines.Add("  systemctl --user daemon-reload");
-        var restart =
-            "systemctl --user restart "
-            + string.Join(' ', release.Restart.Select(u => $"{u}.service"));
+        var units = string.Join(' ', release.Restart.Select(u => $"{u}.service"));
+        var restart = release.RecreateNetwork
+            ? $"systemctl --user stop {units} && {PodmanTarget.Podman} network rm -f {stack.Name} && "
+                + $"systemctl --user restart {stack.Name}-network.service {units}"
+            : $"systemctl --user restart {units}";
         // The new proxy secret goes live only in the step that restarts its readers, so a drain that refuses, or a
         // unit that restarts on its own before the install, leaves them all on the value they run with.
         if (RotatesProxySecret(stack, release))
@@ -616,6 +713,11 @@ internal static class DeployKubernetesCommands
         {
             if (kept.Count > 0)
                 lines.Add($"Unchanged, left running: {string.Join(", ", kept)}.");
+            if (release.RecreateNetwork)
+                lines.Add(
+                    "The network changed, and podman keeps a network that exists as it was, so the restart stops "
+                        + "every unit, removes the network and creates it again before starting them."
+                );
             lines.Add(
                 "Each restarted service stops before its new version starts, so it is down for that moment; for no "
                     + "downtime, deploy to a cluster."

@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Trax.Core.Extensions;
 using Trax.Effect.Configuration.Deploy;
 using Trax.Effect.Data.Extensions;
@@ -639,6 +640,89 @@ public class DrainCommandTests : TestSetup
         (await Row()).Should().BeNull();
     }
 
+    [Test]
+    public async Task RunTraxAsync_refused_by_an_operators_drain_escapes_with_its_message_logged_once()
+    {
+        await ReplaceWithOperatorDrain();
+        var logs = new CapturedLogs();
+        var host = new UnstartedHost(new LoggingServices(Scope.ServiceProvider, logs));
+
+        var act = async () =>
+            await host.RunTraxAsync(
+                    args: [TraxDrain.Argument, "00:01:00"],
+                    processExportPath: null,
+                    processMigrates: false,
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
+
+        // Escaping, the refusal ends the process non-zero whatever Main returns after RunTraxAsync.
+        (await act.Should().ThrowAsync<DrainRefusedException>())
+            .Which.ToString()
+            .Should()
+            .NotContain(
+                " at ",
+                "the runtime prints it as one line, not a crash with a stack trace"
+            );
+        logs.Errors.Should()
+            .ContainSingle()
+            .Which.Should()
+            .StartWith("A drain operator:bob set is in force until");
+        logs.Exceptions.Should().BeEmpty("a refusal is a message, not a crash with a stack trace");
+        host.Started.Should().BeFalse();
+        host.Disposed.Should().BeTrue("disposing the host flushes the log the deploy reads");
+        (await Row()).NotNull().StartedBy.Should().Be("operator:bob");
+    }
+
+    [Test]
+    public async Task RunTraxAsync_refused_with_work_busy_at_the_timeout_escapes_with_the_list()
+    {
+        var run = await Run(TrainState.InProgress);
+        var logs = new CapturedLogs();
+        var host = new UnstartedHost(new LoggingServices(Scope.ServiceProvider, logs));
+
+        var act = async () =>
+            await host.RunTraxAsync(
+                    args: [TraxDrain.Argument, "00:00:01"],
+                    processExportPath: null,
+                    processMigrates: false,
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
+
+        await act.Should().ThrowAsync<DrainRefusedException>();
+        logs.Errors.Should()
+            .ContainSingle()
+            .Which.Should()
+            .StartWith("Still busy after the drain's timeout")
+            .And.Contain($"run {run.Id.ToString(CultureInfo.InvariantCulture)} ");
+        logs.Exceptions.Should().BeEmpty();
+        (await Row()).Should().BeNull("a refused deploy ends its own drain");
+    }
+
+    [TestCase(TraxDrain.Argument, "00:01:00")]
+    [TestCase(TraxDrain.ResumeArgument, null)]
+    public async Task RunTraxAsync_disposes_the_host_when_it_drains_or_resumes(
+        string flag,
+        string? timeout
+    )
+    {
+        var host = new UnstartedHost(Scope.ServiceProvider);
+
+        await host.RunTraxAsync(
+            args: timeout is null ? [flag] : [flag, timeout],
+            processExportPath: null,
+            processMigrates: false,
+            CancellationToken.None
+        );
+
+        host.Started.Should().BeFalse();
+        host.Disposed.Should()
+            .BeTrue(
+                "disposing the host flushes the last lines the deploy reads, the busy list among them"
+            );
+    }
+
     /// <summary>
     /// Which context the drain opens first for its busy read: after setting the row, reading it back and checking it is
     /// still its own.
@@ -791,8 +875,56 @@ public class DrainCommandTests : TestSetup
             return Task.CompletedTask;
         }
 
+        public bool Disposed { get; private set; }
+
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        public void Dispose() => Disposed = true;
+    }
+
+    /// <summary>What was logged at error and above, and any exception logged with it.</summary>
+    private sealed class CapturedLogs : ILoggerFactory, ILoggerProvider, ILogger
+    {
+        private readonly Lock gate = new();
+
+        public List<string> Errors { get; } = [];
+
+        public List<Exception> Exceptions { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void AddProvider(ILoggerProvider provider) { }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
+        {
+            lock (gate)
+            {
+                if (exception is not null)
+                    Exceptions.Add(exception);
+                if (logLevel >= LogLevel.Error)
+                    Errors.Add(formatter(state, exception));
+            }
+        }
+
         public void Dispose() { }
+    }
+
+    /// <summary>The test's services, with <paramref name="logs"/> as the logger factory.</summary>
+    private sealed class LoggingServices(IServiceProvider inner, CapturedLogs logs)
+        : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(ILoggerFactory) ? logs : inner.GetService(serviceType);
     }
 }

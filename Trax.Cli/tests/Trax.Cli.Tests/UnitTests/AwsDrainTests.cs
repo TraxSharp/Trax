@@ -116,8 +116,30 @@ public class AwsDrainTests
 
         (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
             "The drain ended with exit code 134, so no service was moved*run 42 Orders.IBillTrain*"
-                + "*trax deploy --env production --force*"
+                + "*Work still busy at the timeout ends the drain*trax deploy --env production --force*"
         );
+        aws.Calls.Should().Equal("deploy-base", "deploy", "run-task", "run-task drain");
+    }
+
+    [Test]
+    public async Task A_drain_refused_by_an_operators_drain_says_to_resume_it_not_that_it_ended()
+    {
+        var (deployer, aws, _) = Deployer(running: true);
+        aws.ExitCodes["drain"] = 1;
+        aws.LogLines.Add(
+            "A drain alice set is in force until 2026-12-02 18:00:00Z, so the deploy did not drain and nothing "
+                + "should be replaced."
+        );
+
+        var act = () => Deploy(deployer);
+
+        var thrown = (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message;
+        thrown.Should().Contain("A drain alice set is in force");
+        thrown
+            .Should()
+            .Contain("Resume")
+            .And.Contain("trax deploy --env production --force")
+            .And.NotContain("Work still busy at the timeout ends the drain");
         aws.Calls.Should().Equal("deploy-base", "deploy", "run-task", "run-task drain");
     }
 

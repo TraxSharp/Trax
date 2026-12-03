@@ -10,7 +10,8 @@ namespace Trax.Cli.Deploy.Kubernetes;
 /// <summary>
 /// Renders a kubernetes environment with <c>"runtime": "podman"</c> for one host: the manifests a cluster would get,
 /// in the subset <c>podman kube play</c> runs, each pod under a Quadlet <c>.kube</c> unit on a network of the app's
-/// own. What only a cluster reads is left out: the Namespace (the network separates apps), the Services (each
+/// own. What only a cluster reads is left out: the Namespace (the network, isolated as far as the host's netavark
+/// allows, see <see cref="Isolation"/>, separates apps), the Services (each
 /// container answers by its own name on that network, the name a Service gives it on a cluster), and
 /// <c>hostUsers</c> (rootless podman cannot map it; every unit runs <c>UserNS=nomap</c>, as compose does). Postgres
 /// is a Deployment of one with a claim, since <c>kube play</c> has no StatefulSet. The migration runs in the
@@ -86,13 +87,14 @@ internal static class PodmanTarget
         string tag,
         string directory,
         string secretPath,
-        bool force = false
+        bool force = false,
+        string isolate = StrictIsolation
     )
     {
         var env = PodmanEnvironment(file, environment);
         var cluster = KubernetesTarget.Render(file, environment, exports, tag, eks: null, force);
         var stack = file.StackName(environment);
-        var r = new Units(file, environment, stack, directory, secretPath);
+        var r = new Units(file, environment, stack, directory, secretPath, isolate);
 
         var files = new List<(string Path, string Content)> { ($"{stack}.network", r.Network()) };
         files.AddRange(OneShots(cluster, stack, r));
@@ -108,7 +110,7 @@ internal static class PodmanTarget
             var service = d.Metadata.Name;
             var name = $"{stack}-{service}";
             var exposed = tailnet && ComposeTarget.Hub(exports[service]);
-            files.Add(($"{name}.yaml", r.Yaml(Local(d, stack))));
+            files.Add(($"{name}.yaml", r.Yaml(UnderInit(Local(d, stack)))));
             var isMigrator = string.Equals(service, migrator, StringComparison.Ordinal);
             files.Add(
                 (
@@ -184,6 +186,35 @@ internal static class PodmanTarget
             )
         );
         return name;
+    }
+
+    /// <summary>
+    /// The app's network isolated from every other: netavark drops what crosses between it and any other network, the
+    /// replies included, so a container elsewhere on the host cannot reach its Postgres. Netavark 1.7 and later.
+    /// </summary>
+    public const string StrictIsolation = "strict";
+
+    /// <summary>
+    /// The app's network isolated only from other networks that set <c>isolate</c>, as every other Trax stack's does.
+    /// What netavark before 1.7 takes (podman 4.9 on Ubuntu 24.04 has 1.4, which refuses <c>strict</c> when a
+    /// container starts); a container on a network without it, podman's default among them, still reaches the app.
+    /// </summary>
+    public const string PeerIsolation = "true";
+
+    /// <summary>
+    /// The isolation <paramref name="backend"/> takes, as <c>podman info</c> names it (<c>netavark 1.4.0</c>):
+    /// <see cref="StrictIsolation"/> from netavark 1.7, <see cref="PeerIsolation"/> for anything older or unknown.
+    /// </summary>
+    public static string Isolation(string backend)
+    {
+        var parts = backend.Trim().Split(' ');
+        return
+            parts.Length == 2
+            && string.Equals(parts[0], "netavark", StringComparison.Ordinal)
+            && Version.TryParse(parts[1].Split('-')[0], out var version)
+            && version >= new Version(1, 7)
+            ? StrictIsolation
+            : PeerIsolation;
     }
 
     /// <summary>The environment, refused when it does not run under podman.</summary>
@@ -483,6 +514,39 @@ internal static class PodmanTarget
     }
 
     /// <summary>
+    /// The annotation, suffixed with <c>/&lt;container&gt;</c>, that runs a container of a played pod under podman's
+    /// init (<c>--init</c>), as the first process of its PID namespace in its place.
+    /// </summary>
+    public const string InitAnnotation = "io.podman.annotations.init";
+
+    /// <summary>
+    /// Runs the Trax containers of <paramref name="o"/> under podman's init. As the first process of its PID namespace
+    /// the .NET host cannot abort: the kernel drops the SIGABRT an unhandled exception ends in, glibc's abort falls
+    /// through to an instruction that faults, and the container exits 139, as a crash would (podman 4.9 and 6.2). Under
+    /// the init it exits 134, and the init passes a stop's SIGTERM on. The egress containers are left as they are:
+    /// <c>run</c> reaps its own children when it is the first process.
+    /// </summary>
+    private static T UnderInit<T>(T o)
+        where T : IKubernetesObject<V1ObjectMeta>
+    {
+        // kube play reads this annotation from a Deployment's own metadata, not its template's (podman 4.9 and 6.2).
+        var (meta, pod) = o switch
+        {
+            V1Deployment d => (d.Metadata, d.Spec.Template.Spec),
+            V1Pod p => (p.Metadata, p.Spec),
+            _ => throw new InvalidOperationException($"{o.Kind} is not a pod."),
+        };
+        meta.Annotations ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (
+            var c in pod.Containers.Where(c =>
+                !string.Equals(c.Name, DeployEgress.SidecarContainer, StringComparison.Ordinal)
+            )
+        )
+            meta.Annotations[$"{InitAnnotation}/{c.Name}"] = "true";
+        return o;
+    }
+
+    /// <summary>
     /// The annotation that makes <c>kube play</c> run a pod's init containers on every start of the pod, not only
     /// the first (podman 6.2; the default, <c>once</c>, removes them after their first run).
     /// </summary>
@@ -491,9 +555,12 @@ internal static class PodmanTarget
     /// <summary>
     /// The egress as podman runs it. <c>kube play</c> has no native sidecar: it waits for every init container to
     /// exit, so one that keeps running would hold the pod from starting (checked on podman 6.2). The sidecar becomes
-    /// an ordinary container that runs <c>run</c>: it applies the rules itself, as root with NET_ADMIN, then gives up
-    /// root and every capability and serves. The rules init container stays, and runs on every start of the pod,
-    /// so the rules are in place before any container does. Both are needed: <c>podman pod restart</c> makes the
+    /// an ordinary container that runs <c>run</c>: it listens, applies the rules itself, as root with NET_ADMIN,
+    /// then gives up root and every capability and serves. <c>kube play</c> starts the app beside it, not once it
+    /// answers, so the init container runs <c>hold</c> rather than <c>rules</c>: until the sidecar's rules replace
+    /// them, nothing leaves the pod and nothing is refused, so the app's first lookup and connection are asked again
+    /// rather than refused by a resolver that is not listening yet. The init container runs on every start of the
+    /// pod, so the pod is held before any container starts. Both are needed: <c>podman pod restart</c> makes the
     /// pod's network namespace afresh and does not run init containers again, and the sidecar putting the rules back
     /// as it starts is what holds the namespace then.
     /// </summary>
@@ -511,6 +578,12 @@ internal static class PodmanTarget
         // kube play under --userns=nomap cannot start a container in a pod that shares its PID namespace (crun 1.31:
         // "open `.`: Permission denied"), so here the sidecar does not see the app's processes.
         pod.ShareProcessNamespace = null;
+        foreach (
+            var rules in pod.InitContainers.Where(c =>
+                string.Equals(c.Name, DeployEgress.RulesContainer, StringComparison.Ordinal)
+            )
+        )
+            rules.Args = [DeployEgress.HoldCommand];
         foreach (var sidecar in sidecars)
         {
             pod.InitContainers.Remove(sidecar);
@@ -537,15 +610,44 @@ internal static class PodmanTarget
     }
 
     /// <summary>
-    /// The image podman stores a name under: <c>localhost/</c> for the ones trax built, <c>docker.io/library/</c>
-    /// for the official images.
+    /// Refuses <paramref name="service"/>, held to its egress, when <paramref name="image"/> runs as the egress uid,
+    /// which the rules let out, or names its user, which may be it. On Kubernetes and compose the sidecar sees the
+    /// app's processes and refuses to serve beside one of that uid; <c>kube play</c> under <c>--userns=nomap</c>
+    /// cannot start a pod that shares its PID namespace, so here the image's own <c>User</c> is all there is to read.
+    /// </summary>
+    public static void RefuseEgressUser(string service, string image, string user)
+    {
+        var uid = user.Split(':')[0];
+        if (uid.Length == 0)
+            return;
+        if (!uid.All(char.IsAsciiDigit))
+            throw new InvalidOperationException(
+                $"Service '{service}' names egress, and its image {image} runs as the user '{user}', a name "
+                    + $"trax cannot tell from the egress uid ({DeployEgress.Uid}), which the rules let out. Under "
+                    + "podman the egress sidecar cannot see the app's processes to check, so give the image a "
+                    + "numeric user (ContainerUser in the project). Nothing was written."
+            );
+        if (
+            string.Equals(
+                uid.TrimStart('0'),
+                DeployEgress.Uid.ToString(CultureInfo.InvariantCulture),
+                StringComparison.Ordinal
+            )
+        )
+            throw new InvalidOperationException(
+                $"Service '{service}' names egress, and its image {image} runs as uid {DeployEgress.Uid}, the "
+                    + "egress's own uid, which the rules let out. Under podman the egress sidecar cannot see the "
+                    + "app's processes, so nothing else would stop it: give the image another user "
+                    + "(ContainerUser in the project). Nothing was written."
+            );
+    }
+
+    /// <summary>
+    /// The image podman stores a name under: <c>localhost/</c> for the ones trax built, which carry no registry. Every
+    /// other image (<see cref="DeployImages"/>, the egress image) is already named with its registry.
     /// </summary>
     internal static string FullImage(string image) =>
-        image.Contains('/', StringComparison.Ordinal) ? image
-        : image.StartsWith("postgres:", StringComparison.Ordinal)
-        || image.StartsWith("rabbitmq:", StringComparison.Ordinal)
-            ? $"docker.io/library/{image}"
-        : $"localhost/{image}";
+        image.Contains('/', StringComparison.Ordinal) ? image : $"localhost/{image}";
 
     /// <summary>
     /// The migrate, drain and resume pods, each run once. A cluster runs each as a Job; here each is a Pod that never
@@ -569,20 +671,22 @@ internal static class PodmanTarget
     {
         var template = job.Spec.Template;
         template.Spec.RestartPolicy = "Never";
-        return Local(
-            new V1Pod
-            {
-                ApiVersion = "v1",
-                Kind = "Pod",
-                Metadata = new V1ObjectMeta
+        return UnderInit(
+            Local(
+                new V1Pod
                 {
-                    Name = $"{kind}-pod",
-                    Labels = template.Metadata.Labels,
-                    Annotations = template.Metadata.Annotations,
+                    ApiVersion = "v1",
+                    Kind = "Pod",
+                    Metadata = new V1ObjectMeta
+                    {
+                        Name = $"{kind}-pod",
+                        Labels = template.Metadata.Labels,
+                        Annotations = template.Metadata.Annotations,
+                    },
+                    Spec = template.Spec,
                 },
-                Spec = template.Spec,
-            },
-            stack
+                stack
+            )
         );
     }
 
@@ -647,7 +751,8 @@ internal static class PodmanTarget
         string environment,
         string stack,
         string directory,
-        string secretPath
+        string secretPath,
+        string isolate
     )
     {
         public string SecretPath => secretPath;
@@ -660,7 +765,8 @@ internal static class PodmanTarget
             $"# Written by `trax deploy --env {environment}` from trax.deploy.json, for podman kube play.\n"
             + string.Join("---\n", objects.Select(Document));
 
-        public string Network() => Header + "\n[Network]\n" + $"NetworkName={stack}\n";
+        public string Network() =>
+            Header + "\n[Network]\n" + $"NetworkName={stack}\n" + $"Options=isolate={isolate}\n";
 
         public string Kube(
             string name,

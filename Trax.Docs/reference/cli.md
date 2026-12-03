@@ -818,7 +818,7 @@ Every target says what it does with it:
 |---|---|
 | compose | A sidecar, `<service>-egress`, applies the rules, gives up root and every capability, and serves; the service joins its network and PID namespaces (`network_mode: "service:<service>-egress"`, `pid: "container:<app>-<service>-egress"`) and starts once it is healthy. A hub's port is published on the sidecar, which owns the namespace. A held service runs one copy: its copies would share the sidecar's namespace and its ports, so a `count` over 1 is refused. |
 | kubernetes | An init container, `egress-rules`, applies the rules as root with `NET_ADMIN` and nothing else, and exits; a native sidecar, `egress` (an init container with `restartPolicy: Always`), serves as uid 61000 with no capability, and the app starts once its startup probe passes. The pod shares one PID namespace (`shareProcessNamespace: true`). A ValidatingAdmissionPolicy keeps `NET_ADMIN` to that init container. |
-| kubernetes, `runtime: podman` | Does not work yet. The same pod is rendered, with the sidecar as an ordinary container, since `kube play` does not run native sidecars, and without the shared PID namespace, which rootless podman cannot start under `--userns=nomap`; but a held service cannot reach Postgres there, so the migration stops with "Resource temporarily unavailable". Leave `egress` out of a podman environment for now. |
+| kubernetes, `runtime: podman` | The same pod, with the sidecar, `egress`, as an ordinary container that runs `run`, since `kube play` does not run native sidecars, and without the shared PID namespace, which rootless podman cannot start under `--userns=nomap`. `kube play` starts the app beside the sidecar, not once it answers, so the `egress-rules` init container runs `hold`: until the sidecar has replaced its table and listens, nothing leaves and the app's lookups and connections are dropped, not refused, so the app sends them again. A held service's first lookup can take a few seconds longer for it. The sidecar cannot see the app's processes, so the deploy refuses a held service whose image runs as uid 61000 (below). |
 | aws (ECS) | Refused, naming the service: Fargate gives a task no `NET_ADMIN`, so the rules cannot be applied. Use the kubernetes target on EKS. |
 
 The rules container and the sidecar each get 128 MiB of memory (as request and limit on Kubernetes), whatever the
@@ -833,7 +833,11 @@ The migration, the drain and the resume run the migrator's code, so each is held
 61000, which the rules let out. The sidecar refuses to start while another process in the pod runs as 61000, and
 exits when one appears, so an image whose own `USER` is 61000 (`ContainerUser` in the project) fails its health check
 instead of running unheld. It sees the app's processes on compose and Kubernetes, where the app shares its PID
-namespace, and not under `runtime: podman`. On a cluster the admission policy also refuses any container but the
+namespace, and not under `runtime: podman`, where rootless podman cannot start a pod that shares one under
+`--userns=nomap`. There the deploy reads the `User` of each held service's image once it is built, and refuses the
+service when that is uid 61000 or a name (which could be 61000), before anything is written: give the image a
+numeric user (`ContainerUser`). That covers what the image says, not a process that switches to the uid later; the
+app keeps every capability dropped and `no-new-privileges`, so it cannot switch on its own. On a cluster the admission policy also refuses any container but the
 egress sidecar that asks for the uid (`runAsUser`).
 
 `init` makes a service of every web or console project under the directory that references a `Trax.*` package,
@@ -897,6 +901,20 @@ compose:
   publishes a port, so a `port` on one is refused, and so are two services with the same `port`;
 - `resume`, the same image with `--trax-resume` once every service has started, which ends the drain the deploy set.
   A hub that starts while drained leaves it in place.
+
+`database` and `rabbitmq`, here and on Kubernetes and podman, and the Caddy edge and Tailscale sidecar of a tailnet
+exposure, name their image by the digest of its multi-arch index (`docker.io/library/postgres:17@sha256:...`), so two
+deploys of one file run the same images on an amd64 or an arm64 host. The digests are pinned in
+`Trax.Cli/src/Trax.Cli/Deploy/Images/Dockerfile`, which Dependabot bumps weekly (Caddy and Tailscale to a new minor or
+patch release too), and a trax renders the ones it was built with. A new major is bumped by hand: for Postgres and
+RabbitMQ it is an upgrade of the data.
+
+So deploying with a newer trax can restart Postgres and RabbitMQ. Postgres keeps its data on its volume; a restart
+ends its open transactions, and the broker drops the lifecycle events it held. On Kubernetes a database or broker an
+earlier deploy created is applied only once the hosts are drained, and under podman a release that restarts either
+drains first, so no running work is cut off. Compose cannot order it that way, since the drain needs the database:
+`compose up` replaces a database whose image changed before the drain runs, and work running then fails. Stop the
+work first, or deploy a trax upgrade at a quiet time.
 
 Every service drops every Linux capability and runs with `no-new-privileges`, `userns_mode: nomap` (the deploying
 user's own uid is not mapped into the container, so an escape does not land as them) and `pids_limit`: the
@@ -1107,6 +1125,7 @@ kubeconfig context names, with the Kubernetes .NET client: no `kubectl`, no Helm
 | `counts` | Copies per service here, over the file's `count`. |
 | `exposure` | What reaches the hub from outside the cluster. Left out, nothing does. `tailnet`: only the people and devices on your tailnet, through the Tailscale operator, below. `public` is not offered yet and is refused, as is any other value. Refused on `aws` and `compose` environments, which serve through their own load balancer and loopback port. |
 | `tailnet` | With `"exposure": "tailnet"` only. `hostname`: the hub's machine name on the tailnet, `<app>-<env>` when left out. `operatorNamespace`: the namespace the Tailscale operator runs its proxies in, `tailscale` when left out; refused under podman. |
+| `acceptUnenforced` | Protections this environment's target cannot enforce that a `production` deploy goes ahead without, by name. Without the name such a deploy refuses; a `try` deploy goes ahead and says what it leaves open. One name is taken today, `network-isolation`: under podman on netavark before 1.7, where the app's network is kept apart from other Trax stacks only (below). Any other name is refused. |
 
 What it applies, in this order:
 
@@ -1263,9 +1282,9 @@ holds its own.
 
 Beside the app it renders:
 
-- the ConfigMap, Deployment and Service `tailnet`: Caddy (`caddy:2.11.9`) as an unprivileged user with every
-  capability dropped and a read-only root, which forwards every request to the hub and sets `Trax-Proxy-Secret` on
-  it, replacing any copy the caller sent. This edge exists because Tailscale serve, which the operator's proxy runs,
+- the ConfigMap, Deployment and Service `tailnet`: Caddy (`caddy:2.11.9` by its index digest) as an unprivileged
+  user with every capability dropped and a read-only root, which forwards every request to the hub and sets
+  `Trax-Proxy-Secret` on it, replacing any copy the caller sent. This edge exists because Tailscale serve, which the operator's proxy runs,
   fills in who the caller is but cannot add a header of its own;
 - the Ingress `tailnet` with `ingressClassName: tailscale` and the edge as its backend, which the operator turns into
   a proxy pod on the tailnet at `https://<hostname>.<tailnet>.ts.net`;
@@ -1435,8 +1454,8 @@ restarted unit stops its pod before the new one starts, so a release here always
 for none, deploy to a cluster, one machine included (see [one machine, no downtime](/docs/reference/deploy-to-one-machine-with-no-downtime)).
 
 With `"exposure": "tailnet"` the hub is published on no host port. A pod of its own, `<app>-<env>-tailnet`, runs
-beside it instead: Tailscale (`tailscale/tailscale:v1.104.7`) in userspace networking, so it needs no capability and
-no `/dev/net/tun`, which joins the tailnet as `tailnet.hostname` and serves HTTPS to the edge; and the same Caddy
+beside it instead: Tailscale (`tailscale/tailscale:v1.104.7` by its index digest) in userspace networking, so it
+needs no capability and no `/dev/net/tun`, which joins the tailnet as `tailnet.hostname` and serves HTTPS to the edge; and the same Caddy
 edge, listening only on a Unix socket in that pod, which passes to the hub by its name on the app's network. In
 userspace networking tailscaled hands any tailnet connection that serve does not take to `127.0.0.1` on the same
 port, so nothing in that pod listens on TCP, and the hub, in another pod, is not on its loopback. A container on the
@@ -1460,9 +1479,10 @@ What differs from a cluster, and why:
 | Postgres as a StatefulSet | A Deployment of one on a claim, which podman keeps as the named volume `<app>-<env>-data`; `kube play` has no StatefulSet. |
 | A migrate Job the deploy waits on | The migration runs in the migrator's unit before its pod starts (after waiting up to two minutes for this host's Postgres), and fails the unit unless it exits 0, printing the end of its log. Every other service's unit `Requires=` the migrator's. The migrate, drain and resume pods are written as Pods that never restart, not Jobs: `kube play` runs a Job only from podman 5, and a Pod from 4.9 (Ubuntu 24.04's podman) on. |
 | `hostUsers: false` | `UserNS=nomap` on every unit, as compose: rootless podman cannot map a range per pod. |
-| Network policies | None: `kube play` does not read them. The network holds only this app's pods, and a tailnet exposure's edge listens on a Unix socket only its own pod mounts. |
+| The app as its container's first process | Every Trax container runs under podman's init (`io.podman.annotations.init/<container>: "true"`, on a Deployment's own metadata, where `kube play` reads it). As the first process of its PID namespace the .NET host cannot abort: the kernel drops the SIGABRT an unhandled exception ends in, and the container exits 139, as a segfault would. Under the init it exits 134, and a stop's SIGTERM is passed on, so a stopped service exits 0. On podman 4.9 a unit's stop kills its pod's containers (137) without their grace period, whatever the YAML says; podman 6.2 stops them with SIGTERM. |
+| Network policies | None: `kube play` does not read them. The network holds only this app's pods, and is written isolated: with netavark 1.7 or later (podman 5 and 6, measured on podman 5.7 with netavark 1.16 and podman 6.2 with netavark 2.1) `isolate=strict`, so no container on another network reaches its pods, and the hub's published port and the pods' way out still work. Netavark before 1.7 (podman 4.9 on Ubuntu 24.04 has 1.4) refuses `strict`, so there the deploy writes `isolate=true`, which keeps out only other networks that set it, as other Trax stacks do: a container on podman's default network, `podman-default-kube-network` or a compose stack's network still reaches the app's Postgres and RabbitMQ. A `try` environment deploys and says so; a `production` one refuses, before anything is built, unless its `acceptUnenforced` names `network-isolation`. `trax deploy` and `plan` ask this host's podman which it has. Podman applies the option only when it creates the network, so when the network file changed (a stack deployed before isolation was written, or netavark upgraded past 1.7) the install lines stop every unit, run `podman network rm -f <app>-<env>` and restart the network's unit with the rest, after the drain. A tailnet exposure's edge listens on a Unix socket only its own pod mounts. |
 | The operator's Ingress and the edge's own pod | Tailscale and the edge in a pod of their own beside the hub's. |
-| The egress as a native sidecar, and an admission policy | Rendered, but it does not work yet: a held service cannot reach Postgres (see [egress](#egress)). `kube play` waits for every init container to exit, so a native sidecar would hold the pod from starting (podman 6.2). The sidecar is an ordinary container that runs `run`: it puts the rules back as it starts, then gives up root and every capability and serves. The `egress-rules` init container stays, with `io.podman.annotations.init.container.type: always` so it runs on every start of the pod. `podman pod restart` makes the pod's network namespace afresh without running init containers, and the sidecar putting the rules back is what holds it then; restart the unit instead, which plays the pod again. No admission policy: podman reads none. After the migration, the migrate pod's sidecar is stopped, and the drain and resume pods' once each has run. |
+| The egress as a native sidecar, and an admission policy | `kube play` waits for every init container to exit, so a native sidecar would hold the pod from starting (podman 6.2). The sidecar is an ordinary container that runs `run`: it listens, puts the rules back, then gives up root and every capability and serves. The `egress-rules` init container stays, with `io.podman.annotations.init.container.type: always` so it runs on every start of the pod, and runs `hold`, since the app starts beside the sidecar rather than after it (see [egress](#egress)). `podman pod restart` makes the pod's network namespace afresh without running init containers, and the sidecar putting the rules back is what holds it then; restart the unit instead, which plays the pod again. No admission policy: podman reads none. After the migration, the migrate pod's sidecar is stopped, and the drain and resume pods' once each has run. |
 | A held hub with a tailnet exposure | The hub's pod has the egress and its rules; Tailscale and the edge are in their own pod, which the rules do not reach, so Tailscale reaches its control plane and relays as it would anywhere. A Tailscale state volume an earlier deploy wrote as another user has to be removed (or given to uid 65533). |
 
 `plan --env home` writes the same files without building an image or writing the secret file. `status`, `logs`

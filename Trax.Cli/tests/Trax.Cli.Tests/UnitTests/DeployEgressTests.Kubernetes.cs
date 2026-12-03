@@ -464,6 +464,37 @@ public partial class DeployEgressTests
     }
 
     [Test]
+    public void Podman_starts_the_pod_holding_every_connection_until_the_sidecar_listens()
+    {
+        // kube play starts the app beside the sidecar, not after it. With the full rules from the start, the app's
+        // first lookup is redirected to a resolver not yet listening and refused at once.
+        foreach (var path in new[] { "orders-home-hub.yaml", "orders-home-migrate.yaml" })
+        {
+            var yaml = Podman(HeldOnPodman())
+                .Files.Single(f => string.Equals(f.Path, path, StringComparison.Ordinal))
+                .Content;
+            var spec = path.Contains("migrate", StringComparison.Ordinal)
+                ? KubernetesYaml
+                    .Deserialize<V1Pod>(
+                        yaml[yaml.IndexOf("apiVersion", StringComparison.Ordinal)..]
+                    )
+                    .Spec
+                : KubernetesYaml
+                    .Deserialize<V1Deployment>(
+                        yaml[yaml.IndexOf("apiVersion", StringComparison.Ordinal)..]
+                    )
+                    .Spec.Template.Spec;
+
+            spec.InitContainers.Single().Args.Should().Equal(DeployEgress.HoldCommand);
+            spec.Containers.Single(c =>
+                    string.Equals(c.Name, DeployEgress.SidecarContainer, StringComparison.Ordinal)
+                )
+                .Args.Should()
+                .Equal(DeployEgress.RunCommand);
+        }
+    }
+
+    [Test]
     public void Podman_leaves_the_process_namespace_unshared()
     {
         // kube play under --userns=nomap cannot start a pod that shares its PID namespace (crun 1.31: "open `.`:

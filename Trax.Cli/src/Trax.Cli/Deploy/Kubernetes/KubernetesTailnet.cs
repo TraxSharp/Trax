@@ -72,12 +72,6 @@ internal static class KubernetesTailnet
     /// <summary>The port the edge listens on.</summary>
     public const int EdgePort = 8081;
 
-    /// <summary>The edge's image, pinned. Caddy's binary carries only a permitted capability, so it runs with every one dropped.</summary>
-    public const string CaddyImage = "docker.io/library/caddy:2.11.9";
-
-    /// <summary>The Tailscale sidecar's image under podman, pinned.</summary>
-    public const string TailscaleImage = "docker.io/tailscale/tailscale:v1.104.7";
-
     /// <summary>The ingress class the Tailscale operator serves.</summary>
     public const string IngressClass = "tailscale";
 

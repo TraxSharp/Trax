@@ -43,7 +43,8 @@ public static class TraxDeployExtensions
     /// <c>--trax-export-deploy &lt;path&gt;</c>, which runs the host's startup checks, writes its
     /// <see cref="DeployManifest"/> to the path and returns without serving; with <c>--trax-drain [timeout]</c>, which
     /// stops every host sharing the database from starting new work and waits for what is busy (see
-    /// <see cref="TraxDrain"/>), or <c>--trax-resume</c>, which ends that; or with <c>--trax-migrate</c>. Then
+    /// <see cref="TraxDrain"/>), or <c>--trax-resume</c>, which ends that (a drain that refuses logs why, disposes the
+    /// host and throws, so the process ends non-zero whatever <c>Main</c> returns); or with <c>--trax-migrate</c>. Then
     /// Trax's schema has already been migrated while services were registered; this applies the migrations of every
     /// context named with <see cref="MigrateOnDeploy{TContext}"/>, in the order they were named, logs what each did,
     /// and returns without starting the host, so no hosted service runs and nothing listens.
@@ -114,22 +115,14 @@ public static class TraxDeployExtensions
             : null;
         if (drainArgs is not null)
         {
-            if (TraxDrain.TimeoutIn(drainArgs) is { } timeout)
-                await DrainCommand
-                    .DrainAsync(
-                        host.Services,
-                        timeout,
-                        TraxDrain.HoldIn(holdVariable),
-                        TraxDrain.ForceRequested(forceVariable),
-                        DrainCommand.Settle,
-                        DrainCommand.Poll,
-                        cancellationToken
-                    )
-                    .ConfigureAwait(false);
-            else
-                await DrainCommand
-                    .ResumeAsync(host.Services, cancellationToken)
-                    .ConfigureAwait(false);
+            await DrainOrResumeAsync(
+                    host,
+                    drainArgs,
+                    forceVariable,
+                    holdVariable,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
             return;
         }
 
@@ -151,5 +144,84 @@ public static class TraxDeployExtensions
             logger?.LogInformation("{Context}: {Result}.", migration.ContextName, result);
         }
         logger?.LogInformation("Migration finished; this process does not serve.");
+    }
+
+    /// <summary>
+    /// Drains with the timeout <paramref name="drainArgs"/> name, or resumes when they ask for <c>--trax-resume</c>. A
+    /// drain that refuses is logged as its message alone, so the log reads as a refusal rather than a crash, and then
+    /// escapes. Setting the exit code instead would not do: a <c>Main</c> that returns its own overrides it, and the
+    /// deploy would roll over the work the drain refused for. The host, never started, is disposed either way.
+    /// </summary>
+    private static async Task DrainOrResumeAsync(
+        IHost host,
+        IReadOnlyList<string> drainArgs,
+        string? forceVariable,
+        string? holdVariable,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await DrainOrResumeUndisposedAsync(
+                    host,
+                    drainArgs,
+                    forceVariable,
+                    holdVariable,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            // The never-started host's loggers write out what they hold, the forced drain's busy list and the
+            // resume's note on an operator's drain among them, before the process ends.
+            await DisposeAsync(host).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task DrainOrResumeUndisposedAsync(
+        IHost host,
+        IReadOnlyList<string> drainArgs,
+        string? forceVariable,
+        string? holdVariable,
+        CancellationToken cancellationToken
+    )
+    {
+        if (TraxDrain.TimeoutIn(drainArgs) is not { } timeout)
+        {
+            await DrainCommand.ResumeAsync(host.Services, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        var hold = TraxDrain.HoldIn(holdVariable);
+        var force = TraxDrain.ForceRequested(forceVariable);
+        try
+        {
+            await DrainCommand
+                .DrainAsync(
+                    host.Services,
+                    timeout,
+                    hold,
+                    force,
+                    DrainCommand.Settle,
+                    DrainCommand.Poll,
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+        }
+        catch (DrainRefusedException refused)
+        {
+            host.Services.GetService<ILoggerFactory>()
+                ?.CreateLogger(typeof(DrainCommand).FullName ?? nameof(DrainCommand))
+                .LogError("{Refusal}", refused.Message);
+            throw;
+        }
+    }
+
+    private static async Task DisposeAsync(IHost host)
+    {
+        if (host is IAsyncDisposable async)
+            await async.DisposeAsync().ConfigureAwait(false);
+        else
+            host.Dispose();
     }
 }

@@ -25,7 +25,8 @@ single-host part of the Kubernetes target (`Trax.Docs/adr/0062`).
   wait` it) and fails the unit unless it exits 0; every other service's unit `Requires=` the migrator's.
 - **Secrets from `.env`, never beside the project.** The file trax writes holds values, so it goes under the user's
   config directory, mode 0600 in a 0700 folder. The files beside the project hold none.
-- **What only a cluster reads is left out.** No Namespace (each environment gets a network of its own), no Service
+- **What only a cluster reads is left out.** No Namespace (each environment gets a network of its own, isolated from
+  every other where netavark takes `isolate=strict`, from other Trax stacks only where it does not), no Service
   (each container answers by its own name on that network, the name a Service gives it on a cluster), Postgres as a
   Deployment on a claim (`kube play` has no StatefulSet), and `UserNS=nomap` on every unit in place of `hostUsers:
   false`, which rootless podman cannot map.
@@ -60,4 +61,9 @@ once by hand on podman 6.2.0 (Quadlet's dry run, the Postgres pod with its Secre
 
 ## Changelog
 
+- **2026-12-03**: Below netavark 1.7 a `production` environment refuses unless `acceptUnenforced` names
+  `network-isolation`; `plan` renders the network the deploy would; a changed network file is removed and created
+  again by the install lines, since Quadlet never changes a network that exists.
+- **2026-12-03**: Trax containers run under podman's init, so an abort exits 134 rather than 139.
+- **2026-12-03**: The environment's network is isolated: `isolate=strict` from netavark 1.7, `isolate=true` before it.
 - **2026-11-23**: Recorded.

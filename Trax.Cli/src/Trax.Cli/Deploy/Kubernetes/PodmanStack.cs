@@ -25,11 +25,12 @@ internal sealed record PodmanStack(
     /// <summary>
     /// What a release must restart, given the files an earlier deploy wrote (by file name) and whether the Secrets
     /// changed: a unit whose own <c>.kube</c> or pod YAML changed, the unit that runs a changed migration, and every
-    /// unit when the network or the Secrets changed (each unit plays the Secrets before its pod). A unit whose files
+    /// unit when the network or the Secrets changed (each unit plays the Secrets before its pod; a changed network is
+    /// removed and created again, <see cref="Release.RecreateNetwork"/>). A unit whose files
     /// are as they were keeps running, so a release that changes only the app's images leaves Postgres and RabbitMQ
     /// up. With no earlier files every unit starts. <see cref="Release.Removed"/> lists the units an earlier deploy
     /// wrote that this one does not, to stop and remove. <see cref="Release.Drain"/> says the hosts are drained before
-    /// the restart: an earlier deploy's units run, and the release restarts one of the app's own.
+    /// the restart: an earlier deploy's units run, and the release restarts any of them, Postgres and RabbitMQ included.
     /// </summary>
     public Release ReleaseFrom(IReadOnlyDictionary<string, string> previous, bool secretsChanged)
     {
@@ -45,7 +46,17 @@ internal sealed record PodmanStack(
             .ToList();
         if (previous.Count == 0)
             return new Release(Units, removed, Drain: false);
-        if (secretsChanged || Changed($"{Name}.network"))
+        // Quadlet creates the network only when it does not exist, so an earlier deploy's stays as it was until the
+        // release removes it: a network made before isolation was written, or on an older netavark, stays open.
+        var network = $"{Name}.network";
+        if (previous.ContainsKey(network) && Changed(network))
+            return new Release(
+                Units,
+                removed,
+                Drain: ServiceUnits.Count > 0,
+                RecreateNetwork: true
+            );
+        if (secretsChanged || Changed(network))
             return new Release(Units, removed, Drain: ServiceUnits.Count > 0);
         var migration = $"{Name}-migrate.yaml";
         var restart = Units
@@ -60,20 +71,19 @@ internal sealed record PodmanStack(
                 )
             )
             .ToList();
-        return new Release(
-            restart,
-            removed,
-            Drain: restart.Exists(u => ServiceUnits.Contains(u, StringComparer.Ordinal))
-        );
+        // A restart of Postgres or RabbitMQ alone drains too: their pinned images move with a trax upgrade, and the
+        // restart would cut off the work running on them.
+        return new Release(restart, removed, Drain: restart.Count > 0 && ServiceUnits.Count > 0);
     }
 
     /// <summary>
-    /// The units a release restarts, in start order, those it stops and removes, and whether it drains the hosts
-    /// before the restart and ends the drain after.
+    /// The units a release restarts, in start order, those it stops and removes, whether it drains the hosts before
+    /// the restart and ends the drain after, and whether the restart removes the network and creates it again.
     /// </summary>
     internal sealed record Release(
         IReadOnlyList<string> Restart,
         IReadOnlyList<string> Removed,
-        bool Drain
+        bool Drain,
+        bool RecreateNetwork = false
     );
 }

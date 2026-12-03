@@ -51,14 +51,14 @@ public class KubernetesDeployerTests
                 "list",
                 "apply NetworkPolicy/orders-deny",
                 "apply NetworkPolicy/orders-within",
+                "read-deployment hub",
+                "read-deployment reports",
+                "read-deployment worker",
                 "apply Service/database",
                 "apply StatefulSet/database",
                 "wait StatefulSet/database",
                 "create-job orders-migrate-20261117-120000-abc",
                 "wait-job orders-migrate-20261117-120000-abc",
-                "read-deployment hub",
-                "read-deployment reports",
-                "read-deployment worker",
                 "apply Service/hub",
                 "apply Deployment/hub",
                 "apply Deployment/reports",
@@ -439,6 +439,16 @@ public class KubernetesDeployerTests
 
         public List<string?> LocalRuntimes { get; } = [];
 
+        public List<string> Tags { get; } = [];
+
+        /// <summary>The user each repository's image runs as; <c>1654</c>, the .NET images' own, when not set.</summary>
+        public Dictionary<string, string> Users { get; } = new(StringComparer.Ordinal);
+
+        public List<string> UsersRead { get; } = [];
+
+        /// <summary>What reading an image's user throws, as a failed <c>image inspect</c> does; nothing when null.</summary>
+        public Exception? UserFailure { get; set; }
+
         public Task PublishAsync(
             string projectPath,
             string? registry,
@@ -449,7 +459,19 @@ public class KubernetesDeployerTests
         {
             Published.Add(repository);
             LocalRuntimes.Add(localRuntime);
+            if (!Tags.Contains(tag, StringComparer.Ordinal))
+                Tags.Add(tag);
             return Task.CompletedTask;
+        }
+
+        public Task<string> UserAsync(string image, string localRuntime)
+        {
+            UsersRead.Add(image);
+            if (UserFailure is not null)
+                return Task.FromException<string>(UserFailure);
+            var repository = image[(image.IndexOf('/', StringComparison.Ordinal) + 1)..];
+            repository = repository[..repository.IndexOf(':', StringComparison.Ordinal)];
+            return Task.FromResult(Users.GetValueOrDefault(repository, "1654"));
         }
     }
 

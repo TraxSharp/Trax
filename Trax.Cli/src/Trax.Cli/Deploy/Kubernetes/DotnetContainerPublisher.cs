@@ -22,6 +22,19 @@ internal sealed class DotnetContainerPublisher : IContainerImagePublisher
             $"{repository}:{tag}"
         );
 
+    public async Task<string> UserAsync(string image, string localRuntime)
+    {
+        var psi = new ProcessStartInfo(localRuntime) { UseShellExecute = false };
+        foreach (var arg in new[] { "image", "inspect", "--format", "{{.Config.User}}", image })
+            psi.ArgumentList.Add(arg);
+        var (exit, stdout, stderr) = await ChildProcess.RunAsync(psi).ConfigureAwait(false);
+        return exit == 0
+            ? stdout.Trim()
+            : throw new InvalidOperationException(
+                $"Could not read the user {image} runs as from {localRuntime}: {stderr.Trim()}"
+            );
+    }
+
     /// <summary>
     /// The SDK's name for a local container runtime. It accepts only <c>Docker</c> and <c>Podman</c>, case and all
     /// (CONTAINER2002 otherwise), where trax.deploy.json writes them in lower case.

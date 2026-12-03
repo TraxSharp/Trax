@@ -271,6 +271,64 @@ public class KubernetesDrainTests
     }
 
     [Test]
+    public async Task A_database_and_broker_that_exist_are_applied_only_once_the_hosts_are_drained()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.Existing.AddRange([
+            new KubernetesObjectState("StatefulSet", "database", "orders"),
+            new KubernetesObjectState("Service", "database", "orders"),
+        ]);
+
+        await Deploy(deployer);
+
+        var calls = cluster.Calls;
+        int At(string call) => calls.IndexOf(call);
+        // A trax upgrade moves the pinned Postgres digest, so this apply restarts the database: never under running work.
+        At("apply StatefulSet/database")
+            .Should()
+            .BeGreaterThan(At($"wait-job orders-drain-{Tag}"))
+            .And.BeLessThan(At("apply Deployment/hub"));
+    }
+
+    [Test]
+    public async Task A_database_the_running_services_do_not_have_yet_is_created_before_the_migration()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+
+        await Deploy(deployer);
+
+        var calls = cluster.Calls;
+        calls
+            .IndexOf("apply StatefulSet/database")
+            .Should()
+            .BeLessThan(
+                calls.IndexOf($"create-job orders-migrate-{Tag}"),
+                "the migration needs it"
+            );
+    }
+
+    [Test]
+    public async Task A_roll_that_fails_while_replacing_the_database_ends_the_drain()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.Existing.Add(new KubernetesObjectState("StatefulSet", "database", "orders"));
+        cluster.FailRollout = "StatefulSet/database";
+
+        var act = () => Deploy(deployer);
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "*StatefulSet database did not roll out*"
+        );
+        cluster.Calls.Should().Contain($"wait-job orders-resume-{Tag}");
+        cluster
+            .Calls.Should()
+            .NotContain("apply Service/hub", "the new version never started rolling");
+    }
+
+    [Test]
     public async Task A_drain_with_work_still_busy_refuses_naming_it_and_moves_no_service()
     {
         var (deployer, cluster, _) = Deployer();
@@ -285,7 +343,7 @@ public class KubernetesDrainTests
 
         (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
             "The drain failed (BackoffLimitExceeded), so no service was moved*run 42 Orders.IBillTrain*"
-                + "*trax deploy --env staging --force*"
+                + "*Work still busy at the timeout ends the drain*trax deploy --env staging --force*"
         );
         cluster
             .Calls.Should()
@@ -296,6 +354,68 @@ public class KubernetesDrainTests
                 c => c.Contains("-resume-", StringComparison.Ordinal),
                 "the drain ended itself when it refused"
             );
+    }
+
+    [Test]
+    public async Task A_drain_refused_by_an_operators_drain_says_to_resume_it_not_that_it_ended()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.JobResults["-drain-"] = new KubernetesJobResult(
+            Succeeded: false,
+            "BackoffLimitExceeded",
+            "fail: Trax.Effect.Data.Services.Drain.DrainCommand[0]\n      A drain alice set is in force until "
+                + "2026-12-02 18:00:00Z, so the deploy did not drain and nothing should be replaced."
+        );
+
+        var act = () => Deploy(deployer);
+
+        var thrown = (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message;
+        thrown.Should().Contain("A drain alice set is in force");
+        thrown
+            .Should()
+            .Contain("Resume")
+            .And.Contain("trax deploy --env staging --force")
+            .And.NotContain(
+                "Work still busy at the timeout ends the drain",
+                "an operator's drain is still in force; the deploy did not end it"
+            );
+        cluster
+            .Calls.Should()
+            .NotContain(c => c.StartsWith("apply Deployment", StringComparison.Ordinal));
+        cluster
+            .Calls.Should()
+            .NotContain(
+                c => c.Contains("-resume-", StringComparison.Ordinal),
+                "the operator's drain is theirs to end"
+            );
+    }
+
+    [Test]
+    public async Task A_drain_ended_or_replaced_while_it_waited_says_so_and_does_not_offer_force()
+    {
+        var (deployer, cluster, _) = Deployer();
+        Running(cluster);
+        cluster.JobResults["-drain-"] = new KubernetesJobResult(
+            Succeeded: false,
+            "BackoffLimitExceeded",
+            "fail: Trax.Effect.Data.Services.Drain.DrainCommand[0]\n      The drain was ended or replaced while it "
+                + "waited, so the hosts may be taking work again and nothing should be replaced. Deploy again to "
+                + "drain afresh."
+        );
+
+        var act = () => Deploy(deployer);
+
+        var thrown = (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message;
+        thrown
+            .Should()
+            .Contain("or set a drain of their own while it waited")
+            .And.Contain("trax deploy --env staging")
+            .And.NotContain("--force", "forcing would take over a drain an operator just set")
+            .And.NotContain("Work still busy at the timeout ends the drain");
+        cluster
+            .Calls.Should()
+            .NotContain(c => c.StartsWith("apply Deployment", StringComparison.Ordinal));
     }
 
     [Test]

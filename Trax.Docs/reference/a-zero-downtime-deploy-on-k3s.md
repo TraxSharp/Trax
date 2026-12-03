@@ -370,7 +370,7 @@ trax deploy status --env staging
 ```text
 orders-staging in context default:
   hub             1/1 ready  localhost:5001/orders-hub:20261124-152140-8b06e5d41c7a
-  database        1/1 ready  postgres:17
+  database        1/1 ready  docker.io/library/postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 ```
 
 Put the file back:

@@ -134,6 +134,18 @@ internal sealed class DeployEnvironment
         }
     }
 
+    /// <summary>
+    /// The one protection <see cref="AcceptUnenforced"/> may name today: the app's network kept apart from every other
+    /// container on the host, which a podman host with netavark before 1.7 cannot do.
+    /// </summary>
+    public const string NetworkIsolation = "network-isolation";
+
+    /// <summary>
+    /// Protections this environment's target cannot enforce that a production deploy goes ahead without, by name.
+    /// Without the name, a production deploy that cannot enforce one refuses; a try deploy goes ahead and says so.
+    /// </summary>
+    public List<string> AcceptUnenforced { get; set; } = [];
+
     /// <summary>A value for each name the file lists under <c>settings</c>.</summary>
     public SortedDictionary<string, string> Settings { get; set; } = new(StringComparer.Ordinal);
 }

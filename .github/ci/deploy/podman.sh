@@ -3,7 +3,8 @@
 # kubernetes environment with "runtime": "podman": the EnergyHub hub, a worker, Postgres and RabbitMQ) on this machine
 # the way its output says to: the Quadlet units under systemd --user. Then releases again with only the images
 # changed and checks Postgres and RabbitMQ kept running. Needs rootless podman 5 with Quadlet, a systemd user session
-# (loginctl enable-linger), and the .NET SDK. Run from the repository root.
+# (loginctl enable-linger), and the .NET SDK. The services keep the sample's egress, with the egress image built from
+# this commit. Run from the repository root.
 set -euo pipefail
 
 DIR=Trax.Samples/samples/DistributedWorkers
@@ -44,7 +45,7 @@ cleanup() {
   rm -f "$UNITS/$STACK"*.kube "$UNITS/$STACK.network"
   systemctl --user daemon-reload 2>/dev/null || true
   podman pod rm -f -a --filter "name=$STACK" >/dev/null 2>&1 || true
-  podman network rm -f "$STACK" >/dev/null 2>&1 || true
+  podman network rm -f "$STACK" "$STACK-probe" >/dev/null 2>&1 || true
   [ -n "${install:-}" ] && kill "$install" 2>/dev/null || true
   podman volume rm -f "$STACK-data" >/dev/null 2>&1 || true
   rm -rf "$DIR/.trax" "$DIR/.env" "$FILE" "${XDG_CONFIG_HOME:-$HOME/.config}/trax/$STACK"
@@ -67,12 +68,26 @@ say "the .env the Secrets are filled from"
   printf 'Trax__BroadcastSigningKey=%s\n' "$(openssl rand -base64 32)"
 } > "$DIR/.env"
 chmod 600 "$DIR/.env"
-# The sample's file without its services' egress: a development build of trax names no egress image, and this
-# script does not build one into podman. The cluster script proves the egress.
-jq 'del(.services[].egress)' "$DIR/trax.deploy.json" > "$FILE"
+say "the egress image, built from this commit"
+# A development build of trax names no egress image, so the file names this one by its digest in podman's store.
+# Built by docker where there is one: behind the runner's egress filter, a rootless podman 4.9 build cannot resolve
+# names, so the image's apk step fails (the egress job's note in ci.yml).
+if command -v docker >/dev/null 2>&1; then
+  docker build -q -t localhost/trax-egress:ci Trax.Egress >/dev/null
+  docker save localhost/trax-egress:ci | podman load -q >/dev/null
+else
+  podman build -q -t localhost/trax-egress:ci Trax.Egress >/dev/null
+fi
+egress_image=localhost/trax-egress@$(podman image inspect --format '{{.Digest}}' localhost/trax-egress:ci)
+case "$egress_image" in *@sha256:*) ;; *) fail "the egress image has no digest: $egress_image" ;; esac
+echo "$egress_image"
+# The sample's own file, with its services' egress kept, and the egress image.
+jq --arg i "$egress_image" '.egressImage = $i' "$DIR/trax.deploy.json" > "$FILE"
+[ "$(jq -c '[.services[].egress]' "$FILE")" = '[[],[]]' ] || fail "the services are not deployed with the sample's own egress"
 
 say "first deploy writes the units"
 out=$("${TRAX[@]}" deploy --env home --file "$FILE" 2>&1) || { echo "$out"; fail "the first deploy failed"; }
+first=$out
 echo "$out" | tail -n 8
 for unit in database rabbitmq hub worker; do
   echo "$out" | grep -Eq "systemctl --user restart .*$STACK-$unit.service" || fail "a first release does not start $unit"
@@ -109,7 +124,34 @@ say "every Trax container is hardened under podman too"
 for svc in hub worker; do
   [ "$(podman inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$STACK-$svc-pod-$svc")" = true ] ||
     fail "the $svc's root is writable"
+  # Held to its egress: the sidecar runs beside it, and the migration that reached Postgres did so through one.
+  [ "$(podman inspect --format '{{.State.Status}}' "$STACK-$svc-pod-egress" 2>/dev/null)" = running ] ||
+    fail "the $svc has no egress sidecar running"
 done
+[ "$(podman inspect --format '{{.State.ExitCode}}' "$STACK-migrate-pod-egress-rules" 2>/dev/null)" = 0 ] ||
+  fail "the migration was not held to its egress"
+
+say "the app's network keeps other containers out"
+# pg_isready, from Postgres's own image, run on another network against the database's address: 0 is a connection.
+pg=$(podman inspect --format '{{.ImageName}}' "$STACK-database-pod-database")
+database_ip=$(podman inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
+  "$(podman pod inspect --format '{{.InfraContainerID}}' "$STACK-database-pod")")
+reaches() { podman run --rm --network "$1" --entrypoint pg_isready "$pg" -q -h "$2" -p 5432 -t 3; }
+reaches "$STACK" database || fail "the control failed: a container on the app's network cannot reach Postgres"
+isolate=$(grep -o 'isolate=[a-z]*' "$UNITS/$STACK.network") || fail "the app's network is written without isolation"
+# A network like another Trax stack's, which sets isolate too, is kept out on every podman.
+podman network rm -f "$STACK-probe" >/dev/null 2>&1 || true
+podman network create --opt isolate=true "$STACK-probe" >/dev/null
+! reaches "$STACK-probe" "$database_ip" || fail "a container on another isolated network reached Postgres ($isolate)"
+if [ "$isolate" = isolate=strict ]; then
+  ! reaches podman "$database_ip" || fail "a container on podman's default network reached Postgres ($isolate)"
+  echo "kept out: another stack's network and podman's default network ($isolate)"
+else
+  # Netavark before 1.7 takes only isolate=true, which leaves networks without it free to reach the app's.
+  echo "$first" | grep -q "a container on podman's default network" ||
+    fail "the deploy wrote $isolate and did not say what it leaves open"
+  echo "kept out: another stack's network; podman's default network is not, as the deploy said ($isolate)"
+fi
 
 say "a worker runs the hub's schedule and reports through RabbitMQ"
 psql() { podman exec "$STACK-database-pod-database" psql -U "$APP" -d "$APP" -tAq -c "$1"; }
@@ -170,5 +212,21 @@ curl -fsS "http://127.0.0.1:$port/trax/health" | grep -q Healthy || fail "the hu
   fail "Postgres restarted during a release that did not change it"
 [ "$(podman inspect --format '{{.State.StartedAt}}' "$STACK-rabbitmq-pod-rabbitmq")" = "$rabbitmq_started" ] ||
   fail "RabbitMQ restarted during a release that did not change it"
+
+say "a stopped hub exits as a stopped process does, not as a crash"
+# Under podman's init the hub's SIGTERM is passed on and an abort is a 134; as the first process of its namespace an
+# unhandled exception exited 139, like a segfault. The hub's own container is stopped, not its unit: podman 4.9 stops
+# a unit's pod with SIGKILL (137), which would pass whether the init is there or not. podman stop sends the TERM on
+# every version and marks the container stopped by the user, so its restart policy leaves it down; the egress sidecar
+# keeps the pod, and so the unit, running. A hub that outlives the grace period is killed, exits 137 and fails here.
+# The .NET host handles SIGTERM as the first process too, so a clean exit alone does not show the init; podman's
+# record of the container does.
+[ "$(podman inspect --format '{{.HostConfig.Init}}' "$STACK-hub-pod-hub")" = true ] || fail "the hub runs without podman's init"
+since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+sleep 1
+podman stop -t 60 "$STACK-hub-pod-hub" >/dev/null
+code=$(podman events --since "$since" --until 0s --filter event=died --filter "container=$STACK-hub-pod-hub" \
+  --format '{{.ContainerExitCode}}' | tail -n 1)
+case "$code" in 0 | 143) echo "the hub exited $code" ;; *) fail "the stopped hub exited '$code'" ;; esac
 
 say "podman: every check passed"

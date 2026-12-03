@@ -120,7 +120,7 @@ internal static class ComposeTarget
     )
     {
         y.AppendLine("  database:");
-        y.AppendLine("    image: postgres:17");
+        y.AppendLine($"    image: {DeployImages.Postgres}");
         y.AppendLine("    environment:");
         y.AppendLine($"      POSTGRES_DB: {file.App}");
         y.AppendLine($"      POSTGRES_USER: {file.App}");
@@ -143,7 +143,7 @@ internal static class ComposeTarget
     {
         y.AppendLine();
         y.AppendLine("  rabbitmq:");
-        y.AppendLine("    image: rabbitmq:4");
+        y.AppendLine($"    image: {DeployImages.RabbitMq}");
         y.AppendLine("    environment:");
         y.AppendLine($"      RABBITMQ_DEFAULT_USER: {file.App}");
         y.AppendLine($"      RABBITMQ_DEFAULT_PASS: {Required("RABBITMQ_PASSWORD")}");

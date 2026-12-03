@@ -51,7 +51,7 @@ A credential is sent over HTTPS only, or to this machine; `http://` to another h
 
 ## The console
 
-A tab per list (runs, dead letters, the work queue, manifests) and one for machines, the live feed of run state
+A tab per list (runs, dead letters, the work queue, manifests), one for machines and one for the drain, the live feed of run state
 changes under them, and a status line. Runs, manifests and the feed leave out the scheduler's own trains, as the
 browser console does; the filter `admin-trains=show` brings them back to a list. A list is read again a moment after the host says it changed
 (`onDataChanged`), and when the socket comes back after a drop.
@@ -71,7 +71,7 @@ browser console does; the filter `admin-trains=show` brings them back to a list.
 | F5, F1, Ctrl+Q | Read everything again, list the keys, quit. |
 
 Everywhere, `j` and `k` move, `g` and `G` go to the top and the end, `Ctrl+d` and `Ctrl+u` move half a page, `h` and
-`l` go to the tab before and after, `1` to `5` go to a tab by number, and `q` closes a trace or an instance, or quits.
+`l` go to the tab before and after, `1` to `6` go to a tab by number, and `q` closes a trace or an instance, or quits.
 The arrows work too.
 
 The machines tab draws each machine as boxes and arrows: states in columns by how far they are from the initial one,
@@ -82,6 +82,12 @@ between left to right and top to bottom (`--vertical-graphs` starts it top to bo
 wider than the screen. It also lists the machine's instances (`s` keeps the stuck ones), and opens one with its place
 on the graph, what it waits on, the runs it invoked and its history, read again when it changes. It is read only: the
 operations surface sends a machine no command.
+
+The drain tab is the browser console's drain and resume panel: whether the hosts are drained, until when and who set
+it (a deploy or an operator), and the work a drain waits on, the first 50 items and how many in all. `d` drains every
+host for the minutes you give (1 to 1440, 20 offered) and `u` resumes them, whoever set the drain, each after you
+confirm. It sends the same documents the browser sends, and is read again when the scheduler's settings change and
+every 5 seconds while anything is busy, so the list empties as the work finishes.
 
 ```
                                  ╭─────────╮                          ╭───────────╮

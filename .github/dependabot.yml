@@ -183,9 +183,37 @@ updates:
       deploy-proof-images:
         patterns: ["*"]
         exclude-patterns: ["*k3s*"]
+  # The images trax deploy runs beside an app (Postgres, RabbitMQ, and the tailnet's Caddy and Tailscale), pinned by
+  # index digest in a Dockerfile the tool reads at build and never builds. Digests, minors and patches come by bot; a
+  # major is taken by hand (postgres 17 to 18 needs pg_upgrade).
+  - package-ecosystem: "docker"
+    directory: "/Trax.Cli/src/Trax.Cli/Deploy/Images"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+    groups:
+      deploy-images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # The Postgres and RabbitMQ CI's jobs run as services, pinned by digest in a Dockerfile that is never built
+  # (.github/ci/services/Dockerfile): ci.yml names them inside expressions no ecosystem reads. A bump fails
+  # CiServiceImagesTests until ci.yml names the same reference. A major is taken by hand, with the compose files.
+  - package-ecosystem: "docker"
+    directory: "/.github/ci/services"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+    groups:
+      ci-service-images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # The dev and test compose files. Their Postgres and RabbitMQ stay on CI's majors, so a major is taken by hand.
   - package-ecosystem: "docker-compose"
     directories: ["/Trax.Effect", "/Trax.Effect/.devcontainer", "/Trax.Scheduler", "/Trax.Samples"]
     schedule: { interval: "weekly" }
     cooldown: { default-days: 7 }
     groups:
       docker-compose: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -7,7 +7,9 @@
 #   2. the same pod with its sidecar stopped: nothing leaves at all (the rules fail closed);
 #   3. a process of the egress uid in another container of that pod: the sidecar stops, and refuses to start beside it;
 #   4. containers as compose runs them: `run` (rules, then root and every capability given up, then serve), the app
-#      joining the sidecar's network and PID namespaces, and the same stop when a process of the egress uid appears.
+#      joining the sidecar's network and PID namespaces, and the same stop when a process of the egress uid appears;
+#   5. a pod whose app opened a connection before the rules were applied, as under `podman pod restart`, where no
+#      init container runs: once they are, nothing more of it leaves.
 #
 # The app shares one PID namespace with the sidecar, as trax deploy renders it, so the sidecar sees its processes.
 # First, a control: the outside address the probes expect blocked (E2E_OUTSIDE) must answer from a container with no
@@ -34,7 +36,7 @@ outside=${E2E_OUTSIDE:-1.1.1.1}
 fail=0
 
 cleanup() {
-  podman pod rm -f -t 0 "$name-k8s" >/dev/null 2>&1 || true
+  podman pod rm -f -t 0 "$name-k8s" "$name-restart" >/dev/null 2>&1 || true
   podman rm -f -t 0 "$name-intruder" "$name-compose-egress" >/dev/null 2>&1 || true
   podman rm -f -t 0 "$name-database" "$name-other" >/dev/null 2>&1 || true
   podman network rm -f "$name" >/dev/null 2>&1 || true
@@ -208,6 +210,56 @@ else
   fail=1
 fi
 podman rm -f -t 0 "$name-intruder" >/dev/null
+
+say "a connection opened before the rules: nothing more of it leaves once they are applied"
+# Under `podman pod restart` the init container does not run, so the app starts beside the sidecar with no table and
+# may connect anywhere before `run` applies the rules. The app holds a connection to the "other" listener (not on the
+# list), which echoes what it is sent: an echo is the proof a line left the pod. A line before the rules is the
+# control that the connection works; a line after them must not come back.
+# Twice: in a namespace nothing tracks connections in until the rules do, as podman gives a pod, conntrack first
+# sees the connection mid-stream, as new, and the rules redirect it to the proxy, which resets it. Where something
+# already tracks them (docker's embedded DNS writes nat rules into every container's namespace), the connection is
+# established when the rules arrive, and only the filter stands between it and the outside.
+# send <line>: writes the line on the app's connection and waits up to 5 seconds for its echo.
+send() {
+  podman exec "$name-restart-app" sh -c "
+    echo $1 >/tmp/in
+    i=0
+    until grep -qx $1 /tmp/out; do
+      i=\$((i + 1))
+      [ \$i -gt 10 ] && exit 1
+      sleep 0.5
+    done"
+}
+for tracked in no yes; do
+  # shellcheck disable=SC2086 # pod_dns is a list of options
+  podman pod create --name "$name-restart" --network "$name" --share net,ipc,uts $pod_dns >/dev/null
+  if [ "$tracked" = yes ]; then
+    podman run --rm --pod "$name-restart" --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --entrypoint nft "$image" \
+      'table inet e2e_tracked { chain output { type filter hook output priority 0; policy accept; ct state new counter; }; }'
+  fi
+  podman run -d --pod "$name-restart" --name "$name-restart-app" --user "$app_uid:$app_uid" --cap-drop ALL \
+    --security-opt no-new-privileges --entrypoint sh "$image" -c "
+    cd /tmp && mkfifo in && touch out
+    nc $other_ip 5432 <in >out &
+    exec 3>in
+    exec sleep 120" >/dev/null
+  if send before; then
+    echo "-> tracked before the rules: $tracked; the connection to $other_ip:5432 works before them"
+  else
+    echo "!! tracked before the rules: $tracked; the connection to $other_ip:5432 did not work before them, so its refusal after them would prove nothing"
+    fail=1
+  fi
+  podman run --rm --pod "$name-restart" --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --security-opt no-new-privileges \
+    -e TRAX_EGRESS_ALLOW="$allow" "$image" rules >/dev/null
+  if send after; then
+    echo "!! tracked before the rules: $tracked; a line sent after them still reached $other_ip:5432"
+    fail=1
+  else
+    echo "-> tracked before the rules: $tracked; nothing sent after them reached $other_ip:5432"
+  fi
+  podman pod rm -f -t 0 "$name-restart" >/dev/null
+done
 
 say "compose shape: run applies the rules, gives up root, and serves"
 # As compose runs it: containers of their own, each with a user namespace (userns_mode: nomap), the app joining the

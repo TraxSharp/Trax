@@ -31,6 +31,9 @@ internal static partial class DeployEgress
     public const string RulesCommand = "rules";
 
     /// <inheritdoc cref="RulesCommand"/>
+    public const string HoldCommand = "hold";
+
+    /// <inheritdoc cref="RulesCommand"/>
     public const string ServeCommand = "serve";
 
     /// <inheritdoc cref="RulesCommand"/>

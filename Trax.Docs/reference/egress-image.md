@@ -1,6 +1,6 @@
 ---
 title: The egress image
-description: "The trax-egress image: what it allows and refuses, its allowlist, its five commands, its seccomp profile, and how to run it beside any container stack."
+description: "The trax-egress image: what it allows and refuses, its allowlist, its six commands, its seccomp profile, and how to run it beside any container stack."
 type: reference
 area: tooling
 nav_order: 7
@@ -23,7 +23,10 @@ The image runs twice in a pod (or once, under compose; see [Commands](#commands)
 1. **`rules`**, as root with `NET_ADMIN`, writes one nftables table into the pod's network namespace and exits. The
    table's output policy is drop. Every process but the egress's own (uid 61000) has its DNS sent to the egress
    resolver and its IPv4 TCP sent to the egress proxy, whatever address it dialled. Everything else it sends is
-   refused: UDP other than DNS, IPv6, and loopback addresses other than 127.0.0.1.
+   refused: UDP other than DNS, IPv6, and loopback addresses other than 127.0.0.1. A connection is let out on its
+   own standing only in the direction that answers one made to the pod, or where uid 61000 opened it under the
+   table (conntrack mark `0x74726178`), so a connection the app opened before the table was in place carries
+   nothing more out once it is.
 2. **`serve`**, as uid 61000 with no capability, runs the resolver and the proxy on loopback.
 
 The app keeps every capability dropped, so it cannot change the rules. If `serve` is not running, nothing leaves the
@@ -88,7 +91,8 @@ exits non-zero, so a pod with a bad list never starts. An empty list allows noth
 |---|---|---|
 | `rules` | root, `NET_ADMIN` only | Applies the table and exits. An init container. |
 | `serve` | uid 61000, no capabilities | Runs the resolver (`127.0.0.1:15053`) and the proxy (`127.0.0.1:15001`). Refuses to start as any other uid, or while another process it can see runs as 61000, and stops when one appears. The image's default. |
-| `run` | root, `NET_ADMIN`, `SETUID`, `SETGID` | `rules`, then gives up root and every capability (and checks they are gone), then `serve`. For compose, which has no init container. |
+| `hold` | root, `NET_ADMIN` only | Applies a holding table and exits: nothing leaves, and the app's DNS and TCP are redirected as `rules` redirects them but dropped as they arrive, so the app sends them again rather than failing. The init container where the sidecar is `run` and starts beside the app, under `podman kube play`. |
+| `run` | root, `NET_ADMIN`, `SETUID`, `SETGID` | Listens, applies the rules, then gives up root and every capability (and checks they are gone), then `serve`s on the sockets it opened. For compose, which has no init container, and `podman kube play`, which runs no native sidecar. |
 | `ready` | any | Exits 0 when the resolver and the proxy are listening. A startup probe or a healthcheck. |
 | `check` | the app's uid | Probes from inside the pod. See [Proving it](#proving-it). |
 
@@ -99,7 +103,8 @@ the stack then fails its health check instead of running. That covers an image w
 policy can see, and a process that switches to it later. It works only when the app shares the sidecar's PID
 namespace: `shareProcessNamespace: true` on Kubernetes, `pid: "container:<sidecar>"` under compose. `trax deploy`
 renders both. Under `podman kube play` it cannot (rootless podman will not start a pod that shares its PID namespace
-under `--userns=nomap`), so there the sidecar sees only its own container.
+under `--userns=nomap`), so there the sidecar sees only its own container, and `trax deploy` reads the `User` of each
+held service's image instead, refusing uid 61000 and any name.
 
 Sharing the PID namespace lets the app list the sidecar's processes and read their command lines and status, which
 are world-readable. Their environment, open files and root directory are not: reading them needs the same uid as
@@ -149,13 +154,13 @@ than the service because podman compose passes it to podman as written, and podm
 container and `serve` a native sidecar (an init container with `restartPolicy: Always`) with `ready` as its startup
 probe; `trax deploy --target kubernetes` renders both and the admission policy that allows `NET_ADMIN` on the first
 alone. `podman kube play` does not run native sidecars (it waits for every init container to exit), so there the
-sidecar is an ordinary container running `run`, and the `rules` init container runs on every start of the pod. The
-sidecar putting the rules back matters: `podman pod restart` gives the pod a new network namespace without running
-init containers again.
-
-`trax deploy` under `"runtime": "podman"` renders that pod but does not work yet: a held service there cannot reach
-Postgres, so the migration stops with "Resource temporarily unavailable". Leave `egress` out of a podman environment
-for now; compose and Kubernetes hold it.
+sidecar is an ordinary container running `run`, and the init container runs on every start of the pod. `kube play`
+starts the app beside the sidecar, not once it answers, so the init container there runs `hold`, not `rules`: with
+the full table from the start, the app's first lookup would be redirected to a resolver not yet listening and fail
+at once ("Resource temporarily unavailable" from Npgsql). Held, the lookup is lost rather than refused, the app's
+resolver asks again a few seconds later, and by then `run` has replaced the table and is listening. A drop on
+input, not output: the kernel fails a send that output drops (EPERM) at once. The sidecar putting the rules back
+matters: `podman pod restart` gives the pod a new network namespace without running init containers again.
 
 ## Proving it
 

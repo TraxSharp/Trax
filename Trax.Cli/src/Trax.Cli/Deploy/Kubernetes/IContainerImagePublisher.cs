@@ -15,4 +15,10 @@ internal interface IContainerImagePublisher
         string tag,
         string? localRuntime = null
     );
+
+    /// <summary>
+    /// The user <paramref name="image"/>, already in <paramref name="localRuntime"/>, runs as: its config's
+    /// <c>User</c>, as written (<c>uid</c>, <c>uid:gid</c>, a name, or empty for root).
+    /// </summary>
+    Task<string> UserAsync(string image, string localRuntime);
 }
