@@ -3,7 +3,8 @@
 # kubernetes environment with "runtime": "podman": the EnergyHub hub, a worker, Postgres and RabbitMQ) on this machine
 # the way its output says to: the Quadlet units under systemd --user. Then releases again with only the images
 # changed and checks Postgres and RabbitMQ kept running. Needs rootless podman 5 with Quadlet, a systemd user session
-# (loginctl enable-linger), and the .NET SDK. Run from the repository root.
+# (loginctl enable-linger), and the .NET SDK. The services keep the sample's egress, with the egress image built from
+# this commit. Run from the repository root.
 set -euo pipefail
 
 DIR=Trax.Samples/samples/DistributedWorkers
@@ -67,9 +68,22 @@ say "the .env the Secrets are filled from"
   printf 'Trax__BroadcastSigningKey=%s\n' "$(openssl rand -base64 32)"
 } > "$DIR/.env"
 chmod 600 "$DIR/.env"
-# The sample's file without its services' egress: a development build of trax names no egress image, and this
-# script does not build one into podman. The cluster script proves the egress.
-jq 'del(.services[].egress)' "$DIR/trax.deploy.json" > "$FILE"
+say "the egress image, built from this commit"
+# A development build of trax names no egress image, so the file names this one by its digest in podman's store.
+# Built by docker where there is one: behind the runner's egress filter, a rootless podman 4.9 build cannot resolve
+# names, so the image's apk step fails (the egress job's note in ci.yml).
+if command -v docker >/dev/null 2>&1; then
+  docker build -q -t localhost/trax-egress:ci Trax.Egress >/dev/null
+  docker save localhost/trax-egress:ci | podman load -q >/dev/null
+else
+  podman build -q -t localhost/trax-egress:ci Trax.Egress >/dev/null
+fi
+egress_image=localhost/trax-egress@$(podman image inspect --format '{{.Digest}}' localhost/trax-egress:ci)
+case "$egress_image" in *@sha256:*) ;; *) fail "the egress image has no digest: $egress_image" ;; esac
+echo "$egress_image"
+# The sample's own file, with its services' egress kept, and the egress image.
+jq --arg i "$egress_image" '.egressImage = $i' "$DIR/trax.deploy.json" > "$FILE"
+[ "$(jq -c '[.services[].egress]' "$FILE")" = '[[],[]]' ] || fail "the services are not deployed with the sample's own egress"
 
 say "first deploy writes the units"
 out=$("${TRAX[@]}" deploy --env home --file "$FILE" 2>&1) || { echo "$out"; fail "the first deploy failed"; }
@@ -109,7 +123,12 @@ say "every Trax container is hardened under podman too"
 for svc in hub worker; do
   [ "$(podman inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$STACK-$svc-pod-$svc")" = true ] ||
     fail "the $svc's root is writable"
+  # Held to its egress: the sidecar runs beside it, and the migration that reached Postgres did so through one.
+  [ "$(podman inspect --format '{{.State.Status}}' "$STACK-$svc-pod-egress" 2>/dev/null)" = running ] ||
+    fail "the $svc has no egress sidecar running"
 done
+[ "$(podman inspect --format '{{.State.ExitCode}}' "$STACK-migrate-pod-egress-rules" 2>/dev/null)" = 0 ] ||
+  fail "the migration was not held to its egress"
 
 say "a worker runs the hub's schedule and reports through RabbitMQ"
 psql() { podman exec "$STACK-database-pod-database" psql -U "$APP" -d "$APP" -tAq -c "$1"; }

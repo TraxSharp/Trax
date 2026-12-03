@@ -63,6 +63,7 @@ public class EgressContractTests
     }
 
     [TestCase("RulesCommand", "rules")]
+    [TestCase("HoldCommand", "hold")]
     [TestCase("ServeCommand", "serve")]
     [TestCase("RunCommand", "run")]
     [TestCase("ReadyCommand", "ready")]

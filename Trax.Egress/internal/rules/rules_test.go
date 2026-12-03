@@ -123,3 +123,54 @@ func section(s, head string) string {
 	}
 	return rest
 }
+
+func TestTheHoldLetsNothingOutAndDropsWhatWaitsForTheSidecar(t *testing.T) {
+	s, err := Hold(Config{UID: 61000, DNSPort: 15053, ProxyPort: 15001})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(s, "table inet trax_egress\ndelete table inet trax_egress\ntable inet trax_egress {") {
+		t.Fatalf("does not replace the table in one file:\n%s", s)
+	}
+	// Redirected as the sidecar's rules redirect, so a lookup or a connection asked again lands on the sidecar.
+	nat := section(s, "chain nat_output")
+	for _, want := range []string{
+		"udp dport 53 redirect to :15053",
+		"tcp dport 53 redirect to :15053",
+		"meta nfproto ipv4 meta l4proto tcp redirect to :15001",
+	} {
+		if !strings.Contains(nat, want) {
+			t.Errorf("the hold's nat_output lacks %q:\n%s", want, s)
+		}
+	}
+	filter := section(s, "chain filter_output")
+	for _, want := range []string{
+		"policy drop;",
+		"    ip daddr 127.0.0.1 accept",
+		"    ip6 daddr ::1 accept",
+		"oif \"lo\" ip daddr != 127.0.0.0/8 accept",
+	} {
+		if !strings.Contains(filter, want) {
+			t.Errorf("the hold's filter_output lacks %q:\n%s", want, s)
+		}
+	}
+	// Dropped where it arrives, not where it leaves: a drop on output fails the send at once (EPERM), one on input
+	// is a packet lost, which the app's resolver and its TCP send again.
+	input := section(s, "chain filter_input")
+	for _, want := range []string{"type filter hook input", "udp dport 15053 drop", "tcp dport { 15001, 15053 } drop"} {
+		if !strings.Contains(input, want) {
+			t.Errorf("the hold's filter_input lacks %q:\n%s", want, s)
+		}
+	}
+	for _, never := range []string{"reject", "skuid", "oif \"lo\" accept"} {
+		if strings.Contains(s, never) {
+			t.Errorf("the hold has %q:\n%s", never, s)
+		}
+	}
+}
+
+func TestTheSidecarsRulesDropNothingOnInput(t *testing.T) {
+	if strings.Contains(render(t), "hook input") {
+		t.Fatal("the rules hold what arrives for the resolver and the proxy, so nothing reaches them")
+	}
+}

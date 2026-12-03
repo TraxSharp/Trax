@@ -114,6 +114,47 @@ func Render(c Config) (string, error) {
 	return b.String(), nil
 }
 
+// Hold writes the table a pod starts with where the sidecar is an ordinary container that starts beside the app, as
+// under podman kube play. The app may start before the resolver and the proxy listen, and Render's rules would send
+// its first lookup to a port nothing listens on yet, which refuses it at once. Here the app's DNS and TCP are
+// redirected as Render redirects them, and dropped as they arrive: the app's resolver and its TCP send them again
+// a few seconds later, by when the sidecar has replaced this table with Render's and is listening. A drop on output
+// would not do, since the kernel fails the send itself (EPERM). Nothing else leaves; no process runs as the egress
+// uid until the sidecar does, so it is let out of nothing here.
+func Hold(c Config) (string, error) {
+	if c.DNSPort <= 0 || c.ProxyPort <= 0 {
+		return "", fmt.Errorf("dns port and proxy port must be set")
+	}
+	var b strings.Builder
+	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
+	w("table inet %s", Table)
+	w("delete table inet %s", Table)
+	w("table inet %s {", Table)
+	w("  chain nat_output {")
+	w("    type nat hook output priority -150; policy accept;")
+	w("    udp dport 53 redirect to :%d", c.DNSPort)
+	w("    tcp dport 53 redirect to :%d", c.DNSPort)
+	w("    oif \"lo\" return")
+	w("    meta nfproto ipv4 meta l4proto tcp redirect to :%d", c.ProxyPort)
+	w("  }")
+	w("  chain filter_output {")
+	w("    type filter hook output priority 0; policy drop;")
+	w("    ip daddr 127.0.0.1 accept")
+	w("    ip6 daddr ::1 accept")
+	w("    oif \"lo\" ip daddr != 127.0.0.0/8 accept")
+	w("    oif \"lo\" meta nfproto ipv6 accept")
+	w("  }")
+	ports := []int{c.DNSPort, c.ProxyPort}
+	sort.Ints(ports)
+	w("  chain filter_input {")
+	w("    type filter hook input priority 0; policy accept;")
+	w("    udp dport %d drop", c.DNSPort)
+	w("    tcp dport { %d, %d } drop", ports[0], ports[1])
+	w("  }")
+	w("}")
+	return b.String(), nil
+}
+
 func set(b *strings.Builder, name, typ string, elements []string) {
 	fmt.Fprintf(b, "  set %s {\n    type %s;\n", name, typ)
 	if len(elements) > 0 {

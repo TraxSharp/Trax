@@ -10,7 +10,7 @@ What it does and how to run it by hand: [`Trax.Docs/reference/egress-image.md`](
 
 | Path | What |
 | --- | --- |
-| `cmd/trax-egress/` | The five commands: `rules`, `serve`, `run`, `ready`, `check`. The uid and ports here are the ones Trax.Cli renders (`EgressContractTests` there reads this file). |
+| `cmd/trax-egress/` | The six commands: `rules`, `hold`, `serve`, `run`, `ready`, `check`. The uid and ports here are the ones Trax.Cli renders (`EgressContractTests` there reads this file). |
 | `internal/allow/` | The list: its grammar, and the one reader every command uses. |
 | `internal/rules/` | The nftables table, replaced whole in one transaction. |
 | `internal/resolver/` | The DNS server: allowed names forwarded as a fresh query, every other name NXDOMAIN. |

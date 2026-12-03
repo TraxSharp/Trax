@@ -1,8 +1,11 @@
-// Command trax-egress holds a pod's outbound traffic to a list of names. It is one image with five commands:
+// Command trax-egress holds a pod's outbound traffic to a list of names. It is one image with six commands:
 //
 //	rules   apply the nftables rules to the pod's network namespace and exit (needs NET_ADMIN, runs as root)
+//	hold    apply rules that let nothing out and drop what waits for the sidecar, and exit (the init container
+//	        where run serves)
 //	serve   run the resolver and the proxy (runs as the egress uid, no capabilities)
-//	run     rules, then give up root and every capability, then serve (for compose, where there is no init container)
+//	run     listen, rules, then give up root and every capability, then serve (for compose, where there is no
+//	        init container, and podman, where the sidecar is an ordinary container)
 //	ready   exit 0 when the resolver and the proxy are listening (a startup probe or a healthcheck)
 //	check   probe from inside the namespace that the list holds (run as the app's uid, never the egress's)
 //
@@ -58,8 +61,10 @@ func main() {
 	switch os.Args[1] {
 	case "rules":
 		err = applyRules()
+	case "hold":
+		err = applyHold()
 	case "serve":
-		err = serve()
+		err = serve(nil)
 	case "run":
 		err = run()
 	case "ready":
@@ -79,7 +84,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: trax-egress rules|serve|run|ready|check|version")
+	fmt.Fprintln(os.Stderr, "usage: trax-egress rules|hold|serve|run|ready|check|version")
 }
 
 func applyRules() error {
@@ -112,17 +117,78 @@ func applyRules() error {
 	return nil
 }
 
+func applyHold() error {
+	script, err := rules.Hold(rules.Config{UID: UID, DNSPort: DNSPort, ProxyPort: ProxyPort})
+	if err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	if err := rules.Apply(script, &out); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "trax-egress: holding every connection until the sidecar's rules replace these\n%s", out.String())
+	return nil
+}
+
+// listeners are the resolver's and the proxy's sockets.
+type listeners struct {
+	dnsPackets []net.PacketConn
+	dnsStreams []net.Listener
+	proxy      net.Listener
+}
+
+func listen() (*listeners, error) {
+	pcs, dls, err := resolver.Listen(DNSPort)
+	if err != nil {
+		return nil, err
+	}
+	pl, err := proxy.Listen(ProxyPort)
+	if err != nil {
+		for _, pc := range pcs {
+			pc.Close()
+		}
+		for _, l := range dls {
+			l.Close()
+		}
+		return nil, err
+	}
+	return &listeners{dnsPackets: pcs, dnsStreams: dls, proxy: pl}, nil
+}
+
+func (l *listeners) close() {
+	for _, pc := range l.dnsPackets {
+		pc.Close()
+	}
+	for _, s := range l.dnsStreams {
+		s.Close()
+	}
+	l.proxy.Close()
+}
+
+// run listens before it applies the rules: under podman the app starts beside this container, not after it, and
+// a lookup the rules redirect to a port nothing listens on yet is refused at once. Bound first, what the app sends
+// waits in the sockets' queues until serve reads it.
 func run() error {
+	l, err := listen()
+	if err != nil {
+		return err
+	}
 	if err := applyRules(); err != nil {
+		l.close()
 		return err
 	}
 	if err := privs.Drop(UID, GID); err != nil {
+		l.close()
 		return fmt.Errorf("could not give up root: %w", err)
 	}
-	return serve()
+	return serve(l)
 }
 
-func serve() error {
+// serve runs the resolver and the proxy on l, or on sockets of its own when l is nil.
+func serve(l *listeners) error {
+	if l != nil {
+		defer l.close()
+	}
 	if os.Getuid() != UID {
 		return fmt.Errorf("serve runs as uid %d, the one the rules let out; it is running as %d", UID, os.Getuid())
 	}
@@ -178,14 +244,13 @@ func serve() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
-	pcs, dls, err := resolver.Listen(DNSPort)
-	if err != nil {
-		return err
+	if l == nil {
+		if l, err = listen(); err != nil {
+			return err
+		}
+		defer l.close()
 	}
-	pl, err := proxy.Listen(ProxyPort)
-	if err != nil {
-		return err
-	}
+	pcs, dls, pl := l.dnsPackets, l.dnsStreams, l.proxy
 	errs := make(chan error, 2*len(pcs)+2)
 	go func() { errs <- peers.Watch(ctx, peerScan, scan) }()
 	if os.Getpid() == 1 {
@@ -205,13 +270,6 @@ func serve() error {
 	case <-ctx.Done():
 	case err = <-errs:
 	}
-	for _, pc := range pcs {
-		pc.Close()
-	}
-	for _, l := range dls {
-		l.Close()
-	}
-	pl.Close()
 	return err
 }
 

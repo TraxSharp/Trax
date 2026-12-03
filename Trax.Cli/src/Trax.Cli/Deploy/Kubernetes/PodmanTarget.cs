@@ -491,9 +491,12 @@ internal static class PodmanTarget
     /// <summary>
     /// The egress as podman runs it. <c>kube play</c> has no native sidecar: it waits for every init container to
     /// exit, so one that keeps running would hold the pod from starting (checked on podman 6.2). The sidecar becomes
-    /// an ordinary container that runs <c>run</c>: it applies the rules itself, as root with NET_ADMIN, then gives up
-    /// root and every capability and serves. The rules init container stays, and runs on every start of the pod,
-    /// so the rules are in place before any container does. Both are needed: <c>podman pod restart</c> makes the
+    /// an ordinary container that runs <c>run</c>: it listens, applies the rules itself, as root with NET_ADMIN,
+    /// then gives up root and every capability and serves. <c>kube play</c> starts the app beside it, not once it
+    /// answers, so the init container runs <c>hold</c> rather than <c>rules</c>: until the sidecar's rules replace
+    /// them, nothing leaves the pod and nothing is refused, so the app's first lookup and connection are asked again
+    /// rather than refused by a resolver that is not listening yet. The init container runs on every start of the
+    /// pod, so the pod is held before any container starts. Both are needed: <c>podman pod restart</c> makes the
     /// pod's network namespace afresh and does not run init containers again, and the sidecar putting the rules back
     /// as it starts is what holds the namespace then.
     /// </summary>
@@ -511,6 +514,12 @@ internal static class PodmanTarget
         // kube play under --userns=nomap cannot start a container in a pod that shares its PID namespace (crun 1.31:
         // "open `.`: Permission denied"), so here the sidecar does not see the app's processes.
         pod.ShareProcessNamespace = null;
+        foreach (
+            var rules in pod.InitContainers.Where(c =>
+                string.Equals(c.Name, DeployEgress.RulesContainer, StringComparison.Ordinal)
+            )
+        )
+            rules.Args = [DeployEgress.HoldCommand];
         foreach (var sidecar in sidecars)
         {
             pod.InitContainers.Remove(sidecar);
