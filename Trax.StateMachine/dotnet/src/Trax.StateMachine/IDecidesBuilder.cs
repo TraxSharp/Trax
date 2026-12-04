@@ -8,7 +8,7 @@ namespace Trax.StateMachine;
 /// <see cref="IMachineBuilder{TState,TTrigger}.DecidesYesNo{TQuestion}"/> and
 /// <see cref="IMachineBuilder{TState,TTrigger}.DecidesScore{TLevel}"/>.
 ///
-/// <para>Every member of <typeparamref name="TDecision"/> needs an <see cref="On"/>; <see cref="Unsure"/> is required
+/// <para>Every member of <typeparamref name="TDecision"/> needs an <c>On</c>; <see cref="Unsure"/> is required
 /// unless the decision <see cref="RefusesToGuess"/>, and refused when it does; <see cref="About{TContext,TField}"/>,
 /// <see cref="Failed"/> and <see cref="Cancelled"/> are required, each once. The outcomes are tried in the order
 /// declared, and the first that holds is taken, as a lexicon's <c>Outcome:</c> lines are.</para>
@@ -51,6 +51,21 @@ public interface IDecidesBuilder<TState, TDecision>
         Reduction? reduce = null
     );
 
+    /// <summary>
+    /// When the decider answers any of <paramref name="answers"/>, go to <paramref name="target"/>: one outcome for
+    /// several answers, as a lexicon's <c>Outcome: "..." when Low or Normal</c>. It has no <c>when</c> of its own, as
+    /// the lexicon's has none: give each answer its own <see cref="On(TDecision, TState, Rule?, Reduction?)"/> to route
+    /// it on the context. Write the answers as a collection, e.g. <c>On([Size.Few, Size.Some], State.Small)</c>.
+    /// </summary>
+    /// <param name="answers">Members of <typeparamref name="TDecision"/>, at least one, each once.</param>
+    /// <param name="target">The state the machine enters.</param>
+    /// <param name="reduce">How the answer (<c>choice</c>, <c>confidence</c>) becomes the target's context; <see langword="null"/> keeps it.</param>
+    IDecidesBuilder<TState, TDecision> On(
+        IReadOnlyList<TDecision> answers,
+        TState target,
+        Reduction? reduce = null
+    );
+
     /// <summary>When the decider's confidence is below the bar, go to <paramref name="target"/>.</summary>
     IDecidesBuilder<TState, TDecision> Unsure(TState target, Reduction? reduce = null);
 
@@ -80,11 +95,19 @@ public interface IDecidesBuilder<TState, TDecision>
 
     /// <summary>
     /// Marks <paramref name="answer"/> costly, as a lexicon's <c>costly</c> does: it is taken only where the context
-    /// agrees. The first <see cref="On"/> that takes it has a <c>when</c> that reads a context field other than the
+    /// agrees. The first <c>On</c> that takes it has a <c>when</c> that reads a context field other than the
     /// judged one, or a custom rule, and a later one takes it where that rule fails, with no <c>when</c> or the
     /// opposite one; a confident answer alone never reaches the costly state.
     /// </summary>
     IDecidesBuilder<TState, TDecision> Costly(TDecision answer);
+
+    /// <summary>
+    /// The floor, from 0 to 1, on the decision's recorded accuracy: a lexicon's <c>Eval: at least 0.9</c>. It does not
+    /// change what the running machine takes: it is part of the decision the host serves, so a lexicon that declares
+    /// the same decision states the same floor, and there <c>trax machine eval --check</c> and
+    /// <c>trax machine from-gherkin --check</c> hold the decision's recorded answers to it. None by default.
+    /// </summary>
+    IDecidesBuilder<TState, TDecision> EvalAtLeast(double accuracy);
 
     /// <summary>An answer below the bar fails the decision rather than being taken as unsure.</summary>
     IDecidesBuilder<TState, TDecision> RefusesToGuess();

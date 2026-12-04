@@ -210,7 +210,9 @@ namespace Trax.StateMachine
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Cancelled(TState target, Trax.StateMachine.Reduction? reduce = null);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Costly(TDecision answer);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> DecidedBy(string key);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> EvalAtLeast(double accuracy);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Failed(TState target, Trax.StateMachine.Reduction? reduce = null);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> On(System.Collections.Generic.IReadOnlyList<TDecision> answers, TState target, Trax.StateMachine.Reduction? reduce = null);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> On(TDecision answer, TState target, Trax.StateMachine.Rule? when = null, Trax.StateMachine.Reduction? reduce = null);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> RefusesToGuess();
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Unsure(TState target, Trax.StateMachine.Reduction? reduce = null);
