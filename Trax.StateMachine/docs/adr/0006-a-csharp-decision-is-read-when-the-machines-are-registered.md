@@ -36,19 +36,21 @@ Each C# machine's `Configure` runs once more, at registration, on an instance us
 declaration throws is skipped there and fails at startup as it always has.
 
 A machine the host registers from a factory, by a type with no parameterless constructor, or after `AddStateMachines`
-is not read, so a decision it declares is not served, and the host refuses to start because the train its state
-invokes is not registered. The SDK reference says to register such a machine as an instance before the call.
+is not read, so a decision it declares is not served. The invoke check refuses such a host at startup with a message of
+its own, naming the machine, the decision and the state, and saying to register the machine before `AddStateMachines`,
+as an instance or by a type with a parameterless constructor; it does not also report the decide train as missing.
 
 ## Exemplars
 
 - `MachineDecidesRegistrationTests` registers a deciding machine before and after `AddStateMachines` and requires the
-  decide train and the catalog only in the first case, none on a host whose machines decide nothing, and a decision
-  budget accepted for a C# decision without `ServeFeatures`.
+  decide train and the catalog only in the first case, none on a host whose machines decide nothing, a decision
+  budget accepted for a C# decision without `ServeFeatures`, and the refusal naming the decision for a machine read too
+  late. Trax.Scheduler's `MachineDecidesTests` hold a host with the mediator to the same refusal, for a machine
+  registered after the call and one registered from a factory.
 - [Machine: IDecidesBuilder](/docs/sdk-reference/statemachine-api/machine#idecidesbuilder) is the rule this produces.
-
-Not covered: a machine registered too late is refused only by the invoke check, whose message names the unregistered
-train rather than the registration order.
 
 ## Changelog
 
 - **2026-12-04**: Recorded, with `Decides<TDecision>` on the C# machine builder.
+- **2026-12-04**: A machine read too late is refused with a message of its own, naming its decision and the
+  registration order, rather than the decide train it would invoke.

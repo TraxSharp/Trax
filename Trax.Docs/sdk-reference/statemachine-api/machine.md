@@ -206,8 +206,9 @@ m.Decides<WidgetVerdict>(WidgetReviewState.Reviewing, d => d
 A host serves the decision when `AddStateMachines` sees the machine: through its assembly scan, or as an `IMachine` the
 host registers before that call, as an instance or by a type with a parameterless constructor. `AddStateMachines`
 builds the machine then to read its decisions, because whether any machine decides chooses what the mediator
-registers. A machine the host registers after `AddStateMachines`, or from a factory, has its decision read too late,
-and the host refuses to start because the train its state invokes is not registered.
+registers. A machine the host registers after `AddStateMachines`, from a factory, or by a type whose constructor takes
+arguments is not read, and the host refuses to start: `The machine '…' decides '…' in …, but AddStateMachines did not
+read it`, followed by how to register it.
 
 ## ITransitionBuilder
 

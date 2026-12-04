@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Trax.Core.Decisions;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Extensions;
@@ -138,6 +139,80 @@ public class MachineDecidesTests(ClusterStore store)
             .Should()
             .Be(nameof(WidgetReviewState.Stuck), "five runs is as many as one asking gets");
         _script.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task A_machine_registered_after_AddStateMachines_is_refused_for_its_decision()
+    {
+        var late = _cluster
+            .NotNull()
+            .Host(
+                machines: true,
+                scheduler: true,
+                configure: s =>
+                {
+                    Decider(s);
+                    s.AddSingleton<IMachine>(new WidgetReviewMachine(decides: true));
+                },
+                data: d => d.AddDecisionRecording()
+            );
+
+        await RefusedForItsDecision(late);
+    }
+
+    [Test]
+    public async Task A_machine_registered_from_a_factory_is_refused_for_its_decision()
+    {
+        var factory = _cluster
+            .NotNull()
+            .Host(
+                machines: true,
+                scheduler: true,
+                configure: Decider,
+                data: d => d.AddDecisionRecording(),
+                before: s =>
+                    s.AddSingleton<IMachine, WidgetReviewMachine>(_ => new WidgetReviewMachine(
+                        decides: true
+                    ))
+            );
+
+        await RefusedForItsDecision(factory);
+    }
+
+    // The startup checks refuse the host with a message of their own, naming the machine, the decision and how to
+    // register it, not the train its state invokes.
+    private static async Task RefusedForItsDecision(ClusterHost host)
+    {
+        var act = async () =>
+        {
+            foreach (
+                var check in host
+                    .Services.GetServices<IHostedService>()
+                    .OfType<IHostedLifecycleService>()
+                    .Where(s =>
+                        s.GetType().Name
+                            is "InvokesStartupValidator"
+                                or "DecidersStartupValidator"
+                                or "DecisionRecordingStartupCheck"
+                    )
+            )
+                await check.StartingAsync(CancellationToken.None).ConfigureAwait(false);
+        };
+
+        var refused = await act.Should()
+            .ThrowAsync<InvalidOperationException>()
+            .ConfigureAwait(false);
+        refused
+            .Which.Message.Should()
+            .Contain(
+                $"The machine '{WidgetReviewMachine.MachineId}' decides 'widget-keep' in Reviewing, but "
+                    + "AddStateMachines did not read it"
+            )
+            .And.Contain("before AddStateMachines")
+            .And.NotContain(
+                typeof(IDecideTrain).FullName.NotNull(),
+                "the refusal names the registration, not the train"
+            );
     }
 
     // A user's request, seeded in New and moved into Reviewing, which queues the asking.

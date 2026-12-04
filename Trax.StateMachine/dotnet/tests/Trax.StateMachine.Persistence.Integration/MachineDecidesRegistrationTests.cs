@@ -83,6 +83,31 @@ public class MachineDecidesRegistrationTests
     }
 
     [Test]
+    public void A_machine_read_too_late_is_refused_at_startup_naming_its_decision()
+    {
+        var services = Host();
+        services.AddSingleton<IMachine>(new SortingMachine(decides: true));
+        using var provider = services.BuildServiceProvider();
+
+        var problems = provider
+            .GetServices<IMachine>()
+            .SelectMany(m => InvokesStartupValidator.Problems(m, provider))
+            .ToList();
+
+        problems
+            .Should()
+            .Contain(
+                p =>
+                    p.StartsWith(
+                        $"The machine '{SortingMachine.MachineId}' decides 'parcel-shelf' in Sorting, but "
+                            + "AddStateMachines did not read it",
+                        StringComparison.Ordinal
+                    ) && p.Contains("before AddStateMachines(...)", StringComparison.Ordinal),
+                Adr
+            );
+    }
+
+    [Test]
     public void A_budget_may_name_a_CSharp_decision_without_ServeFeatures()
     {
         var act = () =>
