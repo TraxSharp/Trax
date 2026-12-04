@@ -336,6 +336,103 @@ public class GenerateCommandTests
         stdout.Should().Contain("Generated Trax project at:");
     }
 
+    /// <summary>
+    /// <c>--path</c> names where <c>--contract</c> serves the file; the parser takes it beside <c>--contract</c>.
+    /// </summary>
+    [Test]
+    public void Parse_takes_a_served_path_beside_contract()
+    {
+        var parse = GenerateCommand
+            .Create()
+            .Parse(
+                new[]
+                {
+                    "--schema",
+                    "ollo-context.graphql",
+                    "--output",
+                    _tempDir + "/o",
+                    "--name",
+                    "P",
+                    "--contract",
+                    "--path",
+                    "/ollo/graphql",
+                }
+            );
+
+        parse.Errors.Select(e => e.Message).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// A served path is a route, so it starts with <c>/</c>, as <c>ContractSchemaBuilder.At</c> requires; one that
+    /// does not is refused naming the option, before anything is written.
+    /// </summary>
+    [TestCase("ollo/graphql")]
+    [TestCase(" ")]
+    public async Task Handle_refuses_a_path_that_does_not_start_with_a_slash(string path)
+    {
+        var schema = new FileInfo(Path.Combine(_tempDir, "ollo-context.graphql"));
+        await File.WriteAllTextAsync(schema.FullName, "type Query { hi: String }");
+        var output = Path.Combine(_tempDir, "out");
+
+        var run = await CommandOutput
+            .InvokeAsync(
+                GenerateCommand
+                    .Create()
+                    .Parse(
+                        new[]
+                        {
+                            "--schema",
+                            schema.FullName,
+                            "--output",
+                            output,
+                            "--name",
+                            "P",
+                            "--contract",
+                            "--path",
+                            path,
+                        }
+                    )
+            )
+            .ConfigureAwait(false);
+
+        run.ExitCode.Should().Be(1);
+        run.Stderr.Should().Contain("--path").And.Contain("starts with '/'");
+        Directory.Exists(output).Should().BeFalse();
+    }
+
+    /// <summary><c>--path</c> says where a contract schema is served, so it is refused without <c>--contract</c>.</summary>
+    [Test]
+    public async Task Handle_refuses_a_path_without_contract()
+    {
+        var schema = new FileInfo(Path.Combine(_tempDir, "schema.graphql"));
+        await File.WriteAllTextAsync(schema.FullName, "type Query { hi: String }");
+        var output = Path.Combine(_tempDir, "out");
+
+        var run = await CommandOutput
+            .InvokeAsync(
+                GenerateCommand
+                    .Create()
+                    .Parse(
+                        new[]
+                        {
+                            "--schema",
+                            schema.FullName,
+                            "--output",
+                            output,
+                            "--name",
+                            "P",
+                            "--path",
+                            "/ollo/graphql",
+                        }
+                    )
+            )
+            .ConfigureAwait(false);
+
+        run.ExitCode.Should().Be(1);
+        run.Stderr.Should().Contain("--path").And.Contain("only with --contract");
+        Directory.Exists(output).Should().BeFalse();
+    }
+
     private static string FixturePath(string name) =>
         Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", "Schemas", name);
 }

@@ -3,7 +3,7 @@
 
 namespace Trax.Samples.ContractSchema.E2E.Ollo;
 
-/// <summary>Serves ollo-context.graphql at /ollo/graphql, the path Ollo calls, each of its root fields answered by its train.</summary>
+/// <summary>Serves ollo-context.graphql at /ollo/graphql, each of its root fields answered by its train.</summary>
 public static class OlloContextContract
 {
     /// <summary>The SHA-256 of contracts/ollo-context.graphql when these mappings were generated.</summary>

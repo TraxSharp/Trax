@@ -354,6 +354,63 @@ public class ContractGeneratorTests
         }
     }
 
+    /// <summary>
+    /// WHEN <c>--path /ollo/graphql</c> is given, the registration serves the file there; without it, at
+    /// <c>/&lt;file stem&gt;/graphql</c>.
+    /// </summary>
+    [Test]
+    public async Task The_registration_serves_the_file_at_the_given_path_else_at_its_stem()
+    {
+        var contract = await TrackerAsync().ConfigureAwait(false);
+
+        var at = new ContractWriter(contract, Project, "/ollo/graphql").Registration("Acme");
+        var stem = new ContractWriter(contract, Project).Registration("Acme");
+
+        at.Should()
+            .Contain("contract.FromFile(\"contracts/tracker.graphql\").At(\"/ollo/graphql\")")
+            .And.Contain("Serves tracker.graphql at /ollo/graphql,")
+            .And.NotContain("/tracker/graphql");
+        stem.Should().Contain(".At(\"/tracker/graphql\")");
+    }
+
+    /// <summary>
+    /// <c>--check</c> reads a registration generated with <c>--path</c> as it reads any other: by its recorded hash
+    /// and its <c>.Field("…")</c> mappings, never its path.
+    /// </summary>
+    [Test]
+    public async Task Check_reads_a_registration_generated_with_a_path()
+    {
+        var dir = Directory.CreateTempSubdirectory("trax-contract-check-path-");
+        try
+        {
+            var original = await TrackerAsync().ConfigureAwait(false);
+            var registration = Path.Combine(dir.FullName, "Registration.cs");
+            await File.WriteAllTextAsync(
+                    registration,
+                    new ContractWriter(original, Project, "/ollo/graphql").Registration("Acme")
+                )
+                .ConfigureAwait(false);
+            var reworded = ContractSchema.Read(
+                original.FileName,
+                Encoding.UTF8.GetBytes(
+                    Encoding
+                        .UTF8.GetString(original.Bytes)
+                        .Replace("Who the caller", "Whom the caller", StringComparison.Ordinal)
+                )
+            );
+
+            var same = await CheckAsync(original, registration).ConfigureAwait(false);
+            var changed = await CheckAsync(reworded, registration).ConfigureAwait(false);
+
+            (same.Code, changed.Code).Should().Be((0, 0));
+            changed.Output.Should().Contain("every field still has a train");
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     private static async Task<(int Code, string Output)> CheckAsync(
         ContractSchema contract,
         string registration
