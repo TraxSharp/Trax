@@ -29,7 +29,7 @@ source:
 |---|---|
 | [`trax generate`](#usage) | Scaffolds a hub project (via `dotnet new trax-hub`: the GraphQL API, the scheduler and the console in one process) and a trains library from a GraphQL SDL file or an OpenAPI spec: one train per operation, with its junctions, input and output records, and wiring. |
 | [`trax machine`](#state-machines-trax-machine) | Scaffolds a state machine, exports its IR, TypeScript twin and corpus, derives machines from features and their lexicon, and records and checks a decider's answers (`eval`). |
-| [`trax client`](#frontend-clients-trax-client) | Generates a frontend's typed client from the client manifest a host exports, or the operations console's client from the operations schema. |
+| [`trax client`](#frontend-clients-trax-client) | Generates a frontend's typed client from the client manifest a host exports, the operations console's client from the operations schema, or a .NET client for any schema the app calls. |
 | [`trax lexicon`](#trax-lexicon-format) | Formats lexicon files. |
 | [`trax deploy`](#deployments-trax-deploy) | Deploys the hosts named in `trax.deploy.json`: a compose stack, an AWS environment, or a Kubernetes namespace. |
 
@@ -622,10 +622,11 @@ dotnet tool restore && dotnet tool run trax client --target react --manifest web
 
 | Option | What it does |
 | --- | --- |
-| `--target` | The framework. `react`, the default, is the only one today. |
+| `--target` | The framework. `react`, the default, or `dotnet` with `--schema`. |
 | `--manifest` | The manifest the host wrote with `--trax-export-client`. Required, unless `--operations` is given. |
 | `--operations` | The operations schema, as SDL, in place of `--manifest`. Generates the client for documents that reach the operations surface, as the operations console's do. See [The operations console's client](#the-operations-consoles-client). |
-| `--lang`, `--namespace` | With `--operations` only: the client's language, `typescript` (the default) or `csharp`, and the C# client's namespace (default `Trax.Operations`), held to the same rule as `trax machine generate`'s and never `Trax.Client` or a namespace inside it, which the client is written against. See [The operations console's client](#the-operations-consoles-client). |
+| `--schema`, `--name` | A schema the app calls but does not host, as SDL, in place of `--manifest`, and the client's name (default: the file's name in PascalCase, `tracker.graphql` is `Tracker`). Writes a .NET client. Needs `--documents`. See [A schema the app does not host](#a-schema-the-app-does-not-host). |
+| `--lang`, `--namespace` | With `--operations` only: the client's language, `typescript` (the default) or `csharp`, and the C# client's namespace (default `Trax.Operations`), held to the same rule as `trax machine generate`'s and never `Trax.Client` or a namespace inside it, which the client is written against. See [The operations console's client](#the-operations-consoles-client). With `--schema`, `--namespace` is the client's namespace (default `<Name>.Client`), held to the same rule. |
 | `--out` | The directory the client is written to, inside the frontend's source. Required. A file `trax client` wrote under it that the manifest (or with `--operations`, the documents) no longer generates is deleted, and a folder that leaves empty. Only files of the language being written are looked at: `*.g.ts`, or `*.g.cs` with `--lang csharp`, so the TypeScript and C# operations clients may share a folder or sit one inside the other. Two clients of the same kind may sit one inside the other as well: a folder below `--out` holding another one's root file (`index.g.ts`, or `Types.g.cs` for C#, with the same header) is not entered. A client whose files would land in another one's folder, or whose `--out` is inside a folder another one writes (`documents/`, `Documents/` in C#, a machine's folder), is refused before anything is written, since the two would take each other's files for stale ones. A client module is its own when its first line is its header. A twin is when it is `<machine>/<machine>.machine.g.ts` or `.contexts.g.ts` with the twin generator's header for that machine, and the previous run served the machine: the `manifest.json` it left in `--out` names it, or `<machine>/<machine>.client.g.ts` is still there. With neither, a twin is kept, so one `trax machine generate` wrote is never deleted. A run without `--documents` also deletes the `trax.documents.json`, `schema.graphql` and `graphql.config.yml` a run with them left at the root of `--out`: the editor's two files when they start with the header `trax client` writes, `trax.documents.json` when it is the object `trax client` writes (`format` 1 and its `documents`, nothing else). Any other file is left alone, a linked folder is not entered, and a file that is not a regular one (a FIFO, a device) is not read. A link at a path it writes, or at a folder on the way there, is refused, and nothing is written. |
 | `--check` | Writes nothing; exits 1 when the client in `--out` is not what the manifest generates, naming each file. A checkout that writes CRLF is not a difference. |
 | `--specifier` | The module the client imports the runtime from (default `@traxsharp/state-machine`). |
@@ -724,6 +725,43 @@ schema type named like a document's `<Operation>Variables` or `<Operation>Result
 record has (`Equals`, `ToString`), which its record would declare beside its own name. It writes no `console-documents.json`;
 the host registers the documents from the TypeScript client's. A union or interface selection is refused, since the
 C# client does not type one yet; the console selects none.
+### A schema the app does not host
+
+An app that calls a GraphQL schema someone else owns, served by a Trax host as a
+contract schema or by anything else, gets a .NET client for the documents
+it wrote against it, over [Trax.Client](/docs/sdk-reference/client-api/dotnet-client):
+
+```bash
+trax client --schema tracker.graphql --documents 'ops/*.graphql' --target dotnet --out Tracker
+trax client --schema tracker.graphql --documents 'ops/*.graphql' --target dotnet --out Tracker --check   # in CI
+```
+
+`--target dotnet` may be left out, since `--schema` writes only that client; `--manifest`, `--operations`, `--lang`,
+`--specifier` and `--tools-dir` are refused beside it. Each document is checked against the schema: one named
+operation per file and no directive, since the typed result reads every field it selects; a query or mutation selects
+any fields of its root type, a subscription exactly one. Every field, argument, variable and fragment is checked as
+above, and every refusal is reported at once. It writes, under `--out`, with `Tracker` for the name:
+
+| File | What it holds |
+| --- | --- |
+| `Types.g.cs` | The enums and inputs the schema declares, as for the operations console's C# client. |
+| `Documents/<Operation>.g.cs` | `<Operation>Variables`, `<Operation>Result` and a record per object it selects, as above, and `TrackerDocuments.<Operation>`, the `TraxDocument<TVariables, TResult>` with its name, kind and text. It has no id: a host that does not know the app registers none of its documents, so each is sent as text. |
+| `TrackerClient.g.cs` | `ITrackerClient`, a method per document, and `TrackerClient`, which implements it over a `TraxClient`. A query or mutation is `Task<TraxAnswer<<Operation>Result>> <Operation>Async(variables, cancellationToken)`, its refusal or transport failure inside the answer. A subscription is `IAsyncEnumerable<TraxStreamEvent<<Operation>Result>> <Operation>Async(variables, cancellationToken)`, read with `await foreach` through `TraxClient.SubscribeAsync`: each `Next`, `Interrupted` and `Resumed` in order, and last the `Ended` whose `Reason` says why, `Refused` and `Lost` being the two after which the app reads again. A document with no variables takes none, and one whose variables may all be left out may be sent without them. |
+
+```csharp fragment
+ITrackerClient tracker = new TrackerClient(new TraxClient(transport));
+await foreach (var change in tracker.SessionChangedAsync(new() { Id = id, Participant = me }, stopping))
+{
+    if (change is TraxStreamEvent<SessionChangedResult>.Ended { Reason: TraxStreamEndReason.Refused or TraxStreamEndReason.Lost })
+        await ReadSessionAgainAsync();
+}
+```
+
+The stream is returned rather than its frames alone so the app sees why it ended. Every type is `internal`, and the
+names are held to the same rules as the operations console's C# client; `TrackerDocuments`, `ITrackerClient` and
+`TrackerClient` are taken too, and a schema type of one of those names is refused. Its files carry their own header,
+so this client and the operations console's may share `--out` without either deleting the other's files.
+
 ## Deployments (`trax deploy`)
 
 `trax deploy` turns the projects named in `trax.deploy.json` into a deployment. What each host needs (its

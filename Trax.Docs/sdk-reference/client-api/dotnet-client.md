@@ -55,7 +55,11 @@ take it. It is marked trimmable and AOT-compatible, and builds with the trim and
 [Trimming and native AOT](#trimming-and-native-aot) for what a trimmed app passes it.
 The typed documents it sends are generated: `trax client --operations --lang csharp` writes a
 `TraxDocument<TVariables, TResult>` per document with its variables and result records, in the namespace `--namespace`
-names. [`Trax.StateMachine.Client`](/docs/sdk-reference/statemachine-api/dotnet-client) posts and subscribes through
+names. For a schema the app calls but does not host, `trax client --schema x.graphql --documents 'ops/*.graphql'
+--target dotnet` writes the same records and a typed client interface over this package, each subscription an
+`IAsyncEnumerable<TraxStreamEvent<TResult>>` read through `SubscribeAsync`; see
+[A schema the app does not host](/docs/reference/cli#a-schema-the-app-does-not-host).
+[`Trax.StateMachine.Client`](/docs/sdk-reference/statemachine-api/dotnet-client) posts and subscribes through
 this package too.
 
 ## Signatures
