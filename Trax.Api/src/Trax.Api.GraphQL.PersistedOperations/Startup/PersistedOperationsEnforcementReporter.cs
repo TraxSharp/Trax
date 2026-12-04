@@ -33,10 +33,10 @@ internal sealed class PersistedOperationsEnforcementReporter(
         if (options.RequirePersisted)
         {
             logger.LogInformation(
-                "Persisted-operation enforcement is ON. An inline query is refused unless it is "
-                    + "allowlisted, introspection, or selects only the persisted-operations "
-                    + "management surface. Enforcement shapes requests and is not an authorization "
-                    + "boundary: per-type [TraxAuthorize] still decides who may run what."
+                "Persisted-operation enforcement is ON. An inline query is refused unless it {Exceptions}. "
+                    + "Enforcement shapes requests and is not an authorization boundary: per-type "
+                    + "[TraxAuthorize] still decides who may run what.",
+                Exceptions(options)
             );
 
             return Task.CompletedTask;
@@ -51,6 +51,24 @@ internal sealed class PersistedOperationsEnforcementReporter(
         );
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The inline queries enforcement lets through on this host, named from the options rather than
+    /// assumed, so the line never claims a carve-out the host turned off.
+    /// </summary>
+    internal static string Exceptions(PersistedOperationsOptions options)
+    {
+        List<string> exceptions = [];
+        if (options.AllowedOperationNames.Count > 0 || options.AllowOperationPredicates.Count > 0)
+            exceptions.Add("is allowlisted");
+        if (options.AllowIntrospection)
+            exceptions.Add("is introspection");
+        exceptions.Add("selects only the persisted-operations management surface");
+
+        return exceptions.Count == 1
+            ? exceptions[0]
+            : string.Join(", ", exceptions.Take(exceptions.Count - 1)) + " or " + exceptions[^1];
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
