@@ -46,7 +46,10 @@ public class MachineDecidesTests(ClusterStore store)
     [OneTimeSetUp]
     public async Task CreateCluster()
     {
-        _decider = new ScriptedDecider().Answer("widget-keep", _ => _script.Dequeue()());
+        _decider = new ScriptedDecider()
+            .Answer("widget-keep", _ => _script.Dequeue()())
+            .Answer("widget-rush", _ => _script.Dequeue()())
+            .Answer("widget-size", _ => _script.Dequeue()());
         _cluster = await InvokeCluster.Create(store);
         _api = _cluster
             .NotNull()
@@ -64,7 +67,9 @@ public class MachineDecidesTests(ClusterStore store)
 
     // The machine with its decision, registered by the host ahead of the scan, which registers it without one.
     private static void Deciding(IServiceCollection services) =>
-        services.AddSingleton<IMachine>(new WidgetReviewMachine(decides: true));
+        services
+            .AddSingleton<IMachine>(new WidgetReviewMachine(decides: true))
+            .AddSingleton<IMachine>(new WidgetRushMachine(decides: true));
 
     private void Decider(IServiceCollection services) =>
         services.AddKeyedSingleton<IDecider>("default", _decider.NotNull());
@@ -215,56 +220,97 @@ public class MachineDecidesTests(ClusterStore store)
             );
     }
 
+    [Test]
+    public async Task A_yes_over_its_bar_fires_the_yes_outcome_and_one_under_it_the_unsure_one()
+    {
+        _script.Enqueue(() => new YesNoAnswer(0.9));
+        _script.Enqueue(() => new YesNoAnswer(0.7));
+        _script.Enqueue(() => new YesNoAnswer(0.1));
+
+        (await Rush(nameof(WidgetRushTrigger.Rush), nameof(WidgetRushState.Rushing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Rushed));
+        (await Rush(nameof(WidgetRushTrigger.Rush), nameof(WidgetRushState.Rushing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Unsure), "a yes is taken only at 0.8 or more");
+        (await Rush(nameof(WidgetRushTrigger.Rush), nameof(WidgetRushState.Rushing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Waits));
+    }
+
+    [Test]
+    public async Task A_score_fires_the_outcome_of_the_level_it_rounds_to()
+    {
+        _script.Enqueue(() => new ScoreAnswer(1.8, 0.9));
+        _script.Enqueue(() => new ScoreAnswer(0.2, 0.9));
+
+        (await Rush(nameof(WidgetRushTrigger.Size), nameof(WidgetRushState.Sizing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Bulk));
+        (await Rush(nameof(WidgetRushTrigger.Size), nameof(WidgetRushState.Sizing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Small));
+    }
+
+    // A rush machine entering its deciding state through trigger, the asking run, and the state its answer took.
+    private async Task<string> Rush(string trigger, string deciding)
+    {
+        var (_, id) = await Enter(WidgetRushMachine.MachineId, trigger, deciding)
+            .ConfigureAwait(false);
+        var token = await Token(id, WidgetRushMachine.MachineId).ConfigureAwait(false);
+        var run = await _worker.NotNull().DispatchAndRun(token).ConfigureAwait(false);
+        (await _worker.NotNull().Run(run).ConfigureAwait(false))
+            .TrainState.Should()
+            .Be(TrainState.Completed);
+        return await State(id, WidgetRushMachine.MachineId).ConfigureAwait(false);
+    }
+
     // A user's request, seeded in New and moved into Reviewing, which queues the asking.
-    private async Task<(string User, Guid Id)> Review()
+    private Task<(string User, Guid Id)> Review() =>
+        Enter(
+            WidgetReviewMachine.MachineId,
+            nameof(WidgetReviewTrigger.Review),
+            nameof(WidgetReviewState.Reviewing)
+        );
+
+    // A user's request to machine, seeded in New and moved by trigger into deciding, which queues the asking.
+    private async Task<(string User, Guid Id)> Enter(
+        string machine,
+        string trigger,
+        string deciding
+    )
     {
         var user = "user-" + Guid.NewGuid().ToString("N");
         var id = Guid.NewGuid();
         var services = _api.NotNull().Services;
         await StepMachine
-            .Seed(
-                services,
-                user,
-                id,
-                WidgetReviewMachine.MachineId,
-                nameof(WidgetReviewState.New),
-                new JsonObject { ["note"] = Note }
-            )
+            .Seed(services, user, id, machine, "New", new JsonObject { ["note"] = Note })
             .ConfigureAwait(false);
         var scope = services.CreateAsyncScope();
         await using var scopeDisposal = scope.ConfigureAwait(false);
         (
             await scope
                 .ServiceProvider.GetRequiredService<ISnapshotMachineRegistry>()
-                .Service(WidgetReviewMachine.MachineId)
+                .Service(machine)
                 .NotNull()
-                .Advance(
-                    user,
-                    id,
-                    nameof(WidgetReviewTrigger.Review),
-                    cancellationToken: CancellationToken.None
-                )
+                .Advance(user, id, trigger, cancellationToken: CancellationToken.None)
                 .ConfigureAwait(false)
         )
             .Should()
             .BeOfType<AdvanceOutcome.Advanced>()
             .Which.Snapshot.State.Should()
-            .Be(nameof(WidgetReviewState.Reviewing));
+            .Be(deciding);
         return (user, id);
     }
 
-    private async Task<string> Token(Guid id)
+    private async Task<string> Token(Guid id, string machine = WidgetReviewMachine.MachineId)
     {
-        var row = (
-            await _api.NotNull().Row(id, WidgetReviewMachine.MachineId).ConfigureAwait(false)
-        ).NotNull();
+        var row = (await _api.NotNull().Row(id, machine).ConfigureAwait(false)).NotNull();
         return row.InvokeToken.NotNull();
     }
 
-    private async Task<string> State(Guid id) =>
-        (await _api.NotNull().Row(id, WidgetReviewMachine.MachineId).ConfigureAwait(false))
-            .NotNull()
-            .State;
+    private async Task<string> State(Guid id, string machine = WidgetReviewMachine.MachineId) =>
+        (await _api.NotNull().Row(id, machine).ConfigureAwait(false)).NotNull().State;
 
     // The requeued asking, due now rather than after its backoff.
     private async Task Due(string token)

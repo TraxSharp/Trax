@@ -206,10 +206,12 @@ namespace Trax.StateMachine
     {
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> About<TContext, TField>(System.Linq.Expressions.Expression<System.Func<TContext, TField>> field);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> AtLeast(double confidence);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> AtLeast(TDecision answer, double confidence);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Cancelled(TState target, Trax.StateMachine.Reduction? reduce = null);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> Costly(TDecision answer);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> DecidedBy(string key);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Failed(TState target, Trax.StateMachine.Reduction? reduce = null);
-        Trax.StateMachine.IDecidesBuilder<TState, TDecision> On(TDecision answer, TState target, Trax.StateMachine.Reduction? reduce = null);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> On(TDecision answer, TState target, Trax.StateMachine.Rule? when = null, Trax.StateMachine.Reduction? reduce = null);
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> RefusesToGuess();
         Trax.StateMachine.IDecidesBuilder<TState, TDecision> Unsure(TState target, Trax.StateMachine.Reduction? reduce = null);
     }
@@ -242,6 +244,9 @@ namespace Trax.StateMachine
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomReducer(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject> reducer);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Decides<TDecision>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TDecision>> outcomes)
             where TDecision :  struct, System.Enum;
+        Trax.StateMachine.IMachineBuilder<TState, TTrigger> DecidesScore<TLevel>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TLevel>> outcomes)
+            where TLevel :  struct, System.Enum;
+        Trax.StateMachine.IMachineBuilder<TState, TTrigger> DecidesYesNo<TQuestion>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, Trax.StateMachine.YesNo>> outcomes);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Differential(System.Action<Trax.StateMachine.IDifferentialBuilder<TState, TTrigger>> configure);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Discard(System.Action<Trax.StateMachine.IReadRuleBuilder> rule);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Get(System.Action<Trax.StateMachine.IReadRuleBuilder> rule);
@@ -362,6 +367,9 @@ namespace Trax.StateMachine
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomReducer(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject> reducer) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Decides<TDecision>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TDecision>> outcomes)
             where TDecision :  struct, System.Enum { }
+        public Trax.StateMachine.IMachineBuilder<TState, TTrigger> DecidesScore<TLevel>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TLevel>> outcomes)
+            where TLevel :  struct, System.Enum { }
+        public Trax.StateMachine.IMachineBuilder<TState, TTrigger> DecidesYesNo<TQuestion>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, Trax.StateMachine.YesNo>> outcomes) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Differential(System.Action<Trax.StateMachine.IDifferentialBuilder<TState, TTrigger>> configure) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Discard(System.Action<Trax.StateMachine.IReadRuleBuilder> rule) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Get(System.Action<Trax.StateMachine.IReadRuleBuilder> rule) { }
@@ -725,5 +733,10 @@ namespace Trax.StateMachine
             public FromInput(string Field) { }
             public string Field { get; init; }
         }
+    }
+    public enum YesNo
+    {
+        Yes = 0,
+        No = 1,
     }
 }
