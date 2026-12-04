@@ -32,12 +32,12 @@ public static IServiceCollection AddTraxJobRunner(
 )
 
 public static RouteHandlerBuilder UseTraxJobRunner(
-    this IEndpointRouteBuilder app,
+    this IEndpointRouteBuilder endpoints,
     string route = "/trax/execute"
 )
 
 public static RouteHandlerBuilder UseTraxRunEndpoint(
-    this IEndpointRouteBuilder app,
+    this IEndpointRouteBuilder endpoints,
     string route = "/trax/run"
 )
 ```

@@ -633,29 +633,16 @@ public partial class SdkReferenceFrontMatterTests
         List<string> wrong
     )
     {
-        var sources = frontMatter.List("source");
-        if (sources.Count == 0)
+        if (frontMatter.List("source").Count == 0)
             missing.Add("source");
-        foreach (var source in sources)
-        {
-            if (
-                source.StartsWith('/')
-                || source.Contains('\\', StringComparison.Ordinal)
-                || source.Split('/').Contains("..")
-            )
-                wrong.Add(
-                    $"source {source} is not a forward-slash path relative to the repository root"
-                );
-            else if (!RepoRoot.ExistsInMonorepo(source))
-                wrong.Add($"source {source} does not exist");
-        }
+        wrong.AddRange(SourcePaths.Problems(frontMatter));
     }
 
     /// <summary>
     /// The C# fences under a <c>## Signature</c> or <c>## Signatures</c> heading, with the line
     /// of each fence's opening. A level 3 heading stays inside the section.
     /// </summary>
-    private static List<(int Line, string Code)> SignatureFences(string markdown)
+    internal static List<(int Line, string Code)> SignatureFences(string markdown)
     {
         var fences = new List<(int, string)>();
         var lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');

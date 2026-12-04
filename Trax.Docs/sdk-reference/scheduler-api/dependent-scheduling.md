@@ -73,7 +73,11 @@ public SchedulerConfigurationBuilder ThenIncludeMany<TTrain>(
 
 // The forms with explicit type parameters
 public SchedulerConfigurationBuilder ThenInclude<TTrain, TInput, TOutput>(string externalId, TInput input, Action<ScheduleOptions>? options = null)
+    where TTrain : IServiceTrain<TInput, TOutput>
+    where TInput : IManifestProperties
 public SchedulerConfigurationBuilder Include<TTrain, TInput, TOutput>(string externalId, TInput input, Action<ScheduleOptions>? options = null)
+    where TTrain : IServiceTrain<TInput, TOutput>
+    where TInput : IManifestProperties
 public SchedulerConfigurationBuilder IncludeMany<TTrain, TInput, TOutput, TSource>(...)
 public SchedulerConfigurationBuilder ThenIncludeMany<TTrain, TInput, TOutput, TSource>(...)
 ```
