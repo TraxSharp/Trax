@@ -90,7 +90,12 @@ Response shape does not match PlayerProfile: fields declared on POCO not in resp
 
 ## Example
 
+`IGraphQLClientExecutor` is obsolete in favour of [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), whose
+answers carry a refusal as a value instead of throwing, so the example marks its class `[Obsolete]` and builds
+without warning CS0618.
+
 ```csharp compile
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
 public class SafeLookup(IGraphQLClientExecutor graphql, ILogger<SafeLookup> logger)
 {
     public async Task<PlayerProfile?> Find(string id, CancellationToken ct)

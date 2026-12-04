@@ -1,6 +1,6 @@
 ---
 title: GraphQL Client
-description: "The GraphQLClient sample: Trax servers called through keyed Trax GraphQL clients, schema validation before any request, and the three query modes."
+description: "The GraphQLClient sample: two Trax servers and a plain HotChocolate server called from .NET through Trax.Client, one client per server, every answer a value."
 type: explanation
 area: samples
 nav_order: 7
@@ -9,19 +9,22 @@ nav_order: 7
 # GraphQL Client
 
 `samples/GraphQLClient` in [Trax.Samples](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples) calls GraphQL
-servers from .NET code with `Trax.Api.GraphQL.Client`. Each request is validated against the
-server's schema before it is sent, so a query the server cannot answer fails in the caller, with no
-HTTP round trip. Everything runs in memory: no database, no broker.
+servers from .NET code with [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), the .NET client for any
+schema. Each document is typed by its variables and its data, and every answer is a value: data, the server's errors,
+or a transport failure. Everything runs in memory: no database, no broker.
+
+The documents are written out by hand so the sample reads on its own. In an app,
+`trax client --schema <server>.graphql --documents 'ops/*.graphql' --target dotnet` generates them from the server's
+schema file, checking each against it; see [Call another GraphQL server](/docs/api/call-another-graphql-server).
 
 ## What it proves
 
 | Feature | Where |
 |---|---|
-| One consumer, two Trax servers with different schemas, through two keyed clients in one container | `Gateway/Program.cs`, `KeyedClientE2ETests` |
-| A query written for one server refused by the other's client with `GraphQLValidationException`, before any HTTP call | `KeyedClientE2ETests` |
-| Typed requests reaching a Trax namespace with `Path = "discover.<namespace>"` | `Gateway/Requests/GetProductRequest.cs`, `Gateway/Requests/GetInvoiceRequest.cs` |
-| The three ways to write a request: raw string (A), embedded `.graphql` resource (E), typed POCO (D) | `Trax.Samples.GraphQLClient/Requests/` |
-| A client validating against the server's own schema configuration (`UseAssemblySchema`), so the two cannot drift | `Trax.Samples.GraphQLClient/Program.cs` |
+| One consumer, two Trax servers with different schemas, a `TraxClient` for each | `Gateway/Program.cs`, `ServerClientsE2ETests` |
+| A document written for one server refused by the other, as a GraphQL error in the answer rather than a throw | `ServerClientsE2ETests` |
+| Documents reaching a Trax namespace through `discover { <namespace> { ... } }` | `Gateway/Documents/GatewayDocuments.cs` |
+| A schema Trax does not own (a plain HotChocolate server), read through its root field and through an envelope, and written to with a mutation | `Trax.Samples.GraphQLClient/Program.cs`, `PlayerClientE2ETests` |
 
 ## Run
 
@@ -44,17 +47,16 @@ The Gateway starts both servers on ports 5310 and 5311 and prints:
 ```text
 serverB (inventory) -> Mechanical Keyboard, 42 on hand
 serverC (billing)   -> invoice INV-1: 4999c (Paid)
-serverB rejected a billing query (schema isolation holds)
+serverB refused a billing query (schema isolation holds)
 ```
 
-The modes sample serves its HotChocolate server on 5312 and ends with:
+The player sample serves its HotChocolate server on 5312, reads player-1 twice, renames player-2, and ends with:
 
 ```text
-  A == E (raw vs resource) : True
-  A ~ D (raw vs typed)     : True
+  player == discover path : True
 ```
 
-It exits with code 1 when either comparison is `False`.
+It exits with code 1 when the two reads disagree.
 
 ## How it works
 
@@ -64,8 +66,8 @@ It exits with code 1 when either comparison is `False`.
 samples/GraphQLClient/
 ├── Trax.Samples.GraphQLClient.InventoryServer/   Trax server: discover { inventory { getProduct } }
 ├── Trax.Samples.GraphQLClient.BillingServer/     Trax server: discover { billing { getInvoice } }
-├── Trax.Samples.GraphQLClient.Gateway/           starts both, calls each through its keyed client
-└── Trax.Samples.GraphQLClient/                   a HotChocolate server and a client in modes A, E, D
+├── Trax.Samples.GraphQLClient.Gateway/           starts both, calls each through its own TraxClient
+└── Trax.Samples.GraphQLClient/                   a HotChocolate server and a TraxClient calling it
 ```
 
 ### The servers are ordinary Trax hosts
@@ -104,78 +106,62 @@ public static WebApplication Build(string[] args)
 ```
 
 `BillingServerHost.Build` is shared by the billing server's own `Program.cs`, the Gateway and the
-E2E suite; `InventoryServerHost` has the same shape. The one billing train is `[TraxAllowAnonymous]` and `[TraxQuery(Namespace = "billing")]`, which serves it at
-`discover { billing { getInvoice(input: ...) } }`. The client validates against the schema it fetches
-by introspection, and a Trax server answers introspection only in Development unless the host passes
-`AllowIntrospection` a predicate. These servers keep that default. The Gateway's launch profile runs it,
-and so the two servers it starts in-process, in Development; started in Production, the servers refuse
-introspection and the Gateway stops with `GraphQLSchemaIntrospectionException`. Against a production
-server the client uses `UseFileSchema` or `UseAssemblySchema` instead, or the server admits only the
-callers it trusts. See [GraphQL Client: Schema Providers](/docs/api/call-another-graphql-server#schema-providers).
+E2E suite; `InventoryServerHost` has the same shape. The one billing train is `[TraxAllowAnonymous]` and
+`[TraxQuery(Namespace = "billing")]`, which serves it at `discover { billing { getInvoice(input: ...) } }`. The
+clients read no schema at run time, so the servers keep Trax's default and serve introspection in Development only.
 
-### Two keyed clients in one container
+### A document per operation
+
+```csharp from=Trax.Samples/samples/GraphQLClient/Trax.Samples.GraphQLClient.Gateway/Documents/GatewayDocuments.cs
+public static class GatewayDocuments
+{
+    /// <summary>The inventory server's <c>getProduct</c>, under its <c>inventory</c> namespace.</summary>
+    public static readonly TraxDocument<ProductVariables, InventoryData> GetProduct = new(
+        "GetProduct",
+        TraxOperationKind.Query,
+        Id: null,
+        "query GetProduct($input: GetProductInput!) { discover { inventory { getProduct(input: $input) { sku name quantityOnHand } } } }"
+    );
+// ...
+}
+```
+
+A `TraxDocument<TVariables, TResult>` holds the operation's name, kind and text. `Id` is null, so the document is sent
+as text; a host that registers it as a persisted operation is sent its id instead. `ProductVariables` is serialized as
+the variables (`{ "input": { "sku": "SKU-1" } }`) and `InventoryData` is read from `data`, one record per level:
+`discover`, `inventory`, then `getProduct`.
+
+### One client per server
 
 ```csharp from=Trax.Samples/samples/GraphQLClient/Trax.Samples.GraphQLClient.Gateway/Program.cs
-using Trax.Api.GraphQL.Client;
+// Trax.Client refuses an HttpClient that follows redirects, which could carry a request somewhere
+// the caller never named.
+using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false });
 // ...
-var consumer = Host.CreateApplicationBuilder();
-consumer.Services.AddKeyedTraxGraphQLClient("serverB", new Uri($"{inventoryUrl}/trax/graphql"));
-consumer.Services.AddKeyedTraxGraphQLClient("serverC", new Uri($"{billingUrl}/trax/graphql"));
-using var consumerHost = consumer.Build();
-var inventoryClient = consumerHost.Services.GetRequiredKeyedService<IGraphQLClientExecutor>(
-    "serverB"
-);
-var billingClient = consumerHost.Services.GetRequiredKeyedService<IGraphQLClientExecutor>(
-    "serverC"
-);
-
-using var outputs = DemoOutput.Create();
-var output = outputs.CreateLogger("demo");
-
+var inventoryClient = ClientFor(http, new Uri($"{inventoryUrl}/trax/graphql"));
+var billingClient = ClientFor(http, new Uri($"{billingUrl}/trax/graphql"));
+// ...
 var product = await inventoryClient
-    .Run(new GetProductRequest { Input = new GetProductInput("SKU-1") })
+    .SendAsync(GatewayDocuments.GetProduct, new ProductVariables(new GetProductInput("SKU-1")))
     .ConfigureAwait(false);
 // ...
-try
-{
-    await inventoryClient
-        .Run(new GetInvoiceRequest { Input = new GetInvoiceInput("INV-1") })
-        .ConfigureAwait(false);
-    output.Say("UNEXPECTED: the inventory client accepted a billing query");
-}
-catch (GraphQLValidationException)
-{
-    output.Say("serverB rejected a billing query (schema isolation holds)");
-}
-```
-
-`inventoryUrl` and `billingUrl` are `http://localhost:5310` and `http://localhost:5311`, where the
-Gateway starts the two servers in-process before it builds the consumer. The key names the server;
-each executor validates against its own server's schema. Running `GetInvoiceRequest` through the
-inventory executor throws `GraphQLValidationException`, because the inventory schema has no
-`getInvoice`.
-
-### A typed request into a Trax namespace
-
-```csharp from=Trax.Samples/samples/GraphQLClient/Trax.Samples.GraphQLClient.Gateway/Requests/ProductView.cs
-using Trax.Api.GraphQL.Client.Typed;
+var crossed = await inventoryClient
+    .SendAsync(GatewayDocuments.GetInvoice, new InvoiceVariables(new GetInvoiceInput("INV-1")))
+    .ConfigureAwait(false);
+output.Say(
+    crossed.Errors.Count > 0
+        ? "serverB refused a billing query (schema isolation holds)"
+        : "UNEXPECTED: the inventory server answered a billing query"
+);
 // ...
-[GraphQLType("GetProductOutput")]
-public sealed record ProductView(string Sku, string Name, int QuantityOnHand);
+static TraxClient ClientFor(HttpClient http, Uri endpoint) =>
+    new(new TraxHttpTransport(new TraxHttpTransportOptions { Http = http, Endpoint = endpoint }));
 ```
 
-```csharp from=Trax.Samples/samples/GraphQLClient/Trax.Samples.GraphQLClient.Gateway/Requests/GetProductRequest.cs
-[GraphQLOperation(OperationType.Query, Path = "discover.inventory", RootField = "getProduct")]
-public sealed class GetProductRequest : TypedRequest<ProductView>
-{
-    [GraphQLArgument("GetProductInput!", VariableName = "input")]
-    public required GetProductInput Input { get; init; }
-}
-```
-
-The record's properties are the selection set; `Path` wraps the root field in the `discover` and
-namespace levels Trax generates, and the response is unwrapped along the same path. See
-[GraphQL Client: Nested envelopes](/docs/api/typed-requests#graphqloperation-properties).
+`inventoryUrl` and `billingUrl` are `http://localhost:5310` and `http://localhost:5311`, where the Gateway starts the
+two servers in-process. The client names the server, and the two may share one `HttpClient`. Sending `GetInvoice`
+through the inventory client gets an answer whose `Errors` holds the inventory server's validation error, because its
+schema has no `billing` namespace; `Failure` is null, since the server answered, and nothing is thrown.
 
 ## Tests
 
@@ -183,14 +169,14 @@ namespace levels Trax generates, and the response is unwrapped along the same pa
 dotnet test tests/Trax.Samples.GraphQLClient.E2E
 ```
 
-`KeyedClientE2ETests` boots both Trax servers with `WebApplicationFactory` and builds one container
-with two keyed clients, each handed its server's in-process `HttpClient` through
-`.ConfigureHttpClient(factory.CreateClient())`: each key queries its own server, unknown ids fall
-back, and a query sent through the wrong key fails schema validation. `IntrospectionPostureE2ETests`
-checks that both servers serve their schema in Development and refuse introspection in Production.
-`ClientModesE2ETests` runs the modes sample's raw-string, resource and typed requests, flat and through
-`discover.players`, against its schema and checks that they return the same player.
+`ServerClientsE2ETests` boots both Trax servers with `WebApplicationFactory` and builds a `TraxClient` for each over
+the factory's in-process `HttpClient`, created with `AllowAutoRedirect = false` and declared with
+`HandlerFollowsNoRedirects`: each client reads from its own server, unknown ids fall back, and a document sent to the
+wrong server comes back refused. `IntrospectionPostureE2ETests` checks that both servers serve their schema in
+Development and refuse introspection in Production. `PlayerClientE2ETests` runs the player sample's documents against
+its server: the root field and the `discover.players` envelope return the same player, an unknown id is null data
+rather than a failure, and a rename answers with the renamed player.
 
 ## SDK Reference
 
-> [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client) | [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client) | [Builder](/docs/sdk-reference/graphql-client/trax-graphql-client-builder) | [IGraphQLClientRequest](/docs/sdk-reference/graphql-client/i-graphql-client-request) | [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql)
+> [TraxClient](/docs/sdk-reference/client-api/dotnet-client) | [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql)

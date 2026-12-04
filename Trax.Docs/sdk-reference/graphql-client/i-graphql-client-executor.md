@@ -22,15 +22,20 @@ validates its query, sends it and reads the result.
 singleton (keyed, for [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client));
 resolve it as `IGraphQLClientExecutor`.
 
-`GraphQLClientExecutor`, the class to build one by hand, is obsolete and is removed at the next major:
-[Trax.Client](/docs/sdk-reference/client-api/dotnet-client) is the .NET client for any GraphQL schema, and follows
-subscriptions over graphql-transport-ws, which this executor refuses. Naming the class raises warning CS0618 pointing
-there. The executor `AddTraxGraphQLClient` registers is no longer a `GraphQLClientExecutor`, and still writes drift
-warnings under the `Trax.Api.GraphQL.Client.GraphQLClientExecutor` category.
+> **Obsolete,** and removed at the next major: `IGraphQLClientExecutor`, `GraphQLClientExecutor` (the class to build one
+> by hand) and the two registrations that hand one out, `AddTraxGraphQLClient` and `AddKeyedTraxGraphQLClient`.
+> [Trax.Client](/docs/sdk-reference/client-api/dotnet-client) is the .NET client for any GraphQL schema, and follows
+> subscriptions over graphql-transport-ws, which this executor refuses. Naming any of them raises warning CS0618
+> pointing there.
+
+The executor `AddTraxGraphQLClient` registers is not a `GraphQLClientExecutor`, and writes drift warnings under the
+`Trax.Api.GraphQL.Client.GraphQLClientExecutor` category. Code that resolves or implements the interface builds
+without CS0618 until it moves when it is marked `[Obsolete]` itself, as the example is.
 
 ## Signature
 
 ```csharp fragment
+[Obsolete("IGraphQLClientExecutor is replaced by Trax.Client's TraxClient, ... It is removed at the next major.")]
 public interface IGraphQLClientExecutor
 {
     Task<TReturn> Run<TReturn>(
@@ -82,6 +87,7 @@ Transport failures surface as the exceptions GraphQL.Client and `HttpClient` thr
 ## Example
 
 ```csharp compile
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
 public class PlayerLookup(IGraphQLClientExecutor graphql)
 {
     public async Task<PlayerProfile?> Find(string id, CancellationToken ct)

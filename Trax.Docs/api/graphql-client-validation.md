@@ -10,12 +10,18 @@ source:
 
 # How the GraphQL client checks queries
 
+> **Obsolete.** This page explains `Trax.Api.GraphQL.Client`, whose `AddTraxGraphQLClient`,
+> `AddKeyedTraxGraphQLClient` and `IGraphQLClientExecutor` are obsolete and removed at the next major. Its successor,
+> [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), checks documents against the schema when
+> `trax client --schema` generates them rather than when the app runs; see
+> [Call another GraphQL server](/docs/api/call-another-graphql-server).
+
 `Trax.Api.GraphQL.Client` is the inverse of a code generator such as Strawberry Shake. Queries are
 written by hand, as a string, an embedded `.graphql` file or a POCO the query is generated from,
 and the client checks each one against the server's schema before it sends it. There are no
 generated `.graphql.cs` files in the repository and no build step that needs the server, and the
 check still catches a query the server would refuse. The steps are in
-[Call another GraphQL server](/docs/api/call-another-graphql-server).
+the [GraphQL Client reference](/docs/sdk-reference/graphql-client).
 
 ## Three ways to write a request, one executor
 

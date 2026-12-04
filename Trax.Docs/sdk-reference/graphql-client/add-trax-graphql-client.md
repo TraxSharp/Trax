@@ -18,9 +18,18 @@ Registers a GraphQL client against one endpoint and returns a
 [TraxGraphQLClientBuilder](/docs/sdk-reference/graphql-client/trax-graphql-client-builder) for
 configuring it. Declared on the static class `ServiceExtensions`.
 
+> **Obsolete,** with the [IGraphQLClientExecutor](/docs/sdk-reference/graphql-client/i-graphql-client-executor) it
+> registers; both are removed at the next major. [Trax.Client](/docs/sdk-reference/client-api/dotnet-client) is the .NET
+> client for any GraphQL schema: it sends the typed documents `trax client --schema` generates and follows
+> subscriptions, which this client refuses. Naming `AddTraxGraphQLClient` raises warning CS0618 pointing there.
+
+An app that builds with warnings as errors keeps code that names it building until the move by marking that
+code `[Obsolete]` too, as the example does: the compiler raises no CS0618 inside an obsolete member or type.
+
 ## Signature
 
 ```csharp fragment
+[Obsolete("AddTraxGraphQLClient registers IGraphQLClientExecutor, which Trax.Client's TraxClient ... replaces: ... It is removed at the next major.")]
 public static TraxGraphQLClientBuilder AddTraxGraphQLClient(
     this IServiceCollection services,
     Uri baseAddress)
@@ -66,11 +75,17 @@ public static TraxGraphQLClientBuilder AddTraxGraphQLClient(
 ## Example
 
 ```csharp compile
-builder.Services
-    .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
-    .UseFileSchema("schema.graphql")
-    .WithStrictness(ResponseStrictness.ThrowOnDrift);
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
+public static class PlayerClient
+{
+    public static void Register(IServiceCollection services) =>
+        services
+            .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
+            .UseFileSchema("schema.graphql")
+            .WithStrictness(ResponseStrictness.ThrowOnDrift);
+}
 
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
 public class PlayerLookup(IGraphQLClientExecutor graphql)
 {
     public Task<PlayerProfile> Get(string id, CancellationToken ct) =>

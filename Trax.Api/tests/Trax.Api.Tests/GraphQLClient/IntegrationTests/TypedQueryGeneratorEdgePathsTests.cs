@@ -13,6 +13,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// catches a specific regression in the property->selection walk: misnamed fields,
 /// not-skipped JsonIgnore, operation-name overrides not honored.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class TypedQueryGeneratorEdgePathsTests
 {

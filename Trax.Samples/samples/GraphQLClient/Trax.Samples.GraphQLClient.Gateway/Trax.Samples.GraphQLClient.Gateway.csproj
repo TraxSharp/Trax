@@ -15,7 +15,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../Trax.Api/src/Trax.Api.GraphQL.Client/Trax.Api.GraphQL.Client.csproj" />
-    <ProjectReference Include="../../../../Trax.Api/src/Trax.Api.GraphQL.Client.Typed/Trax.Api.GraphQL.Client.Typed.csproj" />
+    <ProjectReference Include="../../../../Trax.StateMachine/dotnet/src/Trax.Client/Trax.Client.csproj" />
   </ItemGroup>
 </Project>

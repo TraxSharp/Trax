@@ -18,6 +18,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 ///
 /// In-memory effect provider only, so no database required.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class TraxServerE2ETests
 {

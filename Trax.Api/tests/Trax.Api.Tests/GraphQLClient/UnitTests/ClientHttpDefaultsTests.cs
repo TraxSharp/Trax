@@ -14,6 +14,10 @@ namespace Trax.Api.Tests.GraphQLClient.UnitTests;
 /// query cache has a bound; and a schema load that failed is not retried on every request but
 /// after a capped, jittered backoff.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class ClientHttpDefaultsTests
 {

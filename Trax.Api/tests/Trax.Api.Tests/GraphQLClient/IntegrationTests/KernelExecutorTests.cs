@@ -24,6 +24,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 ///   <item>Empty data proves: GraphQLExecutionException fires when response has no data, not NRE.</item>
 /// </list>
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class KernelExecutorTests
 {

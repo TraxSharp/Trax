@@ -18,9 +18,18 @@ Registers a GraphQL client under a DI service key, so clients for different serv
 container. Each key gets its own configuration, `HttpClient`, schema provider and validator cache.
 Declared on the static class `ServiceExtensions`.
 
+> **Obsolete,** with the [IGraphQLClientExecutor](/docs/sdk-reference/graphql-client/i-graphql-client-executor) it
+> registers; both are removed at the next major. [Trax.Client](/docs/sdk-reference/client-api/dotnet-client) is the .NET
+> client for any GraphQL schema; a client per server is a `TraxClient` whose transport names that server's endpoint.
+> Naming `AddKeyedTraxGraphQLClient` raises warning CS0618 pointing there.
+
+An app that builds with warnings as errors keeps code that names it building until the move by marking that
+code `[Obsolete]` too, as the example does: the compiler raises no CS0618 inside an obsolete member or type.
+
 ## Signature
 
 ```csharp fragment
+[Obsolete("AddKeyedTraxGraphQLClient registers a keyed IGraphQLClientExecutor, which Trax.Client's TraxClient ... replaces: ... It is removed at the next major.")]
 public static TraxGraphQLClientBuilder AddKeyedTraxGraphQLClient(
     this IServiceCollection services,
     object serviceKey,
@@ -61,14 +70,22 @@ public static TraxGraphQLClientBuilder AddKeyedTraxGraphQLClient(
 ## Example
 
 ```csharp compile
-services.AddKeyedTraxGraphQLClient("billing", new Uri("https://billing.example.com/graphql"))
-    .UseFileSchema("billing.graphql")
-    .UseStartupValidation(typeof(Program).Assembly);
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
+public static class OrderClients
+{
+    public static void Register(IServiceCollection services)
+    {
+        services.AddKeyedTraxGraphQLClient("billing", new Uri("https://billing.example.com/graphql"))
+            .UseFileSchema("billing.graphql")
+            .UseStartupValidation(typeof(OrderClients).Assembly);
 
-services.AddKeyedTraxGraphQLClient("shipping", new Uri("https://shipping.example.com/graphql"))
-    .UseFileSchema("shipping.graphql")
-    .UseStartupValidation(typeof(Program).Assembly);
+        services.AddKeyedTraxGraphQLClient("shipping", new Uri("https://shipping.example.com/graphql"))
+            .UseFileSchema("shipping.graphql")
+            .UseStartupValidation(typeof(OrderClients).Assembly);
+    }
+}
 
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
 public class OrderSync(
     [FromKeyedServices("billing")] IGraphQLClientExecutor billing,
     [FromKeyedServices("shipping")] IGraphQLClientExecutor shipping)

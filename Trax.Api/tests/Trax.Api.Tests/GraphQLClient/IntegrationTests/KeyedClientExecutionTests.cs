@@ -17,6 +17,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// against its OWN schema, and a query meant for one server is rejected when run through the
 /// other key's executor. Both servers run in-memory (no database).
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class KeyedClientExecutionTests
 {

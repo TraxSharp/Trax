@@ -120,30 +120,46 @@ Throws `ArgumentNullException` when `mutate` is `null`.
 
 ## Examples
 
+A client is registered with [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client),
+which is obsolete in favour of [Trax.Client](/docs/sdk-reference/client-api/dotnet-client) and removed at the next
+major, so the example marks its registration `[Obsolete]` and builds without warning CS0618.
+
 ```csharp compile
-services
-    .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
-    .UseFileSchema("schema.graphql")
-    .WithStrictness(ResponseStrictness.WarnOnDrift)
-    .HttpClientBuilder.AddHttpMessageHandler(() => new AuthHeaderHandler());
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
+public static class ApiClient
+{
+    public static void Register(IServiceCollection services) =>
+        services
+            .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
+            .UseFileSchema("schema.graphql")
+            .WithStrictness(ResponseStrictness.WarnOnDrift)
+            .HttpClientBuilder.AddHttpMessageHandler(() => new AuthHeaderHandler());
+}
 ```
 
 ```csharp compile
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-var shared = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-
-services
-    .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
-    .ConfigureHttpClient(shared)
-    .ConfigureJson(new JsonSerializerOptions
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
+public static class SharedHttpClient
+{
+    public static void Register(IServiceCollection services)
     {
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper) },
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-    })
-    .Configure(o => o.RemoveSubscriptionsFromSchema = false);
+        var shared = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+
+        services
+            .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
+            .ConfigureHttpClient(shared)
+            .ConfigureJson(new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper) },
+                NumberHandling = JsonNumberHandling.AllowReadingFromString,
+            })
+            .Configure(o => o.RemoveSubscriptionsFromSchema = false);
+    }
+}
 ```
 
 ## See also

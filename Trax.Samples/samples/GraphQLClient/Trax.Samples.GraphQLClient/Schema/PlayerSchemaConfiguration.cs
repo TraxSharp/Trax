@@ -3,11 +3,8 @@ using HotChocolate.Execution.Configuration;
 namespace Trax.Samples.GraphQLClient.Schema;
 
 /// <summary>
-/// Single source of truth for the sample server's GraphQL schema. The server's <c>Program.cs</c>
-/// applies it via <c>AddGraphQLServer().ConfigureSchema(...)</c>, and the client uses the same
-/// delegate via <c>AddTraxGraphQLClient(PlayerSchemaConfiguration.Configure)</c>. Because both
-/// sides reference the same static method, schema drift between them is impossible by
-/// construction.
+/// The sample server's GraphQL schema, applied to <c>AddGraphQLServer()</c> by the sample's <c>Program.cs</c> and by
+/// its E2E suite, so both serve the same schema.
 /// </summary>
 public static class PlayerSchemaConfiguration
 {

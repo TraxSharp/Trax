@@ -12,6 +12,10 @@ namespace Trax.Api.Tests.GraphQLClient.UnitTests;
 /// downstream calls. Each test pulls the resolved configuration and asserts the specific
 /// property the method was supposed to set.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class BuilderOptionsTests
 {

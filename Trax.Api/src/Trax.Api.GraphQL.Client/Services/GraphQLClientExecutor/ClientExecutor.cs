@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GraphQL.Client.Http;
 using GraphQLParser.AST;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Trax.Api.GraphQL.Client;
@@ -8,8 +9,13 @@ namespace Trax.Api.GraphQL.Client;
 /// <summary>
 /// The <see cref="IGraphQLClientExecutor"/> <c>AddTraxGraphQLClient</c> registers, and the obsolete public
 /// <see cref="GraphQLClientExecutor"/> runs through. Response-shape drift is logged under
-/// <see cref="LogCategory"/>, the category <c>ILogger&lt;GraphQLClientExecutor&gt;</c> has always written to.
+/// <see cref="LogCategory"/>, the category <c>ILogger&lt;GraphQLClientExecutor&gt;</c> has always written to. Obsolete
+/// with the interface it implements; only the obsolete registrations and the obsolete public class reach it.
 /// </summary>
+[Obsolete(
+    "The executor behind IGraphQLClientExecutor, which Trax.Client's TraxClient replaces: "
+        + "https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client. It is removed at the next major."
+)]
 internal sealed class ClientExecutor : IGraphQLClientExecutor
 {
     /// <summary>The log category drift warnings are written under: the obsolete public type's full name.</summary>
@@ -29,6 +35,38 @@ internal sealed class ClientExecutor : IGraphQLClientExecutor
         _configuration = configuration;
         _logger = logger;
     }
+
+    /// <summary>
+    /// Registers the executor over the client's validator and configuration, unkeyed (<paramref name="serviceKey"/> is
+    /// <see langword="null"/>) or under <paramref name="serviceKey"/>, resolving both by the same key.
+    /// </summary>
+    internal static void Register(IServiceCollection services, object? serviceKey)
+    {
+        if (serviceKey is null)
+        {
+            services.AddSingleton<IGraphQLClientExecutor>(sp => new ClientExecutor(
+                sp.GetRequiredService<IGraphQLClientValidator>(),
+                sp.GetRequiredService<IGraphQLClientConfiguration>(),
+                Logger(sp)
+            ));
+            return;
+        }
+
+        services.AddKeyedSingleton<IGraphQLClientExecutor>(
+            serviceKey,
+            (sp, key) =>
+                new ClientExecutor(
+                    sp.GetRequiredKeyedService<IGraphQLClientValidator>(key),
+                    sp.GetRequiredKeyedService<IGraphQLClientConfiguration>(key),
+                    Logger(sp)
+                )
+        );
+    }
+
+    // The drift logger, under the category ILogger<GraphQLClientExecutor> has always written to; none when the app
+    // registers no logging.
+    private static ILogger? Logger(IServiceProvider sp) =>
+        sp.GetService<ILoggerFactory>()?.CreateLogger(LogCategory);
 
     public async Task<TReturn> Run<TReturn>(
         IGraphQLClientRequest<TReturn> request,

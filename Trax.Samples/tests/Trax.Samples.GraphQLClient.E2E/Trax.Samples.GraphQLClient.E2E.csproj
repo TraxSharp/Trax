@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\samples\GraphQLClient\Trax.Samples.GraphQLClient.BillingServer\Trax.Samples.GraphQLClient.BillingServer.csproj" />
     <ProjectReference Include="..\..\samples\GraphQLClient\Trax.Samples.GraphQLClient.Gateway\Trax.Samples.GraphQLClient.Gateway.csproj" />
     <ProjectReference Include="..\..\samples\GraphQLClient\Trax.Samples.GraphQLClient\Trax.Samples.GraphQLClient.csproj" />
+    <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.Client/Trax.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

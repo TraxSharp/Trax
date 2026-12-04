@@ -11,32 +11,44 @@ nav_order: 12
 # GraphQL Client
 
 The outbound client validates hand-written GraphQL queries against a server's schema and runs them. It
-ships in three packages. For the concepts (query modes, schema sources, keyed clients), see
-[GraphQL Client](/docs/api/call-another-graphql-server).
+ships in three packages.
 
-For a new client, and for any subscription, use [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), the .NET
-client for any schema: it sends typed documents `trax client` generates and follows subscriptions over
-graphql-transport-ws. This package's `GraphQLClientExecutor` class is obsolete and is removed at the next major.
+> **Obsolete.** The executor and the registrations that hand it out are obsolete, and removed at the next major:
+> [IGraphQLClientExecutor](/docs/sdk-reference/graphql-client/i-graphql-client-executor), `GraphQLClientExecutor`,
+> [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client) and
+> [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client). Naming one raises
+> warning CS0618. Use [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), the .NET client for any schema: it
+> sends the typed documents `trax client --schema` generates, checked against the schema file when they are generated,
+> and follows subscriptions over graphql-transport-ws. [Call another GraphQL server](/docs/api/call-another-graphql-server)
+> walks through it.
+
+Until an app moves, it keeps its registration building under warnings as errors by marking that code `[Obsolete]`
+too, since the compiler raises no CS0618 inside an obsolete member or type:
 
 ```csharp compile
-services
-    .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
-    .UseFileSchema("schema.graphql")
-    .WithStrictness(ResponseStrictness.ThrowOnDrift);
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
+public static class ApiClient
+{
+    public static void Register(IServiceCollection services) =>
+        services
+            .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
+            .UseFileSchema("schema.graphql")
+            .WithStrictness(ResponseStrictness.ThrowOnDrift);
+}
 ```
 
 ## Trax.Api.GraphQL.Client
 
 The kernel. It has no dependency on trains, the mediator or a database.
 
-- [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client): registers a client for one endpoint.
-- [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client): registers a client under a DI key.
+- [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client): registers a client for one endpoint. Obsolete.
+- [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client): registers a client under a DI key. Obsolete.
 - [TraxGraphQLClientBuilder](/docs/sdk-reference/graphql-client/trax-graphql-client-builder): schema source, strictness, HTTP client and JSON options.
 - [ValidateGraphQLClientAssembliesAsync](/docs/sdk-reference/graphql-client/validate-graphql-client-assemblies): validates a client's request types after the app is built.
 - [IGraphQLClientRequest](/docs/sdk-reference/graphql-client/i-graphql-client-request): the request contract.
 - [GraphQLResourceRequest](/docs/sdk-reference/graphql-client/graphql-resource-request): a request whose query is an embedded `.graphql` file.
 - [GraphQLClientAttribute](/docs/sdk-reference/graphql-client/graphql-client-attribute): marks the keyed client a request belongs to.
-- [IGraphQLClientExecutor](/docs/sdk-reference/graphql-client/i-graphql-client-executor): validates, sends and reads a request.
+- [IGraphQLClientExecutor](/docs/sdk-reference/graphql-client/i-graphql-client-executor): validates, sends and reads a request. Obsolete.
 - [IGraphQLClientValidator](/docs/sdk-reference/graphql-client/i-graphql-client-validator): validates a query, or every request type in a set of assemblies.
 - [ISchemaProvider](/docs/sdk-reference/graphql-client/i-schema-provider): where the schema comes from, and the built-in providers.
 - [IGraphQLClientConfiguration](/docs/sdk-reference/graphql-client/graphql-client-configuration): the settings a client runs with, and the builder they come from.

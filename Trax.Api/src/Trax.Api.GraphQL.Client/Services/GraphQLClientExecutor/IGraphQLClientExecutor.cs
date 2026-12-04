@@ -5,7 +5,16 @@ namespace Trax.Api.GraphQL.Client;
 /// reads the result. Registered as a singleton by <c>AddTraxGraphQLClient</c> (keyed, by
 /// <c>AddKeyedTraxGraphQLClient</c>) and safe to use concurrently.
 /// </summary>
+/// <remarks>
+/// Obsolete: <c>Trax.Client</c> is the .NET client for any GraphQL schema. It sends queries and mutations, and follows
+/// subscriptions over graphql-transport-ws, which this executor refuses. This interface is removed at the next major.
+/// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client">Trax.Client, its replacement</seealso>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-client/i-graphql-client-executor">SDK reference</seealso>
+[Obsolete(
+    "IGraphQLClientExecutor is replaced by Trax.Client's TraxClient, the .NET client for any schema, which also follows "
+        + "subscriptions: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client. It is removed at the next major."
+)]
 public interface IGraphQLClientExecutor
 {
     /// <summary>

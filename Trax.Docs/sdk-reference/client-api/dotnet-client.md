@@ -44,7 +44,8 @@ source:
 one graphql-transport-ws socket. A document goes by the persisted id the host registered it under, or as text to a host
 that runs it unregistered. Every answer is a value: data, the host's errors, or a transport failure. A refusal never
 throws. It is the .NET client for any GraphQL schema, a Trax host's or another server's; it replaces
-`Trax.Api.GraphQL.Client`'s obsolete `GraphQLClientExecutor`, which sends no subscriptions.
+`Trax.Api.GraphQL.Client`'s obsolete `IGraphQLClientExecutor`, which sends no subscriptions, with `GraphQLClientExecutor`,
+`AddTraxGraphQLClient` and `AddKeyedTraxGraphQLClient`.
 
 ```bash
 dotnet add package Trax.Client
