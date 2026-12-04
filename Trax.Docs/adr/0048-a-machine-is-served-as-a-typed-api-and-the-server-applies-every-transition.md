@@ -552,6 +552,11 @@ to trust it. The twin's prediction is checked against the server only where the 
 
 ## Changelog
 
+- **2026-12-04**: Every machine answer and every push event carries `availableEvents`, the events its caller may send
+  now, worked out on the server by `IMachineAvailableEvents` from the state, the guards on the context and the caller's
+  rule for each event (a push per subscriber), so a client that holds no copy of the machine knows what it may do. A
+  guard that turns on the event's input does not hide it; the send is still checked in full. Tests:
+  `MachineAvailableEventsE2ETests`, `AvailableEventsTests`.
 - **2026-10-29**: The push asks the watch rule again at every connection re-check interval, for the same caller and
   row, and a stream the rule no longer admits ends with `not-found`. The operator feed asks the operations gate again
   at the same interval (api/0011).

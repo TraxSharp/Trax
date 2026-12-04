@@ -86,6 +86,13 @@ internal interface IMachineInternals
     /// <summary>Fires <paramref name="trigger"/> on <paramref name="snapshot"/> through the engine. Never throws.</summary>
     AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input);
 
+    /// <summary>
+    /// The client triggers an instance in <paramref name="state"/> with <paramref name="context"/> could fire now: an
+    /// edge leaves the state on each and the context does not rule out its guard. Not checked against any caller. A
+    /// machine that does not say opens none. Never throws.
+    /// </summary>
+    IReadOnlyList<string> TriggersOpenFrom(string state, JsonObject context) => [];
+
     /// <summary>Whether <paramref name="trigger"/> is an invoked train's outcome trigger, which only its run applies.</summary>
     bool IsOutcomeTrigger(string trigger);
 

@@ -8,4 +8,6 @@ namespace Trax.Api.StateMachine.E2E.Fakes;
 public enum TicketTrigger
 {
     Triage,
+    Cancel,
+    Close,
 }

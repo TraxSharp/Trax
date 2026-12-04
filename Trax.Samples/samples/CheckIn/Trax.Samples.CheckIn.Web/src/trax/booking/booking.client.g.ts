@@ -11,18 +11,18 @@ export { booking };
 /** The persisted documents of 'booking', by the ids the host registered. */
 export const bookingDocuments: readonly MachineDocument[] = [
   {
-    id: "trax_machine_booking_changed_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca26563da7912c18df1ce",
+    id: "trax_machine_booking_changed_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265c3b96d962397966f",
     machine: "booking",
     operation: "changed",
     irHash: "35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265",
-    document: "subscription BookingMachineChanged($id: UUID!) { bookingChanged(id: $id) { rowId revision state context { passport seat } dueAt dueAtKnown gone reload problem { code message } } }",
+    document: "subscription BookingMachineChanged($id: UUID!) { bookingChanged(id: $id) { rowId revision state context { passport seat } dueAt dueAtKnown availableEvents gone reload problem { code message } } }",
   },
   {
-    id: "trax_machine_booking_checkIn_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca26550a081bb03999f85",
+    id: "trax_machine_booking_checkIn_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265a1a360e5949584f1",
     machine: "booking",
     operation: "checkIn",
     irHash: "35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265",
-    document: "mutation BookingCheckIn($id: UUID!, $input: BookingCheckInInput!, $requestId: String!, $clientResult: String) { machines { booking { checkIn(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { passport seat } dueAt dueAtKnown problem { code message } invokedRun { runId } } } } }",
+    document: "mutation BookingCheckIn($id: UUID!, $input: BookingCheckInInput!, $requestId: String!, $clientResult: String) { machines { booking { checkIn(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { passport seat } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
     id: "trax_machine_booking_discard_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265b2ac42ca39d1b887",
@@ -32,25 +32,25 @@ export const bookingDocuments: readonly MachineDocument[] = [
     document: "mutation BookingDiscard($id: UUID!, $requestId: String!) { machines { booking { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_booking_get_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265caa48da0bd8f604c",
+    id: "trax_machine_booking_get_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca2652cdef2e68cf3b389",
     machine: "booking",
     operation: "get",
     irHash: "35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265",
-    document: "query BookingGet($id: UUID!) { machines { booking { get(id: $id) { id revision state context { passport seat } dueAt dueAtKnown problem { code message } invokedRun { runId } } } } }",
+    document: "query BookingGet($id: UUID!) { machines { booking { get(id: $id) { id revision state context { passport seat } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
-    id: "trax_machine_booking_givePassport_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265ac64127c63483752",
+    id: "trax_machine_booking_givePassport_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca2653346b4cf51445ee4",
     machine: "booking",
     operation: "givePassport",
     irHash: "35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265",
-    document: "mutation BookingGivePassport($id: UUID!, $input: BookingGivePassportInput!, $requestId: String!, $clientResult: String) { machines { booking { givePassport(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { passport seat } dueAt dueAtKnown problem { code message } invokedRun { runId } } } } }",
+    document: "mutation BookingGivePassport($id: UUID!, $input: BookingGivePassportInput!, $requestId: String!, $clientResult: String) { machines { booking { givePassport(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { passport seat } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
-    id: "trax_machine_booking_start_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265297a84914ef4ebd1",
+    id: "trax_machine_booking_start_35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265156aa589e77b8e86",
     machine: "booking",
     operation: "start",
     irHash: "35b9174b36740100773abfae429a95e6bc343c82b3a4d802a41fa48b970ca265",
-    document: "mutation BookingStart($requestId: String!) { machines { booking { start(requestId: $requestId) { id revision state context { passport seat } dueAt dueAtKnown problem { code message } invokedRun { runId } } } } }",
+    document: "mutation BookingStart($requestId: String!) { machines { booking { start(requestId: $requestId) { id revision state context { passport seat } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
   },
 ];
 

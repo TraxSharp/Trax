@@ -41,6 +41,8 @@ type AssignmentMachineChange {
   dueAt: DateTime
   "Whether dueAt can be trusted. A push is the row as it is now, so it always can; the field is here so a push and a get decode with one type."
   dueAtKnown: Boolean!
+  "The events you may send to the instance now, each named as its field under the machine: an edge leaves the state on it, the context does not rule out its guard, and your rule for it admits you. A guard that turns on the event's input does not hide it. Empty when the answer carries no instance."
+  availableEvents: [String!]!
   "The instance was deleted or expired. The last event of the stream."
   gone: Boolean!
   "Read the instance again: this event does not stand for it. A skipped revision never sets it."
@@ -76,6 +78,8 @@ type AssignmentMachineResult {
   dueAt: DateTime
   "False when the answer replays a request the instance has moved past since: the server cannot know that state's due time, so dueAt is null and means nothing. Treat dueAt as absent then."
   dueAtKnown: Boolean!
+  "The events you may send to the instance now, each named as its field under the machine: an edge leaves the state on it, the context does not rule out its guard, and your rule for it admits you. A guard that turns on the event's input does not hide it. Empty when the answer carries no instance."
+  availableEvents: [String!]!
   "Why the operation was refused, or null when it was not."
   problem: SnapshotProblem
   "The run this instance's current state queued, while it sits in that state; null otherwise. Only the instance's owner sees it."

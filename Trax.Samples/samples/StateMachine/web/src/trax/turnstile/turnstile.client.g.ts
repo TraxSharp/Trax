@@ -11,18 +11,18 @@ export { turnstile };
 /** The persisted documents of 'turnstile', by the ids the host registered. */
 export const turnstileDocuments: readonly MachineDocument[] = [
   {
-    id: "trax_machine_turnstile_changed_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc194864d182ec31de67315",
+    id: "trax_machine_turnstile_changed_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc1948692051e6ebb0d8c5d",
     machine: "turnstile",
     operation: "changed",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "subscription TurnstileMachineChanged($id: UUID!) { turnstileChanged(id: $id) { rowId revision state context { paidWith } dueAt dueAtKnown gone reload problem { code message } } }",
+    document: "subscription TurnstileMachineChanged($id: UUID!) { turnstileChanged(id: $id) { rowId revision state context { paidWith } dueAt dueAtKnown availableEvents gone reload problem { code message } } }",
   },
   {
-    id: "trax_machine_turnstile_coin_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486aad36a069f034272",
+    id: "trax_machine_turnstile_coin_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc1948694f0b2eff7081714",
     machine: "turnstile",
     operation: "coin",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "mutation TurnstileCoin($id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String) { machines { turnstile { coin(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown problem { code message } } } } }",
+    document: "mutation TurnstileCoin($id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String) { machines { turnstile { coin(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
   {
     id: "trax_machine_turnstile_discard_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc194867272e7532ff087f0",
@@ -32,25 +32,25 @@ export const turnstileDocuments: readonly MachineDocument[] = [
     document: "mutation TurnstileDiscard($id: UUID!, $requestId: String!) { machines { turnstile { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_turnstile_get_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486b8de9661a8d475f0",
+    id: "trax_machine_turnstile_get_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486613697b777088401",
     machine: "turnstile",
     operation: "get",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "query TurnstileGet($id: UUID!) { machines { turnstile { get(id: $id) { id revision state context { paidWith } dueAt dueAtKnown problem { code message } } } } }",
+    document: "query TurnstileGet($id: UUID!) { machines { turnstile { get(id: $id) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_turnstile_push_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486545cae3fe9c09147",
+    id: "trax_machine_turnstile_push_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486a90e17431d27de45",
     machine: "turnstile",
     operation: "push",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "mutation TurnstilePush($id: UUID!, $requestId: String!, $clientResult: String) { machines { turnstile { push(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown problem { code message } } } } }",
+    document: "mutation TurnstilePush($id: UUID!, $requestId: String!, $clientResult: String) { machines { turnstile { push(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_turnstile_start_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc1948671a56d727ab4481b",
+    id: "trax_machine_turnstile_start_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc194860f810cb4188b5241",
     machine: "turnstile",
     operation: "start",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "mutation TurnstileStart($requestId: String!) { machines { turnstile { start(requestId: $requestId) { id revision state context { paidWith } dueAt dueAtKnown problem { code message } } } } }",
+    document: "mutation TurnstileStart($requestId: String!) { machines { turnstile { start(requestId: $requestId) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
 ];
 

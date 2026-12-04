@@ -52,6 +52,8 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/SnapshotProblem.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/SnapshotMachineRegistry.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/ISnapshotMachineRegistry.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/IMachineAvailableEvents.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/MachineAvailableEvents.cs
 ---
 
 # Persistence ports
@@ -405,6 +407,31 @@ internal: a host neither implements nor calls them, and `AddStateMachines` and `
 
 `ISnapshotEffectRunner.Run(userKey, id, requestId, ct)` is the send: it runs the machine's effect once and fires its
 trigger, acting as a client that holds no role.
+
+## IMachineAvailableEvents
+
+The events a caller may send to an instance now, worked out on the server. `AddStateMachines` registers it as a
+singleton; Trax.Api serves its answer as `availableEvents` on every
+[machine answer](/docs/sdk-reference/graphql-api/machines#availableevents).
+
+| Member | Returns | Description |
+| --- | --- | --- |
+| `Of(machine, state, context, actor, ct)` | `Task<IReadOnlyList<string>>` | the trigger names, as the machine declares them and in its trigger order, that `actor` may send to an instance in `state` with `context` |
+
+A trigger is listed when all three hold:
+
+- **An edge leaves the state on it**, and it is a client or effect-bound trigger. Outcome, timer and server-only
+  triggers are never listed.
+- **The context does not rule out its guard.** A declarative guard is evaluated on the context alone; a part that reads
+  the event's input, or a custom rule, cannot be decided before the input is sent, so it does not hide the event. A
+  delegate guard does not hide it either. The send is still checked in full.
+- **The caller's rule for it admits the actor**, the same check a send faces: its `Requires` roles and
+  `RequiresPolicy` policies, evaluated per call through the actor, and on a machine that declares any rule, nothing
+  for an event that declares none.
+
+It is empty for a system-owned machine, an actor that names no user, and a state the machine does not declare. It
+reads nothing from the store, so a caller passes the state and context it already holds, read under the machine's
+`get` rule.
 
 ## IEffectClaimStore
 

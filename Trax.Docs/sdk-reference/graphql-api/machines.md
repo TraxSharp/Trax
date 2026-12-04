@@ -19,6 +19,7 @@ source:
   - Trax.Api/src/Trax.Api.GraphQL/TypeModules/MachineWatchLimits.cs
   - Trax.Api/src/Trax.Api.GraphQL/TypeModules/MachineChangedStream.cs
   - Trax.Api/src/Trax.Api.GraphQL/TypeModules/MachinePushExtension.cs
+  - Trax.Api/src/Trax.Api.GraphQL/TypeModules/MachineAvailableEventsField.cs
 ---
 
 # Machines root
@@ -61,8 +62,21 @@ Every operation but `discard` answers with the machine's `<Machine>MachineResult
 | `context` | `<Machine>MachineContext` | Every field any state's context record declares, by its JSON name, each nullable: a field the state the instance is in does not hold is null. Absent for a machine whose states declare no context record. |
 | `dueAt` | `DateTime` | When the timer of the state the instance is in fires, from the row's `due_at`, or null when that state has no timer or the server cleared it. Every answer carries it, `start` and `get` included, beside the snapshot and never inside it. |
 | `dueAtKnown` | `Boolean!` | False when the answer replays a request the instance has moved past since: the server records a request's result, not its due time, so `dueAt` is null and means nothing. Treat `dueAt` as absent then. True on every other answer. |
+| `availableEvents` | `[String!]!` | The events the caller may send now, each spelled as its field under the machine (`CancelBuild` is `cancelBuild`), in the order the machine declares its triggers. See [availableEvents](#availableevents). Empty on a refusal. |
 | `invokedRun` | `MachineInvokedRun` | On a machine with a state that invokes a train: `{ runId }`, the external id of the run the instance's current state queued, while it sits in that state; null in any other state, on a refusal, and for anyone but the instance's user owner. The owner follows the run with [`runProgress`](/docs/sdk-reference/graphql-api/run-progress). Read from the row when the answer is resolved, so a replayed answer shows where the instance is now. |
 | `problem` | `SnapshotProblem` | `{ code message }` when the operation was refused, else null. When it is set, nothing was written. |
+
+#### availableEvents
+
+The server works out `availableEvents` for the caller of each answer from the instance's state, its guards on the
+context and the caller's own rule for each event (`Requires`, `RequiresPolicy`), the same check a send of it faces, so
+a client that holds no copy of the machine knows what it may do next. An event is listed when an edge leaves the state
+on it, the context does not rule out its guard, and the caller's rule admits it. A guard that turns on the event's
+input, or on a custom rule, cannot be decided before the input is sent, so it does not hide the event; the send is
+still checked in full. Outcome and timer triggers are never listed. The push carries the field too, worked out for
+each subscriber by its own rules when the event is sent. The engine's
+[`IMachineAvailableEvents`](/docs/sdk-reference/statemachine-api/persistence-ports#imachineavailableevents) does the
+work; a host's own field can call it.
 
 A refusal is data. The codes are those of the [result codes](/docs/sdk-reference/statemachine-api/result-codes):
 `INVALID_INPUT`, `GUARD_FAILED` (its message is the guard's `Because` text), `NO_TRANSITION`, `FORBIDDEN`,
@@ -147,12 +161,12 @@ context reaches its owner only through `get` and its push. Their runs are record
 
 ### The push
 
-`subscription { topicMapChanged(id: "...") { rowId revision state context { ... } dueAt dueAtKnown gone reload problem { code message } } }`
+`subscription { topicMapChanged(id: "...") { rowId revision state context { ... } dueAt dueAtKnown availableEvents gone reload problem { code message } } }`
 pushes the caller's instance whenever any path on any host writes it: a step from another tab, an invoked train's
 outcome applied on another node, a recovery. Each exposed machine has its own field, named from its id
 (`topic-map` is `topicMapChanged`), and its events are typed as the machine's `get` answers: the state as the
 machine's state enum, the context as its context type, field for field, with `dueAtKnown` (always true on a push)
-beside `dueAt`. An event that ends the stream carries no state and no context. Over the socket only, by its persisted
+beside `dueAt` and `availableEvents` worked out for the subscriber. An event that ends the stream carries no state and no context. Over the socket only, by its persisted
 id when persisted operations are on.
 
 - **Verified at subscribe and at every re-check, routed by row.** The user key is the socket's principal (the
