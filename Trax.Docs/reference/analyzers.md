@@ -7,6 +7,7 @@ nav_order: 4
 source:
   - Trax.Analyzers/src/Trax.Analyzers.Package
   - Trax.Analyzers/rules.txt
+  - Trax.Analyzers/src/Trax.Analyzers/Suppressors
 ---
 
 # Trax.Analyzers
@@ -63,6 +64,20 @@ example `RegexOptions.ExplicitCapture` on a regex whose groups are read by numbe
 | Console | `System.Console` | `ILogger`, or the writers a command is given |
 | Process exit | `Environment.Exit`, `Environment.FailFast` | Return an exit code, or throw |
 | Null-forgiving | `x!` (TRX0240), `null!` and `default!` (TRX0191) | A real value, `required`, a null test, or a method that throws when the value is null |
+
+## What it suppresses
+
+The package also carries four diagnostic suppressors, copied from Meziantou.Analyzer with its
+rules. They report nothing of their own: each hides one diagnostic of the .NET SDK's analyzers
+where that diagnostic is a known false positive. A suppressor acts only when the diagnostic it
+hides is turned on in the project.
+
+| Id | Hides | Where |
+|---|---|---|
+| `TRXS0001` | `CA1822` (mark members as static) | on a method with BenchmarkDotNet's `[Benchmark]`, which BenchmarkDotNet calls on an instance |
+| `TRXS0002` | `CA1822` | on a member with System.Text.Json's `[JsonPropertyName]`, `[JsonPropertyOrder]` or `[JsonRequired]`, which the serializer reads on an instance |
+| `TRXS0003` | `IDE0058` (expression value is never used) | on calls whose result is routinely ignored: `StringBuilder`'s `Append`, `AppendLine`, `AppendJoin`, `AppendFormat`, `Clear`, `Remove`, `Insert` and `Replace`; `Directory.CreateDirectory`; `Stream.Seek(0, 0)`; and `HashSet<T>.Add` |
+| `TRXS0004` | `CA1507` (use `nameof`) | on a string passed to Newtonsoft.Json's `[JsonProperty]`, where the name is the JSON name and may match a member's only by chance |
 
 ## Turn part of it off
 

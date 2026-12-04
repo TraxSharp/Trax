@@ -16,6 +16,7 @@ namespace Trax.Core.Decisions;
 ///     .YesNo&lt;Post, ContainsThreat&gt;(p =&gt; p.Body.Contains("kill"));
 /// </code>
 /// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/train-methods/rule-decider">SDK reference</seealso>
 public sealed class RuleDecider : IDecider
 {
     private readonly Dictionary<string, Func<object, Answer>> _rules = [];

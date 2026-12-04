@@ -87,6 +87,7 @@ After the switch, the chain can rely only on what every track produces.
 |---|---|
 | No tracks, a track declared twice, or a track on a value the enum does not define (`When((Lane)7, ...)`) | Refused at startup and at run time. The asking form checks its tracks before it asks, so a refused declaration never costs a decision. |
 | Shadows declared on the form that asks nothing | Refused: it routes on a decision made earlier, so shadow the `Decide` that made it |
+| The form that asks nothing, with no `Otherwise`, leaving a member the earlier `Decide` offers with no track | Refused at startup, naming each member left: `routes on the choice an earlier step makes between 'Level' members, and has no track for 'High' and no Otherwise, so the run fails whenever the decider picks one. Declare a track for each, add Otherwise, or ask with Switch<TState, Level>, which offers only the members it has tracks for.` Checked only when the chain is read, where the step that made the choice is known; a host that skips the check fails the run `Permanent` when the decider picks one. The asking form offers only the members it has tracks for, so it is never refused for this. |
 
 ## Example
 

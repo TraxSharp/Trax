@@ -219,7 +219,8 @@ A decision declared outside C#, such as one a host reads from a file when it sta
 to name its options. A `DataQuestion` carries them as data: its `Kind`
 (`DataQuestionKind.Choice`, `YesNo` or `Score`), its `Key`, the words it is `Asking`, and its
 `Options`, each a `DataOption` with a `Name`, a `Description` and an optional `RequireConfidence`.
-A `Decide` asks it with `Ask`, and puts the answer in Memory as a `DataDecision`:
+A `Decide` asks it with `Ask`, and puts the answer in Memory as a `DataDecision`
+([DataQuestion](/docs/sdk-reference/train-methods/data-question) has every member):
 
 ```csharp fragment
 Decide<Ticket>(q => q.Ask(new DataQuestion(
@@ -257,7 +258,7 @@ asked it.
 
 ## Deciders
 
-`IDecider` takes a `DecisionRequest` (the train's name, the state, the questions) and returns one
+[`IDecider`](/docs/sdk-reference/train-methods/i-decider) takes a `DecisionRequest` (the train's name, the state, the questions) and returns one
 answer per question. It is found the way a junction input is: in Memory, then the container. One
 registration serves every decision in every train; `Decide(q => q.DecidedBy<TDecider>())` names a
 different one for a single step. [Write a decider](/docs/core/write-a-decider) shows the types and
@@ -276,9 +277,9 @@ than on the first run that asks.
 |---|---|---|
 | `SystemOneDecider`, from `AddNimbleDecider` | Trax.Effect.Decisions.SystemOne | Nimble, Bespoke Labs' open-weights decision model, on a Nimble server you run. The default choice. See [Nimble](/docs/effect/decisions#nimble). |
 | `SystemOneDecider`, from `AddSystemOneDecider` | Trax.Effect.Decisions.SystemOne | Another model behind a server that accepts the System One request format, such as Jev. |
-| `RuleDecider` | Trax.Core | Policy rather than judgement, written as code. Always certain. |
-| `CascadingDecider` | Trax.Core | A fast decider first, and a slower one only for the questions the first was unsure of. |
-| `ScriptedDecider` | Trax.Core | Answers written in advance, for tests and for running locally before a model is wired up. |
+| [`RuleDecider`](/docs/sdk-reference/train-methods/rule-decider) | Trax.Core | Policy rather than judgement, written as code. Always certain. |
+| [`CascadingDecider`](/docs/sdk-reference/train-methods/cascading-decider) | Trax.Core | A fast decider first, and a slower one only for the questions the first was unsure of. |
+| [`ScriptedDecider`](/docs/sdk-reference/train-methods/scripted-decider) | Trax.Core | Answers written in advance, for tests and for running locally before a model is wired up. |
 
 ### Escalating what the fast decider is unsure of
 
@@ -331,6 +332,19 @@ Memory and then the container, and Trax.Core implements neither. Trax.Effect imp
 record decisions against the run and to make a re-queued or retried run take the tracks the
 original took; see [Decision Recording and Models](/docs/effect/decisions).
 
+A host that runs trains (`AddScheduler`, `AddTraxJobRunner`, or `AddTraxWorker`) refuses to start
+when a registered train's chain, or a track in it, asks a decider and the host does not record
+decisions. Its `InvalidOperationException` lists the trains:
+
+```text
+1 registered train asks a decider, but this host does not record decisions:
+  - MyApp.Trains.ITriageTicketTrain
+Without the record, a requeue of a run whose decisions were recorded fails here, permanently, rather than replaying them. Call AddDecisionRecording() on the effects builder of every host that runs these trains.
+```
+
+Call `AddDecisionRecording()` on every such host; [A host that does not record](/docs/effect/decisions#a-host-that-does-not-record)
+says why it is a refusal and not a warning.
+
 An observer is best effort by default, because recording a decision must never change it: what it
 throws is logged and ignored. An observer whose record the host depends on, such as one a later
 replay reads, says so, and then a failure to record fails the step before the train acts on the
@@ -372,4 +386,4 @@ every request it was asked. See [Test a train's decisions](/docs/core/test-train
 
 ## SDK Reference
 
-> [Decide](/docs/sdk-reference/train-methods/decide) | [Switch](/docs/sdk-reference/train-methods/switch) | [Gate](/docs/sdk-reference/train-methods/gate) | [Scale](/docs/sdk-reference/train-methods/scale) | [AddServices](/docs/sdk-reference/train-methods/add-services) | [DeclaredChain](/docs/sdk-reference/train-methods/declared-chain) | [AddNimbleDecider](/docs/sdk-reference/configuration/add-nimble-decider)
+> [Decide](/docs/sdk-reference/train-methods/decide) | [Switch](/docs/sdk-reference/train-methods/switch) | [Gate](/docs/sdk-reference/train-methods/gate) | [Scale](/docs/sdk-reference/train-methods/scale) | [AddServices](/docs/sdk-reference/train-methods/add-services) | [DeclaredChain](/docs/sdk-reference/train-methods/declared-chain) | [IDecider](/docs/sdk-reference/train-methods/i-decider) | [DataQuestion](/docs/sdk-reference/train-methods/data-question) | [RuleDecider](/docs/sdk-reference/train-methods/rule-decider) | [CascadingDecider](/docs/sdk-reference/train-methods/cascading-decider) | [ScriptedDecider](/docs/sdk-reference/train-methods/scripted-decider) | [AddDecisionRecording](/docs/sdk-reference/configuration/add-decision-recording) | [AddNimbleDecider](/docs/sdk-reference/configuration/add-nimble-decider)

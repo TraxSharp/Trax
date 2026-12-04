@@ -35,6 +35,19 @@ The members of `Train<TInput, TReturn>` (Trax.Core), inherited by `ServiceTrain<
 | [Parallel](/docs/sdk-reference/train-methods/parallel) | Runs named branches side by side and joins them |
 | [Checkpoint](/docs/sdk-reference/train-methods/checkpoint) | Stores a declared state, so a later run of the same input resumes after it |
 
+## Deciders and questions
+
+| Type | Description |
+|---|---|
+| [IDecider](/docs/sdk-reference/train-methods/i-decider) | The interface a decision step asks, the questions it is handed, the answers it returns, and `IVetsQuestions` |
+| [DataQuestion](/docs/sdk-reference/train-methods/data-question) | A question whose options are data, and the `DataDecision` it puts in Memory |
+| [RuleDecider](/docs/sdk-reference/train-methods/rule-decider) | A decider written as rules, for policy |
+| [CascadingDecider](/docs/sdk-reference/train-methods/cascading-decider) | A fast decider first, a slower one for what it was unsure of |
+| [ScriptedDecider](/docs/sdk-reference/train-methods/scripted-decider) | Answers written in advance, for tests and local runs |
+
+`IDecisionObserver`, `IDecisionReplay`, their records and `StateHashKey` are in
+[Decision replay and state hash rules](/docs/core/decision-replay).
+
 ## Running a train
 
 | Method | Description |

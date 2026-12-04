@@ -16,6 +16,7 @@ namespace Trax.Core.Decisions;
 /// registration serves every decision in every train; <c>DecidedBy&lt;TDecider&gt;</c> names a
 /// different one for a single decision.</para>
 /// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/train-methods/i-decider">SDK reference</seealso>
 public interface IDecider
 {
     /// <summary>

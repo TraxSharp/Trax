@@ -16,6 +16,7 @@ source:
   - Trax.Core/src/Trax.Core/Decisions/YesNoDecision.cs
   - Trax.Core/src/Trax.Core/Decisions/TrackTaken.cs
   - Trax.Core/src/Trax.Core/Decisions/QuestionKey.cs
+  - Trax.Core/src/Trax.Core/Decisions/DataQuestion.cs
 parent: Train Methods
 grand_parent: SDK Reference
 nav_order: 10
@@ -51,6 +52,8 @@ protected MonadTask<TInput, TReturn> Decide<TState>(
 | `Choice<TTrack>(string? asking = null)` | which member of the enum `TTrack` applies | `ChoiceDecision<TTrack>` |
 | `Score<TLevel>(string? asking = null)` | where the state falls on the levels of `TLevel`, lowest value first, read as signed numbers | `ScoreDecision<TLevel>` |
 | `YesNo<TQuestion>(string? asking = null, string? yes = null, string? no = null)` | how likely the answer to `TQuestion` is yes | `YesNoDecision<TQuestion>` |
+| `Ask(DataQuestion question)` | the [data question](/docs/sdk-reference/train-methods/data-question), whose options are data rather than an enum's members. The `Decide` asks nothing else. | `DataDecision` |
+| `Ask(Func<TState, DataQuestion> question)` | the data question built from the state when the step runs. The startup check sees only that the step puts a `DataDecision` in Memory; the question and its decider are checked when it runs, and refused `Permanent`. The `Decide` asks nothing else. | `DataDecision` |
 | `DecidedBy<TDecider>()` | asks `TDecider` instead of the registered `IDecider` | |
 | `Shadow<TDecider>()` | also asks `TDecider` every question the live decider is asked, records whether it agrees, never acts on it | |
 | `WaitForShadows(TimeSpan wait)` | how long to wait for the shadows once the live answer is in, before cancelling them; defaults to five seconds | |
@@ -91,6 +94,7 @@ a missing live decider does.
 | `ChoiceDecision<TTrack>` | `Choice`, `Confidence`, `Probabilities` (per member, when given), `Model` |
 | `ScoreDecision<TLevel>` | `Score` (0 to the top level), `Nearest` (the level it rounds to, halves up), `Confidence`, `Probabilities`, `Model` |
 | `YesNoDecision<TQuestion>` | `Probability` of yes, `Model` |
+| `DataDecision` | `Key`, `Choice` (the option, level or `Yes`/`No` it comes to), `Confidence`, `Unsure`, `Probabilities`, `Score` (a score's position), `Model` |
 
 ### What the startup check verifies
 
@@ -124,4 +128,6 @@ public class ModeratePostTrain : ServiceTrain<Post, ModerationOutcome>
 ## See also
 
 - [Decisions](/docs/core/decisions), how deciders, questions and replays fit together
+- [DataQuestion](/docs/sdk-reference/train-methods/data-question), the question `Ask` takes and the `DataDecision` it puts in Memory
+- [IDecider](/docs/sdk-reference/train-methods/i-decider), the questions a decider is handed and the answers it returns; [RuleDecider](/docs/sdk-reference/train-methods/rule-decider), [CascadingDecider](/docs/sdk-reference/train-methods/cascading-decider) and [ScriptedDecider](/docs/sdk-reference/train-methods/scripted-decider)
 - [Switch](/docs/sdk-reference/train-methods/switch), [Gate](/docs/sdk-reference/train-methods/gate) and [Scale](/docs/sdk-reference/train-methods/scale)

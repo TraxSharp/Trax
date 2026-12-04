@@ -32,6 +32,7 @@ namespace Trax.Core.Decisions;
 /// question, up to one each named <c>Yes</c> and <c>No</c>, to say what each means and set its bar.
 /// </param>
 /// <seealso href="https://traxsharp.net/docs/core/decisions">Decisions</seealso>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/train-methods/data-question">SDK reference</seealso>
 public sealed record DataQuestion(
     DataQuestionKind Kind,
     string Key,
