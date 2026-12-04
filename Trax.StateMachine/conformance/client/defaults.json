@@ -8,12 +8,19 @@
     "leastFraction": 0.5,
     "mostFraction": 1
   },
+  "maxResubscribeAttempts": 5,
   "maxResponseBytes": 16777216,
   "maxSocketMessageBytes": {
     "_comment": "The TypeScript client does not own its socket: the page builds its graphql-ws client, which reads every message whole.",
     "ts": null,
     "dotnet": 16777216,
     "rust": 16777216
+  },
+  "subscriptionBufferSize": {
+    "_comment": "The events a stream read as a loop holds before the loop reads them; one more ends the stream as lost. Only C#'s TraxClient.SubscribeAsync holds any: the TypeScript and Rust clients hand each event to a callback as it arrives.",
+    "ts": null,
+    "dotnet": 256,
+    "rust": null
   },
   "socket": {
     "_comment": "The socket's own timing. TypeScript has none of its own (graphql-ws's options are the page's). C# pings at the WebSocket level; Rust gives up an acknowledged socket silent for idleTimeoutMs, sending a graphql-transport-ws ping halfway through the silence.",

@@ -26,10 +26,20 @@ public sealed record TraxClientOptions
     /// <summary>
     /// How many times in a row a dropped stream is subscribed again without the subscription starting (the subscribe
     /// going out over an acknowledged connection) before the stream ends as <see cref="TraxStreamEndReason.Lost"/>.
-    /// The count starts over each time a subscription starts. Null, the default, subscribes again for as long as the
-    /// stream is followed; zero ends it as lost at the first drop. It must not be below zero.
+    /// The count starts over each time a subscription starts. <see cref="TraxClient.DefaultMaxResubscribeAttempts"/>
+    /// (5) unless set; set it to null to subscribe again for as long as the stream is followed, and to zero to end it
+    /// as lost at the first drop. It must not be below zero.
     /// </summary>
-    public int? MaxResubscribeAttempts { get; init; }
+    public int? MaxResubscribeAttempts { get; init; } = TraxClient.DefaultMaxResubscribeAttempts;
+
+    /// <summary>
+    /// How many events <see cref="TraxClient.SubscribeAsync{TVariables, TResult}"/> holds for a loop that has not read
+    /// them yet; <see cref="TraxClient.DefaultSubscriptionBufferSize"/> (256) unless set. An event that would go past
+    /// it ends the stream as <see cref="TraxStreamEndReason.Lost"/> instead of being dropped or held: the loop reads
+    /// the events already held, then the end, and reads again what it missed. It must be at least one.
+    /// <see cref="TraxClient.Subscribe{TVariables, TResult}"/> holds nothing, and ignores it.
+    /// </summary>
+    public int SubscriptionBufferSize { get; init; } = TraxClient.DefaultSubscriptionBufferSize;
 
     /// <summary>The clock the resubscribe delays run on; the system's when null.</summary>
     public TimeProvider? Time { get; init; }

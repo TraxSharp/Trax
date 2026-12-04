@@ -62,6 +62,21 @@ public class StreamEndTests
             }
         );
 
+    // Only the delays are set: every other option is the client's default.
+    private static TraxClient Client(ISubscriptionSocket socket) =>
+        new(
+            new TraxHttpTransport(
+                new TraxHttpTransportOptions
+                {
+                    Http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }),
+                    HandlerFollowsNoRedirects = true,
+                    Endpoint = new Uri("https://host/trax/graphql"),
+                    Socket = socket,
+                }
+            ),
+            new TraxClientOptions { ResubscribeDelays = [TimeSpan.FromMilliseconds(10)] }
+        );
+
     // Every event of the stream until it ends, as a consumer's await foreach reads them.
     private static async Task<List<TraxStreamEvent<ChangedResult>>> Read(TraxClient client)
     {
@@ -161,5 +176,86 @@ public class StreamEndTests
             .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
             .Which.Reason.Should()
             .Be(TraxStreamEndReason.Completed);
+    }
+
+    [Test]
+    public async Task A_socket_that_keeps_dropping_ends_the_stream_as_lost_after_five_tries_by_default()
+    {
+        var host = new WireHost(
+            async peer =>
+            {
+                await peer.AckAsync().ConfigureAwait(false);
+                await peer.NextAsync(await peer.SubscribedAsync().ConfigureAwait(false), Frame("A"))
+                    .ConfigureAwait(false);
+                peer.Drop();
+            },
+            async peer =>
+            {
+                await peer.UpgradeAsync().ConfigureAwait(false);
+                peer.Drop();
+            }
+        );
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var socket = new GraphQLSubscriptionSocket(
+            new GraphQLSubscriptionSocketOptions { Endpoint = host.Endpoint }
+        );
+        await using var socketDisposal = socket.ConfigureAwait(false);
+
+        var events = await Read(Client(socket));
+
+        events.Select(e => e.GetType().Name).Should().Equal("Next", "Interrupted", "Ended");
+        events[^1]
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Which.Reason.Should()
+            .Be(TraxStreamEndReason.Lost);
+        host.Connections.Should().Be(6, "the first connection, then the five tries");
+    }
+
+    [Test]
+    public async Task A_host_that_sends_faster_than_the_loop_reads_fills_the_buffer_and_the_stream_ends_as_lost()
+    {
+        const int sent = 300;
+        var allSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var host = new WireHost(async peer =>
+        {
+            await peer.AckAsync().ConfigureAwait(false);
+            var id = await peer.SubscribedAsync().ConfigureAwait(false);
+            for (var i = 0; i < sent; i++)
+                await peer.NextAsync(id, Frame("A")).ConfigureAwait(false);
+            await peer.SendAsync($$"""{"id":"{{id}}","type":"complete"}""").ConfigureAwait(false);
+            allSent.TrySetResult();
+            await peer.GoneAsync().ConfigureAwait(false);
+        });
+        await using var hostDisposal = host.ConfigureAwait(false);
+        var socket = new GraphQLSubscriptionSocket(
+            new GraphQLSubscriptionSocketOptions { Endpoint = host.Endpoint }
+        );
+        await using var socketDisposal = socket.ConfigureAwait(false);
+        using var timeout = new CancellationTokenSource(Wait);
+        var events = new List<TraxStreamEvent<ChangedResult>>();
+        var stream = Client(socket)
+            .SubscribeAsync(Changed, TraxNoVariables.Instance, timeout.Token)
+            .GetAsyncEnumerator(timeout.Token);
+        await using var streamDisposal = stream.ConfigureAwait(false);
+
+        // The first read subscribes; the loop then stops reading until the host has sent every frame.
+        (await stream.MoveNextAsync())
+            .Should()
+            .BeTrue();
+        events.Add(stream.Current);
+        await allSent.Task.WaitAsync(timeout.Token);
+        // negative-wait: the frames the host wrote reach the client while the loop is not reading.
+        await Task.Delay(300, timeout.Token);
+        while (await stream.MoveNextAsync())
+            events.Add(stream.Current);
+
+        events
+            .OfType<TraxStreamEvent<ChangedResult>.Next>()
+            .Should()
+            .HaveCount(1 + 256, "the one read, then the 256 the buffer holds by default");
+        var ended = events[^1].Should().BeOfType<TraxStreamEvent<ChangedResult>.Ended>().Subject;
+        ended.Reason.Should().Be(TraxStreamEndReason.Lost);
+        ended.Failure.NotNull().Message.Should().Contain("256");
     }
 }

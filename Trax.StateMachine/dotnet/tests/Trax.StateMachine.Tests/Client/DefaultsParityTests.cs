@@ -83,6 +83,29 @@ public class DefaultsParityTests
         TraxClient.DefaultResubscribeDelays.Should().Equal(MsList("resubscribeDelaysMs"));
     }
 
+    [Test]
+    public void The_most_resubscribe_attempts_are_the_kits()
+    {
+        var most = Defaults["maxResubscribeAttempts"].NotNull().GetValue<int>();
+        TraxClient.DefaultMaxResubscribeAttempts.Should().Be(most);
+        new TraxClientOptions().MaxResubscribeAttempts.Should().Be(most);
+    }
+
+    // Only TraxClient.SubscribeAsync holds events for a reader; the other clients hand each to a callback.
+    [Test]
+    public void The_subscription_buffer_is_the_kits()
+    {
+        var size = Defaults["subscriptionBufferSize"].NotNull();
+        TraxClient
+            .DefaultSubscriptionBufferSize.Should()
+            .Be(size["dotnet"].NotNull().GetValue<int>());
+        new TraxClientOptions()
+            .SubscriptionBufferSize.Should()
+            .Be(TraxClient.DefaultSubscriptionBufferSize);
+        size["ts"].Should().BeNull();
+        size["rust"].Should().BeNull();
+    }
+
     // A draw of 0 waits the whole step, and none waits less than the least fraction of it.
     [Test]
     public void A_resubscribe_wait_is_jittered_between_the_kits_bounds()

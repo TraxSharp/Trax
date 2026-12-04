@@ -95,6 +95,7 @@ describe('the Defaults table of conformance/client/PROTOCOL.md', () => {
     expect(amounts(row('Retry delays'))).toEqual(defaults.retryDelaysMs);
     expect(amounts(row('Resubscribe delays'))).toEqual(defaults.resubscribeDelaysMs);
     expect(amounts(row('Response size'))).toEqual([defaults.maxResponseBytes]);
+    expect(Number(row('Resubscribe attempts'))).toBe(defaults.maxResubscribeAttempts);
   });
 
   it('states the file\'s jitter bounds', () => {
