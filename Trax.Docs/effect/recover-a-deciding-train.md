@@ -12,8 +12,8 @@ source:
 # Recover a deciding train without asking the model again
 
 A run replays the decisions of another run only when it was queued to: by a manifest's automatic
-retry, a requeue of the manifest's dead letter, or a requeue of an execution (`requeueExecution`,
-the dashboard's **Re-queue**). A train run directly (`Run`, a `[TraxQuery]` or `[TraxMutation]` in
+retry, a requeue of the manifest's dead letter, or a requeue of a run (`requeueExecution`,
+the dashboard's **Requeue**). A train run directly (`Run`, a `[TraxQuery]` or `[TraxMutation]` in
 Run mode) or queued with `queueTrain` / `QueueTrainAsync` never replays, and neither does a
 manifest's scheduled run that is not a retry. So a train whose crash should be recovered without
 asking the model again runs from a manifest. The rules a replay follows are on

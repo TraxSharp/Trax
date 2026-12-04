@@ -29,7 +29,7 @@ count toward its next dead letter. How a manifest gets here, and what its retrie
 
 ### 1. Find the dead letter
 
-In the dashboard, open **Data > Dead Letters** (`/trax/data/dead-letters`). Over GraphQL, read
+In the dashboard, open **Runs > Dead letters** (`/trax/dashboard/runs/dead-letters`). Over GraphQL, read
 `operations.deadLetters`, which is there once the host calls
 [`ExposeOperationQueries()`](/docs/sdk-reference/graphql-api/add-trax-graphql):
 
@@ -64,7 +64,7 @@ The fields and arguments are listed in [Queries: deadLetters](/docs/sdk-referenc
 
 ### 2. Read why it failed
 
-The dashboard's dead letter page (the visibility icon on its row) shows the reason, the manifest's
+The dashboard's dead letter page (click the train or the dead letter id on its row) shows the reason, the manifest's
 configuration, the latest failure's stack trace and every failed run. From code, read the
 manifest's recent failures from the metadata table:
 
@@ -84,14 +84,15 @@ deployed first, or the requeued run fails the same way.
 
 **From the dashboard**, while the dead letter is `AwaitingIntervention`:
 
-- **Re-queue** queues a run from the manifest's properties. The run
+- **Requeue** queues a run from the manifest's properties. The run
   [replays the failed run's decisions](#retries-replay-decisions) when that is sound.
-- **Re-queue, Ask Afresh** does the same, except the run asks its deciders afresh.
+- **Requeue, ask afresh** does the same, except the run asks its deciders afresh. The console
+  offers it for a train that asks a decider.
 - **Acknowledge** asks for a resolution note.
 
-The list page resolves many at once: **Requeue All** and **Acknowledge All** take every
-`AwaitingIntervention` dead letter, **Requeue Selected** and **Acknowledge Selected** the ones you
-tick, and each requeue has an **Ask Afresh** variant. **Requeue All** starts the background job
+The list page resolves many at once: **Requeue all** and **Acknowledge all** take every
+`AwaitingIntervention` dead letter, **Requeue selected** and **Acknowledge selected** the ones you
+tick, and each requeue has an **ask afresh** variant. **Requeue all** starts the background job
 [`IDeadLetterRequeueJobs`](/docs/sdk-reference/scheduler-api/i-dead-letter-requeue-jobs) runs, the
 same job the API's `requeueAllDeadLetters` starts, and shows its progress until it ends.
 
@@ -284,7 +285,7 @@ services.AddTrax(trax =>
 );
 ```
 
-Both can also be changed at runtime, from the dashboard's Server Settings page or the
+Both can also be changed at runtime, from the dashboard's **System > Scheduler** page (**Retention and purge**) or the
 [`updateScheduler`](/docs/sdk-reference/graphql-api/mutations/config) mutation.
 The purge reads them on every run, so turning it off takes effect from the next run without a
 restart. Both delete data, so when the code states one and a saved setting differs, the scheduler

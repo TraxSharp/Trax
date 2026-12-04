@@ -128,7 +128,7 @@ services.AddTrax(trax => trax
 );
 ```
 
-Log levels can also be changed at runtime via the Dashboard's Server Settings page. A saved level is applied to the host's logger filters over every configuration source, and lasts until the process restarts; if the host sets a category's filter itself after the dashboard, the page reports that the saved level is not in force. The optional `blacklist` names categories not to store, each an exact category name or a pattern in which `*` matches any run of characters:
+Log levels can also be changed at runtime from the dashboard, under **Log levels** on the **System > Scheduler** page. A saved level is applied to the host's logger filters over every configuration source, and lasts until the process restarts; if the host sets a category's filter itself after the dashboard, the page reports that the saved level is not in force. The optional `blacklist` names categories not to store, each an exact category name or a pattern in which `*` matches any run of characters:
 
 ```csharp compile
 using Microsoft.Extensions.Logging;

@@ -80,7 +80,7 @@ The cancellation check is the between-junction half of Trax's cancellation: a ca
 
 ## Dashboard Integration
 
-When a train is `InProgress`, the dashboard detail page displays the current junction name and how long it has been running, drawn from the `CurrentlyRunningJunction` and `JunctionStartedAt` columns.
+While a run is `InProgress`, its page in the dashboard shows **Running now** with the junction's name, and **Runs > All runs** shows it in the **Running junction** column. Both read `CurrentlyRunningJunction`. `JunctionStartedAt` is stored but the dashboard does not show it.
 
 ## Performance Considerations
 

@@ -176,7 +176,7 @@ wait that long). Switch over by registering it as the live `IDecider`.
 
 ## Replay
 
-With `AddDecisionRecording()`, a requeued run (`requeueExecution`, the console's Re-queue), a
+With `AddDecisionRecording()`, a requeued run (`requeueExecution`, the console's Requeue), a
 manifest's retry and a dead letter's requeue replay the recorded answers instead of asking again,
 so the repeat takes the tracks the original took. `queueTrain` and a direct run never replay. An
 answer is replayed only when the state hashes the same and the answer is younger than

@@ -99,7 +99,7 @@ separate `Schedule` calls.
 ## Group them under shared limits
 
 A batch's manifests share a group, and the group's dispatch settings apply to all of them, from
-code or from the dashboard's Manifest Group page:
+code or from the group's page in the dashboard (**Schedules > Manifest groups**, then the group):
 
 ```csharp compile
 string[] tables = ["users", "orders"];

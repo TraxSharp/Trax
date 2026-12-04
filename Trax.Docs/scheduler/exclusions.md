@@ -106,7 +106,7 @@ Exclusions are stored as a JSONB column on the manifest table. They are configur
 
 ## Dashboard
 
-The ManifestDetailPage displays configured exclusion windows in an "Exclusion Windows" card when present, showing the type and formatted description of each exclusion.
+A manifest's page (**Schedules > Manifests**, then the manifest, at `/trax/dashboard/schedules/{id}`) shows its exclusions in an **Exclusion windows** panel when it has any, with the kind and a description of each.
 
 ## SDK Reference
 

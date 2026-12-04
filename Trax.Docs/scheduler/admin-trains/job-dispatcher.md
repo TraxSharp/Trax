@@ -216,7 +216,7 @@ services.AddTrax(trax =>
 
 ### Per-Group MaxActiveJobs
 
-Each `ManifestGroup` can have its own `MaxActiveJobs` limit, configured from the dashboard on the ManifestGroup detail page. A group's active count only includes jobs belonging to that group, limits are completely independent across groups.
+Each `ManifestGroup` can have its own `MaxActiveJobs` limit, configured from the dashboard on the group's page (**Schedules > Manifest groups**, then the group). A group's active count only includes jobs belonging to that group, limits are completely independent across groups.
 
 Both limits are enforced simultaneously. In practice, a group can dispatch at most `min(group limit, remaining global capacity)` jobs in a given cycle. When a group hits its per-group cap, the dispatcher uses `continue` to skip that group's entries and keeps processing entries from other groups. This prevents a single busy group from starving lower-traffic groups that still have capacity.
 

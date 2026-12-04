@@ -104,7 +104,7 @@ output handed to lifecycle hooks. It does not apply to the copies a train is run
 manifest's properties keep the real value. A model's `ToString()`, the JSON effect and the junction logger write
 those copies as `{"_omitted": true}` (`TraxLogSerialization.ForLogging(options)` derives the options they use), and
 the GraphQL `workQueue.detail` and `manifestDetail` reads mask them on the way out, along with any member typed
-`object` or as a JSON node. `requeueExecution` and the dashboard's Re-queue refuse a recorded input that holds a
+`object` or as a JSON node. `requeueExecution` and the dashboard's **Requeue** refuse a recorded input that holds a
 mask, because it cannot be deserialized back into the input type. `TraxRedaction.ContainsRedaction(json)` says
 whether a stored value holds one. See
 [Train inputs and the operations gate](/docs/sdk-reference/graphql-api/queries#train-inputs-and-the-operations-gate).

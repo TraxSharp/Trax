@@ -94,7 +94,7 @@ Manifest groups must form a directed acyclic graph (DAG).
 
 Dependencies **within** a single group (two manifests in the same `groupId` where one depends on the other) are fine, only cross-group edges are checked, since within-group ordering is handled by the polling loop's parent/dependent evaluation.
 
-The dashboard also visualizes the group dependency graph on the ManifestGroups page and each ManifestGroup detail page, making it easy to see the structure at a glance.
+The dashboard draws the group dependency graph on **Schedules > Manifest groups** (`/trax/dashboard/schedules/groups`), under **Dependency graph**, and on each group's own page.
 
 ## Dormant Dependents
 
