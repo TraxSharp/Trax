@@ -9,6 +9,7 @@ using Trax.Mediator.Services.RunExecutor;
 using Trax.Mediator.Services.RunStarters;
 using Trax.Mediator.Services.TrainBus;
 using Trax.Mediator.Services.TrainExecution;
+using Trax.Mediator.Tests.MemoryLeak.Integration.Fakes.Models;
 
 namespace Trax.Mediator.Tests.MemoryLeak.Integration.UnitTests;
 
@@ -35,7 +36,14 @@ public class MediatorWithoutDataProviderTests
         "Trax.StateMachine.Persistence.IInvokedTrainLauncher",
     ];
 
-    private static ServiceCollection MediatorHost(bool withDataProvider)
+    private static ServiceCollection MediatorHost(bool withDataProvider) =>
+        // Trax.Mediator declares no trains, so the scan contributes none.
+        MediatorHost(withDataProvider, typeof(ITrainBus).Assembly);
+
+    private static ServiceCollection MediatorHost(
+        bool withDataProvider,
+        System.Reflection.Assembly scanned
+    )
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -44,10 +52,7 @@ public class MediatorWithoutDataProviderTests
                 withDataProvider
                     ? trax.AddEffects(effects => effects.UseInMemory())
                     : trax.AddEffects()
-            ).AddMediator(mediator =>
-                // Trax.Mediator declares no trains, so the scan contributes none.
-                mediator.ScanAssemblies(typeof(ITrainBus).Assembly)
-            )
+            ).AddMediator(mediator => mediator.ScanAssemblies(scanned))
         );
         return services;
     }
@@ -85,6 +90,36 @@ public class MediatorWithoutDataProviderTests
             .ServiceProvider.GetService<ITrainBus>()
             .Should()
             .NotBeNull($"trains still run in process without a data provider {Adr}");
+    }
+
+    [Test]
+    public async Task WithoutADataProvider_ATrainRunsInProcess()
+    {
+        var services = MediatorHost(
+            withDataProvider: false,
+            typeof(MediatorWithoutDataProviderTests).Assembly
+        );
+
+        // This assembly holds trains the startup-check tests leave unbuildable on purpose, so the
+        // container is not validated on build here; the run below resolves the bus and the train,
+        // and throws if either reaches for a service only a data provider registers.
+        var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true }
+        );
+        await using var providerDisposal = provider.ConfigureAwait(false);
+
+        var scope = provider.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var output = await scope
+            .ServiceProvider.GetRequiredService<ITrainBus>()
+            .RunAsync<MemoryTestOutput>(MemoryTestModelFactory.CreateInput("no_provider"));
+
+        output
+            .Should()
+            .NotBeNull(
+                $"the bus runs a train in process without a data provider, and must not reach for "
+                    + $"a service only a data provider can build {Adr}"
+            );
     }
 
     [Test]
