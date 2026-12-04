@@ -177,6 +177,7 @@ decision takes the `[Asks]` on a marker type, with `Yes` and `No` saying what ea
 |--------|-------------|
 | `About<TContext, TField>(Expression<Func<TContext, TField>> field)` | The one top-level context field the decision judges. The decider is given its value alone, a string as its text and anything else as its JSON. Required. |
 | `On(TDecision answer, TState target, Rule? when = null, Reduction? reduce = null)` | Where the answer `answer` goes, when `when` also holds. Every member of `TDecision` needs one. Outcomes are tried in the order declared and the first that holds is taken, so several for one answer route it on the context, the last with no `when` as the fallback. `when` reads the context only (`Rules.Field(...)`, or a custom rule), as a lexicon's `Outcome: "..." when Refund and context total is at most 200` does. `reduce` reads the train's output (`choice`, `confidence`) as the outcome's input. |
+| `On(IReadOnlyList<TDecision> answers, TState target, Reduction? reduce = null)` | One outcome for several answers, a lexicon's `Outcome: "..." when Low or Normal`: any of `answers` goes to `target`. Write them as a collection, `On([WidgetSize.Few, WidgetSize.Some], ...)`. It has no `when`, as the lexicon's has no rule: to route an answer on the context, give it an `On` of its own. At least one answer, each once. As the first `On` taking a costly answer it is refused (it reads no context); as a later one it is that answer's fallback. |
 | `Unsure(TState target, Reduction? reduce = null)` | Where an answer below the bar goes. Required once, unless the decision `RefusesToGuess()`, which refuses it. |
 | `Failed(TState target, Reduction? reduce = null)` | Where a failed decision goes: a decider that keeps throwing after its retries, an answer that is not an option, or an unsure answer to a decision that refuses to guess. Required once. |
 | `Cancelled(TState target, Reduction? reduce = null)` | Where a cancelled asking goes. Required once. |
@@ -184,15 +185,17 @@ decision takes the `[Asks]` on a marker type, with `Yes` and `No` saying what ea
 | `AtLeast(double confidence)` | The confidence, from 0 to 1, below which an answer is unsure. Defaults to 0. |
 | `AtLeast(TDecision answer, double confidence)` | The confidence, from 0 to 1, below which `answer` is unsure, in place of the decision's bar: a lexicon's `Option: Refund "..." at 0.7`. |
 | `Costly(TDecision answer)` | Marks `answer` costly, a lexicon's `costly`: the first `On` that takes it has a `when` reading a context field other than the judged one (or a custom rule), and a later `On` takes it where that rule fails, with no `when` or the opposite one (`AtMost(200)` and `GreaterThan(200)`). A confident answer alone never reaches the costly state. |
+| `EvalAtLeast(double accuracy)` | The floor, from 0 to 1, on the decision's recorded accuracy: a lexicon's `Eval: at least 0.9`. It changes nothing the running machine takes. It is part of the decision the host serves (a lexicon declaring the same decision states the same floor), where `trax machine eval --check` and `trax machine from-gherkin --check` hold the decision's recorded answers to it. None by default. |
 | `RefusesToGuess()` | An answer below the bar fails the decision instead of taking `Unsure`. |
 
 `Decides` compiles to the same invoke a state that decides in a lexicon is replayed into: an `Invokes` of
-`IDecideTrain` whose `OnDone` edges are guarded on the output's `choice` (one of the answer, and the outcome's `when`
+`IDecideTrain` whose `OnDone` edges are guarded on the output's `choice` (one of the answer or answers, and the outcome's `when`
 if it has one, or absent for unsure), plus `OnFailed` and `OnCancelled`. The state invokes nothing else, and every target joins the reserved states as any
 outcome's does. It throws `ArgumentException`, naming the state, for an enum with no `[Asks]`, a member with no
 `[Description]` (a choice's or a level; a yes or no answer may go undescribed), an answer with no `On`, a missing judged
-field, a missing or repeated `Unsure`, `Failed` or `Cancelled`, a `when` that reads the train's output, or a costly
-answer taken on the decider's word alone; and `NotSupportedException` on a bare `MachineBuilder`, since the train lives in
+field, a missing or repeated `Unsure`, `Failed` or `Cancelled`, an `On([...])` with no answer or one answer twice, a `when`
+that reads the train's output, or a costly answer taken on the decider's word alone; `AtLeast` and `EvalAtLeast` throw
+`ArgumentOutOfRangeException` for a value outside 0 to 1; and `NotSupportedException` on a bare `MachineBuilder`, since the train lives in
 `Trax.StateMachine.Persistence`: declare it in the `Configure` of a `Machine<TState, TTrigger>`.
 
 ```csharp fragment
@@ -212,7 +215,8 @@ m.Decides<WidgetVerdict>(WidgetReviewState.Reviewing, d => d
     .Cancelled(WidgetReviewState.CalledOff));
 ```
 
-A yes or no decision with a bar on yes, and a costly choice taken only where the context agrees:
+A yes or no decision with a bar on yes, a score with one outcome for two levels and a floor on its recorded accuracy, and
+a costly choice taken only where the context agrees:
 
 ```csharp fragment
 [Asks("Does this widget request need an answer today?", Key = "widget-rush",
@@ -224,6 +228,15 @@ m.DecidesYesNo<WidgetRush>(WidgetRushState.Rushing, d => d
     .On(YesNo.Yes, WidgetRushState.Rushed)
     .On(YesNo.No, WidgetRushState.Waits)
     .AtLeast(YesNo.Yes, 0.8)
+    .Unsure(WidgetRushState.Unsure)
+    .Failed(WidgetRushState.Stuck)
+    .Cancelled(WidgetRushState.CalledOff));
+
+m.DecidesScore<WidgetSize>(WidgetRushState.Sizing, d => d
+    .About((WidgetRushContext c) => c.Note)
+    .On([WidgetSize.Few, WidgetSize.Some], WidgetRushState.Small)
+    .On(WidgetSize.Bulk, WidgetRushState.Bulk)
+    .EvalAtLeast(0.9)
     .Unsure(WidgetRushState.Unsure)
     .Failed(WidgetRushState.Stuck)
     .Cancelled(WidgetRushState.CalledOff));

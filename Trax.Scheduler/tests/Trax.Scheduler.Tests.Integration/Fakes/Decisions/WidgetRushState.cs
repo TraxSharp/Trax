@@ -8,7 +8,6 @@ public enum WidgetRushState
     Rushed,
     Waits,
     Small,
-    Boxed,
     Bulk,
     Unsure,
     Stuck,

@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Trax.Core.Decisions;
 using Trax.Core.Extensions;
+using Trax.StateMachine.Features;
+using Trax.StateMachine.Gherkin;
 using Trax.StateMachine.Persistence.Decisions;
 using Trax.Testing;
 using DescriptionAttribute = System.ComponentModel.DescriptionAttribute;
@@ -603,5 +605,229 @@ public class MachineBuilderTests
             );
 
         act.Should().Throw<ArgumentException>().WithMessage("*reads the context*");
+    }
+
+    // The widget-size decision and a machine that makes it, as a lexicon writes them: an eval floor, and one outcome for
+    // two levels.
+    private const string SizeLexicon = """
+        Version: 1
+
+        Actor: customer "a customer"
+          Any signed-in
+
+        Decision: widget-size "How large is this widget order?" on a scale
+          About: text
+          Level: Few  "A handful of widgets."
+          Level: Some "A few boxes of widgets."
+          Level: Bulk "A thousand widgets or more."
+          Eval: at least 0.9
+
+        Machine: widget-review
+          Owned by: customer
+          Started by: "has a request"
+          Context: text is a string
+          State: New       "is new"
+          State: Reviewing "is being reviewed"
+          State: Dropped   "is dropped"
+          State: Escalated "is escalated"
+          State: Unsure    "is unsure"
+          State: Stuck     "is stuck"
+          Trigger: Go "sends {subject}"
+
+          Decides: widget-size in Reviewing
+            Outcome: "the order is small"       when Few or Some
+            Outcome: "the order is bulk"        when Bulk
+            Outcome: "the sizing is unsure"     when unsure
+            Outcome: "the sizing fails"         when it fails
+            Outcome: "the sizing is called off" when it is called off
+        """;
+
+    private static MachineBuilder<R, T> Sized(Action<IDecidesBuilder<R, Size>>? extra = null) =>
+        Built(m =>
+            m.DecidesScore<Size>(
+                R.Reviewing,
+                d =>
+                {
+                    d.About((Note n) => n.Text)
+                        .On([Size.Few, Size.Some], R.Dropped)
+                        .On(Size.Bulk, R.Escalated)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff);
+                    extra?.Invoke(d);
+                }
+            )
+        );
+
+    private static Glossary SizeGlossary()
+    {
+        var reading = Lexicon.Read("widgets.lexicon", SizeLexicon);
+        reading.Problems.Should().BeEmpty();
+        return Glossary.Read(reading.Json.NotNull());
+    }
+
+    [Test]
+    public void An_eval_floor_is_the_one_a_lexicons_Eval_at_least_declares()
+    {
+        var decision = Sized(d => d.EvalAtLeast(0.9)).Build().Decisions[R.Reviewing];
+
+        decision.EvalAtLeast.Should().Be(0.9);
+        decision
+            .ToJson(named: true)
+            .ToJsonString()
+            .Should()
+            .Be(
+                SizeGlossary().Decisions["widget-size"].ToJson(named: true).ToJsonString(),
+                "it is the decision 'Eval: at least 0.9' declares"
+            );
+    }
+
+    [Test]
+    public void An_eval_floor_out_of_range_is_refused_as_the_lexicon_refuses_it()
+    {
+        foreach (var floor in new[] { -0.1, 1.5, double.NaN })
+        {
+            var act = () => Sized(d => d.EvalAtLeast(floor));
+
+            act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*from 0 to 1*");
+        }
+    }
+
+    [Test]
+    public void One_outcome_for_two_answers_is_taken_on_either_as_a_lexicons_when_A_or_B_is()
+    {
+        var b = Sized();
+
+        Answered(b, "Few").Should().Be(nameof(R.Dropped));
+        Answered(b, "Some").Should().Be(nameof(R.Dropped));
+        Answered(b, "Bulk").Should().Be(nameof(R.Escalated));
+        var outcomes = SizeGlossary().Machines["widget-review"].Invokes["Reviewing"].Outcomes;
+        var done = b.Build().Invokes[R.Reviewing].Done;
+        JsonNode
+            .DeepEquals(
+                IrExporter.WriteRule(done[0].Guard.NotNull()),
+                outcomes["the order is small"].When
+            )
+            .Should()
+            .BeTrue("'when Few or Some' is one rule on either answer");
+        JsonNode
+            .DeepEquals(
+                IrExporter.WriteRule(done[1].Guard.NotNull()),
+                outcomes["the order is bulk"].When
+            )
+            .Should()
+            .BeTrue();
+    }
+
+    [Test]
+    public void An_outcome_for_no_answers_is_refused()
+    {
+        var act = () =>
+            Built(m =>
+                m.DecidesScore<Size>(
+                    R.Reviewing,
+                    d =>
+                        d.About((Note n) => n.Text)
+                            .On([], R.Dropped)
+                            .On(Size.Few, R.Dropped)
+                            .On(Size.Some, R.Dropped)
+                            .On(Size.Bulk, R.Escalated)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*On([], ...) takes no answer*");
+    }
+
+    [Test]
+    public void An_outcome_that_names_an_answer_twice_is_refused()
+    {
+        var act = () =>
+            Built(m =>
+                m.DecidesScore<Size>(
+                    R.Reviewing,
+                    d =>
+                        d.About((Note n) => n.Text)
+                            .On([Size.Few, Size.Some, Size.Few], R.Dropped)
+                            .On(Size.Bulk, R.Escalated)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*names Size.Few twice*");
+    }
+
+    [Test]
+    public void An_outcome_for_several_answers_that_names_one_not_given_is_refused()
+    {
+        var act = () =>
+            Built(m =>
+                m.DecidesScore<Size>(
+                    R.Reviewing,
+                    d =>
+                        d.About((Note n) => n.Text)
+                            .On([Size.Few, Size.Some, (Size)7], R.Dropped)
+                            .On(Size.Bulk, R.Escalated)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*7 is not a member of Size*");
+    }
+
+    [Test]
+    public void A_costly_answer_first_taken_by_an_outcome_for_several_answers_is_refused()
+    {
+        var act = () =>
+            Built(m =>
+                m.Decides<Verdict>(
+                    R.Reviewing,
+                    d =>
+                        d.About((Order o) => o.Text)
+                            .Costly(Verdict.Keep)
+                            .On([Verdict.Keep, Verdict.Drop], R.Kept)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+            );
+
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithMessage(
+                "*On([Verdict.Keep, Verdict.Drop], ...) takes Keep*costly*decider's answer alone*"
+            );
+    }
+
+    [Test]
+    public void An_outcome_for_several_answers_is_a_costly_answers_fallback()
+    {
+        var b = Built(m =>
+            m.Decides<Verdict>(
+                R.Reviewing,
+                d =>
+                    d.About((Order o) => o.Text)
+                        .Costly(Verdict.Keep)
+                        .On(Verdict.Keep, R.Kept, when: Rules.Field((Order o) => o.Known).IsTrue())
+                        .On([Verdict.Keep, Verdict.Drop], R.Dropped)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            )
+        );
+
+        Answered(b, "Keep", new JsonObject { ["text"] = "x", ["known"] = true })
+            .Should()
+            .Be(nameof(R.Kept));
+        Answered(b, "Keep", new JsonObject { ["text"] = "x", ["known"] = false })
+            .Should()
+            .Be(nameof(R.Dropped));
+        Answered(b, "Drop").Should().Be(nameof(R.Dropped));
     }
 }

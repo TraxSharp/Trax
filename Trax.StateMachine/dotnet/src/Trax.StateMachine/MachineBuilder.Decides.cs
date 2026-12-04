@@ -102,8 +102,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         : IDecidesBuilder<TState, TAnswer>
         where TAnswer : struct, Enum
     {
+        // Each On in order: the answers it takes (one, or several for On([...])), where it goes, its own rule and reduction.
         private readonly List<(
-            TAnswer Answer,
+            IReadOnlyList<TAnswer> Answers,
             TState Target,
             Rule? When,
             Reduction? Reduce
@@ -116,6 +117,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         private string? _about;
         private string _decider = DeclaredDecision.DefaultDecider;
         private double? _atLeast;
+        private double? _evalAtLeast;
         private bool _refusesToGuess;
 
         private static string Answers => typeof(TAnswer).Name;
@@ -136,7 +138,18 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             Reduction? reduce = null
         )
         {
-            _answers.Add((answer, target, when, reduce));
+            _answers.Add(([answer], target, when, reduce));
+            return this;
+        }
+
+        public IDecidesBuilder<TState, TAnswer> On(
+            IReadOnlyList<TAnswer> answers,
+            TState target,
+            Reduction? reduce = null
+        )
+        {
+            ArgumentNullException.ThrowIfNull(answers);
+            _answers.Add(([.. answers], target, null, reduce));
             return this;
         }
 
@@ -173,13 +186,19 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public IDecidesBuilder<TState, TAnswer> AtLeast(double confidence)
         {
-            _atLeast = Bar(confidence);
+            _atLeast = Bar(confidence, nameof(confidence));
             return this;
         }
 
         public IDecidesBuilder<TState, TAnswer> AtLeast(TAnswer answer, double confidence)
         {
-            _bars[answer] = Bar(confidence);
+            _bars[answer] = Bar(confidence, nameof(confidence));
+            return this;
+        }
+
+        public IDecidesBuilder<TState, TAnswer> EvalAtLeast(double accuracy)
+        {
+            _evalAtLeast = Bar(accuracy, nameof(accuracy));
             return this;
         }
 
@@ -195,14 +214,17 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return this;
         }
 
-        private static double Bar(double confidence) =>
-            double.IsNaN(confidence) || confidence is < 0 or > 1
-                ? throw new ArgumentOutOfRangeException(
-                    nameof(confidence),
-                    confidence,
-                    "A confidence is from 0 to 1."
-                )
-                : confidence;
+        // A confidence or an accuracy: from 0 to 1, as the lexicon's 'at', 'At least:' and 'Eval: at least' are.
+        private static double Bar(double value, string name) =>
+            double.IsNaN(value) || value is < 0 or > 1
+                ? throw new ArgumentOutOfRangeException(name, value, $"A {name} is from 0 to 1.")
+                : value;
+
+        // How a message names an On: by its one answer, or by the list it was given.
+        private static string Label(IReadOnlyList<TAnswer> answers) =>
+            answers.Count == 1
+                ? $"On({Answers}.{answers[0]}, ...)"
+                : $"On([{string.Join(", ", answers.Select(a => $"{Answers}.{a}"))}], ...)";
 
         // The decision as the host file would carry it, from the [Asks] on the asked type and the answers' descriptions.
         public DeclaredDecision Declare(TState state)
@@ -238,7 +260,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 options,
                 _atLeast,
                 _refusesToGuess,
-                EvalAtLeast: null,
+                _evalAtLeast,
                 _decider
             );
         }
@@ -287,11 +309,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 }
                 else if (DeclaredDecision.HasUrl(description))
                     problems.Add($"the description of {Answers}.{member} holds a URL.");
-                if (
-                    !_answers.Exists(a =>
-                        EqualityComparer<TAnswer>.Default.Equals(a.Answer, member)
-                    )
-                )
+                if (!_answers.Exists(a => a.Answers.Contains(member)))
                     problems.Add($"there is no On({Answers}.{member}, ...). Every answer has one.");
                 options.Add(
                     new DeclaredOption(
@@ -307,7 +325,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             if (described.Count > DeclaredDecision.MaxOptions)
                 problems.Add($"{Answers} has more than {DeclaredDecision.MaxOptions} answers.");
             var named = _answers
-                .Select(a => a.Answer)
+                .SelectMany(a => a.Answers)
                 .Concat(_bars.Keys)
                 .Concat(_costly)
                 .Where(a => !Enum.IsDefined(a))
@@ -318,10 +336,16 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return options;
         }
 
-        // Where the answers go: the judged field, every answer, an unsure answer unless it refuses to guess, a failure
-        // and a cancel, each once.
+        // Where the answers go: each On takes at least one answer, each once; the judged field, every answer, an unsure
+        // answer unless it refuses to guess, a failure and a cancel, each once.
         private void OutcomeProblems(List<string> problems)
         {
+            foreach (var (answers, _, _, _) in _answers)
+                if (answers.Count == 0)
+                    problems.Add($"{Label(answers)} takes no answer: name at least one.");
+                else
+                    foreach (var twice in answers.CountBy(a => a).Where(c => c.Value > 1))
+                        problems.Add($"{Label(answers)} names {Answers}.{twice.Key} twice.");
             if (_about is null)
                 problems.Add("there is no About(...) naming the context field it judges.");
             else if (_about.Contains('.', StringComparison.Ordinal))
@@ -356,10 +380,10 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         // the checks a lexicon's Decides: is held to.
         private void WhenProblems(List<string> problems)
         {
-            foreach (var (answer, _, when, _) in _answers)
+            foreach (var (answers, _, when, _) in _answers)
                 if (when is not null && ReadsBeyondContext(when))
                     problems.Add(
-                        $"the when of On({Answers}.{answer}, ...) reads the decide train's output: a decision's "
+                        $"the when of {Label(answers)} reads the decide train's output: a decision's "
                             + "outcome reads the answer by its option, and reads the context for the rest. Write it "
                             + "with Rules.Field(...)."
                     );
@@ -384,16 +408,14 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         // (or a custom rule), and a later one takes the same answer when that rule fails.
         private void CostlyProblems(TAnswer answer, List<string> problems)
         {
-            var taking = _answers
-                .Where(a => EqualityComparer<TAnswer>.Default.Equals(a.Answer, answer))
-                .ToList();
+            var taking = _answers.Where(a => a.Answers.Contains(answer)).ToList();
             if (taking.Count == 0)
                 return;
             var about = _about ?? "";
             if (taking[0].When is not { } when || !CostlyAnswers.Guarded(Json(when), about))
             {
                 problems.Add(
-                    $"On({Answers}.{answer}, ...) takes {answer}, which is costly, on the decider's answer alone. Its "
+                    $"{Label(taking[0].Answers)} takes {answer}, which is costly, on the decider's answer alone. Its "
                         + $"when also reads a context field other than '{about}', or a custom rule, so a confident "
                         + "answer cannot reach it on the text alone."
                 );
@@ -405,7 +427,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                     .Any(o => o.When is null || CostlyAnswers.Complements(Json(when), Json(o.When)))
             )
                 problems.Add(
-                    $"On({Answers}.{answer}, ...) takes {answer}, which is costly, and no later On({Answers}.{answer}, "
+                    $"{Label(taking[0].Answers)} takes {answer}, which is costly, and no later On({Answers}.{answer}, "
                         + $"...) takes {answer} when this rule fails: add one with no when of its own, or with the "
                         + "opposite rule."
                 );
@@ -417,12 +439,12 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         // composed.
         public void Route(IInvokeBuilder<TState, TTrigger> invoke)
         {
-            foreach (var (answer, target, when, reduce) in _answers)
+            foreach (var (answers, target, when, reduce) in _answers)
             {
                 Rule taken = new Rule.OneOf(
                     RuleSource.Input,
                     DeclaredDecision.Choice,
-                    [answer.ToString()]
+                    [.. answers.Select(a => a.ToString())]
                 );
                 if (when is not null)
                     taken = new Rule.All([taken, .. when is Rule.All all ? all.Rules : [when]]);

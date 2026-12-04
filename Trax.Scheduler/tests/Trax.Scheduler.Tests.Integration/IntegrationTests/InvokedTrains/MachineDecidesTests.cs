@@ -252,6 +252,20 @@ public class MachineDecidesTests(ClusterStore store)
             .Be(nameof(WidgetRushState.Small));
     }
 
+    [Test]
+    public async Task Either_answer_of_an_outcome_for_two_fires_that_outcome()
+    {
+        _script.Enqueue(() => new ScoreAnswer(0.2, 0.9));
+        _script.Enqueue(() => new ScoreAnswer(1.0, 0.9));
+
+        (await Rush(nameof(WidgetRushTrigger.Size), nameof(WidgetRushState.Sizing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Small), "Few is one of the outcome's two answers");
+        (await Rush(nameof(WidgetRushTrigger.Size), nameof(WidgetRushState.Sizing)))
+            .Should()
+            .Be(nameof(WidgetRushState.Small), "Some is the other");
+    }
+
     // A rush machine entering its deciding state through trigger, the asking run, and the state its answer took.
     private async Task<string> Rush(string trigger, string deciding)
     {

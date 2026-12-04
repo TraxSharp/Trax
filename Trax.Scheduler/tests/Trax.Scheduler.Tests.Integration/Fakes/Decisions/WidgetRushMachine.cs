@@ -7,7 +7,8 @@ namespace Trax.Scheduler.Tests.Integration.Fakes.Decisions;
 /// <summary>
 /// A machine written in C# with a yes or no decision and a score: <c>New</c> --Rush--> <c>Rushing</c>, which decides
 /// <see cref="WidgetRush"/> about the request's note (a yes is taken only at 0.8 or more), and <c>New</c> --Size-->
-/// <c>Sizing</c>, which scores it on <see cref="WidgetSize"/>.
+/// <c>Sizing</c>, which scores it on <see cref="WidgetSize"/>, a few or some widgets both small, with a floor of 0.9 on
+/// its recorded accuracy.
 /// </summary>
 /// <remarks>
 /// The assembly scan registers it with its parameterless constructor, which declares no decision, so the other hosts
@@ -53,9 +54,9 @@ public sealed class WidgetRushMachine : Machine<WidgetRushState, WidgetRushTrigg
             WidgetRushState.Sizing,
             d =>
                 d.About((WidgetReviewContext c) => c.Note)
-                    .On(WidgetSize.Few, WidgetRushState.Small)
-                    .On(WidgetSize.Some, WidgetRushState.Boxed)
+                    .On([WidgetSize.Few, WidgetSize.Some], WidgetRushState.Small)
                     .On(WidgetSize.Bulk, WidgetRushState.Bulk)
+                    .EvalAtLeast(0.9)
                     .Unsure(WidgetRushState.Unsure)
                     .Failed(WidgetRushState.Stuck)
                     .Cancelled(WidgetRushState.CalledOff)
