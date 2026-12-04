@@ -119,6 +119,33 @@ A copy is bounded by `MaxParameterBytes`, or by 1 MiB (`DefaultLifecycleHookOutp
 when that is `null`. The same 1 MiB applies on a host without `SaveTrainParameters()`, and while the effect is
 switched off from the dashboard. The broadcaster, GraphQL and SignalR hooks publish this copy.
 
+### A `Type` member
+
+`TraxJsonSerializationOptions.Default` reads a member typed `System.Type` (or `Type?`, or a collection of them) from
+its assembly-qualified name, and resolves it among the assemblies already loaded in the process: the type, its
+generic arguments and an array's element alike. No assembly is loaded by name, and a name no loaded assembly
+defines throws `JsonException`. Any type a loaded assembly defines is accepted, the framework's included: `System.IO.File`,
+`System.Diagnostics.Process`, a type of your own app or of any package it uses.
+
+So a `Type` in an input names a type the caller chose, as freely as a string would. A run's input reaches the train
+from whoever may run it: the API's run, queue and prepare mutations, a manifest's saved input, a dashboard re-run.
+Trax only reads the type; it never creates or invokes it. A train that creates an instance of it
+(`Activator.CreateInstance`, `ActivatorUtilities`, `GetService`), calls its members, or deserializes into it lets
+the caller pick what runs. Check it against a list of the types the train expects, or take a name or an enum
+instead and map it to a type in the train:
+
+```csharp fragment
+private static readonly Dictionary<string, Type> Exporters = new()
+{
+    ["csv"] = typeof(CsvExporter),
+    ["parquet"] = typeof(ParquetExporter),
+};
+```
+
+The resolution is kept as it is because a `Type` member round-trips any type, the framework's
+(`string`, `DateTime`, `List<int>`) and the app's, and a narrower rule (only the app's assemblies, or only types
+outside the framework) would refuse inputs that are written and read back today.
+
 ### Serialization members
 
 These are in `Trax.Effect`, namespaces `Trax.Effect.Utils` and `Trax.Effect.Services.LifecycleHookOutputPolicy`.
