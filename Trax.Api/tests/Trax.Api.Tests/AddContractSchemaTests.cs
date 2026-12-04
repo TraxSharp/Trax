@@ -193,9 +193,36 @@ public partial class AddContractSchemaTests
         );
     }
 
+    [Test]
+    public async Task A_description_its_owner_wrapped_over_lines_is_served_as_its_lines()
+    {
+        var wrapped = TrackerContract.Sdl.Replace(
+            "\"Discovery. Needs no sign-in.\"",
+            "\"Discovery.\n  Needs no sign-in.\"",
+            StringComparison.Ordinal
+        );
+        await using var host = await StartAsync(contract => Mapped(contract.FromString(wrapped)));
+
+        using var response = await host.GetTestClient()
+            .GetAsync(Path + "?sdl", CancellationToken.None)
+            .ConfigureAwait(false);
+        var served = Utf8GraphQLParser.Parse(
+            await response.Content.ReadAsStringAsync(CancellationToken.None).ConfigureAwait(false)
+        );
+
+        served
+            .Definitions.OfType<ObjectTypeDefinitionNode>()
+            .Single(t => string.Equals(t.Name.Value, "Query", StringComparison.Ordinal))
+            .Fields.Single(f => string.Equals(f.Name.Value, "server", StringComparison.Ordinal))
+            .Description?.Value.Should()
+            .Be("Discovery.\nNeeds no sign-in.");
+    }
+
     private static ContractSchemaBuilder Full(ContractSchemaBuilder contract) =>
+        Mapped(contract.FromString(TrackerContract.Sdl));
+
+    private static ContractSchemaBuilder Mapped(ContractSchemaBuilder contract) =>
         contract
-            .FromString(TrackerContract.Sdl)
             .At(Path)
             .Field("Query.server", f => f.Train<ITrackerServerTrain>())
             .Field("Query.item", f => f.Train<ITrackerItemTrain>())

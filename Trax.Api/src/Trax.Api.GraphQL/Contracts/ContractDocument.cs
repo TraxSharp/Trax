@@ -65,6 +65,7 @@ internal sealed class ContractDocument
 
     public static ContractDocument Parse(string schemaName, string sdl)
     {
+        sdl = WrappedDescriptions.Read(sdl);
         try
         {
             return new ContractDocument(sdl, Utf8GraphQLParser.Parse(sdl));
