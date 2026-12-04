@@ -357,6 +357,55 @@ public class ScaffoldedTemplateTests
         app.Output.Should().Contain("Hosting environment: Production");
     }
 
+    [TestCase("trax-hub")]
+    [TestCase("trax-scheduler")]
+    [TestCase("trax-api")]
+    public async Task Scaffold_InProduction_SendsStrictTransportSecurityOverHttpsFromItsProxy(
+        string shortName
+    )
+    {
+        var dir = await Scaffold(shortName);
+        var url = string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{FreePort()}");
+
+        await using var app = await Start(
+            dir,
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["ASPNETCORE_ENVIRONMENT"] = "Production",
+                ["ASPNETCORE_URLS"] = url,
+                ["Trax__AllowInMemory"] = "true",
+                // The test stands in for the load balancer that ended TLS.
+                ["Trax__Proxy__KnownNetworks"] = "127.0.0.0/8",
+            },
+            "Application started",
+            "run",
+            "--no-build",
+            "--no-launch-profile"
+        );
+
+        using var http = new HttpClient();
+        Task<HttpResponseMessage> Get(string proto)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, url + "/trax/health");
+            // UseHsts leaves out localhost and loopback addresses by name.
+            request.Headers.Host = "app.example.com";
+            request.Headers.Add("X-Forwarded-Proto", proto);
+            return http.SendAsync(request);
+        }
+
+        using var https = await Get("https");
+        https
+            .Headers.TryGetValues("Strict-Transport-Security", out var hsts)
+            .Should()
+            .BeTrue("a request that reached the proxy over HTTPS is told to keep to HTTPS");
+        hsts.NotNull().Single().Should().StartWith("max-age=");
+        using var plain = await Get("http");
+        plain
+            .Headers.Contains("Strict-Transport-Security")
+            .Should()
+            .BeFalse("the header means nothing over plain HTTP");
+    }
+
     /// <summary>
     /// Scaffolds <paramref name="shortName"/> as a project named <c>App</c>, restores and builds
     /// it, once per fixture, and returns its directory.

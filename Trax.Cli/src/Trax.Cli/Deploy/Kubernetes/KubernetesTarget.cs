@@ -216,6 +216,17 @@ internal static partial class KubernetesTarget
             : $"{env.Registry}/{ComposeTarget.ImageName(file, service)}:{tag}";
 
     /// <summary>
+    /// A service's image in the environment's registry, named by the digest its push reported:
+    /// <c>&lt;registry&gt;/&lt;app&gt;-&lt;service&gt;@sha256:...</c>.
+    /// </summary>
+    public static string ImageByDigest(
+        DeployFile file,
+        DeployEnvironment env,
+        string service,
+        string digest
+    ) => $"{env.Registry}/{ComposeTarget.ImageName(file, service)}@{digest}";
+
+    /// <summary>
     /// The migrate Job's name, new on every deploy because a Job cannot be changed:
     /// <c>&lt;app&gt;-migrate-&lt;tag&gt;</c>, made a valid object name of at most 63 characters.
     /// </summary>
@@ -240,7 +251,9 @@ internal static partial class KubernetesTarget
     /// The environment's manifests. With <paramref name="eks"/>, for a cluster on EKS: images from ECR, a service
     /// account per service for Pod Identity, the database and secrets read by the host from Secrets Manager rather
     /// than from a Kubernetes Secret, and the security group policy that lets the app's pods reach the database.
-    /// With <paramref name="force"/>, the drain Job rolls on even when work is still busy at its timeout.
+    /// With <paramref name="force"/>, the drain Job rolls on even when work is still busy at its timeout. With
+    /// <paramref name="pushed"/>, each service runs the image it names (by digest, as the deploy pushed it) in place
+    /// of its tag in the registry.
     /// </summary>
     public static KubernetesManifests Render(
         DeployFile file,
@@ -248,7 +261,8 @@ internal static partial class KubernetesTarget
         IReadOnlyDictionary<string, DeployManifest> exports,
         string tag,
         EksTarget? eks = null,
-        bool force = false
+        bool force = false,
+        IReadOnlyDictionary<string, string>? pushed = null
     )
     {
         var env = KubernetesEnvironment(file, environment);
@@ -273,8 +287,8 @@ internal static partial class KubernetesTarget
         )
         {
             EgressImage = egressImage,
+            Pushed = pushed,
         };
-
         var timeout = env.DrainTimeoutValue();
         var (job, drain, resume) = DeployJobs(
             file,
@@ -402,12 +416,12 @@ internal static partial class KubernetesTarget
             MigrateJobName(file, tag),
             image,
             hardening,
-            r.TraxEnv(rabbit),
+            r.TraxEnv(migrator, rabbit),
             [TraxMigrate.Argument]
         );
         List<V1EnvVar> drainEnv =
         [
-            .. r.TraxEnv(rabbit),
+            .. r.TraxEnv(migrator, rabbit),
             Value(TraxMigrate.Variable, TraxMigrate.SkipValue),
         ];
         if (force)
@@ -425,7 +439,7 @@ internal static partial class KubernetesTarget
             JobName(file, ResumeName, tag),
             image,
             hardening,
-            [.. r.TraxEnv(rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
+            [.. r.TraxEnv(migrator, rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
             [TraxDrain.ResumeArgument]
         );
         foreach (var j in new[] { job, drain, resume })
@@ -557,7 +571,7 @@ internal static partial class KubernetesTarget
                 hub ? 1 : file.Count(env, name),
                 hub,
                 ServiceHardening.Trax(service),
-                [.. r.TraxEnv(rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
+                [.. r.TraxEnv(name, rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
                 export,
                 drainTimeout
             );
@@ -621,9 +635,17 @@ internal static partial class KubernetesTarget
 
         private DeployEnvironment Env => env;
 
-        /// <summary>A service's image: where a deploy to EKS pushed it, else from the environment's registry.</summary>
+        /// <summary>The images a deploy pushed to the environment's registry, by digest, by service.</summary>
+        public IReadOnlyDictionary<string, string>? Pushed { get; init; }
+
+        /// <summary>
+        /// A service's image: where a deploy to EKS pushed it, else by digest where this deploy pushed it, else by tag
+        /// from the environment's registry or the local runtime.
+        /// </summary>
         public string Image(string service, string tag) =>
-            eks is not null ? eks.Images[service] : KubernetesTarget.Image(file, env, service, tag);
+            eks is not null ? eks.Images[service]
+            : Pushed?.GetValueOrDefault(service) is { } pushed ? pushed
+            : KubernetesTarget.Image(file, env, service, tag);
 
         /// <summary>
         /// On EKS: a service account per service, which its Pod Identity association binds the pod role to, and, with
@@ -1008,13 +1030,14 @@ internal static partial class KubernetesTarget
             };
 
         /// <summary>
-        /// What every Trax container is given: its database, its broker, the settings by value and the secrets by
-        /// reference to the environment's Secret.
+        /// What a Trax container of <paramref name="service"/> is given: its database, its broker, the settings by
+        /// value and the secrets its service reads (<see cref="DeployFile.SecretsOf"/>) by reference to the
+        /// environment's Secret.
         /// </summary>
-        public List<V1EnvVar> TraxEnv(bool rabbit)
+        public List<V1EnvVar> TraxEnv(string service, bool rabbit)
         {
             if (eks is not null)
-                return EksEnv(eks);
+                return EksEnv(eks, service);
             var vars = new List<V1EnvVar>();
             var connection = $"ConnectionStrings__{file.ConnectionStrings.Trax}";
             if (env.Database is { Secret: { } dbSecret, Key: { } dbKey })
@@ -1039,7 +1062,7 @@ internal static partial class KubernetesTarget
             }
             foreach (var name in file.Settings.Order(StringComparer.Ordinal))
                 vars.Add(Value(name, env.Settings[name]));
-            foreach (var name in file.Secrets.Order(StringComparer.Ordinal))
+            foreach (var name in file.SecretsOf(service).Order(StringComparer.Ordinal))
                 vars.Add(FromSecret(name, secret, name));
             return vars;
         }
@@ -1049,7 +1072,7 @@ internal static partial class KubernetesTarget
         /// entries <c>AddTraxAwsSecretsAsync</c> follows to read the password and each app secret from Secrets
         /// Manager with the pod's role, through the foundation's endpoint. No value is in the manifest.
         /// </summary>
-        private List<V1EnvVar> EksEnv(EksTarget target)
+        private List<V1EnvVar> EksEnv(EksTarget target, string service)
         {
             var trax = file.ConnectionStrings.Trax;
             var vars = new List<V1EnvVar>
@@ -1073,7 +1096,8 @@ internal static partial class KubernetesTarget
                 (target.DatabaseSecretArn, "password", "PasswordOf", trax),
             };
             entries.AddRange(
-                file.Secrets.Order(StringComparer.Ordinal)
+                file.SecretsOf(service)
+                    .Order(StringComparer.Ordinal)
                     .Select(name =>
                         (AwsStack.AppSecretName(secret, name), (string?)null, "Key", name)
                     )

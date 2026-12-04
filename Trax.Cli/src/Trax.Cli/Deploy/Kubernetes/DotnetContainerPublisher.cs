@@ -5,22 +5,47 @@ namespace Trax.Cli.Deploy.Kubernetes;
 /// <summary>
 /// Builds a service's image with <c>dotnet publish -t:PublishContainer</c> for linux-x64, from a locked restore
 /// (<see cref="LockedPublish"/>): pushed to the registry when one is named, with whatever login docker or podman
-/// holds for it, else loaded into the local container runtime.
+/// holds for it, else loaded into the local container runtime. A push reports the digest of the manifest it pushed
+/// (the SDK's <c>GeneratedContainerDigest</c>), so the manifests can name the image by what it is rather than by a
+/// tag anyone with push access to the registry could move.
 /// </summary>
 internal sealed class DotnetContainerPublisher : IContainerImagePublisher
 {
-    public Task PublishAsync(
+    /// <summary>The property <c>-t:PublishContainer</c> sets to the digest of the manifest it wrote.</summary>
+    internal const string DigestProperty = "GeneratedContainerDigest";
+
+    public async Task<string?> PublishAsync(
         string projectPath,
         string? registry,
         string repository,
         string tag,
         string? localRuntime = null
-    ) =>
-        LockedPublish.RunAsync(
-            LockedPublish.Restore(projectPath),
-            StartInfo(projectPath, registry, repository, tag, localRuntime),
-            $"{repository}:{tag}"
-        );
+    )
+    {
+        var output = await LockedPublish
+            .RunAsync(
+                LockedPublish.Restore(projectPath),
+                StartInfo(projectPath, registry, repository, tag, localRuntime),
+                $"{repository}:{tag}"
+            )
+            .ConfigureAwait(false);
+        return registry is null ? null : Digest(output, $"{repository}:{tag}");
+    }
+
+    /// <summary>
+    /// The digest a publish run with <c>-getProperty</c> printed, which is all it prints. Throws when it printed
+    /// anything else, since the deploy would otherwise fall back to a tag without saying so.
+    /// </summary>
+    internal static string Digest(string output, string what)
+    {
+        var digest = output.Trim();
+        return IsDigest(digest)
+            ? digest
+            : throw new InvalidOperationException(
+                $"Publishing {what} pushed it but reported no image digest ({DigestProperty}), so the manifests "
+                    + $"cannot name it by digest. The publish printed: '{digest}'."
+            );
+    }
 
     public async Task<string> UserAsync(string image, string localRuntime)
     {
@@ -48,6 +73,12 @@ internal sealed class DotnetContainerPublisher : IContainerImagePublisher
                 $"'{runtime}' is not a container runtime the .NET SDK loads images into. Use podman or docker."
             ),
         };
+
+    /// <summary>Whether <paramref name="value"/> is <c>sha256:</c> and 64 lower-case hex digits.</summary>
+    internal static bool IsDigest(string value) =>
+        value.Length == 71
+        && value.StartsWith("sha256:", StringComparison.Ordinal)
+        && value[7..].All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 
     internal static ProcessStartInfo StartInfo(
         string projectPath,
@@ -83,6 +114,8 @@ internal sealed class DotnetContainerPublisher : IContainerImagePublisher
             psi.ArgumentList.Add(
                 $"-p:ContainerRepository={(slash < 0 ? "" : registry[(slash + 1)..] + "/")}{repository}"
             );
+            // Prints the pushed manifest's digest, and nothing else, once the publish has run.
+            psi.ArgumentList.Add($"-getProperty:{DigestProperty}");
         }
         return psi;
     }
