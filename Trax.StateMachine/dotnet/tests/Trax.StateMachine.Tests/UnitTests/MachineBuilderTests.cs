@@ -242,6 +242,7 @@ public class MachineBuilderTests
         Unsure,
         Stuck,
         CalledOff,
+        Escalated,
     }
 
     private static MachineBuilder<R, T> Deciding(
@@ -349,5 +350,258 @@ public class MachineBuilderTests
         var act = () => b.Decides<Verdict>(R.Reviewing, _ => { });
 
         act.Should().Throw<NotSupportedException>().WithMessage("*Machine<TState, TTrigger>*");
+    }
+
+    [Asks(
+        "Does this widget request need an answer today?",
+        Key = "widget-urgent",
+        Yes = "The request names a deadline today.",
+        No = "The request can wait."
+    )]
+    private sealed record Urgent;
+
+    [Asks("How large is this widget order?", Key = "widget-size")]
+    private enum Size
+    {
+        [Description("A thousand widgets or more.")]
+        Bulk = 2,
+
+        [Description("A handful of widgets.")]
+        Few = 0,
+
+        [Description("A few boxes of widgets.")]
+        Some = 1,
+    }
+
+    // A widget request with what the outcomes read beside the judged note.
+    private sealed record Order(string Text, double Total, bool Known);
+
+    private static MachineBuilder<R, T> Built(Action<MachineBuilder<R, T>> decide)
+    {
+        var b = new MachineBuilder<R, T> { DecisionTrain = DecisionTrain.Instance };
+        b.Id("widget-review").StartsAt(R.New, () => new JsonObject());
+        b.In(R.New).On(T.Go).To(R.Reviewing);
+        decide(b);
+        return b;
+    }
+
+    // The state an answer takes the machine to from Reviewing, with the context the outcome reads.
+    private static string Answered(
+        MachineBuilder<R, T> b,
+        string? choice,
+        JsonObject? context = null
+    )
+    {
+        var snapshot = Reviewing() with { Context = context ?? new JsonObject { ["text"] = "x" } };
+        return b.Build()
+            .Engine.ApplyOutcome(
+                snapshot,
+                new InvokeOutcome.Done(new JsonObject { ["choice"] = choice, ["confidence"] = 0.9 })
+            )
+            .Should()
+            .BeOfType<AdvanceResult.Transitioned>()
+            .Subject.Snapshot.State;
+    }
+
+    [Test]
+    public void A_yes_or_no_decision_takes_the_outcome_of_its_answer_as_a_lexicon_one_does()
+    {
+        var b = Built(m =>
+            m.DecidesYesNo<Urgent>(
+                R.Reviewing,
+                d =>
+                    d.About((Note n) => n.Text)
+                        .On(YesNo.Yes, R.Kept)
+                        .On(YesNo.No, R.Dropped)
+                        .AtLeast(YesNo.Yes, 0.8)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            )
+        );
+
+        Answered(b, "Yes").Should().Be(nameof(R.Kept));
+        Answered(b, "No").Should().Be(nameof(R.Dropped));
+        Answered(b, choice: null).Should().Be(nameof(R.Unsure));
+        b.Build()
+            .Decisions[R.Reviewing]
+            .ToJson(named: false)
+            .ToJsonString()
+            .Should()
+            .Be(
+                new JsonObject
+                {
+                    ["question"] = "Does this widget request need an answer today?",
+                    ["kind"] = "yesNo",
+                    ["about"] = "text",
+                    ["options"] = new JsonArray(
+                        new JsonObject
+                        {
+                            ["name"] = "Yes",
+                            ["description"] = "The request names a deadline today.",
+                            ["atLeast"] = 0.8,
+                        },
+                        new JsonObject
+                        {
+                            ["name"] = "No",
+                            ["description"] = "The request can wait.",
+                        }
+                    ),
+                    ["decider"] = "default",
+                }.ToJsonString(),
+                "it is the decision a lexicon's 'Decision: widget-urgent \"...\" yes or no' declares"
+            );
+    }
+
+    [Test]
+    public void A_score_decision_lists_its_levels_lowest_first_with_their_bars()
+    {
+        var b = Built(m =>
+            m.DecidesScore<Size>(
+                R.Reviewing,
+                d =>
+                    d.About((Note n) => n.Text)
+                        .On(Size.Few, R.Dropped)
+                        .On(Size.Some, R.Kept)
+                        .On(Size.Bulk, R.Escalated)
+                        .AtLeast(Size.Bulk, 0.9)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            )
+        );
+
+        Answered(b, "Bulk").Should().Be(nameof(R.Escalated));
+        Answered(b, "Some").Should().Be(nameof(R.Kept));
+        var decision = b.Build().Decisions[R.Reviewing];
+        decision.Kind.Should().Be("score");
+        decision.Options.Select(o => o.Name).Should().Equal("Few", "Some", "Bulk");
+        decision.Options.Select(o => o.AtLeast).Should().Equal(null, null, 0.9);
+    }
+
+    [Test]
+    public void An_outcome_with_a_when_of_its_own_is_taken_only_where_the_context_agrees()
+    {
+        var b = Built(m =>
+            m.Decides<Verdict>(
+                R.Reviewing,
+                d =>
+                    d.About((Order o) => o.Text)
+                        .On(Verdict.Keep, R.Kept, when: Rules.Field((Order o) => o.Known).IsTrue())
+                        .On(Verdict.Keep, R.Escalated)
+                        .On(Verdict.Drop, R.Dropped)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            )
+        );
+
+        Answered(b, "Keep", new JsonObject { ["text"] = "x", ["known"] = true })
+            .Should()
+            .Be(nameof(R.Kept));
+        Answered(b, "Keep", new JsonObject { ["text"] = "x", ["known"] = false })
+            .Should()
+            .Be(nameof(R.Escalated));
+    }
+
+    [Test]
+    public void A_costly_answer_is_taken_only_where_the_context_agrees()
+    {
+        var b = Built(m =>
+            m.Decides<Verdict>(
+                R.Reviewing,
+                d =>
+                    d.About((Order o) => o.Text)
+                        .Costly(Verdict.Keep)
+                        .On(
+                            Verdict.Keep,
+                            R.Kept,
+                            when: Rules.Field((Order o) => o.Total).AtMost(200)
+                        )
+                        .On(
+                            Verdict.Keep,
+                            R.Escalated,
+                            when: Rules.Field((Order o) => o.Total).GreaterThan(200)
+                        )
+                        .On(Verdict.Drop, R.Dropped)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            )
+        );
+
+        Answered(b, "Keep", new JsonObject { ["text"] = "x", ["total"] = 120 })
+            .Should()
+            .Be(nameof(R.Kept));
+        Answered(b, "Keep", new JsonObject { ["text"] = "x", ["total"] = 900 })
+            .Should()
+            .Be(nameof(R.Escalated));
+        b.Build().Decisions[R.Reviewing].Options[0].Costly.Should().BeTrue();
+    }
+
+    [Test]
+    public void A_costly_answer_taken_on_the_deciders_word_alone_is_refused()
+    {
+        var act = () =>
+            Built(m =>
+                m.Decides<Verdict>(
+                    R.Reviewing,
+                    d =>
+                        d.About((Order o) => o.Text)
+                            .Costly(Verdict.Keep)
+                            .On(Verdict.Keep, R.Kept)
+                            .On(Verdict.Drop, R.Dropped)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*Keep*costly*decider's answer alone*");
+    }
+
+    [Test]
+    public void A_costly_answer_with_no_outcome_for_when_its_rule_fails_is_refused()
+    {
+        var act = () =>
+            Built(m =>
+                m.Decides<Verdict>(
+                    R.Reviewing,
+                    d =>
+                        d.About((Order o) => o.Text)
+                            .Costly(Verdict.Keep)
+                            .On(
+                                Verdict.Keep,
+                                R.Kept,
+                                when: Rules.Field((Order o) => o.Total).AtMost(200)
+                            )
+                            .On(Verdict.Drop, R.Dropped)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*Keep*costly*when this rule fails*");
+    }
+
+    [Test]
+    public void An_outcome_whose_when_reads_the_answer_is_refused()
+    {
+        var act = () =>
+            Deciding(d =>
+                d.About((Note n) => n.Text)
+                    .On(
+                        Verdict.Keep,
+                        R.Kept,
+                        when: Rules.Input((DecisionChosen c) => c.Confidence).AtLeast(0.5)
+                    )
+                    .On(Verdict.Drop, R.Dropped)
+                    .Unsure(R.Unsure)
+                    .Failed(R.Stuck)
+                    .Cancelled(R.CalledOff)
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*reads the context*");
     }
 }

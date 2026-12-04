@@ -123,7 +123,7 @@ internal sealed partial record Glossary
         if (o.When is not { } when)
             return new GlossaryOutcome(o.Phrase, Done, answer, Reduce: null);
         var rules = new JsonArray { answer };
-        if (IsKind(when, "all"))
+        if (CostlyAnswers.IsKind(when, "all"))
             foreach (var rule in when["rules"].NotNull().AsArray())
                 rules.Add(rule?.DeepClone());
         else
@@ -135,9 +135,6 @@ internal sealed partial record Glossary
             Reduce: null
         );
     }
-
-    private static bool IsKind(JsonObject rule, string kind) =>
-        string.Equals(rule["rule"]?.GetValue<string>(), kind, StringComparison.Ordinal);
 
     // A state that decides judges a field it has, routes every answer, the unsure one unless the decision refuses to
     // guess, a failure and a cancellation; reads only its context besides the answer; and never takes a costly answer
@@ -220,14 +217,14 @@ internal sealed partial record Glossary
     // A decision's outcome reads the answer by its option and nothing else but the context.
     private static void ContextOnly(At at, JsonObject rule, HashSet<string> context, string state)
     {
-        if (IsKind(rule, "all") || IsKind(rule, "any"))
+        if (CostlyAnswers.IsKind(rule, "all") || CostlyAnswers.IsKind(rule, "any"))
         {
             var rules = rule["rules"].NotNull().AsArray();
             for (var i = 0; i < rules.Count; i++)
                 ContextOnly(at["rules"][i], rules[i].NotNull().AsObject(), context, state);
             return;
         }
-        if (IsKind(rule, "custom"))
+        if (CostlyAnswers.IsKind(rule, "custom"))
             return;
         if (!string.Equals(rule["source"]?.GetValue<string>(), "context", StringComparison.Ordinal))
             throw at["source"]
@@ -251,72 +248,16 @@ internal sealed partial record Glossary
     {
         var first = taking[0];
         var at = v["outcomes"][first.Phrase];
-        if (first.When is not { } when || !Guarded(when, decision.About))
+        if (first.When is not { } when || !CostlyAnswers.Guarded(when, decision.About))
             throw at.Fail(
                 $"takes '{answer}', which is costly, on the decider's answer alone. Its rule also reads a context field "
                     + $"other than '{decision.About}', or a custom rule, so a confident answer cannot reach it on the text alone."
             );
-        if (!taking.Skip(1).Any(o => o.When is null || Complements(when, o.When)))
+        if (!taking.Skip(1).Any(o => o.When is null || CostlyAnswers.Complements(when, o.When)))
             throw at.Fail(
                 $"takes '{answer}', which is costly, and no later outcome takes '{answer}' when this rule fails: add one "
                     + "with no rule of its own, or with the opposite rule."
             );
-    }
-
-    // Whether the rule cannot hold on the judged field alone: some part of every way it can hold reads another context
-    // field or a custom rule.
-    private static bool Guarded(JsonObject rule, string about)
-    {
-        if (IsKind(rule, "custom"))
-            return true;
-        if (IsKind(rule, "all"))
-            return rule["rules"]
-                .NotNull()
-                .AsArray()
-                .Any(r => Guarded(r.NotNull().AsObject(), about));
-        if (IsKind(rule, "any"))
-            return rule["rules"]
-                .NotNull()
-                .AsArray()
-                .All(r => Guarded(r.NotNull().AsObject(), about));
-        return string.Equals(
-                rule["source"]?.GetValue<string>(),
-                "context",
-                StringComparison.Ordinal
-            ) && !string.Equals(rule["field"]?.GetValue<string>(), about, StringComparison.Ordinal);
-    }
-
-    // Whether b holds exactly where a fails, for one comparison each on the same field.
-    private static bool Complements(JsonObject a, JsonObject b)
-    {
-        string? Str(JsonObject r, string key) => r[key] is JsonValue v ? v.ToJsonString() : null;
-        if (
-            !string.Equals(Str(a, "source"), Str(b, "source"), StringComparison.Ordinal)
-            || !string.Equals(Str(a, "field"), Str(b, "field"), StringComparison.Ordinal)
-            || a["source"] is null
-        )
-            return false;
-        var kindA = a["rule"].NotNull().GetValue<string>();
-        var kindB = b["rule"].NotNull().GetValue<string>();
-        if (kindA is "present" or "absent")
-            return (kindA, kindB) is ("present", "absent") or ("absent", "present");
-        if (!string.Equals(kindA, kindB, StringComparison.Ordinal))
-            return false;
-        if (kindA is "boolEquals")
-            return a["value"].NotNull().GetValue<bool>() != b["value"].NotNull().GetValue<bool>();
-        if (kindA is not ("compare" or "count" or "length"))
-            return false;
-        if (a["value"].NotNull().GetValue<double>() != b["value"].NotNull().GetValue<double>())
-            return false;
-        return (a["op"].NotNull().GetValue<string>(), b["op"].NotNull().GetValue<string>())
-            is
-                ("gt", "lte")
-                or
-                ("lte", "gt")
-                or
-                ("gte", "lt")
-                or
-                ("lt", "gte");
     }
 
     // A decision no machine makes is a question nobody asks.

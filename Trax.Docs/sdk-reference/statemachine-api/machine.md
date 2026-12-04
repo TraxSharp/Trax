@@ -28,6 +28,7 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/IDecidesBuilder.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/IDecisionTrain.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/MachineBuilder.Decides.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/YesNo.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionTrain.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/InvokeOutcomeKind.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/InvokeOutcome.cs
@@ -105,6 +106,8 @@ implements it.
 | `CustomGuard(string name, Func<JsonObject, JsonNode?, bool> guard)` | Binds the C# handler for `new Rule.Custom(name)`, wherever the machine uses it (a `When` or a `Requires`, nested or not). The TypeScript twin's `customGuards` is the other half. |
 | `CustomReducer(string name, Func<JsonObject, JsonNode?, JsonObject> reducer)` | Binds the C# handler for `new Reduction.Custom(name)`: it gets the context and the trigger input and returns the destination context. The twin's `customReducers` is the other half. |
 | `Decides<TDecision>(TState state, Action<IDecidesBuilder<TState, TDecision>> outcomes)` | Makes `state` decide `TDecision`, an enum carrying `[Asks]`: entering it runs the library decide train, [`IDecideTrain`](/docs/sdk-reference/statemachine-api/decide-train), with the decision's key and the value of the one context field it judges, and the answer takes the outcome declared for it. Same train, budget, retries and record as a decision a lexicon declares. See [IDecidesBuilder](#idecidesbuilder). |
+| `DecidesYesNo<TQuestion>(TState state, Action<IDecidesBuilder<TState, YesNo>> outcomes)` | Makes `state` decide a yes or no question: `[Asks("...", Yes = "...", No = "...")]` on the marker type `TQuestion` is the question and what each answer means, as for a train's `YesNo<TQuestion>`. The answers are `YesNo.Yes` and `YesNo.No`. A lexicon's `Decision: ... yes or no`. |
+| `DecidesScore<TLevel>(TState state, Action<IDecidesBuilder<TState, TLevel>> outcomes)` | Makes `state` score on the levels of `TLevel`, an enum carrying `[Asks]` whose members, lowest value first, are the levels, each with a `[Description]`. The level the score rounds to takes its outcome. A lexicon's `Decision: ... on a scale` with its `Level:` lines. |
 
 `Build()` throws `InvalidOperationException` for a custom rule or reduction whose name has no handler bound,
 so an unbound name fails when the machine is built rather than refusing its edge forever. It also throws for a
@@ -163,27 +166,33 @@ states (`The machine '…' is user-owned, and the OnDone outcome of A enters B, 
 
 ## IDecidesBuilder
 
-Declares what a state that decides judges and where each answer goes, for `Decides<TDecision>`. The decision is an
-enum: `[Asks("...")]` on it is the question, its question key (`[Asks(Key = "...")]`, or else the enum's name) is the
-decision's name, and each member is an answer with a `[Description]` the decider judges by.
+Declares what a state that decides judges and where each answer goes, for `Decides<TDecision>`, `DecidesYesNo<TQuestion>`
+and `DecidesScore<TLevel>`. A choice is an enum: `[Asks("...")]` on it is the question, its question key
+(`[Asks(Key = "...")]`, or else the enum's name) is the decision's name, and each member is an answer with a
+`[Description]` the decider judges by. A score is the same, its members the levels, lowest value first. A yes or no
+decision takes the `[Asks]` on a marker type, with `Yes` and `No` saying what each answer means, and its answers are
+`YesNo.Yes` and `YesNo.No`. Each is the decision a lexicon's `Decision:` of that kind declares, and runs the same.
 
 | Method | Description |
 |--------|-------------|
 | `About<TContext, TField>(Expression<Func<TContext, TField>> field)` | The one top-level context field the decision judges. The decider is given its value alone, a string as its text and anything else as its JSON. Required. |
-| `On(TDecision answer, TState target, Reduction? reduce = null)` | Where the answer `answer` goes. Every member of `TDecision` needs one. `reduce` reads the train's output (`choice`, `confidence`) as the outcome's input. |
+| `On(TDecision answer, TState target, Rule? when = null, Reduction? reduce = null)` | Where the answer `answer` goes, when `when` also holds. Every member of `TDecision` needs one. Outcomes are tried in the order declared and the first that holds is taken, so several for one answer route it on the context, the last with no `when` as the fallback. `when` reads the context only (`Rules.Field(...)`, or a custom rule), as a lexicon's `Outcome: "..." when Refund and context total is at most 200` does. `reduce` reads the train's output (`choice`, `confidence`) as the outcome's input. |
 | `Unsure(TState target, Reduction? reduce = null)` | Where an answer below the bar goes. Required once, unless the decision `RefusesToGuess()`, which refuses it. |
 | `Failed(TState target, Reduction? reduce = null)` | Where a failed decision goes: a decider that keeps throwing after its retries, an answer that is not an option, or an unsure answer to a decision that refuses to guess. Required once. |
 | `Cancelled(TState target, Reduction? reduce = null)` | Where a cancelled asking goes. Required once. |
 | `DecidedBy(string key)` | The key of the `IDecider` that answers, registered with `AddKeyedSingleton<IDecider, T>(key)`. Defaults to `default`. |
 | `AtLeast(double confidence)` | The confidence, from 0 to 1, below which an answer is unsure. Defaults to 0. |
+| `AtLeast(TDecision answer, double confidence)` | The confidence, from 0 to 1, below which `answer` is unsure, in place of the decision's bar: a lexicon's `Option: Refund "..." at 0.7`. |
+| `Costly(TDecision answer)` | Marks `answer` costly, a lexicon's `costly`: the first `On` that takes it has a `when` reading a context field other than the judged one (or a custom rule), and a later `On` takes it where that rule fails, with no `when` or the opposite one (`AtMost(200)` and `GreaterThan(200)`). A confident answer alone never reaches the costly state. |
 | `RefusesToGuess()` | An answer below the bar fails the decision instead of taking `Unsure`. |
 
 `Decides` compiles to the same invoke a state that decides in a lexicon is replayed into: an `Invokes` of
-`IDecideTrain` whose `OnDone` edges are guarded on the output's `choice` (one of the answer, or absent for unsure),
-plus `OnFailed` and `OnCancelled`. The state invokes nothing else, and every target joins the reserved states as any
+`IDecideTrain` whose `OnDone` edges are guarded on the output's `choice` (one of the answer, and the outcome's `when`
+if it has one, or absent for unsure), plus `OnFailed` and `OnCancelled`. The state invokes nothing else, and every target joins the reserved states as any
 outcome's does. It throws `ArgumentException`, naming the state, for an enum with no `[Asks]`, a member with no
-`[Description]`, an answer with no `On`, a missing judged field, or a missing or repeated `Unsure`, `Failed` or
-`Cancelled`; and `NotSupportedException` on a bare `MachineBuilder`, since the train lives in
+`[Description]` (a choice's or a level; a yes or no answer may go undescribed), an answer with no `On`, a missing judged
+field, a missing or repeated `Unsure`, `Failed` or `Cancelled`, a `when` that reads the train's output, or a costly
+answer taken on the decider's word alone; and `NotSupportedException` on a bare `MachineBuilder`, since the train lives in
 `Trax.StateMachine.Persistence`: declare it in the `Configure` of a `Machine<TState, TTrigger>`.
 
 ```csharp fragment
@@ -203,11 +212,39 @@ m.Decides<WidgetVerdict>(WidgetReviewState.Reviewing, d => d
     .Cancelled(WidgetReviewState.CalledOff));
 ```
 
+A yes or no decision with a bar on yes, and a costly choice taken only where the context agrees:
+
+```csharp fragment
+[Asks("Does this widget request need an answer today?", Key = "widget-rush",
+    Yes = "The note names a deadline today.", No = "The note can wait.")]
+public sealed record WidgetRush;
+
+m.DecidesYesNo<WidgetRush>(WidgetRushState.Rushing, d => d
+    .About((WidgetRushContext c) => c.Note)
+    .On(YesNo.Yes, WidgetRushState.Rushed)
+    .On(YesNo.No, WidgetRushState.Waits)
+    .AtLeast(YesNo.Yes, 0.8)
+    .Unsure(WidgetRushState.Unsure)
+    .Failed(WidgetRushState.Stuck)
+    .Cancelled(WidgetRushState.CalledOff));
+
+m.Decides<RefundVerdict>(TicketState.Triaging, d => d
+    .About((TicketContext c) => c.Message)
+    .Costly(RefundVerdict.Refund)
+    .On(RefundVerdict.Refund, TicketState.Refunds, when: Rules.Field((TicketContext c) => c.OrderTotal).AtMost(200))
+    .On(RefundVerdict.Refund, TicketState.Review, when: Rules.Field((TicketContext c) => c.OrderTotal).GreaterThan(200))
+    .On(RefundVerdict.Other, TicketState.Support)
+    .Unsure(TicketState.Review)
+    .Failed(TicketState.Review)
+    .Cancelled(TicketState.Review));
+```
+
 A host serves the decision when `AddStateMachines` sees the machine: through its assembly scan, or as an `IMachine` the
 host registers before that call, as an instance or by a type with a parameterless constructor. `AddStateMachines`
 builds the machine then to read its decisions, because whether any machine decides chooses what the mediator
-registers. A machine the host registers after `AddStateMachines`, or from a factory, has its decision read too late,
-and the host refuses to start because the train its state invokes is not registered.
+registers. A machine the host registers after `AddStateMachines`, from a factory, or by a type whose constructor takes
+arguments is not read, and the host refuses to start: `The machine '…' decides '…' in …, but AddStateMachines did not
+read it`, followed by how to register it.
 
 ## ITransitionBuilder
 

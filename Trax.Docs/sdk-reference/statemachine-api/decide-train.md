@@ -29,7 +29,8 @@ this train when the state is entered. A host never implements or calls it; it re
 
 A C# machine declares the same with [`Decides<TDecision>`](/docs/sdk-reference/statemachine-api/machine#idecidesbuilder):
 its state runs this train, with the decision read from the enum's `[Asks]` and its members' `[Description]`s, under
-the same budget, retries and record.
+the same budget, retries and record. `DecidesYesNo<TQuestion>` and `DecidesScore<TLevel>` declare a yes or no decision
+and a score the same way, with per-answer bars and costly answers as a lexicon's `Option:` lines have them.
 
 ## Signature
 
