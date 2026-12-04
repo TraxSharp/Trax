@@ -1011,6 +1011,19 @@
           "Trax.Mediator": "[1.99.99, )"
         }
       },
+      "trax.samples.contractschema.widgets": {
+        "type": "Project",
+        "dependencies": {
+          "Trax.Api": "[1.99.99, )",
+          "Trax.Api.Auth.ApiKey": "[1.99.99, )",
+          "Trax.Api.GraphQL": "[1.99.99, )",
+          "Trax.Effect": "[1.99.99, )",
+          "Trax.Effect.Data.InMemory": "[1.99.99, )",
+          "Trax.Effect.Provider.Json": "[1.99.99, )",
+          "Trax.Mediator": "[1.99.99, )",
+          "Trax.StateMachine.Persistence": "[1.99.99, )"
+        }
+      },
       "trax.samples.energyhub": {
         "type": "Project",
         "dependencies": {

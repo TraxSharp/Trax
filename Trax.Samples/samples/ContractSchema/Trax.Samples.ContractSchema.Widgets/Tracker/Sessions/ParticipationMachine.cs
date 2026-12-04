@@ -22,7 +22,8 @@ public sealed class ParticipationMachine : Machine<ParticipationState, Participa
             .Version(1)
             .StartsAt(ParticipationState.Listed, () => new JsonObject())
             .Start<ParticipationStart>(s => s.Reduce(Keep()).AnyAuthenticated())
-            .Get(r => r.OwnerOnly());
+            .Get(r => r.OwnerOnly())
+            .Watch(r => r.OwnerOnly());
 
         m.In(ParticipationState.Listed)
             .Context()

@@ -1,0 +1,26 @@
+{
+  "train": "Trax.Samples.ContractSchema.Widgets.Tracker.Sessions.SessionTopicTrain",
+  "input": "SessionTopicQuery",
+  "output": "String",
+  "nodes": [
+    {
+      "id": "SessionTopicJunction#0",
+      "kind": "Chain",
+      "junction": "SessionTopicJunction",
+      "in": "SessionTopicQuery",
+      "out": "String",
+      "opaque": false,
+      "tracks": []
+    },
+    {
+      "id": "Resolve#0",
+      "kind": "Resolve",
+      "junction": null,
+      "in": null,
+      "out": "String",
+      "opaque": false,
+      "tracks": []
+    }
+  ],
+  "refusals": []
+}
