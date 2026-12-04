@@ -10,14 +10,15 @@ namespace Trax.Cli.Generator.Contracts;
 /// The C# <c>trax generate --contract</c> writes for a contract schema: a record per object and input type and an
 /// enum per enum type under <c>Models/</c>, a train per query and mutation field and a topic train and an answering
 /// train per subscription field, laid out as <c>trax generate</c> lays out its trains, and the hub's registration,
-/// the <c>AddContractSchema</c> call that maps every field and records the file's SHA-256.
+/// the <c>AddContractSchema</c> call that maps every field and records the file's SHA-256, served at
+/// <paramref name="path"/>, else at <c>/&lt;file stem&gt;/graphql</c>.
 /// </summary>
 /// <remarks>
 /// Every type a train or record names is written <c>global::</c>-qualified, so a model named like a framework type, or
 /// like a train's namespace, is never ambiguous. Members are PascalCase and read and written camelCase, as the host
 /// serializes them; a member whose camelCase is not the schema's name carries <c>[JsonPropertyName]</c>.
 /// </remarks>
-internal sealed class ContractWriter(ContractSchema schema, string projectName)
+internal sealed class ContractWriter(ContractSchema schema, string projectName, string? path = null)
 {
     private const string Indent = "    ";
     private const string ReadOnlyList = "global::System.Collections.Generic.IReadOnlyList";
@@ -26,6 +27,9 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
     private string TrainsNamespace => $"{projectName}.Trains";
 
     private string ModelsNamespace => $"{projectName}.Trains.Models";
+
+    /// <summary>The path the registration serves the file at: <c>--path</c>, else <c>/&lt;file stem&gt;/graphql</c>.</summary>
+    public string ServedPath => path ?? $"/{schema.Name}/graphql";
 
     /// <summary>The static class the registration is written in (<c>TrackerContract</c>).</summary>
     public string RegistrationClass => $"{schema.Pascal}Contract";
@@ -71,7 +75,7 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
         );
         sb.Append($"namespace {hubNamespace};\n\n");
         sb.Append(
-            $"/// <summary>Serves {Doc(schema.FileName)} at /{schema.Name}/graphql, each of its root fields answered by its train.</summary>\n"
+            $"/// <summary>Serves {Doc(schema.FileName)} at {Doc(ServedPath)}, each of its root fields answered by its train.</summary>\n"
         );
         sb.Append($"public static class {RegistrationClass}\n{{\n");
         sb.Append(
@@ -93,7 +97,7 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
         sb.Append($"{Indent}{Indent}{Indent}contract =>\n");
         var groups = Groups().ToList();
         var configured = groups.Aggregate(
-            $"contract.FromFile({Literal("contracts/" + schema.FileName)}).At(\"/{schema.Name}/graphql\")",
+            $"contract.FromFile({Literal("contracts/" + schema.FileName)}).At({Literal(ServedPath)})",
             (inner, group) => $"{group.Method}({inner})"
         );
         sb.Append($"{Indent}{Indent}{Indent}{Indent}{configured}\n");

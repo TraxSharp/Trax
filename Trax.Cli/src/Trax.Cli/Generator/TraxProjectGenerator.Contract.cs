@@ -6,7 +6,8 @@ namespace Trax.Cli.Generator;
 public partial class TraxProjectGenerator
 {
     /// <summary>
-    /// Generates a hub that serves <paramref name="contract"/> as written, at <c>/&lt;name&gt;/graphql</c>: the trains
+    /// Generates a hub that serves <paramref name="contract"/> as written, at <paramref name="path"/> or else
+    /// <c>/&lt;name&gt;/graphql</c>: the trains
     /// library with a train per query and mutation field and a topic train and an answering train per subscription
     /// field, the file under the hub's <c>contracts/</c>, and the <c>AddContractSchema</c> registration that maps every
     /// field and records the file's SHA-256, called from the hub's <c>AddTraxGraphQL</c>.
@@ -15,7 +16,8 @@ public partial class TraxProjectGenerator
         ContractSchema contract,
         string outputDir,
         string projectName,
-        bool force
+        bool force,
+        string? path = null
     )
     {
         if (!SchemaNames.IsDottedIdentifier(projectName))
@@ -33,7 +35,7 @@ public partial class TraxProjectGenerator
         await StagedAsync(
                 outputDir,
                 force,
-                staging => GenerateContractIntoAsync(contract, staging, projectName)
+                staging => GenerateContractIntoAsync(contract, staging, projectName, path)
             )
             .ConfigureAwait(false);
     }
@@ -41,7 +43,8 @@ public partial class TraxProjectGenerator
     private async Task GenerateContractIntoAsync(
         ContractSchema contract,
         string outputDir,
-        string projectName
+        string projectName,
+        string? path
     )
     {
         var hubProjectName = $"{projectName}.Hub";
@@ -60,7 +63,7 @@ public partial class TraxProjectGenerator
         await AddProjectReferenceAsync(hubDir, hubProjectName, trainsProjectName)
             .ConfigureAwait(false);
         await PatchProgramCsAsync(hubDir, projectName).ConfigureAwait(false);
-        await WriteContractHubAsync(contract, hubDir, projectName).ConfigureAwait(false);
+        await WriteContractHubAsync(contract, hubDir, projectName, path).ConfigureAwait(false);
     }
 
     /// <summary>Writes the contract's trains library under <paramref name="trainsDir"/>.</summary>
@@ -92,10 +95,11 @@ public partial class TraxProjectGenerator
     internal static async Task WriteContractHubAsync(
         ContractSchema contract,
         string hubDir,
-        string projectName
+        string projectName,
+        string? path = null
     )
     {
-        var writer = new ContractWriter(contract, projectName);
+        var writer = new ContractWriter(contract, projectName, path);
         var contracts = Path.Combine(hubDir, "contracts");
         Directory.CreateDirectory(contracts);
         await File.WriteAllBytesAsync(Path.Combine(contracts, contract.FileName), contract.Bytes)

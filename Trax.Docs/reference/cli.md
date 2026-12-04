@@ -76,7 +76,7 @@ dotnet tool run trax client --manifest web/src/trax/manifest.json --out web/src/
 
 ```bash
 trax generate --schema <path> --output <dir> --name <project-name> [--type graphql|openapi] [--force]
-trax generate --schema <file.graphql> --output <dir> --name <project-name> --contract [--force]
+trax generate --schema <file.graphql> --output <dir> --name <project-name> --contract [--path <path>] [--force]
 trax generate --schema <file.graphql> --output <dir> --name <project-name> --check
 ```
 
@@ -90,6 +90,7 @@ trax generate --schema <file.graphql> --output <dir> --name <project-name> --che
 | `--type` | No | Force schema type: `graphql` or `openapi`. Auto-detected from file extension if omitted. |
 | `--force` | No | Replace the output directory if it already exists, once generation has succeeded |
 | `--contract` | No | Serve the GraphQL file as a contract schema, as written. See [A contract schema](#a-contract-schema). |
+| `--path` | No | With `--contract`: the path the hub serves the file at, such as `/ollo/graphql`. It starts with `/`. Default `/<file name>/graphql`. Refused without `--contract`. |
 | `--check` | No | Implies `--contract`. Write nothing: exit 1 when the file changed since the hub in `--output` was generated and a field has no train, or a mapping names a field the file no longer declares. |
 
 `generate` builds the project in a hidden directory beside `--output` and moves it into place only
@@ -172,6 +173,7 @@ from the trains:
 ```bash
 trax generate --schema tracker.graphql --output ./Tracker --name Acme.Tracker --contract
 trax generate --schema tracker.graphql --output ./Tracker --name Acme.Tracker --check   # in CI
+trax generate --schema ollo-context.graphql --output ./Ollo --name Acme.Ollo --contract --path /ollo/graphql
 ```
 
 The trains library gets a train per field of `Query` and `Mutation`, and two per field of `Subscription`: a topic
@@ -195,10 +197,12 @@ private static ContractSchemaBuilder Subscriptions(ContractSchemaBuilder contrac
 ```
 
 Each root type is mapped in methods of at most eight fields (`Queries`, `Queries2`, ...), so the file keeps to the
-analyzer profile however many fields the schema has; a field with no arguments takes a record with no body. Change
-`.At(...)` if the owner names another path: Ollo's file, for one, is served at `/ollo/graphql`. `Program.cs` calls it
-first in `AddTraxGraphQL`. The schema's name, and its path, are the file's name in kebab case;
-`trax` is the host's own schema and is refused. Each train is shaped as `AddContractSchema` checks it at startup:
+analyzer profile however many fields the schema has; a field with no arguments takes a record with no body.
+`Program.cs` calls it first in `AddTraxGraphQL`. The schema's name is the file's name in kebab case, and so is its
+path, `/<name>/graphql`, unless `--path` names the one the owner's clients call: Ollo's `ollo-context.graphql`, for
+one, is served at `/ollo/graphql`, so it is generated with `--path /ollo/graphql`. `--check` reads only the hash and
+the mappings, so it works the same either way. `trax` is the host's own schema and is refused. Each train is shaped
+as `AddContractSchema` checks it at startup:
 
 - **Input.** A field whose only argument is `input`, an input object, takes that input object's record. Any other
   field takes `<Field>Input`, a property per argument. Each property keeps its argument's name in camelCase,

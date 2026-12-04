@@ -30,15 +30,12 @@ public static class GenerateCommand
             Required = true,
         };
 
-        var typeOption = new Option<string?>("--type")
-        {
-            Description =
-                "Schema type: graphql or openapi (auto-detected from extension if omitted)",
-        };
+        var typeOption = CreateTypeOption();
 
         var forceOption = CreateForceOption();
         var contractOption = CreateContractOption();
         var checkOption = CreateCheckOption();
+        var pathOption = CreatePathOption();
 
         var command = new Command("generate", "Generate a Trax API project from a schema file")
         {
@@ -49,6 +46,7 @@ public static class GenerateCommand
             forceOption,
             contractOption,
             checkOption,
+            pathOption,
         };
 
         command.SetAction(
@@ -63,7 +61,8 @@ public static class GenerateCommand
                     parseResult.InvocationConfiguration.Output,
                     parseResult.InvocationConfiguration.Error,
                     contract: parseResult.GetValue(contractOption),
-                    check: parseResult.GetValue(checkOption)
+                    check: parseResult.GetValue(checkOption),
+                    path: parseResult.GetValue(pathOption)
                 );
             }
         );
@@ -75,9 +74,23 @@ public static class GenerateCommand
         new("--contract")
         {
             Description =
-                "Serve the GraphQL file as a contract schema, as written, at /<file name>/graphql: a train per query and "
+                "Serve the GraphQL file as a contract schema, as written, at /<file name>/graphql (or --path): a train per query and "
                 + "mutation field, a topic train and an answering train per subscription field, and the "
                 + "AddContractSchema registration mapping every field",
+        };
+
+    private static Option<string?> CreateTypeOption() =>
+        new("--type")
+        {
+            Description =
+                "Schema type: graphql or openapi (auto-detected from extension if omitted)",
+        };
+
+    private static Option<string?> CreatePathOption() =>
+        new("--path")
+        {
+            Description =
+                "With --contract: the path the hub serves the file at, such as /ollo/graphql (default: /<file name>/graphql)",
         };
 
     private static Option<bool> CreateCheckOption() =>
@@ -107,9 +120,16 @@ public static class GenerateCommand
         TextWriter stderr,
         TraxProjectGenerator? generator = null,
         bool contract = false,
-        bool check = false
+        bool check = false,
+        string? path = null
     )
     {
+        var refusal = PathRefusal(path, contract || check);
+        if (refusal is not null)
+        {
+            await stderr.WriteLineAsync(refusal).ConfigureAwait(false);
+            return Fail();
+        }
         if (contract || check)
             return await HandleContractAsync(
                     schema,
@@ -118,6 +138,7 @@ public static class GenerateCommand
                     type,
                     force,
                     check,
+                    path,
                     stdout,
                     stderr,
                     generator
@@ -135,6 +156,19 @@ public static class GenerateCommand
             )
             .ConfigureAwait(false);
     }
+
+    // --path names where a contract schema is served, so it needs --contract, and is a route, so it starts with '/'
+    // as ContractSchemaBuilder.At requires.
+    private static string? PathRefusal(string? path, bool contract) =>
+        path switch
+        {
+            null => null,
+            _ when !contract =>
+                "--path is the path a contract schema is served at: use it only with --contract.",
+            _ when !path.StartsWith('/') =>
+                $"--path '{path}' is not a path: a contract schema's path starts with '/', such as /ollo/graphql.",
+            _ => null,
+        };
 
     private static async Task<int> HandleScaffoldAsync(
         FileInfo schema,
@@ -291,6 +325,7 @@ public static class GenerateCommand
         string? type,
         bool force,
         bool check,
+        string? path,
         TextWriter stdout,
         TextWriter stderr,
         TraxProjectGenerator? generator
@@ -305,6 +340,7 @@ public static class GenerateCommand
                         name,
                         type,
                         force,
+                        path,
                         stdout,
                         generator
                     )
@@ -335,6 +371,7 @@ public static class GenerateCommand
         string name,
         string? type,
         bool force,
+        string? path,
         TextWriter stdout,
         TraxProjectGenerator? generator
     )
@@ -354,13 +391,14 @@ public static class GenerateCommand
             )
             .ConfigureAwait(false);
         await (generator ?? new TraxProjectGenerator())
-            .GenerateContractAsync(contract, output.FullName, name, force)
+            .GenerateContractAsync(contract, output.FullName, name, force, path)
             .ConfigureAwait(false);
         await WriteNextStepsAsync(output, name, stdout).ConfigureAwait(false);
+        var writer = new ContractWriter(contract, name, path);
         await stdout
             .WriteLineAsync(
-                $"  # The hub serves {contract.FileName} at /{contract.Name}/graphql; "
-                    + $"{name}.Hub/{new ContractWriter(contract, name).RegistrationFile} maps each field to its train."
+                $"  # The hub serves {contract.FileName} at {writer.ServedPath}; "
+                    + $"{name}.Hub/{writer.RegistrationFile} maps each field to its train."
             )
             .ConfigureAwait(false);
         return 0;

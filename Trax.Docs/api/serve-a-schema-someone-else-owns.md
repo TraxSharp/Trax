@@ -70,9 +70,10 @@ anyone may read, such as a discovery field.
 
 `trax generate --schema tracker.graphql --output ./Widgets --name Acme.Widgets --contract` writes these trains, a
 record per type and the registration below from the file, subscriptions included, and records the file's hash. A field
-the schema lets answer null gets a train whose output may be null. Run the same command with `--check` in place of
-`--contract` when the owner publishes a new file: it fails, naming each field, once a field has no train. The
-[CLI reference](/docs/reference/cli#a-contract-schema) has the details.
+the schema lets answer null gets a train whose output may be null. The file is served at `/<file name>/graphql`,
+`/tracker/graphql` here; add `--path /widgets/graphql` when the owner's clients call another path. Run the same
+command with `--check` in place of `--contract` when the owner publishes a new file: it fails, naming each field, once
+a field has no train. The [CLI reference](/docs/reference/cli#a-contract-schema) has the details.
 
 ## 3. Map the fields
 
