@@ -27,7 +27,7 @@ The Go tests and the e2e run in podman, never on the host:
 
 ```bash
 podman run --rm --network none -v "$PWD:/src:ro" -w /src -e GOCACHE=/tmp/gc -e GOTOOLCHAIN=local \
-  docker.io/library/golang:1.25-alpine go test ./...
+  docker.io/library/golang:1.27-alpine go test ./...
 podman build -t localhost/trax-egress:dev .
 test/e2e.sh localhost/trax-egress:dev
 ```
