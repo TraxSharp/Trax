@@ -86,6 +86,8 @@ namespace Trax.Client
     }
     public sealed class TraxClient
     {
+        public const int DefaultMaxResubscribeAttempts = 5;
+        public const int DefaultSubscriptionBufferSize = 256;
         public static readonly System.Collections.Generic.IReadOnlyList<System.TimeSpan> DefaultResubscribeDelays;
         public TraxClient(Trax.Client.ITraxTransport transport, Trax.Client.TraxClientOptions? options = null) { }
         public Trax.Client.ITraxTransport Transport { get; }
@@ -99,6 +101,7 @@ namespace Trax.Client
         public System.Text.Json.JsonSerializerOptions? Json { get; init; }
         public int? MaxResubscribeAttempts { get; init; }
         public System.Collections.Generic.IReadOnlyList<System.TimeSpan>? ResubscribeDelays { get; init; }
+        public int SubscriptionBufferSize { get; init; }
         public System.TimeProvider? Time { get; init; }
     }
     public abstract class TraxDocument : System.IEquatable<Trax.Client.TraxDocument>

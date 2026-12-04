@@ -15,6 +15,10 @@ namespace Trax.Api.Console.Terminal.Connection;
 /// </summary>
 internal sealed partial class ConsoleSession : IAsyncDisposable
 {
+    // The console follows its streams for as long as it runs, so a host that is down for a while is subscribed to
+    // again whenever it comes back, rather than given up on after the client's default five tries.
+    private static readonly TraxClientOptions Following = new() { MaxResubscribeAttempts = null };
+
     private readonly HttpClient? _http;
     private readonly GraphQLSubscriptionSocket? _socket;
     private readonly OutdatedTransport _transport;
@@ -23,7 +27,7 @@ internal sealed partial class ConsoleSession : IAsyncDisposable
     {
         Target = target;
         _transport = new OutdatedTransport(transport);
-        Client = new TraxClient(_transport);
+        Client = new TraxClient(_transport, Following);
     }
 
     private ConsoleSession(
@@ -53,7 +57,7 @@ internal sealed partial class ConsoleSession : IAsyncDisposable
                 }
             )
         );
-        Client = new TraxClient(_transport);
+        Client = new TraxClient(_transport, Following);
     }
 
     /// <summary>What it talks to.</summary>

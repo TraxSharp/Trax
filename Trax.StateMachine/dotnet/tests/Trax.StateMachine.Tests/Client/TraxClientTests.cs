@@ -462,15 +462,20 @@ public class TraxClientTests
     }
 
     [Test]
-    public async Task No_most_tries_subscribes_again_for_as_long_as_the_stream_is_followed()
+    public async Task Null_most_tries_subscribes_again_for_as_long_as_the_stream_is_followed()
     {
         var socket = new HandSocket();
         using var stream = new TraxClient(
             Transport(socket),
-            new TraxClientOptions { ResubscribeDelays = [TimeSpan.FromMilliseconds(1)] }
+            new TraxClientOptions
+            {
+                ResubscribeDelays = [TimeSpan.FromMilliseconds(1)],
+                MaxResubscribeAttempts = null,
+            }
         ).Subscribe(Changed, TraxNoVariables.Instance, _ => { });
 
-        for (var i = 0; i < 5; i++)
+        // Well past the default five.
+        for (var i = 0; i < 20; i++)
             (await socket.Subscriptions.Take(Wait)).Sink.Error(
                 new SocketClosedException("not acknowledged", 1006)
             );
@@ -510,6 +515,98 @@ public class TraxClientTests
             );
 
         act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public void The_most_tries_are_five_unless_set()
+    {
+        new TraxClientOptions().MaxResubscribeAttempts.Should().Be(5);
+        TraxClient.DefaultMaxResubscribeAttempts.Should().Be(5);
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void A_subscription_buffer_below_one_is_refused_when_the_client_is_built(int size)
+    {
+        var act = () =>
+            new TraxClient(
+                Transport(new HandSocket()),
+                new TraxClientOptions { SubscriptionBufferSize = size }
+            );
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public async Task A_loop_that_falls_past_the_buffer_reads_the_events_held_then_the_stream_ends_as_lost()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions { SubscriptionBufferSize = 2 }
+        );
+        var stream = client.SubscribeAsync(Changed, TraxNoVariables.Instance).GetAsyncEnumerator();
+        await using var disposal = stream.ConfigureAwait(false);
+
+        var first = stream.MoveNextAsync();
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Started();
+        opened.Sink.Next(Frame("A"));
+        (await first).Should().BeTrue();
+        // The loop does not read: B and C fill the buffer, D does not fit, and E comes after the end.
+        foreach (var domain in new[] { "B", "C", "D", "E" })
+            opened.Sink.Next(Frame(domain));
+
+        opened.Disposed.Should().BeTrue("a stream that fell behind is closed at once");
+        var events = new List<TraxStreamEvent<ChangedResult>> { stream.Current };
+        while (await stream.MoveNextAsync())
+            events.Add(stream.Current);
+        events
+            .OfType<TraxStreamEvent<ChangedResult>.Next>()
+            .Select(e => e.Data.OnDataChanged.Domain)
+            .Should()
+            .Equal("A", "B", "C");
+        var ended = events[^1].Should().BeOfType<TraxStreamEvent<ChangedResult>.Ended>().Subject;
+        ended.Reason.Should().Be(TraxStreamEndReason.Lost);
+        ended.Failure.NotNull().Message.Should().Contain("2 events behind");
+    }
+
+    [Test]
+    public async Task A_loop_that_keeps_up_reads_more_events_than_the_buffer_holds()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions { SubscriptionBufferSize = 1 }
+        );
+        var stream = client.SubscribeAsync(Changed, TraxNoVariables.Instance).GetAsyncEnumerator();
+        await using var disposal = stream.ConfigureAwait(false);
+
+        var next = stream.MoveNextAsync();
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Started();
+        var read = new List<string>();
+        foreach (var domain in new[] { "A", "B", "C", "D" })
+        {
+            opened.Sink.Next(Frame(domain));
+            (await next).Should().BeTrue();
+            read.Add(
+                stream
+                    .Current.Should()
+                    .BeOfType<TraxStreamEvent<ChangedResult>.Next>()
+                    .Which.Data.OnDataChanged.Domain
+            );
+            next = stream.MoveNextAsync();
+        }
+        opened.Sink.Complete();
+
+        (await next).Should().BeTrue();
+        stream
+            .Current.Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Which.Reason.Should()
+            .Be(TraxStreamEndReason.Completed);
+        read.Should().Equal("A", "B", "C", "D");
     }
 
     [Test]

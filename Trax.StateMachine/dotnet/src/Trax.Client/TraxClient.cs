@@ -23,10 +23,23 @@ public sealed class TraxClient
         TimeSpan.FromSeconds(5),
     ];
 
+    /// <summary>
+    /// The default for <see cref="TraxClientOptions.MaxResubscribeAttempts"/>: a dropped stream is subscribed again
+    /// five times in a row before it ends as <see cref="TraxStreamEndReason.Lost"/>.
+    /// </summary>
+    public const int DefaultMaxResubscribeAttempts = 5;
+
+    /// <summary>
+    /// The default for <see cref="TraxClientOptions.SubscriptionBufferSize"/>: the events
+    /// <see cref="SubscribeAsync{TVariables, TResult}"/> holds for a loop that has not read them yet.
+    /// </summary>
+    public const int DefaultSubscriptionBufferSize = 256;
+
     private readonly ITraxTransport _transport;
     private readonly JsonSerializerOptions _json;
     private readonly IReadOnlyList<TimeSpan> _delays;
     private readonly int? _maxAttempts;
+    private readonly int _bufferSize;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
 
@@ -40,30 +53,39 @@ public sealed class TraxClient
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// One of <see cref="TraxClientOptions.ResubscribeDelays"/> is below zero or longer than <see cref="int.MaxValue"/>
-    /// milliseconds, or <see cref="TraxClientOptions.MaxResubscribeAttempts"/> is below zero.
+    /// milliseconds, <see cref="TraxClientOptions.MaxResubscribeAttempts"/> is below zero, or
+    /// <see cref="TraxClientOptions.SubscriptionBufferSize"/> is below one.
     /// </exception>
     public TraxClient(ITraxTransport transport, TraxClientOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
+        options ??= new TraxClientOptions();
         TraxHttpTransport.RequireDelays(
-            options?.ResubscribeDelays,
+            options.ResubscribeDelays,
             "resubscribe delay",
             nameof(options)
         );
-        if (options?.MaxResubscribeAttempts is < 0)
+        if (options.MaxResubscribeAttempts is < 0)
             throw new ArgumentOutOfRangeException(
                 nameof(options),
                 options.MaxResubscribeAttempts,
                 "The most resubscribe attempts must not be below zero."
             );
+        if (options.SubscriptionBufferSize < 1)
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.SubscriptionBufferSize,
+                "The subscription buffer must hold at least one event."
+            );
         _transport = transport;
-        _maxAttempts = options?.MaxResubscribeAttempts;
-        _json = TraxJson.LeavingOutUnset(options?.Json);
-        _delays = options?.ResubscribeDelays is { Count: > 0 } delays
+        _maxAttempts = options.MaxResubscribeAttempts;
+        _bufferSize = options.SubscriptionBufferSize;
+        _json = TraxJson.LeavingOutUnset(options.Json);
+        _delays = options.ResubscribeDelays is { Count: > 0 } delays
             ? delays
             : DefaultResubscribeDelays;
-        _time = options?.Time ?? TimeProvider.System;
-        _random = options?.Random ?? NextJitter;
+        _time = options.Time ?? TimeProvider.System;
+        _random = options.Random ?? NextJitter;
     }
 
     /// <summary>The transport the client sends through.</summary>
@@ -128,7 +150,10 @@ public sealed class TraxClient
     /// enumeration ends. Its <see cref="TraxStreamEvent{T}.Ended.Reason"/> says whether to fall back to reading:
     /// <see cref="TraxStreamEndReason.Refused"/> or <see cref="TraxStreamEndReason.Lost"/>. Leaving the loop early, or
     /// cancelling <paramref name="cancellationToken"/>, ends the subscription; the cancellation is thrown as an
-    /// <see cref="OperationCanceledException"/>. Events wait in memory until the loop reads them. Throws an
+    /// <see cref="OperationCanceledException"/>. Events wait in memory until the loop reads them, up to
+    /// <see cref="TraxClientOptions.SubscriptionBufferSize"/>: a loop that falls further behind is handed the events
+    /// held, then an <see cref="TraxStreamEvent{T}.Ended"/> whose reason is <see cref="TraxStreamEndReason.Lost"/>, and
+    /// reads again what it missed. Throws an
     /// <see cref="ArgumentException"/>, before anything is sent, for a document that is not a subscription or for
     /// variables that do not serialize to a JSON object.
     /// </summary>
@@ -150,16 +175,42 @@ public sealed class TraxClient
         );
     }
 
-    // One stream, read through a channel: subscribed on the first MoveNextAsync, ended when the loop leaves.
+    // One stream, read through a channel: subscribed on the first MoveNextAsync, ended when the loop leaves. The
+    // channel holds the buffer's events and one more, the end, which always fits. The socket's sinks are called on its
+    // receive loop, which every subscription over the connection shares, so a full buffer cannot make it wait: an
+    // event past the buffer ends the stream as lost instead, which the loop reads after the events held.
     private async IAsyncEnumerable<TraxStreamEvent<TResult>> Follow<TResult>(
         TraxRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken
     )
     {
-        var events = Channel.CreateUnbounded<TraxStreamEvent<TResult>>(
-            new UnboundedChannelOptions { SingleReader = true }
+        var held = _bufferSize;
+        var behind = false;
+        var events = Channel.CreateBounded<TraxStreamEvent<TResult>>(
+            new BoundedChannelOptions(held + 1)
+            {
+                SingleReader = true,
+                SingleWriter = true,
+                FullMode = BoundedChannelFullMode.Wait,
+            }
         );
-        var stream = new Stream<TResult>(this, request, e => events.Writer.TryWrite(e));
+        var stream = new Stream<TResult>(
+            this,
+            request,
+            e =>
+            {
+                // One event at a time (Deliver holds its lock), and the loop only takes events out: the count cannot
+                // rise between the test and the write. Once one event was not kept, none after it is, so the loop
+                // never reads past a gap before the end.
+                if (e is not TraxStreamEvent<TResult>.Ended)
+                {
+                    behind = behind || events.Reader.Count >= held;
+                    if (behind)
+                        throw new StreamFellBehindException(held);
+                }
+                events.Writer.TryWrite(e);
+            }
+        );
         using (stream)
         {
             stream.Open();
@@ -416,7 +467,9 @@ public sealed class TraxClient
                     // The stream is over and its handler was told; there is nobody left to tell.
                 }
             }
-            if (thrown is not null)
+            if (thrown is StreamFellBehindException behind)
+                End([], new TraxTransportFailure(behind.Message), TraxStreamEndReason.Lost);
+            else if (thrown is not null)
                 End([], new TraxTransportFailure($"The stream's handler threw: {thrown.Message}"));
         }
 
