@@ -64,7 +64,17 @@ Either way, an exception from the hook is logged and never fails the run.
    `AddLifecycleHook` returns `TraxEffectBuilder`, so put it before the data provider when a later call in the
    chain needs `TraxEffectBuilderWithData`.
 
-3. To read the run's input or output, use `metadata.GetInput<T>()` and, in `OnCompleted`, `metadata.GetOutput<T>()`.
+3. Mind the token each method is handed. A registered hook's `OnStarted` gets the run's cancellation token.
+   `OnCompleted`, `OnFailed` and `OnCancelled` get `CancellationToken.None`: reporting an outcome is not part of
+   the work the caller cancelled, so a hook that passes the token on to a publish still delivers the event of a
+   cancelled run.
+
+4. To react to every transition in one place, override `OnStateChanged`. It runs after the specific method, once
+   every enabled hook's `OnStarted`, `OnCompleted`, `OnFailed` or `OnCancelled` has run, with the same token. It
+   also runs for a failed or cancelled outcome that the scheduler or the mediator records with no train running,
+   such as a run reaped as stale or cancelled before it started, as `OnFailed` and `OnCancelled` do.
+
+5. To read the run's input or output, use `metadata.GetInput<T>()` and, in `OnCompleted`, `metadata.GetOutput<T>()`.
    Each returns `default` when the run is of another train, so a shared hook can check for the type it cares about.
 
 ## A hook on one train
@@ -113,6 +123,7 @@ public class BanPlayerTrain(ILogger<BanPlayerTrain> logger)
 ```
 
 `OnStarted`, `OnCompleted`, `OnFailed` and `OnCancelled` can be overridden; there is no per-train `OnStateChanged`.
+Unlike a registered hook, each override gets the run's own cancellation token, so it can honour a cancellation.
 
 ## See also
 

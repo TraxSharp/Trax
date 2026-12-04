@@ -145,8 +145,8 @@ public interface IOperationsService
     /// <para>
     /// The enqueue then goes through the same path as <see cref="QueueTrainAsync"/>, so the train's
     /// authorization, its <c>OnQueue</c> hook, its subject key and the input cap apply, and a
-    /// refusal or failure is reported as it is there. The caller's trusted scope carries through:
-    /// the dashboard calls this inside its <c>"dashboard"</c> scope, the API does not.
+    /// refusal or failure is reported as it is there. A caller's trusted scope carries through; the
+    /// operations console opens none, so its requeue is authorized like any API caller's.
     /// </para>
     /// <para>
     /// When the run recorded decisions, or was itself queued to replay another run's, the new

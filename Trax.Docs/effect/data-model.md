@@ -30,6 +30,8 @@ The Postgres and Sqlite data providers create these tables in the `trax` schema 
 | `junction_run` | `JunctionRun` | Each step of a run stored by [junction events](/docs/effect/junction-events#stored-steps) |
 | `checkpoint` | `Checkpoint` | One row per run and declared node a run can [resume](/docs/sdk-reference/train-methods/checkpoint) from |
 | `effect_claim` | `EffectClaim` | An idempotency claim for a run-once side effect, with a lease and fence token |
+| `host_heartbeat` | `HostHeartbeat` | One row per running host process, rewritten every 15 seconds whether or not it has work, and deleted a day after its last beat. See [Host tracking](/docs/effect/host-tracking) |
+| `drain` | `Drain` | At most one row: while it holds, no host sharing the database starts new work. See [TraxDrain](/docs/sdk-reference/configuration/trax-drain) |
 | `runner_nonce` | `RunnerNonce` | Nonces a runner accepted on signed requests, so instances sharing the database accept a request once |
 | `snapshot_draft` | `SnapshotDraft` | State machine instance drafts, used by `Trax.StateMachine.Persistence` |
 | `snapshot_transition` | `SnapshotTransition` | Each state-machine instance's history, one row per snapshot write, deleted with the instance |

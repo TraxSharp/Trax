@@ -23,7 +23,8 @@ decision records for the rules that span more than one folder of the [Trax repos
 | `tools/Trax.Skills.Publish` | Checks the skills and stages the tree the `Skills` workflow commits to the `skills` branch: the release's version stamped in, the plugin manifest written. Its `marketplace` command prints the `.claude-plugin/marketplace.json` that `main` holds. Tested by `tests/Trax.Skills.Publish.Tests`. |
 
 [Trax.Website](https://github.com/TraxSharp/Trax/tree/main/Trax.Website) renders these files. The site is published from a
-release: the release workflow moves the `website` branch to each release tag, so the published docs describe released code
+release: after a release, the `Website` workflow (`.github/workflows/website.yml`) is dispatched by hand with the new tag
+and moves the `website` branch to it, so the published docs describe released code
 ([ADR 0043](https://github.com/TraxSharp/Trax/blob/main/Trax.Docs/adr/0043-the-site-is-published-from-a-release.md)). A docs
 change lands in the same pull request as the code it describes.
 

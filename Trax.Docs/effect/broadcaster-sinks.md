@@ -49,7 +49,7 @@ The usual multi-process layout pairs them: workers publish over a transport, and
 
 Both deliver lifecycle events to clients in real time. They fit different stacks:
 
-- **SignalR** is the native push channel for Blazor Server. It lands inside the same connection Blazor already maintains, so a hub method call updates component state and the framework pushes the DOM diff with no extra protocol.
+- **SignalR** suits a .NET or browser client that already speaks SignalR. The hub is an endpoint of its own (`/hubs/trax-events` unless `MapTraxTrainEventHub` is given another path), so a client opens a `HubConnection` to it, separate from any other connection the page holds. See [Push train events to browsers](/docs/effect/push-train-events-to-browsers).
 - **GraphQL subscriptions** are the natural fit when the rest of your API is GraphQL and clients are JS SPAs already speaking that protocol.
 
 The two are not mutually exclusive. Trax registers a separate `GraphQLTrainEventHandler` when `AddTraxGraphQL()` is wired up; the SignalR sink is registered independently. They coexist by both reading from the same broadcaster pipeline.

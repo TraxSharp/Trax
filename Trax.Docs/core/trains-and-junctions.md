@@ -90,7 +90,7 @@ inside a plain `Train` throws `TrainException`
 The run id the metadata entry carries (`Metadata.TrainMetadataId`) is the primary key of the run's
 `trax.metadata` row, which lets a junction read its own run back, for example to check that it has
 not been failed before it performs a side effect.
-[Identifying the run from inside a junction](/docs/effect/effect-providers/junction-logger#identifying-the-run-from-inside-a-junction)
+[Check the run is still live before a side effect](/docs/effect/check-the-run-is-still-live#3-register-the-junction-scoped-or-transient)
 explains why the junction's registration lifetime matters when it does.
 
 ## Declaring the chain

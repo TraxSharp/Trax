@@ -62,7 +62,7 @@ After the junction completes:
 | Field | Description |
 |-------|-------------|
 | `EndTimeUtc` | When the junction finished |
-| `State` | Railway state: `Right` (success), `Left` (failure), or `Bottom` |
+| `State` | Railway state, an `EitherStatus`: `IsRight` (success), `IsLeft` (failure), or `IsBottom` (neither) |
 | `HasRan` | Whether the junction actually executed (skipped on failure track) |
 | `OutputJson` | Serialized output (only if `serializeJunctionData: true`) |
 
