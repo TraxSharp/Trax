@@ -105,6 +105,8 @@ a record with one property per argument.
 | `AllowIntrospection(Predicate<HttpContext> predicate)` | The introspection decision for this schema alone. |
 
 Every other protection, and these when not set, come from the `AddTraxGraphQL` builder.
+[AddAudit](/docs/sdk-reference/api-audit/add-audit) on that builder audits the contract's requests too, each entry
+naming the contract under `schema` in its metadata.
 
 ## ContractFieldBuilder
 

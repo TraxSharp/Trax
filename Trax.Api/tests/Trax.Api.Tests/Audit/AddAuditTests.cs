@@ -122,14 +122,14 @@ public class AddAuditTests
     }
 
     [Test]
-    public void AddAudit_RegistersListenerSchemaConfiguration()
+    public void AddAudit_RegistersListenerOnEverySchema()
     {
         var (_, builder) = NewBuilder();
 
         builder.AddAudit<TestSink>();
 
         var config = builder.Build();
-        config.SchemaConfigurations.Should().NotBeEmpty();
+        config.EverySchemaConfigurations.Should().NotBeEmpty();
     }
 
     [Test]

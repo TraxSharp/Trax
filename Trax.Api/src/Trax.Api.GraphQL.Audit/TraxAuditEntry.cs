@@ -41,4 +41,12 @@ public sealed record TraxAuditEntry(
     bool Success,
     string? ErrorText,
     IReadOnlyDictionary<string, string>? Metadata = null
-);
+)
+{
+    /// <summary>
+    /// The <see cref="Metadata"/> key that names the schema a request was sent to, set on every entry for a schema
+    /// other than the trax schema, such as a contract schema (<c>AddContractSchema</c>). An entry without it is the
+    /// trax schema's.
+    /// </summary>
+    public const string SchemaKey = "schema";
+}

@@ -361,7 +361,8 @@ are mediator settings: [Dispatch limits](/docs/mediator/dispatch-limits).
 A host that also serves a schema someone else wrote, with
 [AddContractSchema](/docs/sdk-reference/graphql-api/add-contract-schema), serves it at its own path with these same
 protections: the depth and cost limits, the operation caps, the introspection decision, the error filter, POST only,
-the socket origins, the socket authentication and its re-check, and persisted operations. Both the `trax` schema and
+the socket origins, the socket authentication and its re-check, persisted operations, and the audit (each entry
+names the contract under `schema` in its metadata). Both the `trax` schema and
 each contract schema go through one hardening step, so a limit you set above holds on both. A contract's own builder
 can set a tighter depth, operation cap or introspection rule for it alone, and its endpoint policy is its own:
 `RequireAuthorization` on `AddTraxGraphQL` gates `/trax/graphql`, and the contract's `RequireAuthorization` gates the

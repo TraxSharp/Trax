@@ -132,7 +132,9 @@ refuses, the stream ends with `TRAX_AUTHORIZATION`, as a `trax` schema subscript
 ## 5. Decide who may call it
 
 The contract gets the protections set on the `AddTraxGraphQL` builder: depth and cost limits, operation caps, the
-introspection decision, POST only, socket origins, socket authentication with its re-check, and persisted operations.
+introspection decision, POST only, socket origins, socket authentication with its re-check, persisted operations,
+and [audit](/docs/sdk-reference/api-audit/add-audit): each request is an entry like a `trax` schema request's, with
+the contract's name under `schema` in its metadata.
 The endpoint policy is its own: `RequireAuthorization` on `AddTraxGraphQL` gates `/trax/graphql` only, because a
 contract often has a field anyone may read. Gate the whole contract on its builder:
 
