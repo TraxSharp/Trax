@@ -65,11 +65,13 @@ When a junction throws, Trax captures structured context without modifying the o
 |-------|--------|---------|
 | `FailureJunction` | Junction class name where the throw occurred | `"ValidateInputJunction"` |
 | `FailureException` | Exception type short name | `"InvalidOperationException"` |
-| `FailureReason` | Original exception message (unmodified) | `"Input 'email' was null"` |
-| `StackTrace` | Stack trace from the original throw site | Points to the junction's `Run` method |
+| `FailureReason` | Original exception message, through the registered [`IFailureRedactor`](/docs/sdk-reference/configuration/i-failure-redactor) if there is one, cut to 2,000 characters (`Metadata.MaxFailureReasonLength`) | `"Input 'email' was null"` |
+| `StackTrace` | Stack trace from the original throw site, through the redactor, cut to 4,000 characters (`Metadata.MaxStackTraceLength`) | Points to the junction's `Run` method |
 | `FailureClass` | The registered `IFailureClassifier`'s answer, set before the failure is recorded. Cancelled runs are not classified; a cancellation nothing asked for, such as an `HttpClient` timeout, is a failure and records `Transient` when the classifier has no answer | `Conflict` |
 
-`FailureClass` is also read back from a failure that already carries one: from `TrainExceptionData`, attached to the exception, which is how a remote failure arrives, or from the message of an exception whose type is exactly `TrainException`. Another exception type's message, a type derived from `TrainException` included, is never read as a record, even when it is JSON: a failure raised outside any junction with such a message is recorded with its own type, message and stack trace, and no class. A carried value outside the `FailureClass` vocabulary is recorded as `Unclassified`, so the row stays writable on Postgres and readable on SQLite.
+`FailureClass` is also read back from a failure that already carries one: from `TrainExceptionData`, attached to the exception, which is how a remote failure arrives. No exception's message is read as a record, a `TrainException`'s included, even when it is JSON: a failure raised outside any junction with such a message is recorded with its own type, message and stack trace, and no class. A carried value outside the `FailureClass` vocabulary is recorded as `Unclassified`, so the row stays writable on Postgres and readable on SQLite.
+
+The message and the stack trace come from the failing code, or from a remote runner's reply, so they are bounded where they are recorded, the way the log table bounds its own copies, and a host that wants text an exception quotes (a connection string, a token) kept out of `trax.metadata` registers an [`IFailureRedactor`](/docs/sdk-reference/configuration/i-failure-redactor). Up to 1.72.0 both were stored whole and as written.
 
 The original exception is rethrown to callers with its type, message, and stack trace intact. `TrainExceptionData` rides along in `Exception.Data` for any code that wants structured context (e.g., logging, monitoring). Its `TrainName` is the train's canonical name, the interface `FullName` its metadata row's `Name` holds, whether the failure happened inside a junction or outside any; for a plain Core `Train` run without Trax.Effect it is the class name.
 

@@ -24,6 +24,7 @@ each member ships in.
 - [AddLifecycleHook](/docs/sdk-reference/configuration/add-lifecycle-hook): `ITrainLifecycleHook` and its factory
 - [SetEffectLogLevel](/docs/sdk-reference/configuration/set-effect-log-level): the level the logging effects write at
 - [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier): how a failed run's exception becomes a `FailureClass`
+- [IFailureRedactor](/docs/sdk-reference/configuration/i-failure-redactor): rewrites a failure's message and stack trace before a run records them
 - [IJunctionEffectProvider](/docs/sdk-reference/configuration/i-junction-effect-provider): code run before and after every `EffectJunction`
 - [UseBroadcaster](/docs/sdk-reference/configuration/use-broadcaster): carries lifecycle events between processes
 - [AddTraxAwsSecretsAsync](/docs/sdk-reference/configuration/add-trax-aws-secrets) (`Trax.Effect.Configuration.Aws`): a host's secrets read from AWS Secrets Manager at start

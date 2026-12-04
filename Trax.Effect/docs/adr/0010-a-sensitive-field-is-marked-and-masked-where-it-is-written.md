@@ -67,6 +67,19 @@ the manifest's properties with the real values. Every log serialization of a mod
 the models, so a host that serializes a model itself (as an HTTP response, say) is unchanged; the
 dashboard and re-queue read the columns, not a serialization.
 
+## A failure's message is redacted by a hook, not masked by a mark
+
+An exception message is text the failing code wrote, often quoting what it was handling (a
+connection string, a token, a remote system's reply), and the mark cannot reach into it. Trax used
+to store it, and the stack trace, whole and as written in `trax.metadata`. Both are now cut where
+they are recorded (`Metadata.AddException`), to the lengths the log table keeps, and a host that
+wants text kept out of them registers an `IFailureRedactor`, which rewrites the message and the
+stack trace before the cut. It is the same principle as the mark: the copy is changed where it is
+written, so every reader of the row is covered, and the train and its caller keep the real
+exception. A redactor rather than a built-in pattern list, for the reason masking by name was
+rejected above: a list would look like a guarantee and miss what it does not know. A redactor
+that throws withholds the text rather than record it.
+
 ## Exemplars
 
 - `TraxRedactionTests` pins each shape: a nested object, collection elements, a whole marked
@@ -75,14 +88,18 @@ dashboard and re-queue read the columns, not a serialization.
   masked for its name.
 - `ParameterEffectTests.cs`, `JunctionLoggerProviderTests.cs` and `SensitiveOutputHookTests.cs`
   check the stored input and output, the junction logger's output and the hook output.
+- `MetadataFailureTextTests.cs` and `FailureRedactorTests.cs` check the cut, the redactor on a
+  train's failure, and that a throwing redactor withholds the text.
 - `TraxLogSerializationTests.cs` and `JsonEffectManifestPropertiesTests.cs` check that a model's
   log serialization omits the run-from copies and the metadata navigations.
 
 Not covered: nothing finds a sensitive member left unmarked, which is the cost of opt-in. A value
-a train writes into its own log messages, or into an exception message, is not a serialized
-member and is not masked.
+a train writes into its own log messages is not a serialized member and is not masked.
 
 ## Changelog
+
+- **2026-12-04**: A failure's message and stack trace are bounded where they are recorded, and
+  rewritten by an `IFailureRedactor` when the host registers one.
 
 - **2026-09-28**: Run-from copies and metadata navigations are kept out of log serializations.
 - **2026-09-27**: Recorded.

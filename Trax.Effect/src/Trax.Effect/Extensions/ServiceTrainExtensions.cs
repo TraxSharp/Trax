@@ -10,6 +10,7 @@ using Trax.Effect.Models.Host;
 using Trax.Effect.Models.Metadata;
 using Trax.Effect.Models.Metadata.DTOs;
 using Trax.Effect.Services.FailureClassifier;
+using Trax.Effect.Services.FailureRedactor;
 using Trax.Effect.Services.ServiceTrain;
 
 namespace Trax.Effect.Extensions;
@@ -173,7 +174,7 @@ internal static class ServiceTrainExtensions
             var classified =
                 resultState == TrainState.Failed ? Classify(serviceTrain, failureReason) : null;
 
-            serviceTrain.Metadata.AddException(failureReason);
+            RecordFailure(serviceTrain, failureReason);
 
             // A class the failure already carried, from a remote worker or a junction, was
             // decided where the real exception was held and wins. The classifier's answer
@@ -190,6 +191,27 @@ internal static class ServiceTrainExtensions
 
         return Unit.Default;
     }
+
+    /// <summary>
+    /// Records the failure on the run's metadata, its message and stack trace passed through the
+    /// registered <see cref="IFailureRedactor"/>, if any, and bounded.
+    /// </summary>
+    private static void RecordFailure<TIn, TOut>(
+        ServiceTrain<TIn, TOut> serviceTrain,
+        Exception failureReason
+    ) =>
+        serviceTrain
+            .Metadata.NotNull()
+            .AddException(
+                failureReason,
+                serviceTrain.ServiceProvider?.GetService<IFailureRedactor>(),
+                ex =>
+                    serviceTrain.Logger?.LogWarning(
+                        ex,
+                        "Failure redactor threw for train ({TrainName}); its failure message was withheld.",
+                        serviceTrain.TrainName
+                    )
+            );
 
     /// <summary>
     /// Whether a failure is a cancellation this run was asked for, which records

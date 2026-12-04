@@ -622,7 +622,7 @@ public class FailureClassificationTests : TestSetup
 
     /// <summary>
     /// Raises outside any junction, so no junction attaches data and the recorded class comes
-    /// from <see cref="Metadata.AddException"/> alone.
+    /// from <see cref="Metadata.AddException(Exception)"/> alone.
     /// </summary>
     public class ClassInPlainMessageTrain : ServiceTrain<Unit, Unit>, IClassInPlainMessageTrain
     {

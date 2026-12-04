@@ -23,6 +23,7 @@ using Trax.Effect.Models.WorkQueue;
 using Trax.Effect.Models.WorkQueue.DTOs;
 using Trax.Effect.Services.ChangeSignal;
 using Trax.Effect.Services.Checkpoints;
+using Trax.Effect.Services.FailureRedactor;
 using Trax.Effect.Utils;
 using Trax.Mediator.Configuration;
 using Trax.Mediator.Exceptions;
@@ -1519,6 +1520,7 @@ public partial class OperationsService : IOperationsService
                 m.Id == metadataId && m.TrainState == TrainState.Pending
             );
 
+            var redactor = _services?.GetService<IFailureRedactor>();
             var failure = Metadata.Create(
                 new CreateMetadata
                 {
@@ -1528,7 +1530,7 @@ public partial class OperationsService : IOperationsService
                 },
                 Clock
             );
-            failure.AddException(submitFailure);
+            failure.AddException(submitFailure, redactor);
             var endTime = Clock.GetUtcNow().UtcDateTime;
 
             if (db.SupportsSetUpdates())
@@ -1552,7 +1554,7 @@ public partial class OperationsService : IOperationsService
                     {
                         m.TrainState = TrainState.Failed;
                         m.EndTime = endTime;
-                        m.AddException(submitFailure);
+                        m.AddException(submitFailure, redactor);
                     },
                     CancellationToken.None
                 )
