@@ -120,7 +120,7 @@ and by the host, or twice by the host) is one machine and is served once.
 | `IEffectClaimStore` | Scoped | `EfEffectClaimStore`, the same way |
 | `IdempotentEffect` | Scoped | The run-once effect runner over the claim store |
 | `ISnapshotMachineRegistry` | Scoped | Builds each machine's draft service and effect runner, and answers `SchemaHash` |
-| `IMachineAvailableEvents` | Singleton | The events a caller may send to an instance now ([persistence ports](/docs/sdk-reference/statemachine-api/persistence-ports#imachineavailableevents)) |
+| `IMachineAvailableEvents` | Scoped | The events a caller may send to an instance now ([persistence ports](/docs/sdk-reference/statemachine-api/persistence-ports#imachineavailableevents)) |
 | `IMachineInstances` | Scoped | [System-owned instances](/docs/sdk-reference/statemachine-api/machine-instances) |
 | `ISnapshotChangeListener` | Singleton | The [change feed](#change-feed) |
 | `ISaveSnapshot`, `IAdvanceSnapshot`, `ILoadSnapshot`, `ISendSnapshot`, `IStartSnapshot`, `IDiscardSnapshot` | Scoped | The six generic mutation trains, as mediator routes |

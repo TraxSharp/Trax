@@ -4,10 +4,38 @@ namespace Trax.StateMachine.Persistence;
 
 /// <summary>
 /// <see cref="IMachineAvailableEvents"/> over the engine: the triggers the machine opens from the state on the
-/// context, each kept only when the caller's rule admits it, as the draft service's own check would.
+/// context, each kept only when the caller's rule admits it, as the draft service's own check would. An instance named
+/// by id is read through <paramref name="registry"/>'s draft service, under the <c>get</c> rule.
 /// </summary>
-internal sealed class MachineAvailableEvents : IMachineAvailableEvents
+internal sealed class MachineAvailableEvents(ISnapshotMachineRegistry registry)
+    : IMachineAvailableEvents
 {
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<string>?> Of(
+        IMachine machine,
+        Guid id,
+        Actor actor,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        if (registry.Service(machine.Name) is not { } drafts)
+            return null;
+        return await drafts.Load(actor, id, cancellationToken).ConfigureAwait(false) switch
+        {
+            LoadResult.Loaded loaded => await Of(
+                    machine,
+                    loaded.Snapshot.State,
+                    loaded.Snapshot.Context,
+                    actor,
+                    cancellationToken
+                )
+                .ConfigureAwait(false),
+            LoadResult.Invalid => [],
+            _ => null,
+        };
+    }
+
     /// <inheritdoc/>
     public async Task<IReadOnlyList<string>> Of(
         IMachine machine,

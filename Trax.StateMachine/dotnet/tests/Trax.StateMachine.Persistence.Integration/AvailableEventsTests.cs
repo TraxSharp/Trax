@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using Microsoft.Extensions.DependencyInjection;
+using Trax.Core.Extensions;
 using Trax.StateMachine.Persistence.Integration.Fakes;
+using Trax.StateMachine.Persistence.Integration.Fixtures;
 
 namespace Trax.StateMachine.Persistence.Integration;
 
@@ -16,9 +19,53 @@ public class AvailableEventsTests
 
     private static readonly IMachine Case = new CaseMachine();
 
-    private static readonly IMachineAvailableEvents Events = new MachineAvailableEvents();
+    private static readonly IMachineAvailableEvents Events = ById(Case);
 
     private static JsonObject Titled(string title) => new() { ["title"] = title };
+
+    private static string NewUser() => $"user-{Guid.NewGuid():N}";
+
+    // The events service over a registry that serves exactly the given machines from the test database.
+    private static MachineAvailableEvents ById(params IMachine[] machines)
+    {
+        var context = TestDb.NewContext();
+        return new MachineAvailableEvents(
+            new SnapshotMachineRegistry(
+                machines,
+                TestDb.NewStore(context),
+                TestDb.NewClaims(context),
+                new IdempotentEffect(TestDb.NewClaims(context)),
+                new ServiceCollection().BuildServiceProvider()
+            )
+        );
+    }
+
+    private static async Task<Guid> Seed(
+        string user,
+        IMachine machine,
+        string state,
+        JsonObject context
+    )
+    {
+        var id = Guid.NewGuid();
+        (
+            await TestDb
+                .NewStore()
+                .Upsert(
+                    user,
+                    id,
+                    new Snapshot
+                    {
+                        Machine = machine.Name,
+                        Version = 1,
+                        State = state,
+                        Context = context,
+                    }
+                )
+                .ConfigureAwait(false)
+        ).Should().BeTrue();
+        return id;
+    }
 
     [Test]
     public async Task A_caller_whose_rule_forbids_cancel_is_not_offered_it()
@@ -125,5 +172,59 @@ public class AvailableEventsTests
                 nameof(DeskTrigger.Anyone)
             );
         plain.Should().Equal(nameof(DeskTrigger.Anyone));
+    }
+
+    [Test]
+    public async Task An_instance_id_alone_answers_as_its_state_and_context_do()
+    {
+        var owner = NewUser();
+        var caller = DeskRoles.Client(owner, CaseMachine.Approver);
+        var id = await Seed(owner, Case, nameof(CaseState.Open), Titled("Leak"));
+
+        var byId = await Events.Of(Case, id, caller);
+        var byState = await Events.Of(Case, nameof(CaseState.Open), Titled("Leak"), caller);
+
+        byId.Should().NotBeNull().And.Equal(byState);
+        byState
+            .Should()
+            .Equal(
+                nameof(CaseTrigger.Triage),
+                nameof(CaseTrigger.Cancel),
+                nameof(CaseTrigger.Close)
+            );
+    }
+
+    [Test]
+    public async Task A_caller_the_get_rule_refuses_is_answered_as_an_unknown_id_is()
+    {
+        var viewer = new ViewerReadMachine();
+        var events = ById(viewer);
+        var owner = NewUser();
+        var id = await Seed(owner, viewer, nameof(TurnstileState.Locked), new JsonObject());
+
+        var refused = await events.Of(viewer, id, DeskRoles.Client(owner));
+        var unknown = await events.Of(
+            viewer,
+            Guid.NewGuid(),
+            DeskRoles.Client(owner, ViewerReadMachine.Viewer)
+        );
+        var read = await events.Of(viewer, id, DeskRoles.Client(owner, ViewerReadMachine.Viewer));
+
+        refused
+            .Should()
+            .BeNull($"get reads nothing for an owner without the role its rule names. See {Adr}");
+        unknown.Should().BeNull($"get answers an unknown id with no instance. See {Adr}");
+        read.NotNull().Should().Equal(nameof(TurnstileTrigger.Coin));
+    }
+
+    [Test]
+    public async Task Another_users_instance_is_answered_as_an_unknown_id_is()
+    {
+        var owner = NewUser();
+        var id = await Seed(owner, Case, nameof(CaseState.Open), Titled("Leak"));
+
+        var events = await Events.Of(Case, id, DeskRoles.Client(NewUser(), CaseMachine.Approver));
+
+        events.Should().BeNull($"get reads only the caller's own instances. See {Adr}");
     }
 }

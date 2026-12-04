@@ -205,6 +205,7 @@ namespace Trax.StateMachine.Persistence
     }
     public interface IMachineAvailableEvents
     {
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>?> Of(Trax.StateMachine.Persistence.IMachine machine, System.Guid id, Trax.StateMachine.Persistence.Actor actor, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>> Of(Trax.StateMachine.Persistence.IMachine machine, string state, System.Text.Json.Nodes.JsonObject context, Trax.StateMachine.Persistence.Actor actor, System.Threading.CancellationToken cancellationToken = default);
     }
     public interface IMachineInstances

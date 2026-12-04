@@ -51,7 +51,7 @@ Shopfront/
     "build": "tsc && vite build"
   },
   "dependencies": {
-    "@traxsharp/state-machine": "1.67.0",
+    "@traxsharp/state-machine": "1.72.0",
     "graphql": "^16.10.0",
     "graphql-ws": "^6.0.0",
     "react": "^19.3.0",
@@ -68,8 +68,8 @@ Shopfront/
 ```
 
 `@traxsharp/state-machine` is the runtime the generated client is built on. It is released from the
-same repository as the NuGet packages, but not always at the same version: Shopfront pins 1.67.0,
-which is behind the NuGet packages it uses. `graphql-ws` is the socket a subscription runs on.
+same repository as the NuGet packages, but not always at the same version: Shopfront pins 1.72.0,
+which is ahead of the NuGet packages it uses. `graphql-ws` is the socket a subscription runs on.
 
 ```json file=web/tsconfig.json
 {
