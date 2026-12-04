@@ -17,6 +17,7 @@ source:
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/IContractIdempotencyStore.cs
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/ContractSchemaPlan.cs
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/ContractTypeFit.cs
+  - Trax.Api/src/Trax.Api.GraphQL/Contracts/WrappedDescriptions.cs
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/ContractResolvers.cs
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/ContractSubscriptions.cs
   - Trax.Api/src/Trax.Api.GraphQL/Hardening/TraxSchemaHardening.cs
@@ -58,6 +59,10 @@ app.UseTraxGraphQL(); // maps /trax/graphql and /tracker/graphql
 Object, input and enum types, the built-in scalars (`String`, `ID`, `Int`, `Float`, `Boolean`), lists, non-null types,
 descriptions and a `schema { query mutation subscription }` definition. An interface, union, custom scalar or
 extension is refused at startup. A field with arguments is allowed on a root type only: the train reads them.
+
+A description in `"..."` that runs over several lines, which the GraphQL specification does not allow, is read as the
+`"""..."""` block string it means: its lines keep their text, and the indentation they share is dropped. A document
+the specification allows is read unchanged.
 
 The served schema has the file's types, fields, arguments, nullability and descriptions and no type the file lacks. The
 one addition is the cost analyzer's `@cost` annotation, which enforces the cost limit and changes no field.

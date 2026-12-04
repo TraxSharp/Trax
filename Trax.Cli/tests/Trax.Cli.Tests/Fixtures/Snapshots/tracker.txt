@@ -124,9 +124,9 @@ public class FileWorkJunction
 === Acme.Tracker.Trains/Trains/Items/Item/IItemTrain.cs
 namespace Acme.Tracker.Trains.Items.Item;
 
-/// <summary>Answers Query.item. An item, or null when the caller may not see it. The schema lets the field answer null, but a train's output cannot be null: answer an empty value, or refuse.</summary>
+/// <summary>Answers Query.item. An item, or null when the caller may not see it.</summary>
 public interface IItemTrain
-    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item>;
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item?>;
 === Acme.Tracker.Trains/Trains/Items/Item/ItemInput.cs
 namespace Acme.Tracker.Trains.Items.Item;
 
@@ -140,25 +140,25 @@ using Acme.Tracker.Trains.Items.Item.Junctions;
 
 namespace Acme.Tracker.Trains.Items.Item;
 
-/// <summary>Answers Query.item. An item, or null when the caller may not see it. The schema lets the field answer null, but a train's output cannot be null: answer an empty value, or refuse.</summary>
+/// <summary>Answers Query.item. An item, or null when the caller may not see it.</summary>
 // [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
 // or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
 [global::Trax.Effect.Attributes.TraxAuthorize]
 public class ItemTrain
-    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item>,
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item?>,
         IItemTrain
 {
     protected override global::System.Threading.Tasks.Task<
-        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.Item>
+        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.Item?>
     > Junctions() => Chain<ItemJunction>().Resolve();
 }
 === Acme.Tracker.Trains/Trains/Items/Item/Junctions/ItemJunction.cs
 namespace Acme.Tracker.Trains.Items.Item.Junctions;
 
 public class ItemJunction
-    : global::Trax.Core.Junction.Junction<ItemInput, global::Acme.Tracker.Trains.Models.Item>
+    : global::Trax.Core.Junction.Junction<ItemInput, global::Acme.Tracker.Trains.Models.Item?>
 {
-    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.Item> Run(ItemInput input)
+    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.Item?> Run(ItemInput input)
     {
         // TODO: Answer Query.item.
         throw new global::System.NotImplementedException();

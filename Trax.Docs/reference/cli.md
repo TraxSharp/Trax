@@ -197,8 +197,8 @@ public static TraxGraphQLBuilder AddTrackerContract(this TraxGraphQLBuilder grap
   through `[JsonPropertyName]` where PascalCase would not give it back.
 - **Output.** A record per object type and an enum per enum type, under `Models/`, with lists as `IReadOnlyList<T>`
   and `String` and `ID` as `string`, `Int` as `int`, `Float` as `double`, `Boolean` as `bool`. An enum's values must
-  be UPPER_SNAKE, since the host writes each member that way. A train's output cannot be null, so a root field
-  the schema lets answer null is still answered by a non-null record; its train's summary says so.
+  be UPPER_SNAKE, since the host writes each member that way. A root field the schema lets answer null gets a
+  train whose output may be null (`Item?`), which the host serves as null.
 - **Authorization.** Each train is `[TraxAuthorize]`, which admits any signed-in caller, with a comment asking you to
   narrow it with roles or a policy, or to make it `[TraxAllowAnonymous]`.
 - **Idempotency.** A mutation with a non-null `ID` or `String` argument named `idempotencyKey`, at any depth of its
@@ -206,8 +206,9 @@ public static TraxGraphQLBuilder AddTrackerContract(this TraxGraphQLBuilder grap
   through its input objects in order.
 
 The host serves only object, input object and enum types, so a file with an interface, union, custom scalar,
-`extend`, or a field of a non-root type that takes arguments is refused, naming each. So is a file the GraphQL
-specification does not accept, such as a description in `"..."` that runs over several lines (use `"""..."""`).
+`extend`, or a field of a non-root type that takes arguments is refused, naming each. A description in `"..."` that runs over several lines, which the GraphQL
+specification does not allow, is read as the `"""..."""` block string it means, as the host reads it; any other
+file the specification does not accept is refused.
 
 `TrackerContract.SchemaSha256` records the file's SHA-256. `--check` compares the file with it: the same file
 passes. A changed file fails when a field it declares has no `.Field(...)` mapping or a mapping names a field it no

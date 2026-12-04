@@ -85,7 +85,7 @@ internal sealed partial class ClientGenerator
     {
         try
         {
-            return Parser.Parse(schema);
+            return Parser.Parse(global::Trax.Cli.Schema.GraphQL.WrappedDescriptions.Read(schema));
         }
         catch (GraphQLParser.Exceptions.GraphQLParserException ex)
         {

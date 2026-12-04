@@ -143,7 +143,8 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
         var folder = $"Trains/{field.Group}/{field.Operation}";
         var ns = TrainNamespace(field);
         var input = field.Unwrapped is { } unwrapped ? Bare(unwrapped) : $"{field.Operation}Input";
-        var output = Bare(field.Field.Type);
+        // A field the schema lets answer null gets a train that may: AddContractSchema serves its null.
+        var output = Item(field.Field.Type);
         if (field.Unwrapped is null)
             yield return new(
                 $"{folder}/{field.Operation}Input.cs",
@@ -185,13 +186,9 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
                 ? $"Answers each event on the topic of {Doc(field.Coordinate)} for its subscriber."
                 : $"Answers {Doc(field.Coordinate)}.";
         var description = field.Field.Description?.Value.ToString();
-        var nullable =
-            field.Field.Type is GraphQLNonNullType
-                ? ""
-                : " The schema lets the field answer null, but a train's output cannot be null: answer an empty value, or refuse.";
         return string.IsNullOrWhiteSpace(description)
-            ? what + nullable
-            : $"{what} {GeneratedText.DocComment(description)}{nullable}";
+            ? what
+            : $"{what} {GeneratedText.DocComment(description)}";
     }
 
     private static IEnumerable<ClientFile> Train(

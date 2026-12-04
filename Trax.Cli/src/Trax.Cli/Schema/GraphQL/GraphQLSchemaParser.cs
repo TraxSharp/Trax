@@ -360,7 +360,7 @@ public class GraphQLSchemaParser : ISchemaParser
 
         try
         {
-            return Parser.Parse(sdl);
+            return Parser.Parse(WrappedDescriptions.Read(sdl));
         }
         catch (GraphQLParserException ex)
         {

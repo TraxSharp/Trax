@@ -102,7 +102,11 @@ internal sealed class ContractSchema
         GraphQLDocument document;
         try
         {
-            document = Parser.Parse(Encoding.UTF8.GetString(bytes));
+            document = Parser.Parse(
+                global::Trax.Cli.Schema.GraphQL.WrappedDescriptions.Read(
+                    Encoding.UTF8.GetString(bytes)
+                )
+            );
         }
         catch (GraphQLParser.Exceptions.GraphQLParserException ex)
         {

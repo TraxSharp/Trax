@@ -110,6 +110,59 @@ public class ContractGeneratorTests
     }
 
     /// <summary>
+    /// A root field the schema lets answer null, such as <c>Query.item</c> ("null when the caller may not see
+    /// it"), gets a train whose output may be null, which <c>AddContractSchema</c> serves as null.
+    /// </summary>
+    [Test]
+    public async Task A_nullable_root_field_gets_a_train_whose_output_may_be_null()
+    {
+        var files = new ContractWriter(await TrackerAsync().ConfigureAwait(false), Project)
+            .TrainsFiles()
+            .ToDictionary(f => f.Path, f => f.Text, StringComparer.Ordinal);
+
+        files["Trains/Items/Item/IItemTrain.cs"]
+            .Should()
+            .Contain("IServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item?>")
+            .And.NotContain("cannot be null");
+        files["Trains/Items/Item/Junctions/ItemJunction.cs"]
+            .Should()
+            .Contain("Task<global::Acme.Tracker.Trains.Models.Item?> Run(ItemInput input)");
+    }
+
+    /// <summary>
+    /// A description its owner wrapped over lines in a <c>"…"</c> string, which GraphQL forbids, is read as the
+    /// block string it means, as <c>AddContractSchema</c> reads it, so the file is generated from as written.
+    /// </summary>
+    [Test]
+    public async Task A_description_wrapped_over_lines_is_read_as_its_lines()
+    {
+        var file = Path.Combine(
+            Directory.CreateTempSubdirectory("trax-contract-wrapped-").FullName,
+            "tracker.graphql"
+        );
+        await File.WriteAllTextAsync(
+                file,
+                "type Query {\n  \"One live session, read on join and\n  when the push is refused.\"\n  session(id: ID!): String\n}\n"
+            )
+            .ConfigureAwait(false);
+        try
+        {
+            var contract = await ContractSchema.ReadAsync(file).ConfigureAwait(false);
+
+            new ContractWriter(contract, Project)
+                .TrainsFiles()
+                .Single(f => f.Path.EndsWith("ISessionTrain.cs", StringComparison.Ordinal))
+                .Text.Should()
+                .Contain("One live session, read on join and")
+                .And.Contain("when the push is refused.");
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file).NotNull(), recursive: true);
+        }
+    }
+
+    /// <summary>
     /// The trains compile against the Trax the tests run with, and the registration against a stand-in for
     /// <c>Trax.Api.GraphQL</c>'s builders, which this folder may not reference.
     /// </summary>

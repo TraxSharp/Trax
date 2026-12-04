@@ -174,6 +174,40 @@ public partial class ClientDocumentsGeneratorTests
         }
     }
 
+    /// <summary>
+    /// A schema whose owner wrapped a description over lines in a <c>"…"</c> string, which GraphQL forbids, is
+    /// read as the block string it means, so the client is written from the file as published.
+    /// </summary>
+    [Test]
+    public async Task A_schema_with_a_description_wrapped_over_lines_generates_its_client()
+    {
+        var dir = Directory.CreateTempSubdirectory("trax-client-wrapped-");
+        var cwd = Directory.GetCurrentDirectory();
+        try
+        {
+            await WriteTrackerAsync(dir.FullName).ConfigureAwait(false);
+            await File.WriteAllTextAsync(
+                    Path.Combine(dir.FullName, "tracker.graphql"),
+                    TrackerSchema.Replace(
+                        "\"An item, or null when the caller may not see it.\"",
+                        "\"An item, or null when\n  the caller may not see it.\"",
+                        StringComparison.Ordinal
+                    )
+                )
+                .ConfigureAwait(false);
+            Directory.SetCurrentDirectory(dir.FullName);
+
+            var run = await RunTrackerClientAsync().ConfigureAwait(false);
+
+            run.ExitCode.Should().Be(0, run.Stderr + run.Stdout);
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(cwd);
+            dir.Delete(recursive: true);
+        }
+    }
+
     [TestCase(
         new[] { "--target", "dotnet", "--manifest", "manifest.json" },
         "--target dotnet writes the client of a schema"
