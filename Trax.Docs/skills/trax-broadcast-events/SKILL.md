@@ -35,8 +35,13 @@ reads it from the store.
    - A handler of your own implements `ITrainEventHandler`.
 
    The sinks differ in what they send:
-   - GraphQL subscribers receive only `[TraxBroadcast]` trains, unless the host exposes the
-     operations surface.
+   - A caller following a run it started reads `runProgress(runId)` on a `[TraxRunProgress]`
+     train. Only the starter sees that run; everyone else gets `NOT_FOUND`
+     ([Run progress](https://traxsharp.net/docs/sdk-reference/graphql-api/run-progress)).
+   - GraphQL subscribers outside the operations view receive only `[TraxBroadcast]` trains.
+     `[TraxBroadcast]` publishes **every run** of the train, whoever started it, to every subscriber
+     its posture admits; `output` stays `null` for them unless the host opts the train in. Use it
+     for a stream meant for everyone it admits, not for a user's own runs.
    - The SignalR sink sends every train to every client the hub admits, unless you filter it.
 
 3. **Are persisted operations served by more than one node?** That needs a second, separate
@@ -88,8 +93,11 @@ reads it from the store.
    On a network you trust, set `rabbit.AllowInsecureTransport = true` from configuration, the way
    the book's Shopfront does.
 4. **Add the sinks on the hub.**
-   - For GraphQL, mark the trains clients may watch with `[TraxBroadcast]` (namespace
-     `Trax.Effect.Attributes`).
+   - For GraphQL, mark a train whose callers follow their own runs with `[TraxRunProgress]`, and a
+     train whose every run everyone its posture admits may watch with `[TraxBroadcast]` (both in
+     `Trax.Effect.Attributes`). Ask the user which one a train is before marking it. Both read the
+     same lifecycle events, so a run a worker executes reaches the hub's subscribers through the
+     transport either way.
    - For SignalR, put the sink beside the transport, register `AddSignalR()`, and map the hub with
      an authorization posture:
 
@@ -214,8 +222,10 @@ shows the registration.
 - **Two apps on the default exchange.** The default is `trax.lifecycle`, and a fanout exchange
   delivers to every bound process, so each app receives the other's events. Give each app its own
   `ExchangeName` (or vhost), and use the same name in every one of its processes.
-- **A subscriber gets nothing from a train.** If the host does not expose the operations surface,
-  only `[TraxBroadcast]` trains reach GraphQL subscribers. Mark the train; do not expose the
+- **A subscriber gets nothing from a train.** Outside the operations view, a GraphQL subscriber
+  receives only `[TraxRunProgress]` runs it started (through `runProgress`) and `[TraxBroadcast]`
+  trains. For a caller following its own run, mark the train `[TraxRunProgress]`; mark it
+  `[TraxBroadcast]` only when every run may go to everyone its posture admits. Do not expose the
   operations surface just to get events.
 - **`MapTraxTrainEventHub` without a posture or without `AddSignalR()`.** Both refuse to start.
   Choose `RequireAuthorization(...)` or `RequireRoles(...)`. `AllowAnonymous()` is only for a hub
