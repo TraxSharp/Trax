@@ -97,6 +97,7 @@ change a rule, and if your work contradicts one, say so rather than silently ove
 | a state that spawns a child machine | central `docs/0052`, a child is spawned the way a train is invoked |
 | a member of one machine client, or the client surface table | [0004](./docs/adr/0004-the-machine-clients-share-one-surface-table.md), the three clients share one surface table and each language is held to it |
 | a client for a new language, or a binding of the Rust client | [0005](./docs/adr/0005-a-binding-wraps-the-rust-client-over-its-own-transport.md), a binding wraps the Rust client and brings only its platform's transport |
+| a C# machine's `Decides`, or how `AddStateMachines` learns which machines decide | [0006](./docs/adr/0006-a-csharp-decision-is-read-when-the-machines-are-registered.md), a C# machine's decision is read when the machines are registered, by building the machine |
 
 The tables the machines are stored in (`SnapshotDraft`, `EffectClaim`, their `Persistent*` pairs and
 migrations 040 to 076) stay in Trax.Effect, with every other table (effect `0003`, central `0036`).

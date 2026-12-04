@@ -36,6 +36,13 @@ internal interface IMachineInternals
     /// <summary>Every state that invokes a train, as the startup check describes it to the launcher.</summary>
     IReadOnlyList<InvokedTrainDeclaration> InvokedTrains { get; }
 
+    /// <summary>
+    /// The decision each state declared with <c>Decides&lt;TDecision&gt;</c> makes, by state name. Empty for a machine
+    /// that decides nothing in C#; a machine served from features carries its decisions in the host file instead.
+    /// </summary>
+    IReadOnlyDictionary<string, Features.DeclaredDecision> Decisions =>
+        new Dictionary<string, Features.DeclaredDecision>(StringComparer.Ordinal);
+
     /// <summary>Every state that spawns a child machine. Empty for a machine that spawns none.</summary>
     IReadOnlyList<SpawnDeclaration> Spawns => [];
 

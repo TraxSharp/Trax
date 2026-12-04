@@ -114,20 +114,11 @@ public static class StateMachinesBuilderExtensions
     )
     {
         if (served is not null)
-            services.AddIrMachinesFrom(
-                served,
-                options.ConfigurePolicyRunner,
-                options.ConfigureDecisionBudget
-            );
+            services.AddIrMachinesFrom(served, options.ConfigurePolicyRunner);
         else if (options.ConfigurePolicyRunner is not null)
             throw new InvalidOperationException(
                 "StateMachineOptions.PolicyRunner configures the policies of machines served from features, and "
                     + "ServeFeatures was not called. Call ServeFeatures(\"machines/\") too, or drop PolicyRunner."
-            );
-        else if (options.ConfigureDecisionBudget is not null)
-            throw new InvalidOperationException(
-                "StateMachineOptions.DecisionBudget configures the decisions of machines served from features, and "
-                    + "ServeFeatures was not called. Call ServeFeatures(\"machines/\") too, or drop DecisionBudget."
             );
     }
 
@@ -189,6 +180,14 @@ public static class StateMachinesBuilderExtensions
         InvokedRunScope.Register(services);
 
         RegisterMachineTypes(services, assemblies);
+
+        // The decisions the machines make, a host file's and the C# machines' alike, are asked by one library train,
+        // registered only where some machine makes one, under one budget.
+        Decisions.DecideTrainRegistration.Register(
+            services,
+            served?.Host,
+            options.ConfigureDecisionBudget
+        );
         RegisterSnapshotStores(services);
         RegisterInvokesAndSweeps(services);
         RegisterChangeFeedAndRoutes(services, options);

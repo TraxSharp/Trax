@@ -529,6 +529,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             Start = _start,
             ServerWrites = serverWrites,
             BindsCustomHandlers = _customGuards.Count > 0 || _customReducers.Count > 0,
+            Decisions = new Dictionary<TState, Features.DeclaredDecision>(_decisions),
         };
     }
 

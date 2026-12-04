@@ -1,6 +1,6 @@
 ---
 title: Machine
-description: "Reference for Machine<TState, TTrigger> and its builders: IMachineBuilder, IStateBuilder, IInvokeBuilder, ITransitionBuilder, rules and IR export."
+description: "Reference for Machine<TState, TTrigger> and its builders: IMachineBuilder, IStateBuilder, IInvokeBuilder, IDecidesBuilder, ITransitionBuilder and IR export."
 type: reference
 area: machines
 parent: State Machine API
@@ -25,6 +25,10 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/ITransitionBuilder.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/MachineBuilder.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/IInvokeBuilder.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/IDecidesBuilder.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/IDecisionTrain.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/MachineBuilder.Decides.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionTrain.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/InvokeOutcomeKind.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/InvokeOutcome.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/OutcomeEdge.cs
@@ -100,6 +104,7 @@ implements it.
 | `InvokedRunLimit(int limit)` | The most live invoked runs one user may already hold, counted across every machine, for entering one of this machine's invoking states to be allowed; past it the entry is refused with `INVOKE_LIMIT_REACHED`. Defaults to 10; at least 1. System owners are not capped. See [Invoking a train](/docs/statemachine/invoking-trains#who-a-run-belongs-to). |
 | `CustomGuard(string name, Func<JsonObject, JsonNode?, bool> guard)` | Binds the C# handler for `new Rule.Custom(name)`, wherever the machine uses it (a `When` or a `Requires`, nested or not). The TypeScript twin's `customGuards` is the other half. |
 | `CustomReducer(string name, Func<JsonObject, JsonNode?, JsonObject> reducer)` | Binds the C# handler for `new Reduction.Custom(name)`: it gets the context and the trigger input and returns the destination context. The twin's `customReducers` is the other half. |
+| `Decides<TDecision>(TState state, Action<IDecidesBuilder<TState, TDecision>> outcomes)` | Makes `state` decide `TDecision`, an enum carrying `[Asks]`: entering it runs the library decide train, [`IDecideTrain`](/docs/sdk-reference/statemachine-api/decide-train), with the decision's key and the value of the one context field it judges, and the answer takes the outcome declared for it. Same train, budget, retries and record as a decision a lexicon declares. See [IDecidesBuilder](#idecidesbuilder). |
 
 `Build()` throws `InvalidOperationException` for a custom rule or reduction whose name has no handler bound,
 so an unbound name fails when the machine is built rather than refusing its edge forever. It also throws for a
@@ -155,6 +160,54 @@ not count against the one `RunsOnce` effect.
 timer) enters another invoking state. The host refuses it at startup, naming the machine, the outcome and both
 states (`The machine '…' is user-owned, and the OnDone outcome of A enters B, which invokes a train of its own.`); see
 [Who a run belongs to](/docs/statemachine/invoking-trains#who-a-run-belongs-to).
+
+## IDecidesBuilder
+
+Declares what a state that decides judges and where each answer goes, for `Decides<TDecision>`. The decision is an
+enum: `[Asks("...")]` on it is the question, its question key (`[Asks(Key = "...")]`, or else the enum's name) is the
+decision's name, and each member is an answer with a `[Description]` the decider judges by.
+
+| Method | Description |
+|--------|-------------|
+| `About<TContext, TField>(Expression<Func<TContext, TField>> field)` | The one top-level context field the decision judges. The decider is given its value alone, a string as its text and anything else as its JSON. Required. |
+| `On(TDecision answer, TState target, Reduction? reduce = null)` | Where the answer `answer` goes. Every member of `TDecision` needs one. `reduce` reads the train's output (`choice`, `confidence`) as the outcome's input. |
+| `Unsure(TState target, Reduction? reduce = null)` | Where an answer below the bar goes. Required once, unless the decision `RefusesToGuess()`, which refuses it. |
+| `Failed(TState target, Reduction? reduce = null)` | Where a failed decision goes: a decider that keeps throwing after its retries, an answer that is not an option, or an unsure answer to a decision that refuses to guess. Required once. |
+| `Cancelled(TState target, Reduction? reduce = null)` | Where a cancelled asking goes. Required once. |
+| `DecidedBy(string key)` | The key of the `IDecider` that answers, registered with `AddKeyedSingleton<IDecider, T>(key)`. Defaults to `default`. |
+| `AtLeast(double confidence)` | The confidence, from 0 to 1, below which an answer is unsure. Defaults to 0. |
+| `RefusesToGuess()` | An answer below the bar fails the decision instead of taking `Unsure`. |
+
+`Decides` compiles to the same invoke a state that decides in a lexicon is replayed into: an `Invokes` of
+`IDecideTrain` whose `OnDone` edges are guarded on the output's `choice` (one of the answer, or absent for unsure),
+plus `OnFailed` and `OnCancelled`. The state invokes nothing else, and every target joins the reserved states as any
+outcome's does. It throws `ArgumentException`, naming the state, for an enum with no `[Asks]`, a member with no
+`[Description]`, an answer with no `On`, a missing judged field, or a missing or repeated `Unsure`, `Failed` or
+`Cancelled`; and `NotSupportedException` on a bare `MachineBuilder`, since the train lives in
+`Trax.StateMachine.Persistence`: declare it in the `Configure` of a `Machine<TState, TTrigger>`.
+
+```csharp fragment
+[Asks("Should this widget request be kept?", Key = "widget-keep")]
+public enum WidgetVerdict
+{
+    [Description("The request names a widget Acme sells and says what it is for.")] Keep,
+    [Description("The request is empty, a duplicate, or not about a widget.")] Drop,
+}
+
+m.Decides<WidgetVerdict>(WidgetReviewState.Reviewing, d => d
+    .About((WidgetReviewContext c) => c.Note)
+    .On(WidgetVerdict.Keep, WidgetReviewState.Kept)
+    .On(WidgetVerdict.Drop, WidgetReviewState.Dropped)
+    .Unsure(WidgetReviewState.Unsure)
+    .Failed(WidgetReviewState.Stuck)
+    .Cancelled(WidgetReviewState.CalledOff));
+```
+
+A host serves the decision when `AddStateMachines` sees the machine: through its assembly scan, or as an `IMachine` the
+host registers before that call, as an instance or by a type with a parameterless constructor. `AddStateMachines`
+builds the machine then to read its decisions, because whether any machine decides chooses what the mediator
+registers. A machine the host registers after `AddStateMachines`, or from a factory, has its decision read too late,
+and the host refuses to start because the train its state invokes is not registered.
 
 ## ITransitionBuilder
 

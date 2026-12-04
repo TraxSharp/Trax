@@ -74,6 +74,13 @@ public sealed record BuiltMachine<TState, TTrigger>(
     /// <summary>The states that invoke a train, keyed by state. Empty for a machine that invokes nothing.</summary>
     internal IReadOnlyDictionary<TState, InvokeDefinition<TState>> Invokes => Definition.Invokes;
 
+    /// <summary>
+    /// The decision each state declared with <see cref="IMachineBuilder{TState,TTrigger}.Decides{TDecision}"/> makes,
+    /// by state. Empty for a machine that decides nothing in C#.
+    /// </summary>
+    internal IReadOnlyDictionary<TState, Features.DeclaredDecision> Decisions { get; init; } =
+        new Dictionary<TState, Features.DeclaredDecision>();
+
     /// <summary>The states with a timer, keyed by state. Empty for a machine with none.</summary>
     internal IReadOnlyDictionary<TState, TimerDefinition<TState>> Timers => Definition.Timers;
 

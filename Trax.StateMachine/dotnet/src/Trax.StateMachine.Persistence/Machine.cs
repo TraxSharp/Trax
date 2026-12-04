@@ -51,7 +51,10 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
 
     private BuiltMachine<TState, TTrigger> BuildOnce()
     {
-        var builder = new MachineBuilder<TState, TTrigger>();
+        var builder = new MachineBuilder<TState, TTrigger>
+        {
+            DecisionTrain = Decisions.DecisionTrain.Instance,
+        };
         Configure(builder);
         return builder.Build();
     }
@@ -196,6 +199,9 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
         || Built.Effects.Count > 0
         || Built.Timers.Count > 0
         || Built.Definition.Ends.Count > 0;
+
+    IReadOnlyDictionary<string, Features.DeclaredDecision> IMachineInternals.Decisions =>
+        Built.Decisions.ToDictionary(d => d.Key.ToString(), d => d.Value, StringComparer.Ordinal);
 
     IReadOnlyList<InvokedTrainDeclaration> IMachineInternals.InvokedTrains =>
         Built
