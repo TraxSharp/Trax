@@ -164,8 +164,11 @@ Images need no Dockerfile: `--build` and the AWS and Kubernetes targets run `dot
   one Secret `<app>-<env>` yourself, from a file, never `--from-literal` (it lands in shell history), holding every
   name under `secrets` and `POSTGRES_PASSWORD` (and `RABBITMQ_PASSWORD`) for what runs in the cluster. A deploy
   refuses before touching anything while a key is missing. `production` names an existing database with
-  `"database": { "secret": ..., "key": ... }`. Without `registry`, images go to the local container runtime, which
-  kind does not read: give kind a registry. Nothing is exposed outside the cluster; reach the hub with
+  `"database": { "secret": ..., "key": ... }`. Without `registry`, images go to the local container runtime.
+  kind is not supported: every Trax pod asks for a user namespace of its own (`hostUsers: false`), which a kind
+  node cannot give, so no pod starts. On one machine use k3s in a virtual machine
+  ([A zero-downtime deploy on k3s](https://traxsharp.net/docs/reference/a-zero-downtime-deploy-on-k3s)) or
+  `"runtime": "podman"`. Nothing is exposed outside the cluster; reach the hub with
   `kubectl port-forward -n <namespace> service/hub 8080`.
 - **EKS.** The host references `Trax.Effect.Configuration.Aws` and calls
   [`AddTraxAwsSecretsAsync`](https://traxsharp.net/docs/sdk-reference/configuration/add-trax-aws-secrets) before it
