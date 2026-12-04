@@ -313,6 +313,34 @@ public class QueryModelPagingTests
     }
 
     [Test]
+    public async Task Cursor_LastWithBeforeWithinTheCap_IsAccepted()
+    {
+        var executor = await BuildExecutorAsync(g => g.MaxOffsetSkip(4));
+        var cursor = await EndCursorAsync(executor, first: 4); // row index 3
+
+        using var doc = await ExecuteAsync(
+            executor,
+            $$"""{ discover { journals(last: 2, before: "{{cursor}}", order: [{ id: ASC }]) { nodes { id } } } }"""
+        );
+
+        Ids(Field(doc, "journals").GetProperty("nodes")).Should().Equal(2, 3);
+    }
+
+    [Test]
+    public async Task Cursor_LastWithoutBefore_IsRefusedBeforeAnyQuery()
+    {
+        var executor = await BuildExecutorAsync(g => g.MaxOffsetSkip(2));
+
+        var error = await RefusedAsync(
+            executor,
+            "{ discover { journals(last: 1, order: [{ id: ASC }]) { nodes { id } totalCount } } }"
+        );
+
+        error.Code.Should().Be("TRAX_SKIP_TOO_DEEP", "per " + Adr);
+        error.Extensions.NotNull()["maxSkip"].Should().Be(2);
+    }
+
+    [Test]
     public async Task Cursor_ForgedDeepCursor_IsRefusedBeforeAnyQuery()
     {
         var executor = await BuildExecutorAsync();
