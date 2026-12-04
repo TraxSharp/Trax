@@ -34,7 +34,8 @@ internal sealed class HotChocolateOperationCacheInvalidator
     private readonly IServiceProvider _rootServices;
     private readonly PersistedOperationCacheGeneration _generation;
     private readonly ILogger<HotChocolateOperationCacheInvalidator> _logger;
-    private volatile string? _schemaName;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _schemaNames =
+        new(StringComparer.Ordinal);
 
     public HotChocolateOperationCacheInvalidator(
         IServiceProvider rootServices,
@@ -51,10 +52,12 @@ internal sealed class HotChocolateOperationCacheInvalidator
     }
 
     /// <summary>
-    /// Schema name captured at <c>ConfigureSchema</c> time so we know which executor's
-    /// caches to reach. <see langword="null"/> resolves to HotChocolate's default schema.
+    /// A schema whose persisted operations come from the store, captured when its services are
+    /// built, so its executor's caches are emptied on every change. Every schema Trax builds
+    /// adds itself; <see langword="null"/> stands for HotChocolate's default schema.
     /// </summary>
-    public void SetSchemaName(string? schemaName) => _schemaName = schemaName;
+    public void SetSchemaName(string? schemaName) =>
+        _schemaNames.TryAdd(schemaName ?? ISchemaDefinition.DefaultName, 0);
 
     /// <summary>
     /// Advances the generation, so nothing cached before this call is served again, then empties
@@ -73,17 +76,23 @@ internal sealed class HotChocolateOperationCacheInvalidator
             if (provider is null)
                 return;
 
-            var executor = await provider
-                .GetExecutorAsync(_schemaName ?? ISchemaDefinition.DefaultName, ct)
-                .ConfigureAwait(false);
+            var schemaNames = _schemaNames.IsEmpty
+                ? [ISchemaDefinition.DefaultName]
+                : _schemaNames.Keys.ToArray();
+            foreach (var schemaName in schemaNames)
+            {
+                var executor = await provider
+                    .GetExecutorAsync(schemaName, ct)
+                    .ConfigureAwait(false);
 
-            var schemaServices = executor.Schema.Services;
+                var schemaServices = executor.Schema.Services;
 
-            (schemaServices.GetService<IDocumentCache>() as ClearableDocumentCache)?.Clear();
-            (
-                schemaServices.GetService<IPreparedOperationCache>()
-                as ClearablePreparedOperationCache
-            )?.Clear();
+                (schemaServices.GetService<IDocumentCache>() as ClearableDocumentCache)?.Clear();
+                (
+                    schemaServices.GetService<IPreparedOperationCache>()
+                    as ClearablePreparedOperationCache
+                )?.Clear();
+            }
         }
         catch (OperationCanceledException)
         {

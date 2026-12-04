@@ -97,8 +97,9 @@ public static class TraxGraphQLBuilderPersistedOperationsExtensions
 
         // HotChocolate's persisted-operation middleware resolves
         // IOperationDocumentStorage from the schema-scoped service provider.
-        // Register it on the schema services so the request executor finds it.
-        builder.ConfigureSchema(schema =>
+        // Register it on the schema services so the request executor finds it. Every schema Trax
+        // builds gets it, a contract schema's documents under its own id prefix.
+        builder.ConfigureEverySchema(schema =>
         {
             // HC's schema-services container does not forward to root. HotChocolate 16
             // replaced IApplicationServiceProvider with an explicit bridge:
@@ -314,7 +315,16 @@ public static class TraxGraphQLBuilderPersistedOperationsExtensions
                 sp.GetRequiredService<HotChocolateOperationCacheInvalidator>()
                     .SetSchemaName(schema.Name);
                 RequireTraxCaches(sp);
-                return sp.GetRequiredService<DbPersistedOperationStorage>();
+                var storage = sp.GetRequiredService<DbPersistedOperationStorage>();
+                // The trax schema's documents keep their ids; another schema's are stored under
+                // "{schema}:", so one store serves every schema and no id names two documents.
+                return string.Equals(
+                    schema.Name,
+                    Trax.Api.GraphQL.Hardening.TraxSchemaHardening.TraxSchemaName,
+                    StringComparison.Ordinal
+                )
+                    ? storage
+                    : new SchemaPrefixedDocumentStorage(storage, schema.Name);
             })
         );
         schema.UsePersistedOperationPipeline();

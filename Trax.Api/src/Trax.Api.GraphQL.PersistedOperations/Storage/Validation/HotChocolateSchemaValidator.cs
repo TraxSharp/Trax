@@ -42,7 +42,40 @@ public sealed class HotChocolateSchemaValidator : IPersistedOperationValidator
     }
 
     /// <inheritdoc />
-    public async Task ValidateAsync(string document, CancellationToken ct)
+    public Task ValidateAsync(string document, CancellationToken ct) =>
+        ValidateAgainstAsync(_schemaName, document, ct);
+
+    /// <summary>
+    /// Validates <paramref name="document"/> against the schema its <paramref name="id"/> names:
+    /// a contract schema's documents are stored under <c>{schema}:</c>, so an id with a served
+    /// contract schema's prefix is checked against that schema, and any other against this
+    /// validator's own.
+    /// </summary>
+    public Task ValidateAsync(string id, string document, CancellationToken ct) =>
+        ValidateAgainstAsync(SchemaFor(id), document, ct);
+
+    private string SchemaFor(string id)
+    {
+        var colon = id.IndexOf(':', StringComparison.Ordinal);
+        if (colon <= 0)
+            return _schemaName;
+        var prefix = id[..colon];
+        var configuration =
+            _services.GetService<Trax.Api.GraphQL.Configuration.GraphQLConfiguration>();
+        return
+            configuration is not null
+            && configuration.BuiltSchemas.Any(s =>
+                string.Equals(s.Name, prefix, StringComparison.Ordinal)
+            )
+            ? prefix
+            : _schemaName;
+    }
+
+    private async Task ValidateAgainstAsync(
+        string schemaName,
+        string document,
+        CancellationToken ct
+    )
     {
         ArgumentException.ThrowIfNullOrEmpty(document);
         ct.ThrowIfCancellationRequested();
@@ -62,7 +95,7 @@ public sealed class HotChocolateSchemaValidator : IPersistedOperationValidator
             throw new PersistedOperationParseException(ex.Message, line: null, column: null, ex);
         }
 
-        var entry = await GetExecutorAsync(ct).ConfigureAwait(false);
+        var entry = await GetExecutorAsync(schemaName, ct).ConfigureAwait(false);
 
         // IAuthorizationHandler is registered as scoped by AddAuthorization, so it is
         // resolved through a per-call scope and handed to the validation rules as a
@@ -101,20 +134,23 @@ public sealed class HotChocolateSchemaValidator : IPersistedOperationValidator
         }
     }
 
-    private async ValueTask<ExecutorCacheEntry> GetExecutorAsync(CancellationToken ct)
+    private async ValueTask<ExecutorCacheEntry> GetExecutorAsync(
+        string schemaName,
+        CancellationToken ct
+    )
     {
-        if (_executorCache.TryGetValue(_schemaName, out var cached))
+        if (_executorCache.TryGetValue(schemaName, out var cached))
             return cached;
 
         var provider = _services.GetRequiredService<IRequestExecutorProvider>();
-        var executor = await provider.GetExecutorAsync(_schemaName, ct).ConfigureAwait(false);
+        var executor = await provider.GetExecutorAsync(schemaName, ct).ConfigureAwait(false);
 
         // The DocumentValidator lives in the schema's own service provider, so it carries
         // exactly the rule set this schema was composed with.
         var validator = executor.Schema.Services.GetRequiredService<DocumentValidator>();
 
         var entry = new ExecutorCacheEntry(executor.Schema, validator);
-        _executorCache[_schemaName] = entry;
+        _executorCache[schemaName] = entry;
         return entry;
     }
 

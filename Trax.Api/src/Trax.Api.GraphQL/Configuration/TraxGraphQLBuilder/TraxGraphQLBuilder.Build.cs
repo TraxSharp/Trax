@@ -53,6 +53,8 @@ public partial class TraxGraphQLBuilder
             MaxConnectionLifetime = MaxConnectionLifetimeValue,
             ConnectionCredentialRecheckInterval = ConnectionCredentialRecheckIntervalValue,
             MaxOffsetSkip = MaxOffsetSkipValue,
+            BuiltSchemas = BuiltSchemas.ToArray(),
+            EverySchemaConfigurations = EverySchemaConfigurations.ToArray(),
             NavigationTargets = NavigationTargetPosture.Discover(
                 modelRegistrations.Select(r => r.EntityType)
             ),

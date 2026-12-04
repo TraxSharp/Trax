@@ -39,7 +39,7 @@ namespace Trax.Api.GraphQL.Authorization;
 /// <c>docs/adr/0010-a-scheme-policy-requires-its-scheme.md</c>.
 /// </para>
 /// </remarks>
-internal sealed class TraxHttpAuthenticationInterceptor(GraphQLConfiguration configuration)
+internal sealed class TraxHttpAuthenticationInterceptor(Hardening.ISchemaProtections configuration)
     : DefaultHttpRequestInterceptor
 {
     public override async ValueTask OnCreateAsync(

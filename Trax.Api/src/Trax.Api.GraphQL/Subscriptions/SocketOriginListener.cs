@@ -20,13 +20,14 @@ namespace Trax.Api.GraphQL.Subscriptions;
 /// HotChocolate treats the refused accept as a session error and ends the request.
 /// See <c>docs/adr/0007-a-browser-socket-is-accepted-only-from-origins-the-host-serves.md</c>.
 /// </remarks>
-internal sealed class SocketOriginListener : ServerDiagnosticEventListener
+internal sealed class SocketOriginListener(Hardening.ISchemaProtections? protections = null)
+    : ServerDiagnosticEventListener
 {
     public override IDisposable WebSocketSession(HttpContext context)
     {
-        var allowedOrigins = context
-            .RequestServices.GetService<GraphQLConfiguration>()
-            ?.SocketAllowedOrigins;
+        var allowedOrigins = (
+            protections ?? context.RequestServices.GetService<GraphQLConfiguration>()
+        )?.SocketAllowedOrigins;
 
         if (!SocketOriginPolicy.IsAllowed(context, allowedOrigins))
             context.Features.Set<IHttpWebSocketFeature>(new RefusedUpgrade(context));

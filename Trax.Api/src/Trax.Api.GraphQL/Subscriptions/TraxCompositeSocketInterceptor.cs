@@ -121,6 +121,12 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
     /// Creates the interceptor with the operations limit, connection lifetime and credential
     /// re-check interval the GraphQL builder set.
     /// </summary>
+    /// <summary>
+    /// The protections of the schema this interceptor serves, whose endpoint policy the handshake
+    /// checks; null for the trax schema's, read from the application's services.
+    /// </summary>
+    internal Hardening.ISchemaProtections? Protections { get; init; }
+
     internal TraxCompositeSocketInterceptor(
         TraxApplicationServices applicationServices,
         int maxOperationsPerConnection,
@@ -374,7 +380,8 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
     private async ValueTask<bool> SatisfiesEndpointPolicyAsync(ISocketSession session)
     {
         var services = _applicationServices.Services;
-        var configuration = services.GetService<GraphQLConfiguration>();
+        Hardening.ISchemaProtections? configuration =
+            Protections ?? services.GetService<GraphQLConfiguration>();
         if (configuration?.AuthorizationRequired != true)
             return true;
 

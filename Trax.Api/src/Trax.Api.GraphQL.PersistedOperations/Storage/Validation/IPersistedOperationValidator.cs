@@ -28,4 +28,11 @@ public interface IPersistedOperationValidator
     /// document is valid; throws otherwise.
     /// </summary>
     Task ValidateAsync(string document, CancellationToken ct);
+
+    /// <summary>
+    /// Validate <paramref name="document"/>, stored under <paramref name="id"/>. A validator that
+    /// serves several schemas reads which one from the id; by default the id is not consulted.
+    /// </summary>
+    Task ValidateAsync(string id, string document, CancellationToken ct) =>
+        ValidateAsync(document, ct);
 }

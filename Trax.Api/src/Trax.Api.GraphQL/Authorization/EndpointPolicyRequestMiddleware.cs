@@ -27,11 +27,25 @@ internal static class EndpointPolicyRequestMiddleware
     /// <summary>Where the principal lives in a request's context data.</summary>
     private const string PrincipalKey = "ClaimsPrincipal";
 
-    public static RequestDelegate Create(RequestDelegate next) =>
+    public static RequestDelegate Create(RequestDelegate next) => Create(next, protections: null);
+
+    /// <summary>
+    /// The middleware for one schema, under that schema's endpoint policy. With no
+    /// <paramref name="protections"/> it reads the trax schema's from the request's services.
+    /// </summary>
+    public static RequestDelegate Create(
+        RequestDelegate next,
+        Hardening.ISchemaProtections? protections
+    ) =>
         async context =>
         {
-            if (!await IsAuthorizedAsync(context).ConfigureAwait(false))
-                throw new GraphQLException(NotAuthorized());
+            if (!await IsAuthorizedAsync(context, protections).ConfigureAwait(false))
+                throw new GraphQLException(
+                    protections is Hardening.SchemaProtections { UnauthenticatedCode: { } code }
+                    && Principal(context)?.Identity?.IsAuthenticated != true
+                        ? ErrorBuilder.New().SetMessage("Not signed in.").SetCode(code).Build()
+                        : NotAuthorized()
+                );
 
             await next(context).ConfigureAwait(false);
         };
@@ -40,18 +54,23 @@ internal static class EndpointPolicyRequestMiddleware
     public static IError NotAuthorized() =>
         ErrorBuilder.New().SetMessage("Not authorized.").SetCode("TRAX_AUTHORIZATION").Build();
 
-    private static async ValueTask<bool> IsAuthorizedAsync(RequestContext context)
+    private static ClaimsPrincipal? Principal(RequestContext context) =>
+        context.ContextData.TryGetValue(PrincipalKey, out var value)
+        && value is ClaimsPrincipal principal
+            ? principal
+            : null;
+
+    private static async ValueTask<bool> IsAuthorizedAsync(
+        RequestContext context,
+        Hardening.ISchemaProtections? protections
+    )
     {
         var services = context.RequestServices;
-        var configuration = services.GetService<GraphQLConfiguration>();
+        var configuration = protections ?? services.GetService<GraphQLConfiguration>();
         if (configuration?.AuthorizationRequired != true)
             return true;
 
-        var user =
-            context.ContextData.TryGetValue(PrincipalKey, out var value)
-            && value is ClaimsPrincipal principal
-                ? principal
-                : null;
+        var user = Principal(context);
 
         return await EndpointPolicy
             .IsSatisfiedAsync(

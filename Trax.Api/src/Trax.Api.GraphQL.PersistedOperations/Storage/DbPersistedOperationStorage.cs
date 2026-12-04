@@ -338,7 +338,7 @@ internal sealed class DbPersistedOperationStorage
         // throws structured exceptions that callers project into form errors
         // or GraphQL error payloads. No row is written and no broadcast fires
         // if validation fails.
-        await _validator.ValidateAsync(document, ct).ConfigureAwait(false);
+        await _validator.ValidateAsync(id, document, ct).ConfigureAwait(false);
         RequireExactlyOneOperation(document);
 
         // OperationName is taken from the document's operation definition

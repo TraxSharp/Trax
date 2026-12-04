@@ -13,7 +13,7 @@ namespace Trax.Api.GraphQL.Authorization;
 /// some other <c>AddTrax*Auth</c> extension that registers the policy).
 /// </summary>
 internal sealed class TraxGraphQLAuthPolicyValidator(
-    GraphQLConfiguration configuration,
+    Hardening.ISchemaProtections configuration,
     IAuthorizationPolicyProvider policyProvider
 ) : StartupGate
 {
