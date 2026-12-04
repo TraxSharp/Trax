@@ -62,6 +62,7 @@ setup in one `Program.cs`. Read that page before writing the host.
    using Trax.Api.Auth;
    using Trax.Api.Auth.ApiKey;
    using Trax.Api.GraphQL.Extensions;
+   using Trax.Api.GraphQL.PersistedOperations.Extensions;
    using Trax.Effect.Data.Postgres.Extensions;
    using Trax.Effect.Extensions;
    using Trax.Mediator.Extensions;
@@ -87,7 +88,7 @@ setup in one `Program.cs`. Read that page before writing the host.
    app.UseAuthentication();
    app.UseAuthorization();
    app.UseTraxGraphQL();
-   app.Run();
+   await app.RunTraxAsync(args); // not app.Run(): client export and trax deploy start the host with flags
    ```
 
 3. **Expose a train and give it a posture.** The junction reads the caller from DI. A train gated

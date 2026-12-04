@@ -17,7 +17,7 @@ The reaper and startup recovery can mark a slow run `Failed` without telling it,
 
 `EffectJunction<TIn, TOut>.Metadata` is the junction's `JunctionMetadata`, and its `TrainMetadataId` is the primary key of the run's `trax.metadata` row. A plain `Junction<TIn, TOut>` has neither ([EffectJunction vs Junction](/docs/core/trains-and-junctions#effectjunction-vs-junction)).
 
-Use `TrainMetadataId`, not `TrainExternalId`: `metadata.external_id` has no unique index, so a dispatch retry leaves several rows sharing one external id (the earlier ones `Failed`), and the column is unindexed, so looking a run up by it scans the largest table Trax writes. `TrainMetadataId` is the same on every execution path (a direct run through `ITrainExecutionService.RunAsync`, a queued run picked up by a local worker, a remote or Lambda run), because each runs under the row it was dispatched with. It is `0` when no data provider is registered, since no row exists.
+Use `TrainMetadataId`, not `TrainExternalId`: `metadata.external_id` has no unique index, so a dispatch retry leaves several rows sharing one external id (the earlier ones `Failed`), and looking a run up by it costs an index lookup on Postgres (migration 050) and a scan of the largest table Trax writes on SQLite. `TrainMetadataId` is the same on every execution path (a direct run through `ITrainExecutionService.RunAsync`, a queued run picked up by a local worker, a remote or Lambda run), because each runs under the row it was dispatched with. It is `0` when no data provider is registered, since no row exists.
 
 ## 2. Read the state immediately before the side effect
 
