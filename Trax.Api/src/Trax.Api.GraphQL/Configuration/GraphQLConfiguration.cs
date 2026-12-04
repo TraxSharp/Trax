@@ -49,6 +49,13 @@ public sealed class GraphQLConfiguration : Hardening.ISchemaProtections
     internal string? MappedRoutePrefix { get; set; }
 
     /// <summary>
+    /// Whether <c>AddTraxGraphQL</c> built the trax schema. It is false only on a host whose
+    /// builder has contract schemas and nothing the trax schema would serve; <c>UseTraxGraphQL</c>
+    /// then maps no <c>/trax/graphql</c>.
+    /// </summary>
+    internal bool TraxSchemaServed { get; set; } = true;
+
+    /// <summary>
     /// The path <c>UseTraxApiDashboard</c> mapped the operations console at, or null when it is not served. Read by the
     /// deploy export.
     /// </summary>

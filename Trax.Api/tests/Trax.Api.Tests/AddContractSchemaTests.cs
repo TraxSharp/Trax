@@ -18,6 +18,7 @@ using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Extensions;
 using Trax.Effect.Provider.Json.Extensions;
 using Trax.Mediator.Extensions;
+using Trax.Mediator.Services.TrainDiscovery;
 
 namespace Trax.Api.Tests;
 
@@ -232,7 +233,8 @@ public partial class AddContractSchemaTests
             );
 
     private static async Task<WebApplication> StartAsync(
-        Func<ContractSchemaBuilder, ContractSchemaBuilder> contract
+        Func<ContractSchemaBuilder, ContractSchemaBuilder> contract,
+        Func<TrainRegistration, bool>? trains = null
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -253,6 +255,8 @@ public partial class AddContractSchemaTests
                 )
         );
         services.AddTraxApi();
+        if (trains is not null)
+            OnlyTheseTrains(services, trains);
         services.AddTraxGraphQL(g => g.AddContractSchema("tracker", contract));
 
         var app = builder.Build();

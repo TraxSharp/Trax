@@ -145,7 +145,10 @@ Exposing the operations surface also turns on:
 
 If you call `AddTraxGraphQL` with no `[TraxQuery]` trains, no `[TraxQueryModel]` entities, and
 `ExposeOperationQueries()` not set, the call throws `InvalidOperationException`, because `RootQuery`
-would have no fields and HotChocolate would refuse to build the schema.
+would have no fields and HotChocolate would refuse to build the schema. The one exception is a host
+whose builder has [contract schemas](/docs/sdk-reference/graphql-api/add-contract-schema) and nothing
+else for the `trax` schema (no `[TraxMutation]` or `[TraxBroadcast]` train, view or type module
+either): it builds no `trax` schema, and `UseTraxGraphQL` maps only the contracts.
 
 ### Gating the operations namespace
 

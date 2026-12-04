@@ -98,6 +98,13 @@ public static class GraphQLServiceExtensions
     /// <see cref="UseTraxGraphQL(WebApplication, string, Action{IEndpointConventionBuilder}?)"/> on the
     /// built app, which maps the endpoint (at <c>/trax/graphql</c> by default). It also calls
     /// <see cref="Trax.Api.Extensions.ApiServiceExtensions.AddTraxApi"/>, so do not call that separately.
+    /// <para>
+    /// A host whose builder has contract schemas (<c>AddContractSchema</c>) and nothing the trax
+    /// schema would serve (no <c>[TraxQuery]</c>, <c>[TraxMutation]</c> or <c>[TraxBroadcast]</c>
+    /// train, machine, view, query model, operations namespace or type module) builds no trax
+    /// schema, and <c>UseTraxGraphQL</c> maps only the contracts. A host with no query but
+    /// something else for the trax schema is refused at startup.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -137,9 +144,17 @@ public static class GraphQLServiceExtensions
         AddApiServices(services);
         AddOperationsServices(services, config);
 
-        var hasMutationRoot = RequireRootTypes(config, surfaces);
+        config.TraxSchemaServed = ServesTraxSchema(config, surfaces);
+        if (!config.TraxSchemaServed)
+        {
+            // Only contract schemas: no trax schema, so none of its startup checks, but every
+            // train a contract runs still names only policies that exist.
+            services.AddHostedService<TrainAuthorizationPolicyValidator>();
+            AddBuiltSchemas(services, traxSchema: null, config);
+            return services;
+        }
 
-        var graphqlBuilder = AddSchemaTypes(services, hasMutationRoot);
+        var graphqlBuilder = AddSchemaTypes(services, HasMutationRoot(config, surfaces));
         AddViewsAndMachinesRoots(
             services,
             graphqlBuilder,
@@ -165,12 +180,13 @@ public static class GraphQLServiceExtensions
     /// </summary>
     private static void AddBuiltSchemas(
         IServiceCollection services,
-        IRequestExecutorBuilder traxSchema,
+        IRequestExecutorBuilder? traxSchema,
         GraphQLConfiguration config
     )
     {
-        foreach (var configure in config.EverySchemaConfigurations)
-            configure(traxSchema);
+        if (traxSchema is not null)
+            foreach (var configure in config.EverySchemaConfigurations)
+                configure(traxSchema);
 
         foreach (var built in config.BuiltSchemas)
         {
@@ -262,38 +278,55 @@ public static class GraphQLServiceExtensions
     }
 
     /// <summary>
-    /// Refuses a schema whose root Query type would be empty, and answers whether it has a root
-    /// Mutation type.
+    /// Whether the host builds the trax schema: yes when its root Query type has a field; no when
+    /// the builder has contract schemas and nothing at all for the trax schema; otherwise the host
+    /// is refused, as its root Query type would be empty.
     /// </summary>
-    private static bool RequireRootTypes(GraphQLConfiguration config, DiscoveredSurfaces surfaces)
+    private static bool ServesTraxSchema(GraphQLConfiguration config, DiscoveredSurfaces surfaces)
     {
-        var hasTrainQueries = surfaces.HasTrainQueries;
-        var hasTrainMutations = surfaces.HasTrainMutations;
-        var machinesExposed = surfaces.MachinesExposed;
         var hasQueryRoot =
             config.OperationQueriesExposed
-            || hasTrainQueries
+            || surfaces.HasTrainQueries
             || config.ModelRegistrations.Count > 0
-            || machinesExposed
+            || surfaces.MachinesExposed
             || config.FeatureRootFieldsAdded;
-        var hasMutationRoot =
-            config.OperationMutationsExposed
-            || hasTrainMutations
-            || machinesExposed
-            || config.FeatureRootFieldsAdded;
+        if (hasQueryRoot)
+            return true;
 
-        if (!hasQueryRoot)
-            throw new InvalidOperationException(
-                "AddTraxGraphQL() found no GraphQL queries to expose. The root Query type "
-                    + "would be empty and HotChocolate would fail to build the schema. "
-                    + "Either register at least one [TraxQuery] train, register a "
-                    + "DbContext via AddDbContext<T>() with [TraxQueryModel] entities, or "
-                    + "call ExposeOperationQueries() on the builder to expose the "
-                    + "predefined operations namespace."
-            );
+        if (config.BuiltSchemas.Count > 0 && !HasAnythingForTraxSchema(config, surfaces))
+            return false;
 
-        return hasMutationRoot;
+        throw new InvalidOperationException(
+            "AddTraxGraphQL() found no GraphQL queries to expose. The root Query type "
+                + "would be empty and HotChocolate would fail to build the schema. "
+                + "Either register at least one [TraxQuery] train, register a "
+                + "DbContext via AddDbContext<T>() with [TraxQueryModel] entities, or "
+                + "call ExposeOperationQueries() on the builder to expose the "
+                + "predefined operations namespace."
+        );
     }
+
+    /// <summary>
+    /// Whether anything but a query would be served on the trax schema: a mutation, a view, a
+    /// <c>[TraxBroadcast]</c> train's stream, or a type module or extension of the host's. A host
+    /// with one of them and no query is refused rather than have it silently not served.
+    /// </summary>
+    private static bool HasAnythingForTraxSchema(
+        GraphQLConfiguration config,
+        DiscoveredSurfaces surfaces
+    ) =>
+        HasMutationRoot(config, surfaces)
+        || surfaces.ViewsExposed
+        || surfaces.TrainRegistrations.Any(r => r.IsBroadcastEnabled)
+        || config.AdditionalTypeModules.Count > 0
+        || config.AdditionalTypeExtensions.Count > 0;
+
+    /// <summary>Whether the trax schema has a root Mutation type.</summary>
+    private static bool HasMutationRoot(GraphQLConfiguration config, DiscoveredSurfaces surfaces) =>
+        config.OperationMutationsExposed
+        || surfaces.HasTrainMutations
+        || surfaces.MachinesExposed
+        || config.FeatureRootFieldsAdded;
 
     /// <summary>
     /// Registers the startup filter that puts the WebSocket middleware first, and what the host
@@ -896,6 +929,8 @@ public static class GraphQLServiceExtensions
     /// on this endpoint follow the same per-request decision as introspection: allowed in
     /// Development, refused with 404 elsewhere, unless <c>AllowIntrospection(predicate)</c> says
     /// otherwise.
+    /// Every contract schema the builder added is mapped at its own path with the same gates. On a
+    /// host that serves only contract schemas, nothing is mapped at <paramref name="routePrefix"/>.
     /// A WebSocket upgrade to this endpoint that carries an <c>Origin</c> header is accepted only
     /// when the origin is on the endpoint's own host or is allowed, and is refused with
     /// <c>403</c> otherwise. The allowed origins are set with
@@ -933,10 +968,18 @@ public static class GraphQLServiceExtensions
         // runs before endpoint execution regardless of host middleware ordering.
         // The schema download gate and the socket-origin check are the ones every Trax-built
         // schema is mapped with.
-        var endpoint = TraxSchemaHardening.Map(app, routePrefix, SchemaName, graphQLConfiguration);
-
-        configure?.Invoke(endpoint);
-        graphQLConfiguration.MappedRoutePrefix = routePrefix;
+        // A host that serves only contract schemas has no trax schema to map.
+        if (graphQLConfiguration.TraxSchemaServed)
+        {
+            var endpoint = TraxSchemaHardening.Map(
+                app,
+                routePrefix,
+                SchemaName,
+                graphQLConfiguration
+            );
+            configure?.Invoke(endpoint);
+            graphQLConfiguration.MappedRoutePrefix = routePrefix;
+        }
 
         // Every schema Trax builds beside it, at its own path, with the same gates.
         foreach (var built in graphQLConfiguration.BuiltSchemas)
