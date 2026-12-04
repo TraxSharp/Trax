@@ -20,7 +20,7 @@ cannot build.
 
 ## Considered options
 
-**Register them always.** What 1.71 did. Nothing resolves them on such a host, so production
+**Register them always.** What releases up to 1.72 did. Nothing resolves them on such a host, so production
 starts, but a container that validates itself (`ValidateOnBuild`, on by default in Development)
 cannot build them and the host refuses to start.
 
@@ -42,8 +42,9 @@ runs and does not depend on the caller's ordering.
 `AddServiceTrainBus`, which takes a bare `IServiceCollection` and cannot see the builder, still
 registers all of them; it already required effects to be configured.
 
-Anything that needs them refuses to start without them, and now says to add a data provider:
-`AddScheduler`, `AddTraxGraphQL`'s operations surface, and a state machine that invokes trains.
+Anything that needs them refuses to start without them. `AddScheduler` already refused and asked
+for a data provider; `AddTraxGraphQL`'s operations surface and a state machine that invokes trains
+now say the same.
 
 ## Exemplars
 
@@ -55,4 +56,4 @@ Not covered: `AddServiceTrainBus` on its own, which keeps registering them.
 
 ## Changelog
 
-- **2026-11-23**: Recorded.
+- **2026-12-04**: Recorded.
