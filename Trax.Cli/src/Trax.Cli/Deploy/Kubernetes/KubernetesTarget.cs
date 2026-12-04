@@ -1208,7 +1208,7 @@ internal static partial class KubernetesTarget
         )
         {
             var container = Container(name, image, hardening, nonRoot: true, vars);
-            if (export.Endpoints.GraphQL is not null || export.Endpoints.Health is not null)
+            if (ComposeTarget.ServesHttp(export))
                 container.Ports = [new V1ContainerPort { Name = "http", ContainerPort = HttpPort }];
             if (export.Endpoints.Health is { } health)
             {

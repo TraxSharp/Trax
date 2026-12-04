@@ -455,6 +455,28 @@ public partial class DeployKubernetesTests
     }
 
     [Test]
+    public void A_hub_that_serves_only_a_contract_schema_is_reached_through_a_Service()
+    {
+        var exports = Exports();
+        exports["hub"].Endpoints = new DeployEndpoints
+        {
+            Contracts = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["tracker"] = "/tracker/graphql",
+            },
+        };
+
+        var m = Render(exports: exports);
+
+        m.Services.OfType<V1Service>().Single().Metadata.Name.Should().Be("hub");
+        Deployments(m)["hub"]
+            .Spec.Template.Spec.Containers.Single()
+            .Ports.Single()
+            .ContainerPort.Should()
+            .Be(8080);
+    }
+
+    [Test]
     public void A_hub_is_reached_through_a_Service_and_probed_on_its_health_endpoint()
     {
         var m = Render();

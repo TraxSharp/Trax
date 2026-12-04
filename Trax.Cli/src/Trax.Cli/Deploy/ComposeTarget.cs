@@ -506,8 +506,16 @@ internal static class ComposeTarget
     /// so runs as one copy. A port on a service with several copies would be bound once per copy.
     /// </summary>
     internal static bool Hub(DeployManifest export) =>
-        (export.Endpoints.GraphQL is not null || export.Endpoints.Health is not null)
-        && export.Roles.Intersect(SingleRoles, StringComparer.Ordinal).Any();
+        ServesHttp(export) && export.Roles.Intersect(SingleRoles, StringComparer.Ordinal).Any();
+
+    /// <summary>
+    /// Whether the host maps anything a deployment routes to or probes: the Trax GraphQL endpoint, a contract schema
+    /// (on a host that serves only contracts, the only GraphQL it maps), or a health check.
+    /// </summary>
+    internal static bool ServesHttp(DeployManifest export) =>
+        export.Endpoints.GraphQL is not null
+        || export.Endpoints.Contracts is { Count: > 0 }
+        || export.Endpoints.Health is not null;
 
     /// <summary>Refuses a deployment compose cannot give what the hosts said they need.</summary>
     internal static void Check(DeployFile file, IReadOnlyDictionary<string, DeployManifest> exports)

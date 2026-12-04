@@ -991,6 +991,7 @@ public static class GraphQLServiceExtensions
                 graphQLConfiguration.BuiltSchemaProtections[built.Name]
             );
             configure?.Invoke(builtEndpoint);
+            graphQLConfiguration.MappedContractPaths[built.Name] = built.Path;
         }
 
         return app;

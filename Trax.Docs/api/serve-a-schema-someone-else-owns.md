@@ -159,6 +159,10 @@ no served machine, view or query model, no operations namespace and no type modu
 `UseTraxGraphQL` maps only the contracts, and `/trax/graphql` answers 404. Mark a train `[TraxQuery]` and the host
 serves both.
 
+Either way, the host's [deploy export](/docs/sdk-reference/configuration/deploy-manifest) names each contract and its
+path under `endpoints.contracts`, and the `api` role, so `trax deploy` gives a host that serves only contracts a port,
+a Service and one copy, as it does a host that serves `/trax/graphql`.
+
 ## 6. Call it from .NET
 
 `trax client --schema tracker.graphql --documents "ops/*.graphql" --target dotnet --out Tracker` writes a

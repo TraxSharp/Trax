@@ -56,6 +56,13 @@ public sealed class GraphQLConfiguration : Hardening.ISchemaProtections
     internal bool TraxSchemaServed { get; set; } = true;
 
     /// <summary>
+    /// The path <c>UseTraxGraphQL</c> mapped each contract schema at, by schema name; empty until it runs. Read by the
+    /// deploy export.
+    /// </summary>
+    internal SortedDictionary<string, string> MappedContractPaths { get; } =
+        new(StringComparer.Ordinal);
+
+    /// <summary>
     /// The path <c>UseTraxApiDashboard</c> mapped the operations console at, or null when it is not served. Read by the
     /// deploy export.
     /// </summary>
