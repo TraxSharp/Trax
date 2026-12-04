@@ -42,6 +42,13 @@ internal static class ContractResolvers
             );
         }
 
+        // Subscription fields are answered by ContractSubscriptions; the resolver here only lets
+        // the schema build, and is replaced before the field is completed.
+        foreach (var field in plan.Fields.Where(f => f.IsSubscription))
+            schema.AddResolver(field.TypeName, field.Field.Name.Value, _ => null);
+        if (plan.Fields.Any(f => f.IsSubscription))
+            schema.TryAddTypeInterceptor(new ContractSubscriptions(plan));
+
         foreach (var type in document.Objects.Where(o => !document.IsRoot(o.Name.Value)))
         foreach (var field in type.Fields)
         {

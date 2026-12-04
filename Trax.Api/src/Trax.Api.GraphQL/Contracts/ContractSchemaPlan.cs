@@ -263,10 +263,14 @@ internal sealed class ContractSchemaPlan
                 $"{coordinate}'s topic train {topic.ServiceType.FullName} answers {topic.OutputType.FullName}; "
                     + "a topic train answers the topic's name, a string."
             );
-        if (
-            mapped.AnswerWith is null
-            || Registration(trains, mapped.AnswerWith, coordinate, problems) is not { } answering
-        )
+        if (mapped.AnswerWith is null)
+        {
+            problems.Add(
+                $"{coordinate} has no answering train: name the train that answers each event with .AnswerWith<...>()."
+            );
+            return null;
+        }
+        if (Registration(trains, mapped.AnswerWith, coordinate, problems) is not { } answering)
             return null;
 
         Posture(builder, answering, coordinate, problems);

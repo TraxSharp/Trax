@@ -18,15 +18,21 @@ using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using Trax.Api.Auth.ApiKey;
 using Trax.Api.DTOs;
+using Trax.Api.Extensions;
 using Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder;
 using Trax.Api.GraphQL.Subscriptions;
 using Trax.Api.Tests.Auth;
+using Trax.Api.Tests.Contracts;
 using Trax.Core.Extensions;
 using Trax.Effect.Attributes;
 using Trax.Effect.Configuration.TraxBuilder;
+using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Enums;
+using Trax.Effect.Extensions;
+using Trax.Effect.Provider.Json.Extensions;
 using Trax.Effect.Services.ChangeSignal;
 using Trax.Effect.Services.EffectRegistry;
+using Trax.Mediator.Extensions;
 using Trax.Mediator.Services.TrainDiscovery;
 using Trax.Mediator.Services.TrainExecution;
 using Trax.Scheduler.Services.Operations;
@@ -624,6 +630,146 @@ public class SubscriptionRecheckTests
                 break;
         }
         return JsonDocument.Parse(text.ToArray()).RootElement.Clone();
+    }
+
+    #endregion
+
+
+    #region A contract schema
+
+    [Test]
+    public async Task A_contract_subscriber_who_loses_the_role_its_field_needs_has_the_stream_ended()
+    {
+        TrackerAnswers.Set<TrackerSessionTopic, string>(t => "tracker.session." + t.Id);
+        TrackerAnswers.Set<TrackerSessionRead, TrackerSession>(r => new TrackerSession(
+            r.Id,
+            "Restock"
+        ));
+        await using var app = await StartContractHostAsync();
+        var client = app.GetTestServer().CreateWebSocketClient();
+        client.SubProtocols.Add("graphql-transport-ws");
+        using var socket = await client.ConnectClosingAsync(
+            new Uri("ws://localhost/tracker/graphql"),
+            CancellationToken.None
+        );
+        await SendAsync(
+            socket,
+            new { type = "connection_init", payload = new { apiKey = SocketKey } }
+        );
+        (await ReceiveAsync(socket)).GetProperty("type").GetString().Should().Be("connection_ack");
+        await SendAsync(
+            socket,
+            new
+            {
+                id = "1",
+                type = "subscribe",
+                payload = new
+                {
+                    query = """subscription { sessionChanged(id: "s1") { id title } }""",
+                },
+            }
+        );
+
+        var first = await FirstContractFrameAsync(app, socket, "tracker.session.s1");
+        first
+            .GetRawText()
+            .Should()
+            .Contain("\"title\":\"Restock\"", "an event is answered by the answering train");
+
+        _membersOpen = false;
+
+        var frames = await ReceiveUntilCompleteAsync(socket);
+        var raw = string.Join('\n', frames.Select(f => f.GetRawText()));
+        frames[^2]
+            .GetProperty("payload")
+            .GetProperty("errors")
+            .EnumerateArray()
+            .Single()
+            .GetProperty("extensions")
+            .GetProperty("code")
+            .GetString()
+            .Should()
+            .Be(
+                AuthorizationCode,
+                "the topic train refuses the subscriber at the re-check: " + raw
+            );
+    }
+
+    /// <summary>Sends to the topic until the socket's first frame arrives, and returns it.</summary>
+    private static async Task<JsonElement> FirstContractFrameAsync(
+        WebApplication app,
+        WebSocket socket,
+        string topic
+    )
+    {
+        var sender = app.Services.GetRequiredService<ITopicEventSender>();
+        var first = ReceiveAsync(socket);
+        var deadline = TimeProvider.System.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(10);
+        while (!first.IsCompleted && TimeProvider.System.GetUtcNow().UtcDateTime < deadline)
+        {
+            await sender
+                .SendAsync(
+                    topic,
+                    new Trax.Api.GraphQL.Contracts.ContractTopicEvent(),
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
+            // allowed-delay: re-publish interval, bounded by the 10s deadline; WhenAny wakes the
+            // instant the frame arrives.
+            await Task.WhenAny(first, Task.Delay(100, CancellationToken.None))
+                .ConfigureAwait(false);
+        }
+        return await first.ConfigureAwait(false);
+    }
+
+    private async Task<WebApplication> StartContractHostAsync()
+    {
+        var builder = WebApplication.CreateBuilder(
+            new WebApplicationOptions { EnvironmentName = Environments.Development }
+        );
+        builder.WebHost.UseTestServer();
+        var services = builder.Services;
+        services.AddLogging();
+        services.AddRouting();
+        services.AddTraxApiKeyAuth(keys => keys.Add(SocketKey, id: "member"));
+        services.AddAuthorization(o =>
+            o.AddPolicy("AdminPolicy", p => p.RequireAssertion(_ => _membersOpen))
+        );
+        services.AddTrax(trax =>
+            trax.AddEffects(effects => effects.UseInMemory().AddJson())
+                .AddMediator(mediator =>
+                    mediator
+                        .ScanAssemblies(typeof(SubscriptionRecheckTests).Assembly)
+                        .AllowMissingAuthorizationService()
+                )
+        );
+        services.AddTraxApi();
+        Trax.Api.GraphQL.Extensions.GraphQLServiceExtensions.AddTraxGraphQL(
+            services,
+            g =>
+                g.RecheckConnectionCredentialsEvery(TimeSpan.FromSeconds(1))
+                    .AddContractSchema(
+                        "tracker",
+                        c =>
+                            c.FromString(TrackerSessionContract.Sdl)
+                                .At("/tracker/graphql")
+                                .Field("Query.server", f => f.Train<ITrackerServerTrain>())
+                                .Field(
+                                    "Subscription.sessionChanged",
+                                    f =>
+                                        f.Topic<ITrackerSessionTopicTrain>()
+                                            .AnswerWith<ITrackerSessionTrain>()
+                                )
+                    )
+        );
+
+        var app = builder.Build();
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        Trax.Api.GraphQL.Extensions.GraphQLServiceExtensions.UseTraxGraphQL(app);
+        await app.StartAsync(CancellationToken.None).ConfigureAwait(false);
+        return app;
     }
 
     #endregion
