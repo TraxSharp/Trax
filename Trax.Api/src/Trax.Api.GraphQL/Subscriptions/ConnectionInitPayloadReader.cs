@@ -27,6 +27,26 @@ internal static class ConnectionInitPayloadReader
     };
 
     /// <summary>
+    /// The token of an <c>authorization</c> value in the <c>Bearer</c> scheme, as a client sends it
+    /// on HTTP (<c>"Bearer eyJ…"</c>), or <see langword="null"/> for any other scheme or none.
+    /// </summary>
+    public static string? BearerOf(string? authorization)
+    {
+        const string Scheme = "Bearer ";
+        if (
+            authorization is null
+            || !authorization.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)
+        )
+            return null;
+        var token = authorization[Scheme.Length..].Trim();
+        return token.Length == 0 ? null : token;
+    }
+
+    /// <summary>The JWT a payload carries: <c>authToken</c>, else <c>bearer</c>, else a Bearer <c>authorization</c>.</summary>
+    public static string? JwtOf(string? authToken, string? bearer, string? authorization) =>
+        authToken ?? bearer ?? BearerOf(authorization);
+
+    /// <summary>
     /// Reads the payload as <typeparamref name="T"/>, or returns <see langword="null"/> when the
     /// frame carries no payload or the payload does not deserialize.
     /// </summary>

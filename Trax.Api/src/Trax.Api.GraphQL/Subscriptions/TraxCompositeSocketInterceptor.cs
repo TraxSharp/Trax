@@ -345,7 +345,8 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         );
         return !string.IsNullOrWhiteSpace(payload?.AuthToken)
             || !string.IsNullOrWhiteSpace(payload?.ApiKey)
-            || !string.IsNullOrWhiteSpace(payload?.Bearer);
+            || !string.IsNullOrWhiteSpace(payload?.Bearer)
+            || ConnectionInitPayloadReader.BearerOf(payload?.Authorization) is not null;
     }
 
     /// <summary>
@@ -418,7 +419,10 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
             return LooksLikeJwt(payload.AuthToken) ? strategies.Jwt : strategies.ApiKey;
         if (!string.IsNullOrWhiteSpace(payload?.ApiKey))
             return strategies.ApiKey;
-        if (!string.IsNullOrWhiteSpace(payload?.Bearer))
+        if (
+            !string.IsNullOrWhiteSpace(payload?.Bearer)
+            || ConnectionInitPayloadReader.BearerOf(payload?.Authorization) is not null
+        )
             return strategies.Jwt;
 
         return null;
@@ -490,5 +494,10 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         DefaultSocketSessionInterceptor? Jwt
     );
 
-    internal sealed record ConnectionInitPayload(string? AuthToken, string? ApiKey, string? Bearer);
+    internal sealed record ConnectionInitPayload(
+        string? AuthToken,
+        string? ApiKey,
+        string? Bearer,
+        string? Authorization = null
+    );
 }

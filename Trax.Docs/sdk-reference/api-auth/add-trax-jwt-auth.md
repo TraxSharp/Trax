@@ -146,7 +146,7 @@ The default scheme registers `JwtDefaults.PolicyName` (`JwtPolicy`); a named sch
 
 ### Subscriptions
 
-With `Trax.Api.GraphQL` present and a scheme registered under `JwtDefaults.SchemeName`, JWT socket connections go to `TraxJwtSocketInterceptor`. The token arrives in the `connection_init` payload as `authToken` or `bearer` and is authenticated by the scheme's own `JwtBearerHandler`, as an HTTP request carrying it would be, events included. A rejected connection closes before any operation runs; an accepted one closes when its token expires. Several issuers on one socket need [AddTraxJwtDispatcher](/docs/sdk-reference/api-auth/add-trax-jwt-dispatcher). See [Subscriptions](/docs/sdk-reference/graphql-api/subscriptions#authentication).
+With `Trax.Api.GraphQL` present and a scheme registered under `JwtDefaults.SchemeName`, JWT socket connections go to `TraxJwtSocketInterceptor`. The token arrives in the `connection_init` payload as `authToken`, `bearer`, or `authorization` in the `Bearer` scheme (`"Bearer eyJ…"`), and is authenticated by the scheme's own `JwtBearerHandler`, as an HTTP request carrying it would be, events included. A rejected connection closes before any operation runs; an accepted one closes when its token expires. Several issuers on one socket need [AddTraxJwtDispatcher](/docs/sdk-reference/api-auth/add-trax-jwt-dispatcher). See [Subscriptions](/docs/sdk-reference/graphql-api/subscriptions#authentication).
 
 ### Registered services
 
