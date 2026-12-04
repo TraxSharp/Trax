@@ -36,6 +36,27 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.Client/SubscriptionErrorException.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/SocketClosedException.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/SocketUnavailableException.cs
+redirect_from:
+  - /docs/sdk-reference/graphql-client
+  - /docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client
+  - /docs/sdk-reference/graphql-client/add-trax-graphql-client
+  - /docs/sdk-reference/graphql-client/graphql-client-attribute
+  - /docs/sdk-reference/graphql-client/graphql-client-configuration
+  - /docs/sdk-reference/graphql-client/graphql-client-exceptions
+  - /docs/sdk-reference/graphql-client/graphql-resource-request
+  - /docs/sdk-reference/graphql-client/i-graphql-client-executor
+  - /docs/sdk-reference/graphql-client/i-graphql-client-request
+  - /docs/sdk-reference/graphql-client/i-graphql-client-validator
+  - /docs/sdk-reference/graphql-client/i-schema-provider
+  - /docs/sdk-reference/graphql-client/response-strictness
+  - /docs/sdk-reference/graphql-client/trax-graphql-client-builder
+  - /docs/sdk-reference/graphql-client/trax-outbound-query-attribute
+  - /docs/sdk-reference/graphql-client/typed-request
+  - /docs/sdk-reference/graphql-client/use-assembly-schema
+  - /docs/sdk-reference/graphql-client/use-startup-validation
+  - /docs/sdk-reference/graphql-client/validate-graphql-client-assemblies
+  - /docs/sdk-reference/graphql-client/builder
+  - /docs/sdk-reference/graphql-client/validate-assemblies
 ---
 
 # .NET client
@@ -43,9 +64,7 @@ source:
 `Trax.Client` sends a Trax host's GraphQL documents from .NET: a query or mutation as an HTTP POST, a subscription over
 one graphql-transport-ws socket. A document goes by the persisted id the host registered it under, or as text to a host
 that runs it unregistered. Every answer is a value: data, the host's errors, or a transport failure. A refusal never
-throws. It is the .NET client for any GraphQL schema, a Trax host's or another server's; it replaces
-`Trax.Api.GraphQL.Client`'s obsolete `IGraphQLClientExecutor`, which sends no subscriptions, with `GraphQLClientExecutor`,
-`AddTraxGraphQLClient` and `AddKeyedTraxGraphQLClient`.
+throws. It is Trax's .NET client for any GraphQL schema, a Trax host's or another server's.
 
 ```bash
 dotnet add package Trax.Client

@@ -30,9 +30,7 @@ not open the gate. Trax.Mediator's startup gates work the same way.
 
 `QueryModelScalarCollectionIndexValidator` sits in the same folder and is **not** one of
 them: it is advisory, logs a warning about a missing GIN index and never blocks startup. A
-query-plan hint is not a misconfiguration. `GraphQLClientStartupValidator` in
-`Trax.Api.GraphQL.Client.Trax` applies the same policy to outbound schema drift, which is a
-different surface and is not counted here either.
+query-plan hint is not a misconfiguration.
 
 ## Status
 
@@ -109,6 +107,8 @@ Not covered:
 
 ## Changelog
 
+- **2026-12-04**: `Trax.Api.GraphQL.Client.Trax` is removed, and with it `GraphQLClientStartupValidator`, the
+  outbound counterpart this recorded.
 - **2026-10-16**: A host's type extension class that builds a field in code under the name of one
   of Trax's own, or ignores a field of a Trax-owned type, is refused at startup
   (`SchemaFieldCollisionInterceptor`). Only extensions written inline stay uncovered.

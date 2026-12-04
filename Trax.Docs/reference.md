@@ -63,7 +63,6 @@ Pages to look things up in. Per-type and per-method pages are in the
 ## GraphQL API and dashboard
 
 - [Call another GraphQL server](/docs/api/call-another-graphql-server): calling a GraphQL server from .NET with Trax.Client.
-- [GraphQL Client](/docs/sdk-reference/graphql-client): the obsolete outbound client, `AddTraxGraphQLClient`.
 - [Operations console](/docs/dashboard): the operations console and its pages.
 
 ## Security
