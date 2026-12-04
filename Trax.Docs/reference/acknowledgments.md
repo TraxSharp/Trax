@@ -13,7 +13,7 @@ references directly, from its project file, with the licence each is published u
 bring in transitively are not listed. The Trax packages not named here reference only other Trax
 packages and the .NET shared framework: `Trax.Api`, `Trax.Api.Auth`, `Trax.Api.Auth.ApiKey`,
 `Trax.Api.Auth.Jwt.Cognito`, `Trax.Api.Auth.Jwt.Cognito.Issuer`, `Trax.Api.Auth.Jwt.Testing`,
-`Trax.Api.GraphQL.Audit`, `Trax.Api.GraphQL.Client.Typed`, `Trax.Effect.Broadcaster.SignalR`,
+`Trax.Api.GraphQL.Audit`, `Trax.Effect.Broadcaster.SignalR`,
 `Trax.Effect.Decisions.SystemOne`, `Trax.Effect.JunctionProvider.Logging`,
 `Trax.Effect.JunctionProvider.Progress`, `Trax.Effect.Provider.Parameter`,
 `Trax.StateMachine`, `Trax.StateMachine.Testing`, `Trax.Analyzers.Annotations` and
@@ -194,25 +194,6 @@ The package references one third-party package, which a project that installs it
 |---|---|---|
 | [Microsoft.CodeAnalysis.CSharp](https://github.com/dotnet/roslyn) | MIT | C# parsing for the source-scanning guards |
 | [NUnit](https://github.com/nunit/nunit) | MIT | The test framework the guard fixture is written for |
-
-## Trax.Api.GraphQL.Client
-
-| Package | Licence | Used for |
-|---|---|---|
-| [GraphQL.Client](https://github.com/graphql-dotnet/graphql-client) | MIT | GraphQL over HTTP |
-| [GraphQL.Client.Serializer.SystemTextJson](https://github.com/graphql-dotnet/graphql-client) | MIT | System.Text.Json serialization for GraphQL.Client |
-| [GraphQL](https://github.com/graphql-dotnet/graphql-dotnet) | MIT | Schema parsing for request validation |
-| [Microsoft.Extensions.Http](https://github.com/dotnet/runtime) | MIT | HttpClient factory |
-| [Microsoft.Extensions.DependencyInjection.Abstractions](https://github.com/dotnet/runtime) | MIT | Service registration |
-| [Microsoft.Extensions.Logging.Abstractions](https://github.com/dotnet/runtime) | MIT | Logging abstractions |
-
-## Trax.Api.GraphQL.Client.Trax
-
-| Package | Licence | Used for |
-|---|---|---|
-| [HotChocolate](https://github.com/ChilliCream/graphql-platform) | MIT | Building the server's schema in-process |
-| [Microsoft.Extensions.Hosting.Abstractions](https://github.com/dotnet/runtime) | MIT | Startup validation as a hosted service |
-| [Microsoft.Extensions.Logging.Abstractions](https://github.com/dotnet/runtime) | MIT | Logging abstractions |
 
 ## Trax.Api.Dashboard
 

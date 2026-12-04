@@ -16,8 +16,6 @@ Most attributes Trax reads ship in the Trax.Effect package, in the `Trax.Effect.
 |-----------|---------|-----------|
 | `Asks` | Trax.Core | `Trax.Core.Decisions` |
 | `TraxSandbox` | Trax.Scheduler | `Trax.Scheduler.Services.Sandbox` |
-| `GraphQLClient` | Trax.Api.GraphQL.Client | `Trax.Api.GraphQL.Client` |
-| `TraxOutboundQuery` | Trax.Api.GraphQL.Client.Trax | `Trax.Api.GraphQL.Client.Trax` |
 | `LeavesStuckRuns` | Trax.Effect.Data.Testing | `Trax.Effect.Data.Testing` |
 
 The GraphQL exposure attributes are documented with the GraphQL API.
@@ -61,13 +59,6 @@ The GraphQL exposure attributes are documented with the GraphQL API.
 | [TraxQueryModel](/docs/sdk-reference/graphql-api/query-models) | Class | Exposes an EF entity as a paged, filterable GraphQL query |
 | [TraxMachine](/docs/sdk-reference/statemachine-api/add-state-machines) | Class | Serves a state machine through its own typed operations |
 | [TraxRunProgress](/docs/sdk-reference/graphql-api/run-progress) | Class | Lets the caller who started a run follow it step by step through `runProgress` |
-
-## GraphQL clients
-
-| Attribute | Targets | Description |
-|-----------|---------|-------------|
-| [GraphQLClient](/docs/sdk-reference/graphql-client/graphql-client-attribute) | Class | Names the keyed GraphQL client a request type is validated against (in Trax.Api.GraphQL.Client) |
-| [TraxOutboundQuery](/docs/sdk-reference/graphql-client/trax-outbound-query-attribute) | Class | Marks a request as an outbound dependency on a named external endpoint; metadata only (in Trax.Api.GraphQL.Client.Trax) |
 
 ## Testing
 

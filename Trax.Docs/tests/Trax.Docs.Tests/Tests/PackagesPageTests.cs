@@ -71,9 +71,6 @@ public partial class PackagesPageTests
         "Trax.Api.Dashboard",
         "Trax.Api.GraphQL",
         "Trax.Api.GraphQL.Audit",
-        "Trax.Api.GraphQL.Client",
-        "Trax.Api.GraphQL.Client.Trax",
-        "Trax.Api.GraphQL.Client.Typed",
         "Trax.Api.GraphQL.PersistedOperations",
         "Trax.Api.GraphQL.Testing",
         // Trax.Cli

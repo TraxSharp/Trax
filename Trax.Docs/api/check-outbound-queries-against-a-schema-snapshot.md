@@ -13,11 +13,6 @@ nav_order: 30
 schema, the same check runs on a developer's machine and in CI without reaching the server, which matters against a
 Trax server outside Development: it refuses introspection unless its host admits the caller.
 
-> **Obsolete.** `Trax.Api.GraphQL.Client` checked queries when the host started instead, through
-> [UseFileSchema](/docs/sdk-reference/graphql-client/trax-graphql-client-builder) and
-> [UseStartupValidation](/docs/sdk-reference/graphql-client/use-startup-validation) on `AddTraxGraphQLClient`. That
-> registration and the executor it hands out are obsolete and removed at the next major.
-
 ## 1. Check in the schema
 
 Save the server's schema as SDL in the client's repository, for example `Schemas/players.graphql`, beside the

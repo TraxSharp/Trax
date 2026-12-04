@@ -41,9 +41,6 @@ public partial class PublicApiSurfaceTests
             typeof(Trax.Api.GraphQL.PersistedOperations.IPersistedOperationsCapability).Assembly
         ).SetName("Trax.Api.GraphQL.PersistedOperations");
         yield return new TestCaseData(
-            typeof(Trax.Api.GraphQL.Client.GraphQLClientConfigurationBuilder).Assembly
-        ).SetName("Trax.Api.GraphQL.Client");
-        yield return new TestCaseData(
             typeof(Trax.Api.GraphQL.Audit.TraxAuditOptions).Assembly
         ).SetName("Trax.Api.GraphQL.Audit");
         yield return new TestCaseData(typeof(Trax.Api.Auth.ApiKey.ApiKeyBuilder).Assembly).SetName(
@@ -67,12 +64,6 @@ public partial class PublicApiSurfaceTests
         yield return new TestCaseData(
             typeof(Trax.Api.Auth.Tailscale.TailscaleDefaults).Assembly
         ).SetName("Trax.Api.Auth.Tailscale");
-        yield return new TestCaseData(
-            typeof(Trax.Api.GraphQL.Client.Trax.AssemblySchemaProvider).Assembly
-        ).SetName("Trax.Api.GraphQL.Client.Trax");
-        yield return new TestCaseData(
-            typeof(Trax.Api.GraphQL.Client.Typed.GraphQLOperationAttribute).Assembly
-        ).SetName("Trax.Api.GraphQL.Client.Typed");
         yield return new TestCaseData(
             typeof(Trax.Api.GraphQL.Testing.CrossSchemaGuards).Assembly
         ).SetName("Trax.Api.GraphQL.Testing");

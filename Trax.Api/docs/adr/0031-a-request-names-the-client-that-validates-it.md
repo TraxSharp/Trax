@@ -1,7 +1,7 @@
 ---
 authors: [Theauxm]
 areas: [graphql, platform]
-status: accepted
+status: deprecated
 ---
 
 # A request names the client that validates it
@@ -15,7 +15,10 @@ no request for its client refuses to start.
 
 ## Status
 
-**Accepted.**
+**Deprecated.** `Trax.Api.GraphQL.Client`, `.Trax` and `.Typed` are removed, and with them the keyed clients and
+the startup validation this decided for. Trax.Client is the .NET client: `trax client --schema` checks each document
+against its server's schema when it generates the client, so a document is checked once, against the one schema it
+was written for, and nothing is validated when the host starts.
 
 ## Considered options
 
@@ -52,17 +55,12 @@ filter is unchanged and ignores the mark.
 
 ## Exemplars
 
-- `KeyedStartupValidationTests` pins it: two keyed clients over two different schemas validate
-  one shared assembly and both start; a key nothing is marked with refuses to start; the keyed
-  helper validates only its own requests; a request belongs to the client its attribute names,
-  matched by value.
-- [GraphQL Client](/docs/api-graphql-client#talking-to-multiple-servers) is the rule this produces.
-- `UnregisteredClientKeyTests` pins the registered-key rule: a request marked with a key no
-  client has refuses startup for the unkeyed and for a keyed client, the validation helpers refuse
-  it too, and a host registering every marked key starts.
+**Unenforced:** the decision is withdrawn with the packages it governed; nothing in the code follows it any more, and
+the guards that pinned it were removed with them.
 
 ## Changelog
 
+- **2026-12-04**: Deprecated: the old GraphQL client packages are removed; Trax.Client replaces them.
 - **2026-10-01**: A request marked with a key no client is registered under refuses startup; the
   gap this ADR recorded as not covered is closed.
 - **2026-09-30**: Recorded.

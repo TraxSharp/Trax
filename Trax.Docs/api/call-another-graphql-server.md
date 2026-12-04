@@ -8,6 +8,8 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.Client
 redirect_from:
   - /docs/api-graphql-client
+  - /docs/api/graphql-client-validation
+  - /docs/api/typed-requests
 ---
 
 # Call another GraphQL server
@@ -17,11 +19,6 @@ or a server someone else owns. You write each operation as a `.graphql` document
 `trax client` generates a typed client from them, checking every document against the schema, and the client sends
 queries and mutations over HTTP and follows subscriptions over graphql-transport-ws. Every answer is a value (data,
 the server's errors, or a transport failure), so a refusal never throws. It needs no trains, mediator or database.
-
-> **Obsolete.** This page used to teach `Trax.Api.GraphQL.Client`'s `AddTraxGraphQLClient` and
-> `IGraphQLClientExecutor`. Both are obsolete, with `AddKeyedTraxGraphQLClient` and `GraphQLClientExecutor`, and are
-> removed at the next major; naming one raises warning CS0618. Their reference stays under
-> [GraphQL Client](/docs/sdk-reference/graphql-client) until then.
 
 ## 1. Install the package and the tool
 
