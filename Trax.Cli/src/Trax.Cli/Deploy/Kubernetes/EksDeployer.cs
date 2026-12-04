@@ -268,7 +268,7 @@ internal sealed class EksDeployer(
     {
         public static readonly NoImages Instance = new();
 
-        public Task PublishAsync(
+        public Task<string?> PublishAsync(
             string projectPath,
             string? registry,
             string repository,

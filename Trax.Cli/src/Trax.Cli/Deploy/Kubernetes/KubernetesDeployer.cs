@@ -64,7 +64,20 @@ internal sealed class KubernetesDeployer(
         await PrepareNamespaceAsync(file, environment, manifests, ct).ConfigureAwait(false);
         // On EKS the images were pushed to ECR before the foundation was deployed.
         if (eks is null)
-            await PublishImagesAsync(file, filePath, env, tag).ConfigureAwait(false);
+        {
+            var pushed = await PublishImagesAsync(file, filePath, env, tag).ConfigureAwait(false);
+            // A registry's tag can be moved by anyone who may push to it; the digest of what was just pushed cannot.
+            if (pushed.Count > 0)
+                manifests = KubernetesTarget.Render(
+                    file,
+                    environment,
+                    exports,
+                    tag,
+                    eks,
+                    force,
+                    pushed
+                );
+        }
 
         // Before any pod: the admission policy is what refuses NET_ADMIN to every container but the egress rules.
         var admission = await ApplyEgressAdmissionAsync(file, manifests, ct).ConfigureAwait(false);
@@ -561,13 +574,19 @@ internal sealed class KubernetesDeployer(
             );
     }
 
-    private async Task PublishImagesAsync(
+    /// <summary>
+    /// Builds every service's image, pushing it when the environment names a registry. Returns each pushed image by
+    /// digest (<c>&lt;registry&gt;/&lt;app&gt;-&lt;service&gt;@sha256:...</c>), by service; empty when the images
+    /// were loaded locally, where there is no registry digest to name them by.
+    /// </summary>
+    private async Task<Dictionary<string, string>> PublishImagesAsync(
         DeployFile file,
         string filePath,
         DeployEnvironment env,
         string tag
     )
     {
+        var pushed = new Dictionary<string, string>(StringComparer.Ordinal);
         say(
             env.Registry is null
                 ? $"Building images tagged {tag} into the local container runtime..."
@@ -576,7 +595,7 @@ internal sealed class KubernetesDeployer(
         foreach (var (name, service) in file.Services)
         {
             say($"  {name} -> {KubernetesTarget.Image(file, env, name, tag)}");
-            await images
+            var digest = await images
                 .PublishAsync(
                     DeployFile.ProjectPath(filePath, service),
                     env.Registry,
@@ -584,7 +603,10 @@ internal sealed class KubernetesDeployer(
                     tag
                 )
                 .ConfigureAwait(false);
+            if (env.Registry is not null && digest is not null)
+                pushed[name] = KubernetesTarget.ImageByDigest(file, env, name, digest);
         }
+        return pushed;
     }
 
     /// <summary>Applies every object, then waits for each Deployment and StatefulSet among them to roll out.</summary>

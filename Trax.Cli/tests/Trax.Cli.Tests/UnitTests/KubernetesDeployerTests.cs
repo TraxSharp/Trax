@@ -449,7 +449,13 @@ public class KubernetesDeployerTests
         /// <summary>What reading an image's user throws, as a failed <c>image inspect</c> does; nothing when null.</summary>
         public Exception? UserFailure { get; set; }
 
-        public Task PublishAsync(
+        /// <summary>The digest a push to a registry reports; null makes every push report none.</summary>
+        public string? Digest { get; set; } = FakeDigest;
+
+        public const string FakeDigest =
+            "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+        public Task<string?> PublishAsync(
             string projectPath,
             string? registry,
             string repository,
@@ -461,7 +467,7 @@ public class KubernetesDeployerTests
             LocalRuntimes.Add(localRuntime);
             if (!Tags.Contains(tag, StringComparer.Ordinal))
                 Tags.Add(tag);
-            return Task.CompletedTask;
+            return Task.FromResult(registry is null ? null : Digest);
         }
 
         public Task<string> UserAsync(string image, string localRuntime)
