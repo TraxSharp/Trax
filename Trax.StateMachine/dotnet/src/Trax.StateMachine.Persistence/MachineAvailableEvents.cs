@@ -1,14 +1,15 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Trax.StateMachine.Persistence;
 
 /// <summary>
 /// <see cref="IMachineAvailableEvents"/> over the engine: the triggers the machine opens from the state on the
 /// context, each kept only when the caller's rule admits it, as the draft service's own check would. An instance named
-/// by id is read through <paramref name="registry"/>'s draft service, under the <c>get</c> rule.
+/// by id is read through the machine's draft service, under the <c>get</c> rule, in a scope of its own, so the service
+/// is a singleton that host code can ask from anywhere, a background service included.
 /// </summary>
-internal sealed class MachineAvailableEvents(ISnapshotMachineRegistry registry)
-    : IMachineAvailableEvents
+internal sealed class MachineAvailableEvents(IServiceScopeFactory scopes) : IMachineAvailableEvents
 {
     /// <inheritdoc/>
     public async Task<IReadOnlyList<string>?> Of(
@@ -19,7 +20,14 @@ internal sealed class MachineAvailableEvents(ISnapshotMachineRegistry registry)
     )
     {
         ArgumentNullException.ThrowIfNull(machine);
-        if (registry.Service(machine.Name) is not { } drafts)
+        var scope = scopes.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        if (
+            scope
+                .ServiceProvider.GetRequiredService<ISnapshotMachineRegistry>()
+                .Service(machine.Name)
+            is not { } drafts
+        )
             return null;
         return await drafts.Load(actor, id, cancellationToken).ConfigureAwait(false) switch
         {

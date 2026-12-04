@@ -410,8 +410,9 @@ trigger, acting as a client that holds no role.
 
 ## IMachineAvailableEvents
 
-The events a caller may send to an instance now, worked out on the server. `AddStateMachines` registers it as
-scoped, since reading an instance by id goes through the scoped `ISnapshotMachineRegistry`; Trax.Api serves its answer as `availableEvents` on every
+The events a caller may send to an instance now, worked out on the server. `AddStateMachines` registers it as a
+singleton, so host code can ask from anywhere, a background service included; reading an instance by id opens a scope
+of its own for the scoped `ISnapshotMachineRegistry`. Trax.Api serves its answer as `availableEvents` on every
 [machine answer](/docs/sdk-reference/graphql-api/machines#availableevents).
 
 | Member | Returns | Description |

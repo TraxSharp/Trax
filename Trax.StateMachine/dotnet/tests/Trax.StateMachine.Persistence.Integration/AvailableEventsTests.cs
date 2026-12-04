@@ -28,15 +28,20 @@ public class AvailableEventsTests
     // The events service over a registry that serves exactly the given machines from the test database.
     private static MachineAvailableEvents ById(params IMachine[] machines)
     {
-        var context = TestDb.NewContext();
-        return new MachineAvailableEvents(
-            new SnapshotMachineRegistry(
+        var services = new ServiceCollection();
+        services.AddScoped<ISnapshotMachineRegistry>(_ =>
+        {
+            var context = TestDb.NewContext();
+            return new SnapshotMachineRegistry(
                 machines,
                 TestDb.NewStore(context),
                 TestDb.NewClaims(context),
                 new IdempotentEffect(TestDb.NewClaims(context)),
                 new ServiceCollection().BuildServiceProvider()
-            )
+            );
+        });
+        return new MachineAvailableEvents(
+            services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>()
         );
     }
 

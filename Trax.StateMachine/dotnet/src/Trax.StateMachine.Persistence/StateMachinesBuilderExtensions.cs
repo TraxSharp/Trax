@@ -300,7 +300,7 @@ public static class StateMachinesBuilderExtensions
         ));
         services.AddScoped<IdempotentEffect>();
         services.AddScoped<ISnapshotMachineRegistry, SnapshotMachineRegistry>();
-        services.TryAddScoped<IMachineAvailableEvents, MachineAvailableEvents>();
+        services.TryAddSingleton<IMachineAvailableEvents, MachineAvailableEvents>();
     }
 
     private static void RegisterInvokesAndSweeps(IServiceCollection services)
