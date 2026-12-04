@@ -49,6 +49,12 @@
     <None Update="Fixtures/Schemas/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Fixtures/Contracts/*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="Fixtures/Snapshots/*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Update="Fixtures/HubTemplate/*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

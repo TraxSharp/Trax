@@ -1,0 +1,409 @@
+=== Acme.Tracker.Trains/ManifestNames.cs
+namespace Acme.Tracker.Trains;
+
+/// <summary>The external id of each train, for scheduling it.</summary>
+public static class ManifestNames
+{
+    public const string Item = "item";
+    public const string Items = "items";
+    public const string Me = "me";
+    public const string FileWork = "file-work";
+    public const string Label = "label";
+    public const string SessionChanged = "session-changed";
+    public const string SessionChangedTopic = "session-changed-topic";
+}
+=== Acme.Tracker.Trains/Models/FileWorkInput.cs
+namespace Acme.Tracker.Trains.Models;
+
+public record FileWorkInput
+{
+    public required string IdempotencyKey { get; init; }
+
+    public required string Title { get; init; }
+
+    public global::Acme.Tracker.Trains.Models.ItemKind? Kind { get; init; }
+
+    public global::System.Collections.Generic.IReadOnlyList<string>? Assignees { get; init; }
+}
+=== Acme.Tracker.Trains/Models/FileWorkResult.cs
+namespace Acme.Tracker.Trains.Models;
+
+public record FileWorkResult
+{
+    public global::Acme.Tracker.Trains.Models.Item? Item { get; init; }
+
+    public string? Problem { get; init; }
+}
+=== Acme.Tracker.Trains/Models/Item.cs
+namespace Acme.Tracker.Trains.Models;
+
+public record Item
+{
+    public required string Id { get; init; }
+
+    public required string Title { get; init; }
+
+    public required global::Acme.Tracker.Trains.Models.ItemKind Kind { get; init; }
+
+    public required global::System.Collections.Generic.IReadOnlyList<string> Labels { get; init; }
+
+    [global::System.Text.Json.Serialization.JsonPropertyName("htmlURL")]
+    public string? HtmlUrl { get; init; }
+
+    public double? Score { get; init; }
+
+    public required int Comments { get; init; }
+
+    public required bool Open { get; init; }
+}
+=== Acme.Tracker.Trains/Models/ItemKind.cs
+namespace Acme.Tracker.Trains.Models;
+
+// The host reads and writes each member in UPPER_SNAKE: PullRequest is PULL_REQUEST.
+public enum ItemKind
+{
+    Issue,
+    /// <summary>A change waiting for review.</summary>
+    PullRequest,
+}
+=== Acme.Tracker.Trains/Models/Person.cs
+namespace Acme.Tracker.Trains.Models;
+
+public record Person
+{
+    public required string Login { get; init; }
+
+    public string? Name { get; init; }
+}
+=== Acme.Tracker.Trains/Models/Session.cs
+namespace Acme.Tracker.Trains.Models;
+
+public record Session
+{
+    public required string Id { get; init; }
+
+    public required string Title { get; init; }
+
+    public required global::System.Collections.Generic.IReadOnlyList<global::Acme.Tracker.Trains.Models.Person> Participants { get; init; }
+}
+=== Acme.Tracker.Trains/Trains/FileWorks/FileWork/FileWorkTrain.cs
+using Acme.Tracker.Trains.FileWorks.FileWork.Junctions;
+
+namespace Acme.Tracker.Trains.FileWorks.FileWork;
+
+/// <summary>Answers Mutation.fileWork. File a piece of work. A repeated idempotencyKey answers the first answer.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class FileWorkTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<global::Acme.Tracker.Trains.Models.FileWorkInput, global::Acme.Tracker.Trains.Models.FileWorkResult>,
+        IFileWorkTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.FileWorkResult>
+    > Junctions() => Chain<FileWorkJunction>().Resolve();
+}
+=== Acme.Tracker.Trains/Trains/FileWorks/FileWork/IFileWorkTrain.cs
+namespace Acme.Tracker.Trains.FileWorks.FileWork;
+
+/// <summary>Answers Mutation.fileWork. File a piece of work. A repeated idempotencyKey answers the first answer.</summary>
+public interface IFileWorkTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<global::Acme.Tracker.Trains.Models.FileWorkInput, global::Acme.Tracker.Trains.Models.FileWorkResult>;
+=== Acme.Tracker.Trains/Trains/FileWorks/FileWork/Junctions/FileWorkJunction.cs
+namespace Acme.Tracker.Trains.FileWorks.FileWork.Junctions;
+
+public class FileWorkJunction
+    : global::Trax.Core.Junction.Junction<global::Acme.Tracker.Trains.Models.FileWorkInput, global::Acme.Tracker.Trains.Models.FileWorkResult>
+{
+    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.FileWorkResult> Run(global::Acme.Tracker.Trains.Models.FileWorkInput input)
+    {
+        // TODO: Answer Mutation.fileWork.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/Items/Item/IItemTrain.cs
+namespace Acme.Tracker.Trains.Items.Item;
+
+/// <summary>Answers Query.item. An item, or null when the caller may not see it. The schema lets the field answer null, but a train's output cannot be null: answer an empty value, or refuse.</summary>
+public interface IItemTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item>;
+=== Acme.Tracker.Trains/Trains/Items/Item/ItemInput.cs
+namespace Acme.Tracker.Trains.Items.Item;
+
+/// <summary>The arguments of Query.item.</summary>
+public record ItemInput
+{
+    public required string Id { get; init; }
+}
+=== Acme.Tracker.Trains/Trains/Items/Item/ItemTrain.cs
+using Acme.Tracker.Trains.Items.Item.Junctions;
+
+namespace Acme.Tracker.Trains.Items.Item;
+
+/// <summary>Answers Query.item. An item, or null when the caller may not see it. The schema lets the field answer null, but a train's output cannot be null: answer an empty value, or refuse.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class ItemTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<ItemInput, global::Acme.Tracker.Trains.Models.Item>,
+        IItemTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.Item>
+    > Junctions() => Chain<ItemJunction>().Resolve();
+}
+=== Acme.Tracker.Trains/Trains/Items/Item/Junctions/ItemJunction.cs
+namespace Acme.Tracker.Trains.Items.Item.Junctions;
+
+public class ItemJunction
+    : global::Trax.Core.Junction.Junction<ItemInput, global::Acme.Tracker.Trains.Models.Item>
+{
+    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.Item> Run(ItemInput input)
+    {
+        // TODO: Answer Query.item.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/Items/Items/IItemsTrain.cs
+namespace Acme.Tracker.Trains.Items.Items;
+
+/// <summary>Answers Query.items.</summary>
+public interface IItemsTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<ItemsInput, global::System.Collections.Generic.IReadOnlyList<global::Acme.Tracker.Trains.Models.Item>>;
+=== Acme.Tracker.Trains/Trains/Items/Items/ItemsInput.cs
+namespace Acme.Tracker.Trains.Items.Items;
+
+/// <summary>The arguments of Query.items.</summary>
+public record ItemsInput
+{
+    public global::Acme.Tracker.Trains.Models.ItemKind? Kind { get; init; }
+
+    public global::System.Collections.Generic.IReadOnlyList<string>? Labels { get; init; }
+}
+=== Acme.Tracker.Trains/Trains/Items/Items/ItemsTrain.cs
+using Acme.Tracker.Trains.Items.Items.Junctions;
+
+namespace Acme.Tracker.Trains.Items.Items;
+
+/// <summary>Answers Query.items.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class ItemsTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<ItemsInput, global::System.Collections.Generic.IReadOnlyList<global::Acme.Tracker.Trains.Models.Item>>,
+        IItemsTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, global::System.Collections.Generic.IReadOnlyList<global::Acme.Tracker.Trains.Models.Item>>
+    > Junctions() => Chain<ItemsJunction>().Resolve();
+}
+=== Acme.Tracker.Trains/Trains/Items/Items/Junctions/ItemsJunction.cs
+namespace Acme.Tracker.Trains.Items.Items.Junctions;
+
+public class ItemsJunction
+    : global::Trax.Core.Junction.Junction<ItemsInput, global::System.Collections.Generic.IReadOnlyList<global::Acme.Tracker.Trains.Models.Item>>
+{
+    public override global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<global::Acme.Tracker.Trains.Models.Item>> Run(ItemsInput input)
+    {
+        // TODO: Answer Query.items.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/Labels/Label/ILabelTrain.cs
+namespace Acme.Tracker.Trains.Labels.Label;
+
+/// <summary>Answers Mutation.label.</summary>
+public interface ILabelTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<LabelInput, global::Acme.Tracker.Trains.Models.Item>;
+=== Acme.Tracker.Trains/Trains/Labels/Label/Junctions/LabelJunction.cs
+namespace Acme.Tracker.Trains.Labels.Label.Junctions;
+
+public class LabelJunction
+    : global::Trax.Core.Junction.Junction<LabelInput, global::Acme.Tracker.Trains.Models.Item>
+{
+    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.Item> Run(LabelInput input)
+    {
+        // TODO: Answer Mutation.label.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/Labels/Label/LabelInput.cs
+namespace Acme.Tracker.Trains.Labels.Label;
+
+/// <summary>The arguments of Mutation.label.</summary>
+public record LabelInput
+{
+    public required string ItemId { get; init; }
+
+    public required string Label { get; init; }
+}
+=== Acme.Tracker.Trains/Trains/Labels/Label/LabelTrain.cs
+using Acme.Tracker.Trains.Labels.Label.Junctions;
+
+namespace Acme.Tracker.Trains.Labels.Label;
+
+/// <summary>Answers Mutation.label.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class LabelTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<LabelInput, global::Acme.Tracker.Trains.Models.Item>,
+        ILabelTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.Item>
+    > Junctions() => Chain<LabelJunction>().Resolve();
+}
+=== Acme.Tracker.Trains/Trains/Mes/Me/IMeTrain.cs
+namespace Acme.Tracker.Trains.Mes.Me;
+
+/// <summary>Answers Query.me. Who the caller is signed in as.</summary>
+public interface IMeTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<MeInput, global::Acme.Tracker.Trains.Models.Person>;
+=== Acme.Tracker.Trains/Trains/Mes/Me/Junctions/MeJunction.cs
+namespace Acme.Tracker.Trains.Mes.Me.Junctions;
+
+public class MeJunction
+    : global::Trax.Core.Junction.Junction<MeInput, global::Acme.Tracker.Trains.Models.Person>
+{
+    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.Person> Run(MeInput input)
+    {
+        // TODO: Answer Query.me.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/Mes/Me/MeInput.cs
+namespace Acme.Tracker.Trains.Mes.Me;
+
+/// <summary>The arguments of Query.me.</summary>
+public record MeInput
+{
+}
+=== Acme.Tracker.Trains/Trains/Mes/Me/MeTrain.cs
+using Acme.Tracker.Trains.Mes.Me.Junctions;
+
+namespace Acme.Tracker.Trains.Mes.Me;
+
+/// <summary>Answers Query.me. Who the caller is signed in as.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class MeTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<MeInput, global::Acme.Tracker.Trains.Models.Person>,
+        IMeTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.Person>
+    > Junctions() => Chain<MeJunction>().Resolve();
+}
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/ISessionChangedTopicTrain.cs
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged;
+
+/// <summary>Admits a subscriber to Subscription.sessionChanged and answers the topic it hears, which the host sends events on with ITopicEventSender. It runs again on the socket's re-check, and a subscriber it no longer admits, or refuses, is ended.</summary>
+public interface ISessionChangedTopicTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<SessionChangedInput, string>;
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/ISessionChangedTrain.cs
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged;
+
+/// <summary>Answers each event on the topic of Subscription.sessionChanged for its subscriber. The session as the caller sees it, after each change.</summary>
+public interface ISessionChangedTrain
+    : global::Trax.Effect.Services.ServiceTrain.IServiceTrain<SessionChangedInput, global::Acme.Tracker.Trains.Models.Session>;
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/Junctions/SessionChangedJunction.cs
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged.Junctions;
+
+public class SessionChangedJunction
+    : global::Trax.Core.Junction.Junction<SessionChangedInput, global::Acme.Tracker.Trains.Models.Session>
+{
+    public override global::System.Threading.Tasks.Task<global::Acme.Tracker.Trains.Models.Session> Run(SessionChangedInput input)
+    {
+        // TODO: Answer Subscription.sessionChanged.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/Junctions/SessionChangedTopicJunction.cs
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged.Junctions;
+
+public class SessionChangedTopicJunction
+    : global::Trax.Core.Junction.Junction<SessionChangedInput, string>
+{
+    public override global::System.Threading.Tasks.Task<string> Run(SessionChangedInput input)
+    {
+        // TODO: Return the topic this subscriber to Subscription.sessionChanged hears, or throw to refuse them.
+        throw new global::System.NotImplementedException();
+    }
+}
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/SessionChangedInput.cs
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged;
+
+/// <summary>The arguments of Subscription.sessionChanged.</summary>
+public record SessionChangedInput
+{
+    public required string Id { get; init; }
+
+    public required string Participant { get; init; }
+}
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/SessionChangedTopicTrain.cs
+using Acme.Tracker.Trains.SessionChangeds.SessionChanged.Junctions;
+
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged;
+
+/// <summary>Admits a subscriber to Subscription.sessionChanged and answers the topic it hears, which the host sends events on with ITopicEventSender. It runs again on the socket's re-check, and a subscriber it no longer admits, or refuses, is ended.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class SessionChangedTopicTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<SessionChangedInput, string>,
+        ISessionChangedTopicTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, string>
+    > Junctions() => Chain<SessionChangedTopicJunction>().Resolve();
+}
+=== Acme.Tracker.Trains/Trains/SessionChangeds/SessionChanged/SessionChangedTrain.cs
+using Acme.Tracker.Trains.SessionChangeds.SessionChanged.Junctions;
+
+namespace Acme.Tracker.Trains.SessionChangeds.SessionChanged;
+
+/// <summary>Answers each event on the topic of Subscription.sessionChanged for its subscriber. The session as the caller sees it, after each change.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class SessionChangedTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<SessionChangedInput, global::Acme.Tracker.Trains.Models.Session>,
+        ISessionChangedTrain
+{
+    protected override global::System.Threading.Tasks.Task<
+        global::Trax.Core.Functional.Either<global::System.Exception, global::Acme.Tracker.Trains.Models.Session>
+    > Junctions() => Chain<SessionChangedJunction>().Resolve();
+}
+=== Acme.Tracker.Hub/TrackerContract.cs
+// Generated by trax generate --contract from tracker.graphql. When the file changes, run
+// trax generate --contract --check: it names each field of the new file with no train here.
+
+namespace Acme.Tracker.Hub;
+
+/// <summary>Serves tracker.graphql at /tracker/graphql, each of its root fields answered by its train.</summary>
+public static class TrackerContract
+{
+    /// <summary>The SHA-256 of contracts/tracker.graphql when these mappings were generated.</summary>
+    public const string SchemaSha256 = "d2526981b3451cd643c7d136813e45cd90f05e2232dfeb4b27e256c769a880c6";
+
+    /// <summary>Adds the contract schema tracker, read from contracts/tracker.graphql beside the app.</summary>
+    public static global::Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder AddTrackerContract(this global::Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder graphql)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(graphql);
+        return graphql.AddContractSchema(
+            "tracker",
+            contract =>
+                contract
+                    .FromFile("contracts/tracker.graphql")
+                    .At("/tracker/graphql")
+                    .Field("Query.item", f => f.Train<global::Acme.Tracker.Trains.Items.Item.IItemTrain>())
+                    .Field("Query.items", f => f.Train<global::Acme.Tracker.Trains.Items.Items.IItemsTrain>())
+                    .Field("Query.me", f => f.Train<global::Acme.Tracker.Trains.Mes.Me.IMeTrain>())
+                    .Field("Mutation.fileWork", f => f.Train<global::Acme.Tracker.Trains.FileWorks.FileWork.IFileWorkTrain>().Idempotent("input.idempotencyKey"))
+                    .Field("Mutation.label", f => f.Train<global::Acme.Tracker.Trains.Labels.Label.ILabelTrain>())
+                    .Field("Subscription.sessionChanged", f => f.Topic<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTopicTrain>().AnswerWith<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTrain>())
+        );
+    }
+}

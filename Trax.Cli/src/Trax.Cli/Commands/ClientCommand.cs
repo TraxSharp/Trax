@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Trax.Cli.Clients;
+using Trax.Cli.Generator;
 using Trax.Cli.Machines;
 using Trax.StateMachine;
 
@@ -31,6 +32,8 @@ internal static class ClientCommand
             options.Lang,
             options.Namespace,
             options.Node,
+            options.Schema,
+            options.Name,
         };
         command.SetAction((parseResult, _) => options.Invoke(parseResult));
         return command;
@@ -161,15 +164,97 @@ internal static class ClientCommand
         }
     }
 
+    internal static async Task<int> RunSchemaAsync(
+        string schemaPath,
+        string outDir,
+        bool check,
+        IReadOnlyList<string> documentGlobs,
+        string? @namespace,
+        string? name,
+        TextWriter stdout,
+        TextWriter stderr
+    )
+    {
+        try
+        {
+            if (documentGlobs.Count == 0)
+                throw new InvalidOperationException(
+                    "--schema generates a client for the documents the app wrote: name them with --documents."
+                );
+            if (!File.Exists(schemaPath))
+                throw new InvalidOperationException($"No schema at {schemaPath}.");
+            var clientName =
+                name
+                ?? NamingConventions.ToPascalCase(Path.GetFileNameWithoutExtension(schemaPath));
+            var options = new SchemaClientOptions(
+                await File.ReadAllTextAsync(schemaPath).ConfigureAwait(false),
+                await ReadDocumentsAsync(documentGlobs, Path.GetFullPath(schemaPath))
+                    .ConfigureAwait(false),
+                clientName
+            );
+            var ns = @namespace ?? $"{clientName}.Client";
+
+            if (check)
+                return await ReportDriftAsync(
+                        await ClientGenerator
+                            .CheckSchemaCSharpAsync(options, ns, outDir)
+                            .ConfigureAwait(false),
+                        $"The client in {outDir} is what the documents generate.",
+                        "The client is stale: run 'trax client --schema' again after changing a document or the schema.",
+                        stdout,
+                        stderr
+                    )
+                    .ConfigureAwait(false);
+            return await ReportWrittenAsync(
+                    await ClientGenerator
+                        .WriteSchemaCSharpAsync(options, ns, outDir)
+                        .ConfigureAwait(false),
+                    outDir,
+                    stdout
+                )
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+            when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            return 1;
+        }
+    }
+
+    // Why the options given beside --schema cannot be, or null when they can.
+    private static string? SchemaConflict(ClientOptions options, ParseResult parseResult)
+    {
+        var target = parseResult.GetResult(options.Target);
+        if (target is { Implicit: false } && parseResult.GetValue(options.Target) is not "dotnet")
+            return "--schema writes a .NET client over Trax.Client: give --target dotnet, or leave --target out.";
+        if (
+            parseResult.GetValue(options.Manifest) is not null
+            || parseResult.GetValue(options.Operations) is not null
+        )
+            return "--schema generates from the schema and the documents alone: leave out --manifest and --operations.";
+        if (
+            parseResult.GetValue(options.Lang) is not null
+            || parseResult.GetValue(options.Specifier) is not null
+            || parseResult.GetValue(options.ToolsDir) is not null
+        )
+            return "--lang, --specifier and --tools-dir are for the TypeScript clients; --schema writes C#.";
+        return null;
+    }
+
     private static void ValidateRunArguments(
         string target,
         string? specifier,
         [System.Diagnostics.CodeAnalysis.NotNull] string? manifestPath
     )
     {
+        if (string.Equals(target, "dotnet", StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                "--target dotnet writes the client of a schema: name it with --schema, and the documents with --documents."
+            );
         if (!string.Equals(target, "react", StringComparison.Ordinal))
             throw new InvalidOperationException(
-                $"--target '{target}' is not one trax client generates. Use react."
+                $"--target '{target}' is not one trax client generates. Use react, or dotnet with --schema."
             );
         if (specifier is not null && !MachineGenerator.IsModuleSpecifier(specifier))
             throw new InvalidOperationException(
@@ -300,7 +385,8 @@ internal static class ClientCommand
         public Option<string> Target { get; } =
             new("--target")
             {
-                Description = "The framework the client is for. Only react is generated today.",
+                Description =
+                    "The framework the client is for: react (default), or dotnet with --schema.",
                 DefaultValueFactory = _ => "react",
             };
         public Option<FileInfo?> Manifest { get; } =
@@ -362,7 +448,21 @@ internal static class ClientCommand
             new("--namespace")
             {
                 Description =
-                    $"With --operations --lang csharp, the namespace of the client (default {ClientGenerator.DefaultOperationsNamespace}).",
+                    $"With --operations --lang csharp, the namespace of the client (default {ClientGenerator.DefaultOperationsNamespace}); "
+                    + "with --schema, its namespace (default <Name>.Client).",
+            };
+        public Option<FileInfo?> Schema { get; } =
+            new("--schema")
+            {
+                Description =
+                    "A GraphQL schema the app calls but does not host, as SDL: writes a .NET client over Trax.Client "
+                    + "for the documents --documents names (TraxDocument records and a typed I<Name>Client). Implies --target dotnet.",
+            };
+        public Option<string?> Name { get; } =
+            new("--name")
+            {
+                Description =
+                    "With --schema, the client's name: Tracker writes ITrackerClient (default: the schema file's name in PascalCase).",
             };
         public Option<string?> Node { get; } =
             new("--node")
@@ -375,6 +475,24 @@ internal static class ClientCommand
         {
             var stdout = parseResult.InvocationConfiguration.Output;
             var stderr = parseResult.InvocationConfiguration.Error;
+            if (parseResult.GetValue(Schema) is { } foreign)
+                return SchemaConflict(this, parseResult) is { } conflict
+                    ? RefuseAsync(conflict, stderr)
+                    : RunSchemaAsync(
+                        foreign.FullName,
+                        parseResult.GetRequiredValue(Output).FullName,
+                        parseResult.GetValue(Check),
+                        parseResult.GetValue(Documents) ?? [],
+                        parseResult.GetValue(Namespace),
+                        parseResult.GetValue(Name),
+                        stdout,
+                        stderr
+                    );
+            if (parseResult.GetValue(Name) is not null)
+                return RefuseAsync(
+                    "--name names the client of a schema; give it with --schema.",
+                    stderr
+                );
             return parseResult.GetValue(Operations) is { } schema
                     ? RunOperationsAsync(
                         parseResult.GetValue(Manifest)?.FullName,
