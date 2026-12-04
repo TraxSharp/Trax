@@ -54,6 +54,14 @@ internal static partial class AwsStack
     public const string RdsCaBundle = "/app/trax/rds-global-bundle.pem";
 
     /// <summary>
+    /// The HTTPS listener's security policy: TLS 1.3 and 1.2 with the restricted cipher suites, and hybrid
+    /// post-quantum key exchange (ML-KEM with ECDHE) for clients that offer it. Traffic recorded today cannot be
+    /// decrypted later by a quantum computer that breaks the classical exchange; clients without ML-KEM still
+    /// connect over ECDHE.
+    /// </summary>
+    internal const string HttpsSslPolicy = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09";
+
+    /// <summary>
     /// The foundation's outputs a runtime takes as parameters of the same name. The deployer passes each one the
     /// runtime template declares.
     /// </summary>
@@ -1151,7 +1159,7 @@ internal static partial class AwsStack
                 ["LoadBalancerArn"] = Ref("LoadBalancer"),
                 ["Port"] = 443,
                 ["Protocol"] = "HTTPS",
-                ["SslPolicy"] = "ELBSecurityPolicy-TLS13-1-2-2021-06",
+                ["SslPolicy"] = HttpsSslPolicy,
                 ["Certificates"] = new JsonArray(
                     new JsonObject { ["CertificateArn"] = Ref("Certificate") }
                 ),

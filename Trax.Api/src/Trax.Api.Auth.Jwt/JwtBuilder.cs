@@ -151,7 +151,8 @@ public sealed class JwtBuilder
     /// <summary>
     /// Hook for additional <see cref="TokenValidationParameters"/> tweaks
     /// (custom lifetime validators, audience lists, type validation, etc.).
-    /// Called after Trax sets issuer, audience, signing key, and clock skew.
+    /// Called after Trax sets issuer, audience, signing key, clock skew and the accepted
+    /// algorithms (HMAC for a symmetric key, RSA and ECDSA otherwise).
     /// Multiple calls chain: each callback runs in registration order, so
     /// helpers (e.g. <c>UseCognito</c>) and consumer overrides can compose.
     /// A symmetric signing key set here that contains <c>do-not-use-in-production</c> starts

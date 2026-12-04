@@ -93,7 +93,7 @@ public sealed record JwtTokenInput(ClaimsPrincipal Principal, SecurityToken Secu
 | `UseSigningKey(issuer, audience, key)` | Any `SecurityKey`: `RsaSecurityKey`, `ECDsaSecurityKey`, or symmetric. |
 | `WithClockSkew(skew)` | Replaces the 5-minute default skew. Throws for a negative value. |
 | `AllowHttpMetadata()` | Permits non-HTTPS authority metadata. |
-| `CustomizeTokenValidation(configure)` | Edits `TokenValidationParameters` after Trax has set issuer, audience, key and skew. Calls chain in registration order. |
+| `CustomizeTokenValidation(configure)` | Edits `TokenValidationParameters` after Trax has set issuer, audience, key, skew and accepted algorithms. Calls chain in registration order. |
 | `CustomizeBearerOptions(configure)` | Edits `JwtBearerOptions` after Trax has wired `OnTokenValidated` to the resolver. Calls chain in registration order. Replacing `Events` wholesale removes the resolver hook. |
 
 `JwtTokenInput`, passed to the resolver:
@@ -109,7 +109,7 @@ The `AuthenticationBuilder` from `services.AddAuthentication()`, for chaining fu
 
 ## Behavior
 
-The scheme validates issuer, audience, lifetime and signing key, and requires a signed token with an expiry. `UseAuthority` and an explicit key (`UseSymmetricKey`, `UseSigningKey`) are exclusive: registering neither or both throws `InvalidOperationException` from `AddTraxJwtAuth`. A null or blank `schemeName` throws `ArgumentException`.
+The scheme validates issuer, audience, lifetime and signing key, and requires a signed token with an expiry. It also pins the token's `alg` to the key's family: a symmetric key (`UseSymmetricKey`, or a `SymmetricSecurityKey` or `oct` JSON web key passed to `UseSigningKey`) accepts `HS256`, `HS384` and `HS512`; any other key, and an authority's JWKS, accepts `RS256`/`384`/`512`, `PS256`/`384`/`512` and `ES256`/`384`/`512`. A token signed with anything else is refused. Set `ValidAlgorithms` in `CustomizeTokenValidation` to narrow or replace the list. `UseAuthority` and an explicit key (`UseSymmetricKey`, `UseSigningKey`) are exclusive: registering neither or both throws `InvalidOperationException` from `AddTraxJwtAuth`. A null or blank `schemeName` throws `ArgumentException`.
 
 A principal this scheme authenticates carries the id `TraxJwt:{sub}` on the default scheme, or `{schemeName}:{sub}` on a named one. See [Qualified principal ids](/docs/migration-guides/qualified-principal-ids).
 

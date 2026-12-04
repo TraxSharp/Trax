@@ -1053,7 +1053,7 @@ needed: the stack is CloudFormation that trax generates, and the images are buil
 
 | Key | Meaning |
 |---|---|
-| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot. `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
+| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects; TLS 1.2 or 1.3 under `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, which adds hybrid post-quantum key exchange for clients that offer it), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot. `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
 | `domain`, `hostedZoneId` | Production's host name. With the Route 53 zone, the certificate is validated and the name pointed at the load balancer by the stack; without it, CloudFormation waits for the validation record you add. |
 | `network` | `vpcId`, `cidr`, two or more `publicSubnets` and `privateSubnets`: deploy into an existing VPC instead of creating one. |
 | `databaseSecretArn` | A Secrets Manager secret holding a whole Postgres connection string: use an existing database instead of creating one. On RDS, it can verify the server with `SSL Mode=VerifyFull;Root Certificate=/app/trax/rds-global-bundle.pem`, the bundle every image carries. Off RDS, copy the server's CA into the app's publish output (it lands under `/app`) and name that path instead. |

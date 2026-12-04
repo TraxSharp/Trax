@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Trax.Api.Auth.Jwt;
 
@@ -329,6 +330,32 @@ public static class JwtAuthServiceCollectionExtensions
         });
     }
 
+    // The `alg` values a scheme accepts. A symmetric key accepts only HMAC; an asymmetric key or an authority's
+    // JWKS accepts only the RSA and ECDSA signatures. Pinning the family refuses `none` and keeps a token from
+    // naming an algorithm its key was never meant for, whatever the handler would otherwise try.
+    private static readonly string[] SymmetricAlgorithms =
+    [
+        SecurityAlgorithms.HmacSha256,
+        SecurityAlgorithms.HmacSha384,
+        SecurityAlgorithms.HmacSha512,
+    ];
+
+    private static readonly string[] AsymmetricAlgorithms =
+    [
+        SecurityAlgorithms.RsaSha256,
+        SecurityAlgorithms.RsaSha384,
+        SecurityAlgorithms.RsaSha512,
+        SecurityAlgorithms.RsaSsaPssSha256,
+        SecurityAlgorithms.RsaSsaPssSha384,
+        SecurityAlgorithms.RsaSsaPssSha512,
+        SecurityAlgorithms.EcdsaSha256,
+        SecurityAlgorithms.EcdsaSha384,
+        SecurityAlgorithms.EcdsaSha512,
+    ];
+
+    private static bool IsSymmetric(SecurityKey? key) =>
+        key is SymmetricSecurityKey || key is JsonWebKey { Kty: JsonWebAlgorithmsKeyTypes.Octet };
+
     private static void ConfigureJwtBearer(JwtBearerOptions options, JwtBuilder jwtBuilder)
     {
         options.RequireHttpsMetadata = jwtBuilder.RequireHttpsMetadata;
@@ -355,6 +382,9 @@ public static class JwtAuthServiceCollectionExtensions
             tvp.IssuerSigningKey = jwtBuilder.SigningKey;
         if (jwtBuilder.ClockSkew is { } skew)
             tvp.ClockSkew = skew;
+        tvp.ValidAlgorithms = IsSymmetric(jwtBuilder.SigningKey)
+            ? SymmetricAlgorithms
+            : AsymmetricAlgorithms;
 
         jwtBuilder.TokenValidationCustomizer?.Invoke(tvp);
 
