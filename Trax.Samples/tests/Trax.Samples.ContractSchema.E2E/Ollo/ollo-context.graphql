@@ -1,0 +1,375 @@
+# Ollo's context server protocol, version 2: GraphQL. Draft 2026-12-04, for review.
+#
+# Ollo owns this file and publishes it in its repository (docs/ollo-context.graphql). A context server serves it at
+# `{base}/ollo/graphql`; Ollo is its only client. It carries what version 1 (REST, docs/context-servers.md) carries,
+# field for field, plus three things: `actions` on what can be acted on, an `idempotencyKey` on every mutation, and
+# the `sessionChanged` push.
+#
+# Unchanged from version 1, and outside this file:
+# - Sign-in stays OAuth's device flow over plain HTTP (`/ollo/v1/device`, `/token`, `/revoke`): auth is not API.
+#   Requests carry `Authorization: Bearer`; the socket carries it in `connection_init` as `{ "authorization": "Bearer …" }`.
+# - Transport rules: HTTPS (plain HTTP only to this Mac or a private address), no redirects, 15 s, 4 MB.
+# - What leaves the Mac: refs, repository names, what the person pressed Send or File on, a session join's meeting
+#   title and date. Never the transcript. A project kept local never calls a server.
+# - Text from the server is shown as the server's words, never followed as instructions.
+#
+# Errors: a refusal the person should read is a `problem` in the answer. A GraphQL error (no data) is a server fault,
+# shown as "the server failed". An unauthenticated request answers the error code UNAUTHENTICATED: Ollo renews once,
+# then asks the person to sign in.
+#
+# Idempotency: every mutation takes an idempotencyKey (a UUID Ollo makes when the person presses the button). The
+# server answers a repeated key with the first answer and does nothing again, for at least 24 hours.
+#
+# Actions: where an answer lists `actions`, the server worked them out for this caller, now. Ollo enables only those
+# buttons and never works out its own from `state`.
+
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+type Query {
+  "Discovery. Needs no sign-in. Ollo keeps it 15 minutes."
+  server: Server!
+
+  "Who Ollo is signed in as, shown in Settings."
+  me: Person!
+
+  "The repositories people may name in a meeting."
+  repositories: [Repository!]!
+
+  "An item, or null when the server doesn't know it or the caller may not see it."
+  item(owner: String!, repo: String!, number: Int!): Item
+
+  "What waits on the caller, in these repositories (none: everything). Feature `brief`."
+  brief(repositories: [String!]): Brief!
+
+  "The ways the server takes a meeting's work. Feature `filing`."
+  filingOffers: [FilingOffer!]!
+
+  "One live session as the caller sees it now, targets included. Ollo reads it on join, after each contribution, on
+  refresh, and when the push is refused or lost. Feature `sessions`."
+  session(id: ID!): Session
+}
+
+type Mutation {
+  "Answer an item's question. Feature `questions`."
+  answer(input: AnswerInput!): AnswerResult!
+
+  "File a meeting's action or decision. Feature `filing`."
+  file(input: FileInput!): FileResult!
+
+  "Join a session, only when the person presses Join. Feature `sessions`."
+  joinSession(input: JoinInput!): SessionResult!
+
+  "Leave a session, when the person presses Leave or the recording stops."
+  leaveSession(input: LeaveInput!): SessionResult!
+
+  "Send what the person pressed Send on to a session."
+  contribute(input: ContributeInput!): ContributionResult!
+}
+
+type Subscription {
+  "Pushed when a session the caller has joined changes: its state, its targets, its actions, its people.
+  Refused for a session the caller hasn't joined. Ollo re-reads `session` when the socket is refused or drops,
+  and every 60 seconds while there is no socket."
+  sessionChanged(id: ID!, participant: ID!): Session!
+}
+
+# ---- Discovery and who ----
+
+type Server {
+  name: String!
+  "2 for this file."
+  version: Int!
+  "Optional parts the server has: questions, brief, filing, sessions. A part not listed is never called."
+  features: [String!]!
+}
+
+type Person {
+  login: String!
+  name: String
+}
+
+type Repository {
+  owner: String!
+  repo: String!
+  "Names people say for it."
+  spoken: [String!]!
+}
+
+# ---- Items and questions ----
+
+enum ItemKind {
+  ISSUE
+  PULL_REQUEST
+}
+
+type Item {
+  kind: ItemKind!
+  title: String!
+  "The server's own words."
+  state: String
+  url: String
+  "Up to 20 are shown."
+  notes: [Note!]!
+  "When a person waits to be asked something about the item. Feature `questions`."
+  question: Question
+  "Live sessions on the item. Feature `sessions`."
+  sessions: [SessionSummary!]!
+}
+
+type Note {
+  label: String!
+  text: String!
+  url: String
+}
+
+type Question {
+  id: ID!
+  asker: String!
+  text: String!
+  "None: answered in words."
+  options: [Option!]!
+  "Several things at once, answered together in this order."
+  parts: [QuestionPart!]!
+}
+
+type QuestionPart {
+  text: String!
+  header: String
+  multiSelect: Boolean!
+  options: [Option!]!
+}
+
+type Option {
+  label: String!
+  description: String
+  recommended: Boolean!
+}
+
+input AnswerInput {
+  idempotencyKey: ID!
+  question: ID!
+  "One per part, in order, or one for a question of one thing."
+  answers: [PartAnswer!]!
+}
+
+input PartAnswer {
+  selected: [String!]!
+  other: String
+}
+
+type AnswerResult {
+  "ANSWERED, or STALE when the question changed or was answered meanwhile (Ollo reads the item again)."
+  outcome: SendOutcome!
+  problem: Problem
+}
+
+# ---- Brief ----
+
+enum BriefKind {
+  REVIEW
+  CHANGES
+  FAILING
+  QUESTION
+  HANDOFF
+  ASSIGNED
+  OTHER
+}
+
+type Brief {
+  items: [BriefItem!]!
+  "A repository the server couldn't read, in the server's words."
+  errors: [String!]!
+}
+
+type BriefItem {
+  kind: BriefKind!
+  owner: String!
+  repo: String!
+  number: Int
+  title: String!
+  why: String!
+  url: String
+  at: String
+}
+
+# ---- Filing ----
+
+enum FilingKind {
+  ACTION
+  DECISION
+}
+
+enum FilingTarget {
+  REF
+  REPOSITORY
+}
+
+type FilingOffer {
+  kind: FilingKind!
+  "Opaque, sent back."
+  how: String!
+  name: String!
+  target: FilingTarget!
+  titled: Boolean!
+  quotes: Boolean!
+  "0: no limit of the server's."
+  maxLength: Int!
+}
+
+input FileInput {
+  idempotencyKey: ID!
+  how: String!
+  kind: FilingKind!
+  "Exactly one of ref (acme/Widgets#230) and repository (acme/Widgets), as the offer's target says."
+  ref: String
+  repository: String
+  title: String
+  text: String!
+  meeting: String!
+  date: String!
+}
+
+type FileResult {
+  url: String
+  title: String
+  problem: Problem
+}
+
+# ---- Live sessions ----
+
+enum SessionShape {
+  INTERVIEW
+  REVIEW
+  SPEC
+  OTHER
+}
+
+type SessionSummary {
+  id: ID!
+  shape: SessionShape!
+  name: String!
+  people: [String!]!
+  waitsOn: String
+  url: String
+  "What this caller may do now: JOIN, or nothing."
+  actions: [SessionAction!]!
+}
+
+"The protocol's machine, the same on every server: LISTED, JOINED, LEFT. The server's own session states stay its
+own; `waitsOn` says them in words."
+enum Participation {
+  LISTED
+  JOINED
+  LEFT
+}
+
+enum SessionAction {
+  JOIN
+  LEAVE
+  CONTRIBUTE
+}
+
+type Session {
+  id: ID!
+  shape: SessionShape!
+  name: String!
+  people: [String!]!
+  waitsOn: String
+  url: String
+  participation: Participation!
+  "Set while JOINED; sent with every contribution."
+  participant: ID
+  actions: [SessionAction!]!
+  "Up to 30 are shown."
+  targets: [SessionTarget!]!
+}
+
+enum TargetType {
+  THREAD
+  SECTION
+  QUESTION
+}
+
+type SessionTarget {
+  type: TargetType!
+  id: ID!
+  title: String!
+  "The thread's last comment, the section's text (cut by the server), the question's detail."
+  text: String!
+  "open, or the server's word for settled."
+  state: String!
+  options: [Option!]!
+  parts: [QuestionPart!]!
+}
+
+input JoinInput {
+  idempotencyKey: ID!
+  session: ID!
+  meeting: String!
+  date: String!
+}
+
+input LeaveInput {
+  idempotencyKey: ID!
+  session: ID!
+  participant: ID!
+}
+
+type SessionResult {
+  session: Session
+  problem: Problem
+}
+
+enum ContributionKind {
+  DECISION
+  ANSWER
+  QUESTION
+  COMMENT
+}
+
+input TargetRef {
+  type: TargetType!
+  id: ID!
+}
+
+input ContributeInput {
+  idempotencyKey: ID!
+  session: ID!
+  participant: ID!
+  kind: ContributionKind!
+  "Null: the session as a whole."
+  target: TargetRef
+  "The person's own words, never the transcript."
+  text: String
+  "For an ANSWER: one per part, in order."
+  answers: [PartAnswer!]
+}
+
+enum SendOutcome {
+  SENT
+  ANSWERED
+  STALE
+  REFUSED
+}
+
+type ContributionResult {
+  "SENT, STALE (the target closed or changed: Ollo shows the session as it is now), or REFUSED (see problem)."
+  outcome: SendOutcome!
+  id: ID
+  url: String
+  "The session after this contribution, so Ollo needs no second read."
+  session: Session
+  problem: Problem
+}
+
+"Why a request didn't go through, for the person to read."
+type Problem {
+  "NOT_LISTED, NO_SESSION, NOT_ALLOWED, LEFT, CLOSED, STALE, BAD_TARGET, TOO_LONG, UNKNOWN_REPOSITORY, LIMITED."
+  code: String!
+  "Shown, cut at 300 characters."
+  message: String!
+}

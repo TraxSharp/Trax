@@ -26,6 +26,9 @@
   <Folder Name="/samples/Auth/">
     <Project Path="samples/Auth/Trax.Samples.Auth/Trax.Samples.Auth.csproj" />
   </Folder>
+  <Folder Name="/samples/ContractSchema/">
+    <Project Path="samples/ContractSchema/Trax.Samples.ContractSchema.Widgets/Trax.Samples.ContractSchema.Widgets.csproj" />
+  </Folder>
   <Folder Name="/samples/PersistedOperations/">
     <Project Path="samples/PersistedOperations/Trax.Samples.PersistedOperations/Trax.Samples.PersistedOperations.csproj" />
     <Project Path="samples/PersistedOperations/Trax.Samples.PersistedOperations.Api/Trax.Samples.PersistedOperations.Api.csproj" />
@@ -71,6 +74,7 @@
     <Project Path="tests/Trax.Samples.Templates.Tests/Trax.Samples.Templates.Tests.csproj" />
     <Project Path="tests/Trax.Samples.ChatService.E2E/Trax.Samples.ChatService.E2E.csproj" />
     <Project Path="tests/Trax.Samples.EnergyHub.E2E/Trax.Samples.EnergyHub.E2E.csproj" />
+    <Project Path="tests/Trax.Samples.ContractSchema.E2E/Trax.Samples.ContractSchema.E2E.csproj" />
     <Project Path="tests/Trax.Samples.PersistedOperations.E2E/Trax.Samples.PersistedOperations.E2E.csproj" />
     <Project Path="tests/Trax.Samples.GraphQLClient.E2E/Trax.Samples.GraphQLClient.E2E.csproj" />
     <Project Path="tests/Trax.Samples.StateMachine.Tests/Trax.Samples.StateMachine.Tests.csproj" />

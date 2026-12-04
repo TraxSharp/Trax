@@ -1,0 +1,89 @@
+# Tracker's context protocol. Tracker owns this file and a server serves it as written: Widgets
+# serves it at /tracker/graphql, every field answered by one of its trains.
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+type Query {
+  "Discovery: who the server is and what it serves. Needs no sign-in."
+  server: Server!
+
+  "An item, or null when the server doesn't know it."
+  item(owner: String!, repo: String!, number: Int!): Item
+
+  "A session, or null when there is none by that id or the caller may not see it."
+  session(id: ID!): Session
+}
+
+type Mutation {
+  "File work against an item. Repeating an idempotencyKey answers the first answer and files nothing."
+  fileWork(input: FileWorkInput!): FileWorkResult!
+
+  "Join a session. Repeating an idempotencyKey answers the first answer."
+  joinSession(input: JoinInput!): Session!
+}
+
+type Subscription {
+  """
+  The session each time it changes. Refused for a session the caller hasn't joined; Tracker
+  re-reads `session` when the socket is refused or lost.
+  """
+  sessionChanged(id: ID!): Session!
+}
+
+type Server {
+  name: String!
+  version: Int!
+  features: [String!]!
+}
+
+enum ItemKind {
+  ISSUE
+  PULL_REQUEST
+}
+
+type Item {
+  kind: ItemKind!
+  title: String!
+  "Up to 20, newest first."
+  notes: [Note!]!
+}
+
+type Note {
+  label: String!
+  url: String
+}
+
+input FileWorkInput {
+  idempotencyKey: ID!
+  title: String!
+  kind: ItemKind!
+}
+
+type FileWorkResult {
+  url: String
+  title: String!
+}
+
+input JoinInput {
+  idempotencyKey: ID!
+  session: ID!
+}
+
+enum SessionAction {
+  JOIN
+  LEAVE
+  CONTRIBUTE
+}
+
+type Session {
+  id: ID!
+  name: String!
+  "Where the caller is in the session: LISTED, JOINED or LEFT."
+  state: String!
+  people: [String!]!
+  "What the caller may do next."
+  actions: [SessionAction!]!
+}

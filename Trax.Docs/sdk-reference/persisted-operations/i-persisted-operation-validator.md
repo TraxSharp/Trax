@@ -24,6 +24,9 @@ Validates a candidate GraphQL document before [IPersistedOperationStore.UpsertAs
 public interface IPersistedOperationValidator
 {
     Task ValidateAsync(string document, CancellationToken ct);
+
+    // Validates the document stored under id; the default ignores the id.
+    Task ValidateAsync(string id, string document, CancellationToken ct);
 }
 
 public sealed class HotChocolateSchemaValidator : IPersistedOperationValidator
@@ -38,6 +41,12 @@ public sealed class NoOpPersistedOperationValidator : IPersistedOperationValidat
 ```
 
 Implementations throw one of the [PersistedOperationException](/docs/sdk-reference/persisted-operations/persisted-operation-exceptions) subclasses on failure. The storage layer lets these propagate; no row is written and no broadcast fires when validation throws.
+
+The store calls the overload that takes the document's `id`. `HotChocolateSchemaValidator` reads the schema from it:
+an id stored as `{schema}:{id}`, where `{schema}` is a schema the host serves beside the trax schema (a
+[contract schema](/docs/sdk-reference/graphql-api/add-contract-schema)), is validated against that schema; any other
+id against the trax schema. An implementation that serves one schema keeps the default, which calls the overload
+without the id.
 
 ## Members
 

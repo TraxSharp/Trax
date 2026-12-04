@@ -356,6 +356,17 @@ Development included, so make it check the caller. The defaults and every builde
 may have in flight, how large an input may be, and how long an `OnQueue` hook may hold its enqueue
 are mediator settings: [Dispatch limits](/docs/mediator/dispatch-limits).
 
+### Every schema Trax builds gets them
+
+A host that also serves a schema someone else wrote, with
+[AddContractSchema](/docs/sdk-reference/graphql-api/add-contract-schema), serves it at its own path with these same
+protections: the depth and cost limits, the operation caps, the introspection decision, the error filter, POST only,
+the socket origins, the socket authentication and its re-check, and persisted operations. Both the `trax` schema and
+each contract schema go through one hardening step, so a limit you set above holds on both. A contract's own builder
+can set a tighter depth, operation cap or introspection rule for it alone, and its endpoint policy is its own:
+`RequireAuthorization` on `AddTraxGraphQL` gates `/trax/graphql`, and the contract's `RequireAuthorization` gates the
+contract. See [Serve a schema someone else owns](/docs/api/serve-a-schema-someone-else-owns).
+
 ## Before production
 
 Trax does none of these for you:

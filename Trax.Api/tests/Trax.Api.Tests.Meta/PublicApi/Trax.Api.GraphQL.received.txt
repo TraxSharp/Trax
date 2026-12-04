@@ -37,6 +37,7 @@ namespace Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder
     {
         public const int DefaultMaxOffsetSkip = 10000;
         public TraxGraphQLBuilder(Microsoft.Extensions.DependencyInjection.IServiceCollection services) { }
+        public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder AddContractSchema(string name, System.Func<Trax.Api.GraphQL.Contracts.ContractSchemaBuilder, Trax.Api.GraphQL.Contracts.ContractSchemaBuilder> configure) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder AddDbContext<TDbContext>()
             where TDbContext : Microsoft.EntityFrameworkCore.DbContext { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder AddFilterType<TEntity, TFilter>()
@@ -74,6 +75,40 @@ namespace Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder RequireAuthorization(string? policy = null) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder ShareEnumWithMachines<TEnum>()
             where TEnum :  struct, System.Enum { }
+    }
+}
+namespace Trax.Api.GraphQL.Contracts
+{
+    public sealed class ContractFieldBuilder
+    {
+        public Trax.Api.GraphQL.Contracts.ContractFieldBuilder AnswerWith<TTrain>()
+            where TTrain :  class { }
+        public Trax.Api.GraphQL.Contracts.ContractFieldBuilder Idempotent(string argumentPath) { }
+        public Trax.Api.GraphQL.Contracts.ContractFieldBuilder Topic<TTopicTrain>()
+            where TTopicTrain :  class { }
+        public Trax.Api.GraphQL.Contracts.ContractFieldBuilder Train<TTrain>()
+            where TTrain :  class { }
+    }
+    public sealed class ContractSchemaBuilder
+    {
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder AllowIntrospection(System.Predicate<Microsoft.AspNetCore.Http.HttpContext> predicate) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder At(string path) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder Field(string coordinate, System.Func<Trax.Api.GraphQL.Contracts.ContractFieldBuilder, Trax.Api.GraphQL.Contracts.ContractFieldBuilder> map) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder FromEmbeddedResource(System.Reflection.Assembly assembly, string resourceName) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder FromFile(string path) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder FromString(string sdl) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder MaxExecutionDepth(int depth) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder MaxOperationsPerRequest(int maxOperations) { }
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder RequireAuthorization(string? policy = null) { }
+    }
+    public sealed class ContractTopicEvent : System.IEquatable<Trax.Api.GraphQL.Contracts.ContractTopicEvent>
+    {
+        public ContractTopicEvent(string? Note = null) { }
+        public string? Note { get; init; }
+    }
+    public interface IContractIdempotencyStore
+    {
+        System.Threading.Tasks.ValueTask<System.Text.Json.JsonElement> AnswerOnceAsync(string key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<System.Text.Json.JsonElement>> run, System.Threading.CancellationToken ct);
     }
 }
 namespace Trax.Api.GraphQL.DataLoaders.CrossSchema
