@@ -114,6 +114,35 @@ public interface IMachineBuilder<TState, TTrigger>
     ) => throw new NotSupportedException($"{GetType().Name} does not support Start.");
 
     /// <summary>
+    /// Make <paramref name="state"/> decide <typeparamref name="TDecision"/>: entering it queues the library train
+    /// that asks a decision (<c>Trax.StateMachine.Persistence.Decisions.IDecideTrain</c>) with the decision's key and
+    /// the value of the one context field it judges, and nothing else of the context. The decider registered under
+    /// the decision's key answers; the answer takes the outcome <paramref name="outcomes"/> declares for it, an answer
+    /// below the bar takes <c>Unsure</c>, and a decision that fails (a decider that keeps throwing past its retries, an
+    /// answer that is not an option, a guess the decision refuses) takes <c>Failed</c>. It is the same train, budget,
+    /// retries and record as a decision a lexicon declares, and the state invokes nothing else.
+    ///
+    /// <para>The decision is an enum carrying <c>[Asks("...")]</c>, whose question key
+    /// (<c>[Asks(Key = "...")]</c>, or the enum's name) is the decision's name; each member is an answer, with a
+    /// <c>[Description]</c> the decider judges by. Only a machine derived from <c>Machine&lt;TState, TTrigger&gt;</c>
+    /// declares one, and a host serves its decision when it registers the machine through the assembly scan of
+    /// <c>AddStateMachines</c>, or as an <c>IMachine</c> it constructs itself before that call.</para>
+    /// </summary>
+    /// <typeparam name="TDecision">The decision: an enum with <c>[Asks]</c>, each member an answer with a <c>[Description]</c>.</typeparam>
+    /// <param name="state">The state that decides.</param>
+    /// <param name="outcomes">Declares the judged field and where each answer, an unsure answer, a failure and a cancel go.</param>
+    /// <exception cref="ArgumentException">
+    /// The decision has no <c>[Asks]</c>, a member has no <c>[Description]</c>, an answer has no outcome, or the judged
+    /// field, <c>Failed</c>, <c>Cancelled</c> or (unless it refuses to guess) <c>Unsure</c> is missing or repeated.
+    /// </exception>
+    IMachineBuilder<TState, TTrigger> Decides<TDecision>(
+        TState state,
+        Action<IDecidesBuilder<TState, TDecision>> outcomes
+    )
+        where TDecision : struct, Enum =>
+        throw new NotSupportedException($"{GetType().Name} does not support Decides.");
+
+    /// <summary>
     /// Declare who may read an instance through <c>get</c>. A machine a client can reach must declare it, owner-only
     /// being the floor: <c>AnyAuthenticated()</c> or <c>Anonymous()</c> refuses startup, and <c>Requires</c> or
     /// <c>RequiresPolicy</c> narrow the owner's read further.

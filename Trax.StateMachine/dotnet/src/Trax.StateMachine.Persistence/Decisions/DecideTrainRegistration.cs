@@ -13,18 +13,31 @@ namespace Trax.StateMachine.Persistence.Decisions;
 internal static class DecideTrainRegistration
 {
     /// <summary>
-    /// Registers what a host serving <paramref name="host"/> needs to ask its decisions, when it declares any: the
-    /// decisions, the train that asks them, the check that every decider they name is registered, and the budget
+    /// Registers what a host needs to ask the decisions its machines make, when they make any: those
+    /// <paramref name="host"/> declares and those the C# machines in <paramref name="services"/> declare with
+    /// <c>Decides</c>; the train that asks them, the check that every decider they name is registered, and the budget
     /// <paramref name="budget"/> configures over the defaults.
     /// </summary>
-    /// <exception cref="ArgumentException">The budget is out of range, or names a decision the host file does not declare.</exception>
+    /// <exception cref="ArgumentException">The budget is out of range, or names a decision no machine declares.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// A budget is configured and no machine makes a decision, with no machines served from features.
+    /// </exception>
     internal static void Register(
         IServiceCollection services,
-        HostFile host,
+        HostFile? host,
         Action<DecisionBudgetOptions>? budget = null
     )
     {
-        var decisions = DecisionCatalog.Of(host);
+        var declared = Declared(services).ToList();
+        if (host is null && declared.Count == 0 && budget is not null)
+            throw new InvalidOperationException(
+                "StateMachineOptions.DecisionBudget configures the decisions of machines served from features, and "
+                    + "ServeFeatures was not called, nor does any C# machine declare Decides. Call "
+                    + "ServeFeatures(\"machines/\") too, or drop DecisionBudget."
+            );
+        var decisions = DecisionCatalog.Of(
+            (host is null ? [] : DecisionCatalog.Declared(host)).Concat(declared)
+        );
         var options = new DecisionBudgetOptions();
         budget?.Invoke(options);
         options.Validate();
@@ -40,7 +53,7 @@ internal static class DecideTrainRegistration
             throw new ArgumentException(
                 "StateMachineOptions.DecisionBudget gives a budget to "
                     + string.Join(", ", unknown.Select(n => $"'{n}'"))
-                    + ", which the host file does not declare. Use a decision's name as the lexicon declares it.",
+                    + ", which no machine declares. Use a decision's name as the lexicon or the decision's [Asks] Key declares it.",
                 nameof(budget)
             );
         if (decisions is null || Served(services))
@@ -50,6 +63,50 @@ internal static class DecideTrainRegistration
         services.AddScopedTraxRoute<IDecideTrain, DecideTrain>();
         services.AddHostedService<DecidersStartupValidator>();
     }
+
+    /// <summary>
+    /// Every decision a C# machine registered in <paramref name="services"/> declares with <c>Decides</c>, by machine
+    /// and state. Read at registration, because whether the host serves a decision decides what the mediator's scan
+    /// registers: a machine registered as an instance is read as it is, and one registered by its type is built with
+    /// its parameterless constructor to read it. A machine the host builds from a factory, or whose type needs
+    /// arguments, cannot be read here, so a decision it declares is not served and the invoke check refuses the host.
+    /// A machine whose declaration does not build is left to the startup checks, which report it as they always have.
+    /// </summary>
+    private static IEnumerable<(string Machine, string State, DeclaredDecision Decision)> Declared(
+        IServiceCollection services
+    )
+    {
+        foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IMachine)).ToList())
+        {
+            IReadOnlyDictionary<string, DeclaredDecision> decisions;
+            string name;
+            try
+            {
+                if (Probe(descriptor) is not IMachineInternals machine)
+                    continue;
+                decisions = machine.Decisions;
+                if (decisions.Count == 0)
+                    continue;
+                name = ((IMachine)machine).Name;
+            }
+            // Whatever building the machine throws is reported by the startup checks, as it was before this read.
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                continue;
+            }
+            foreach (var (state, decision) in decisions.OrderBy(d => d.Key, StringComparer.Ordinal))
+                yield return (name, state, decision);
+        }
+    }
+
+    private static object? Probe(ServiceDescriptor descriptor) =>
+        descriptor.IsKeyedService ? null
+        : descriptor.ImplementationInstance is { } instance ? instance
+        : descriptor.ImplementationType is { } type
+        && typeof(IMachineInternals).IsAssignableFrom(type)
+        && type.GetConstructor(Type.EmptyTypes) is not null
+            ? Activator.CreateInstance(type)
+        : null;
 
     /// <summary>
     /// Whether the scan of an assembly registers <paramref name="implementation"/> on the host

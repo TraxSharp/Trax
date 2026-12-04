@@ -200,6 +200,19 @@ namespace Trax.StateMachine
     {
         bool Holds(System.Text.Json.Nodes.JsonObject context, System.Text.Json.Nodes.JsonNode? input);
     }
+    public interface IDecidesBuilder<TState, TDecision>
+        where TState :  struct, System.Enum
+        where TDecision :  struct, System.Enum
+    {
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> About<TContext, TField>(System.Linq.Expressions.Expression<System.Func<TContext, TField>> field);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> AtLeast(double confidence);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> Cancelled(TState target, Trax.StateMachine.Reduction? reduce = null);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> DecidedBy(string key);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> Failed(TState target, Trax.StateMachine.Reduction? reduce = null);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> On(TDecision answer, TState target, Trax.StateMachine.Reduction? reduce = null);
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> RefusesToGuess();
+        Trax.StateMachine.IDecidesBuilder<TState, TDecision> Unsure(TState target, Trax.StateMachine.Reduction? reduce = null);
+    }
     public interface IDifferentialBuilder<TState, TTrigger>
         where TState :  struct, System.Enum
         where TTrigger :  struct, System.Enum
@@ -227,6 +240,8 @@ namespace Trax.StateMachine
     {
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomGuard(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> guard);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomReducer(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject> reducer);
+        Trax.StateMachine.IMachineBuilder<TState, TTrigger> Decides<TDecision>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TDecision>> outcomes)
+            where TDecision :  struct, System.Enum;
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Differential(System.Action<Trax.StateMachine.IDifferentialBuilder<TState, TTrigger>> configure);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Discard(System.Action<Trax.StateMachine.IReadRuleBuilder> rule);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Get(System.Action<Trax.StateMachine.IReadRuleBuilder> rule);
@@ -345,6 +360,8 @@ namespace Trax.StateMachine
         public Trax.StateMachine.BuiltMachine<TState, TTrigger> Build() { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomGuard(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> guard) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomReducer(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject> reducer) { }
+        public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Decides<TDecision>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TDecision>> outcomes)
+            where TDecision :  struct, System.Enum { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Differential(System.Action<Trax.StateMachine.IDifferentialBuilder<TState, TTrigger>> configure) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Discard(System.Action<Trax.StateMachine.IReadRuleBuilder> rule) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Get(System.Action<Trax.StateMachine.IReadRuleBuilder> rule) { }

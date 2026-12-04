@@ -1,7 +1,10 @@
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
+using Trax.Core.Decisions;
 using Trax.Core.Extensions;
+using Trax.StateMachine.Persistence.Decisions;
 using Trax.Testing;
+using DescriptionAttribute = System.ComponentModel.DescriptionAttribute;
 
 namespace Trax.StateMachine.Tests.UnitTests;
 
@@ -218,5 +221,133 @@ public class MachineBuilderTests
         b.In(S.B).On(T.Other).To(S.B);
 
         b.Build().Effects.Should().ContainSingle();
+    }
+
+    [Asks("Should this widget request be kept?", Key = "widget-keep")]
+    private enum Verdict
+    {
+        [Description("The request names a widget and says what it is for.")]
+        Keep,
+
+        [Description("The request is empty or not about a widget.")]
+        Drop,
+    }
+
+    private enum R
+    {
+        New,
+        Reviewing,
+        Kept,
+        Dropped,
+        Unsure,
+        Stuck,
+        CalledOff,
+    }
+
+    private static MachineBuilder<R, T> Deciding(
+        Action<IDecidesBuilder<R, Verdict>>? outcomes = null
+    )
+    {
+        var b = new MachineBuilder<R, T> { DecisionTrain = DecisionTrain.Instance };
+        b.Id("widget-review").StartsAt(R.New, () => new JsonObject());
+        b.In(R.New).On(T.Go).To(R.Reviewing);
+        b.Decides<Verdict>(
+            R.Reviewing,
+            outcomes
+                ?? (
+                    d =>
+                        d.About((Note n) => n.Text)
+                            .On(Verdict.Keep, R.Kept)
+                            .On(Verdict.Drop, R.Dropped)
+                            .Unsure(R.Unsure)
+                            .Failed(R.Stuck)
+                            .Cancelled(R.CalledOff)
+                )
+        );
+        return b;
+    }
+
+    private sealed record Note(string Text);
+
+    private static Snapshot Reviewing() =>
+        new()
+        {
+            Machine = "widget-review",
+            Version = 1,
+            State = nameof(R.Reviewing),
+            Context = new JsonObject { ["text"] = "twelve blue widgets" },
+        };
+
+    [Test]
+    public void A_state_that_decides_runs_the_decide_train_on_the_judged_field_alone()
+    {
+        var built = Deciding().Build();
+
+        var invoke = built.Invokes[R.Reviewing];
+        invoke.TrainType.Should().Be(typeof(IDecideTrain));
+        invoke
+            .CreateInput(new JsonObject { ["text"] = "twelve blue widgets", ["other"] = 1 }, "u")
+            .Should()
+            .Be(
+                new DecisionAsking(
+                    "widget-review",
+                    "Reviewing",
+                    "widget-keep",
+                    "twelve blue widgets"
+                )
+            );
+        var decision = built.Decisions[R.Reviewing];
+        decision.Question.Should().Be("Should this widget request be kept?");
+        decision.Options.Select(o => o.Name).Should().Equal("Keep", "Drop");
+        decision.Decider.Should().Be("default");
+    }
+
+    [Test]
+    public void Each_answer_fires_its_outcome_and_a_failure_the_failed_one()
+    {
+        var engine = Deciding().Build().Engine;
+        string Taken(InvokeOutcome outcome) =>
+            engine
+                .ApplyOutcome(Reviewing(), outcome)
+                .Should()
+                .BeOfType<AdvanceResult.Transitioned>()
+                .Subject.Snapshot.State;
+
+        Taken(new InvokeOutcome.Done(new JsonObject { ["choice"] = "Keep", ["confidence"] = 0.9 }))
+            .Should()
+            .Be(nameof(R.Kept));
+        Taken(new InvokeOutcome.Done(new JsonObject { ["choice"] = "Drop", ["confidence"] = 0.9 }))
+            .Should()
+            .Be(nameof(R.Dropped));
+        Taken(new InvokeOutcome.Done(new JsonObject { ["choice"] = null, ["confidence"] = 0.2 }))
+            .Should()
+            .Be(nameof(R.Unsure));
+        Taken(new InvokeOutcome.Failed()).Should().Be(nameof(R.Stuck));
+        Taken(new InvokeOutcome.Cancelled()).Should().Be(nameof(R.CalledOff));
+    }
+
+    [Test]
+    public void A_decision_with_an_answer_that_goes_nowhere_is_refused()
+    {
+        var act = () =>
+            Deciding(d =>
+                d.About((Note n) => n.Text)
+                    .On(Verdict.Keep, R.Kept)
+                    .Unsure(R.Unsure)
+                    .Failed(R.Stuck)
+                    .Cancelled(R.CalledOff)
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*no On(Verdict.Drop*");
+    }
+
+    [Test]
+    public void A_bare_builder_refuses_Decides()
+    {
+        var b = new MachineBuilder<R, T>();
+
+        var act = () => b.Decides<Verdict>(R.Reviewing, _ => { });
+
+        act.Should().Throw<NotSupportedException>().WithMessage("*Machine<TState, TTrigger>*");
     }
 }
