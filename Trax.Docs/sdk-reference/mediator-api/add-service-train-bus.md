@@ -65,6 +65,8 @@ interfaces, neither extending the other.
 
 ### Registered services
 
+`AddServiceTrainBus` registers every row below. `AddMediator` leaves out `IRunStarters`, `IWorkQueuePromotion`, `IRunExecutor`, `ITrainExecutionService` and `IInvokedTrainLauncher` when the effects have no data provider, since each needs one; see [AddMediator](/docs/sdk-reference/configuration/add-mediator#registered-services).
+
 | Service | Lifetime |
 |---------|----------|
 | `MediatorConfiguration`, with the defaults, when none is registered | Singleton |
