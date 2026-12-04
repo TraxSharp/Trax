@@ -65,7 +65,7 @@ export interface MachineServerOptions extends HttpExecutorOptions {
   resubscribeDelays?: readonly number[];
   /**
    * How many times in a row a dropped stream is subscribed again without the new stream delivering anything before it
-   * ends as `lost`: an `ended` message coded `TRANSPORT_ERROR`, which stops the controller. The count starts over each
+   * ends as `lost`: an `ended` message coded `STREAM_LOST`, which stops the controller. The count starts over each
    * time a stream delivers an event. {@link DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS} (5) when absent; `null` or `Infinity`
    * subscribes again for as long as the stream is wanted, and 0 ends it at the first drop. Any other value that is not
    * a whole number from 0 up throws when the server is built.
@@ -375,7 +375,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
         if (tries >= most)
           return deliver({
             type: 'ended',
-            code: ClientProblemCode.TransportError,
+            code: ClientProblemCode.StreamLost,
             message: `The stream was lost: it could not be subscribed again after ${tries} tries.`,
             reason: 'lost',
           });

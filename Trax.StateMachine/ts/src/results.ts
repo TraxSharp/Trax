@@ -105,6 +105,12 @@ export const ClientProblemCode = {
   NotReady: 'NOT_READY',
   /** The request never reached the server, or its answer never came back (offline, DNS, a 500, an auth error). */
   TransportError: 'TRANSPORT_ERROR',
+  /**
+   * The change stream was lost: the socket kept dropping it, and it could not be subscribed again within
+   * `maxResubscribeAttempts` tries in a row. The controller stops with it; read the instance again, and follow it
+   * again later.
+   */
+  StreamLost: 'STREAM_LOST',
   /** A retry was asked for, but no event has failed since the last one was retried. */
   NothingToRetry: 'NOTHING_TO_RETRY',
   /** The controller was disposed before the server answered. */

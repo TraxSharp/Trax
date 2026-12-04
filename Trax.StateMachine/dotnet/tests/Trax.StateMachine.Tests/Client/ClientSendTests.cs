@@ -293,6 +293,38 @@ public class ClientSendTests
         IsDisposed(afterStop).Should().BeTrue("the controller was disposed");
     }
 
+    [Test]
+    public async Task A_lost_stream_stops_the_controller_with_its_code_and_message()
+    {
+        var server = new HandServer();
+        var controller = Open(server, predictor: null);
+        await server.Answer(controller, ServerAnswer.Of(At(1, "Locked")));
+
+        server.Push(
+            new StreamMessage.Ended(
+                StreamEndReason.Lost,
+                ClientProblemCodes.StreamLost,
+                "The stream was lost: it could not be subscribed again after 5 tries."
+            )
+        );
+        var outcome = await controller
+            .SendAsync("Coin")
+            .WaitAsync(Wait, TimeProvider.System, CancellationToken.None);
+
+        outcome
+            .Should()
+            .BeOfType<SendOutcome.Stopped>()
+            .Which.Error.Should()
+            .Be(
+                new MachineError(
+                    "STREAM_LOST",
+                    "The stream was lost: it could not be subscribed again after 5 tries."
+                )
+            );
+        controller.View.Status.Should().Be(MachineStatus.Stopped);
+        controller.Dispose();
+    }
+
     // The source every retry delay waits on, read from the controller's private field.
     private static CancellationTokenSource Timers(ServerMachineController controller) =>
         (CancellationTokenSource)

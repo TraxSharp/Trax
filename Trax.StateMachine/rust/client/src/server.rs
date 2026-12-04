@@ -95,8 +95,8 @@ pub enum StreamMessage {
     /// The stream ended for good for a reason other than the host finishing it or refusing it: it was
     /// [`StreamEndReason::Lost`] (the socket kept dropping it past
     /// [`max_resubscribe_attempts`](crate::GraphQLMachineServerOptions::max_resubscribe_attempts) tries in a row) or
-    /// [`StreamEndReason::Failed`] (it could not be followed at all). The code is `TRANSPORT_ERROR`; the controller stops
-    /// with it.
+    /// [`StreamEndReason::Failed`] (it could not be followed at all). The code is `STREAM_LOST` for a lost stream and
+    /// `TRANSPORT_ERROR` for a failed one; the controller stops with it.
     Ended {
         /// Why it ended: [`StreamEndReason::Lost`] or [`StreamEndReason::Failed`].
         reason: StreamEndReason,

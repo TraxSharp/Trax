@@ -46,10 +46,9 @@ upgrade answered 401 or 403, or a stream error coded `AUTH_NOT_AUTHENTICATED`, `
 one of the caller's `terminal_stream_errors`, with its own code. A push, or a stream error in a `next` or an `error`,
 coded `CLIENT_OUTDATED` stops it as `CLIENT_OUTDATED`. After `max_resubscribe_attempts` (5 by default; `None` keeps
 trying) resubscribes in a row that never start, the stream is lost: it delivers `StreamMessage::Ended` with
-`StreamEndReason::Lost` and stops the controller as `TRANSPORT_ERROR`. `StreamMessage::end_reason` names why any
-message that ends a stream ended (`Completed`, `Refused`, `Lost` or `Failed`), the same four reasons as the TypeScript
-and C# clients. The controller's task runs
-on the tokio runtime `ServerMachineOptions::runtime` names, or the one it is built in, and may be called from any
+`StreamEndReason::Lost` and stops the controller as `STREAM_LOST` (`codes::STREAM_LOST`).
+`StreamMessage::end_reason` names why any message that ends a stream ended (`Completed`, `Refused`, `Lost` or
+`Failed`), the same four reasons as the TypeScript and C# clients. The controller's task runs on the tokio runtime `ServerMachineOptions::runtime` names, or the one it is built in, and may be called from any
 thread once built. It is held to the client conformance kit, as the TypeScript and C# clients are.
 
 `sync_to` brings the host to where a page that ran ahead of it is: a target state, the fields event, and the
