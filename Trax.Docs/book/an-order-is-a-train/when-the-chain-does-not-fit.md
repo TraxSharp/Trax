@@ -27,6 +27,7 @@ It builds. Run it, and the application refuses to start:
 ```text
 Unhandled exception. Trax.Core.Exceptions.TrainException: 1 of 1 registered trains cannot run:
   - IPlaceOrderTrain: step 1 (ReserveStockJunction) needs 'Shopfront.Trains.PlaceOrder.Models.PricedCart' in Memory and nothing before it puts one there. Chain a junction that produces it first.
+See https://traxsharp.net/docs/cross-cutting/troubleshooting#n-of-m-registered-trains-cannot-run
 ```
 
 When the application starts, Trax reads every train's chain and checks that each junction's input

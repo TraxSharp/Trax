@@ -30,8 +30,8 @@ curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $LIN" \
 {"data":{"operations":{"triggerManifest":{"success":true,"message":"Manifest 'stock-report' triggered: queued a new run (work queue entry 1), due now."}}}}
 ```
 
-In the console, the same is **Manifests**, then **stock-report**, then **Run now**. Within a few
-seconds the report has run, and the check after it:
+In the console, the same is **Schedules** > **Manifests**, then **stock-report**, then **Run now**.
+Within a few seconds the report has run, and the check after it:
 
 ```text
 info: Shopfront.Trains.StockReport.Junctions.CountStockJunction[0]
@@ -43,13 +43,14 @@ warn: Shopfront.Staff.LoggingStaffNotifier[0]
 
 Your counts are lower, after the orders of the earlier chapters.
 
-Open the report's run in the console's **Executions**: its **Output** is the report, every product
-with its stock. **Manifests** lists both, with the cron expression, and the check's parent.
+Open the report's run in the console's **Runs** > **All runs**: its output, on the **Input and
+output** tab, is the report, every product with its stock. **Schedules** > **Manifests** lists
+both, with the cron expression, and the check's parent.
 
-**Executions** also has a run every few seconds that Shopfront never wrote: the scheduler's own
+**All runs** also has a run every few seconds that Shopfront never wrote: the scheduler's own
 trains, the manifest manager that decides what is due and the dispatcher that hands it to a
-worker. They are recorded like any train. The console hides them while **Hide admin trains** is
-checked.
+worker. They are recorded like any train. The console hides them while **Hide scheduler trains**
+is checked.
 
 ## SDK Reference
 

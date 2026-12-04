@@ -24,8 +24,18 @@ In a second, the worker:
 dotnet run --project Shopfront.Worker --urls http://localhost:5081
 ```
 
-Place an order as `ada`. `PlaceOrder` answers as soon as the order is confirmed, and the hub's log
-shows fulfilment queued:
+Place an order as `ada`, as in chapter 7:
+
+```bash
+ADA=$(curl -s http://localhost:5080/dev/token/ada)
+curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $ADA" \
+  -H 'Content-Type: application/json' -d '{
+  "query": "mutation Place($input: PlaceOrderInput!) { dispatch { placeOrder(input: $input) { externalId output { orderId total } } } }",
+  "variables": { "input": { "paymentToken": "tok_visa", "lines": [{ "sku": "MUG", "quantity": 1 }] } }
+}'
+```
+
+`PlaceOrder` answers as soon as the order is confirmed, and the hub's log shows fulfilment queued:
 
 ```text
 info: Shopfront.Trains.PlaceOrder.Junctions.QueueFulfilmentJunction[0]
@@ -41,8 +51,9 @@ info: Shopfront.Trains.FulfilOrder.Junctions.PackOrderJunction[0]
       Packed order 8fb0141d-1862-413b-9be1-b3940eef2453 as PKG-8FB0141D
 ```
 
-In the console, **Cluster** now lists two processes, each named by its machine and process id, with
-how many runs each has run. **Executions** records the machine each run ran on; on one machine that
+In the console, **System** > **Hosts** now lists two processes, each named by its machine and
+process id, with how many runs each has run. **Runs** > **All runs** records the machine each run
+ran on; on one machine that
 is the same name for both, and on separate machines it tells them apart.
 
 The supplier switch from chapter 10 is still on the hub, and the restock now runs on the worker,

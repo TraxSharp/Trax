@@ -15,7 +15,7 @@ public class ShopfrontFailureClassifier : IFailureClassifier
             // The provider did not answer this time; it may next time.
             TimeoutException => FailureClass.Transient,
             // Another order changed the stock first; trying again reads the new stock.
-            DbUpdateConcurrencyException => FailureClass.Transient,
+            DbUpdateConcurrencyException => FailureClass.Conflict,
             // The supplier's feed is down; it comes back.
             SupplierUnavailableException => FailureClass.Transient,
             _ => null,

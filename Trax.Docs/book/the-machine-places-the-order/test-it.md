@@ -399,8 +399,8 @@ checkout's owner, and the run's end moves the checkout, to `Placed` with the ord
 `Failed`, from where the customer retries without being charged twice. A placed order's parcel is
 a machine of its own that the checkout waits on.
 
-That ends the part on machines. The next part goes back to fulfilment, to run its checks side by
-side and to pick it up where it stopped.
+The next chapter, the last on machines, writes returns as a Gherkin feature and derives their
+machine from it instead of writing a class.
 
 ## SDK Reference
 

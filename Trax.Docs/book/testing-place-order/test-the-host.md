@@ -66,8 +66,9 @@ public class HostTests
 }
 ```
 
-`WebApplicationFactory<Program>` runs `Program.cs` with a test server in place of Kestrel. The
-`InternalsVisibleTo` line is what lets the tests name `Program` at all.
+`WebApplicationFactory<Program>` runs `Program.cs` with a test server in place of Kestrel. In .NET
+10 the class the top-level statements compile into is public, so the tests can name `Program` with
+nothing added; the `InternalsVisibleTo` line is for the junctions.
 
 The requests are anonymous objects rather than `PlaceOrderInput`, on purpose: they send the JSON a
 real client sends, so a renamed property shows up here as a failing test instead of passing on

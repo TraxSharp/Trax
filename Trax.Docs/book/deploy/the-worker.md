@@ -107,7 +107,9 @@ profile sets the worker's environment, so run it locally in Development:
 dotnet run --project Shopfront.Worker --urls http://localhost:5081 --environment Development
 ```
 
-Trax has no health check for a worker, so `/health/live` says only that the process answers. A
+Trax has no health check for a worker, so `/health/live` says only that the process answers, to
+whoever calls it. `trax deploy` does not: the worker serves no GraphQL, so its report names no
+health route, and on a cluster its pod gets no probe at all. A
 worker that is stopped finishes the run it is in, for up to 30 seconds, then gives up on it; a
 worker that dies leaves its run for the hub to fail, as chapter 11 showed. A release does not stop
 it mid-run: it drains first (19.7).

@@ -78,14 +78,16 @@ A run started over a `mutation` returns once it has finished, so here the steps 
 subscription to the same `runProgress` streams each step as it happens, which matters once runs
 are queued and take longer than a request.
 
-Errors come back as GraphQL errors. A plain `TrainException` keeps its message for the customer,
+Errors come back as GraphQL errors. Place the same order with `"paymentToken": "tok_chargeDeclined"`,
+the token the fake provider declines. A plain `TrainException` keeps its message for the customer,
 under the code `TRAX_TRAIN_ERROR`:
 
 ```json
 {"errors":[{"message":"The card was declined.","path":["dispatch","placeOrder"],"extensions":{"code":"TRAX_TRAIN_ERROR"}}],"data":{"dispatch":{"placeOrder":null}}}
 ```
 
-Anything else is masked, so the payment provider's timeout, with our provider's name in its
+Anything else is masked. The fake provider times out on every fifth charge since the hub started,
+so place orders with `tok_visa` until one fails. The timeout, with our provider's name in its
 message, reaches the customer as:
 
 ```json

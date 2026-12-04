@@ -307,8 +307,11 @@ What is new:
   checked against the train's `[TraxAuthorize]` too.
 - **`Retry`** is how a failed checkout is tried again. Trax never retries an invoked run on its own,
   because the checkout, not the scheduler, decides what happens next.
-- **`Track`** is an event, not an outcome: an outcome may not enter a state that starts a run or a
-  child, so the customer asks to follow the parcel. **`Spawns<ParcelMachine, ...>(c => c.ParcelId)`**
+- **`Track`** is an event, not an outcome. A checkout is owned by its customer, and on a machine a
+  user owns, nothing the server does with nobody present (an outcome, a timer, a policy's trigger)
+  may enter a state that starts a run or a child, since there would be no user to authorize it; the
+  host refuses to start if one does. So the customer asks to follow the parcel. A machine declared
+  `SystemOwned()` has no such rule. **`Spawns<ParcelMachine, ...>(c => c.ParcelId)`**
   starts the parcel on entry, writes its id into the context, and waits for it to end.
 
 The worker runs the invoked `PlaceOrder`, and a run a machine waits on has to be stoppable between

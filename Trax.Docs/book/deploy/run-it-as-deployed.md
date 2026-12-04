@@ -154,7 +154,7 @@ creates it. On a fresh database that is expected. The drain found nothing to wai
 info: Trax.Effect.Data.Services.Drain.DrainCommand[0]
       Drained: no host starts new work until 2026-11-25 16:44:44Z. Waiting up to 00:05:00 for what is busy.
 info: Trax.Effect.Data.Services.Drain.DrainCommand[0]
-      Nothing is busy; the hosts can be replaced.
+      Nothing is busy; the hosts can be replaced. The drain holds until 2026-11-25 16:39:49Z or the deploy ends it after the roll.
 ```
 
 The hub answers on `localhost:8080`:

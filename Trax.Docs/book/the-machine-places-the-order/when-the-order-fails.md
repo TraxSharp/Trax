@@ -16,11 +16,20 @@ Start a second checkout, take it to `Payment` with `tok_chargeDeclined`, and pla
 
 ```bash
 send 'placeOrder(id: $id, requestId: \"d-6\")'
-get
 ```
 
 ```json
 {"data":{"machines":{"checkout":{"placeOrder":{"state":"Placing","invokedRun":{"runId":"68617bc0e1cb4059948881b0f8479b68"},"problem":null}}}}}
+```
+
+The run is queued, as before. A few seconds later, once the worker has run it and the hub has
+applied its outcome:
+
+```bash
+get
+```
+
+```json
 {"data":{"machines":{"checkout":{"get":{"state":"Failed","context":{"orderId":null,"parcelId":null}}}}}}
 ```
 

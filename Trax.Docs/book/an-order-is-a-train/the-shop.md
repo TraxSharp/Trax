@@ -69,7 +69,7 @@ public interface IPaymentProvider
 ```csharp compile=app file=Payments/FakePaymentProvider.cs
 namespace Shopfront.Payments;
 
-// Always succeeds. Chapter 2 makes it fail.
+// Always succeeds. Chapter 3 makes it fail.
 public class FakePaymentProvider : IPaymentProvider
 {
     public Task<string> Charge(

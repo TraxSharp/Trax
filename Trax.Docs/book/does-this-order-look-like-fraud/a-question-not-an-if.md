@@ -27,6 +27,9 @@ by a `Gate`.
 | How likely is yes? | `Gate` | A probability from 0 to 1 |
 
 The decider can be a rule table, a model or, in a test, a script. The train does not know which.
+[Semantic control flow](/docs/core/semantic-control-flow) explains why every track is declared and a
+decider only picks among them, and what that lets CI prove about a train whose answers come from a
+model.
 
 ---
 

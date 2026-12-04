@@ -12,7 +12,10 @@ follows: book/a-generated-client/how-it-fits-together
 
 # 16.2 The storefront's place
 
-The storefront is `web/`, beside the hub, a Vite and React project in TypeScript.
+The storefront is `web/`, beside the hub, a Vite and React project in TypeScript. Make the folder
+by hand rather than with a template: create `web/` in the solution folder and write the five files
+this page shows into it. The `src/` files come in the sections after it, and `npm install` in
+16.5 fetches the packages `package.json` names.
 
 ```text
 Shopfront/
@@ -64,8 +67,9 @@ Shopfront/
 }
 ```
 
-`@traxsharp/state-machine` is the runtime the generated client is built on, released with the
-NuGet packages at the same version. `graphql-ws` is the socket a subscription runs on.
+`@traxsharp/state-machine` is the runtime the generated client is built on. It is released from the
+same repository as the NuGet packages, but not always at the same version: Shopfront pins 1.67.0,
+which is behind the NuGet packages it uses. `graphql-ws` is the socket a subscription runs on.
 
 ```json file=web/tsconfig.json
 {

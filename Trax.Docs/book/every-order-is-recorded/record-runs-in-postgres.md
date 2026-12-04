@@ -82,15 +82,8 @@ The data provider comes first in `AddEffects`, because the effects after it writ
 [Registration order](/docs/reference/registration-order) lists what fails when that order is
 wrong.
 
-Run it and place an order as in chapter 1. The run is a row now. Read it with `psql` inside the
-container:
-
-```bash
-docker exec shopfront-postgres psql -U postgres -d shopfront \
-  -c "select id, name, train_state, start_time from trax.metadata order by id"
-```
-
-Stop the application, start it again, and the row is still there.
+`Program.cs` also registers a failure classifier, `ShopfrontFailureClassifier`, which the end of
+this page writes. The project builds once the page is done; run it then.
 
 ## The provider fails
 
@@ -395,6 +388,29 @@ public class ShopfrontFailureClassifier : IFailureClassifier
 `Program.cs` above already registers it. The class is only recorded: nothing in Trax retries or
 gives up because of it. It turns "which failures were worth retrying" into a query, and it is what
 an operator reads first on a failed run.
+
+## Run it
+
+Run it and place an order. The input needs a payment token now; `tok_visa` is any token other than
+the declined one:
+
+```bash
+dotnet run --urls http://localhost:5080
+```
+
+```bash
+curl -X POST http://localhost:5080/orders -H 'Content-Type: application/json' \
+  -d '{"customerId":"ada","paymentToken":"tok_visa","lines":[{"sku":"MUG","quantity":1}]}'
+```
+
+The run is a row now. Read it with `psql` inside the container:
+
+```bash
+docker exec shopfront-postgres psql -U postgres -d shopfront \
+  -c "select id, name, train_state, start_time from trax.metadata order by id"
+```
+
+Stop the application, start it again, and the row is still there.
 
 ## SDK Reference
 

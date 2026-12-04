@@ -12,7 +12,7 @@ follows: book/failures-retries-and-dead-letters/schedule-it-with-retries
 
 # 10.6 Watch it fail
 
-Start the application and open the console as a member of staff, on **Executions**:
+Start the application and open the console as a member of staff, on **Runs** > **All runs**:
 
 ```bash
 dotnet run --urls http://localhost:5080
@@ -37,6 +37,12 @@ warn: Shopfront.Staff.LoggingStaffNotifier[0]
 The runs' start times show the backoff. Each retry runs on the scheduler's next pass after its
 delay has gone by, so the gaps are a little longer than five and ten seconds:
 
+```bash
+docker exec shopfront-postgres psql -U postgres -d shopfront -c \
+  "select id, train_state, failure_class, start_time
+   from trax.metadata where name like '%RestockTrain' order by id"
+```
+
 ```text
  id | train_state | failure_class |          start_time
 ----+-------------+---------------+-------------------------------
@@ -46,7 +52,7 @@ delay has gone by, so the gaps are a little longer than five and ten seconds:
  77 | failed      | transient     | 2026-10-18 20:18:27.971728+00
 ```
 
-The console's **Executions** shows the three failed runs of `IRestockTrain`, each classified
+The console's **All runs** shows the three failed runs of `IRestockTrain`, each classified
 `Transient`. **Dead letters** now holds the restock: the manifest stopped. It will not run again,
 on its schedule or otherwise, until someone looks at it.
 

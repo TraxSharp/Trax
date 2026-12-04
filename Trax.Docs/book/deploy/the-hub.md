@@ -295,9 +295,12 @@ What changed:
   is reached over `amqps://`. The hub reads it as the text `true` and nothing else, so a value that
   is not a boolean keeps cleartext refused rather than stopping the hub.
 - **Two health checks.** `AddTraxSchedulerLiveness` fails when the scheduler has stopped
-  dispatching, which is what a restart fixes: that is liveness. `AddTraxHealthCheck` reads the
-  database and reports `Degraded` when dead letters wait for someone or runs keep failing: that is
-  readiness, and what an alert watches. Both are anonymous, and say nothing a caller could use.
+  dispatching, which is what a restart fixes: that is liveness, on `/health/live`.
+  `AddTraxHealthCheck` reads the database and reports `Degraded` when dead letters wait for someone
+  or runs keep failing, on `/health/ready`: that is what an alert watches. `trax deploy` reports the
+  first health route the hub maps, `/health/live`, and on a cluster both the readiness and the
+  liveness probe call it; nothing in the deployment calls `/health/ready`, so point your monitoring
+  at it. Both are anonymous, and say nothing a caller could use.
 - **`RunTraxAsync`** already ended the hub for `trax client`. It also answers each step of a
   deploy: `--trax-export-deploy` reports what the hub needs from its deployment, `--trax-migrate`
   migrates, and `--trax-drain` and `--trax-resume` hold and release every host's new work around
