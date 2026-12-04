@@ -13,6 +13,10 @@ namespace Trax.Api.Tests.GraphQLClient.UnitTests;
 /// the first. These tests touch only registration and resolution — no server, no schema
 /// fetch — so they stay fast and deterministic.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class KeyedRegistrationTests
 {

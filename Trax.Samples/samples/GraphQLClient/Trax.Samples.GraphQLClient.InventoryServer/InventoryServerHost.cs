@@ -33,10 +33,8 @@ public static class InventoryServerHost
                 )
         );
 
-        // The outbound Trax GraphQL client reads this server's schema by introspection to validate
-        // its queries. Trax serves introspection in Development only, which is where this demo
-        // runs (the launch profile, the Gateway's launch profile, or WebApplicationFactory); in
-        // Production the schema stays private and a client would load it from a file instead.
+        // Trax serves introspection in Development only. The Gateway's clients need none: their
+        // documents were written against this server's schema, which checks each one it is sent.
         builder.Services.AddTraxGraphQL();
         builder.Services.AddHealthChecks().AddTraxHealthCheck();
 

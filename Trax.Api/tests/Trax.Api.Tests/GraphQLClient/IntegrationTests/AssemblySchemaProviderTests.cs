@@ -16,6 +16,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// assembly-mode validation (cross-provider equivalence), and a malformed configurator
 /// surfaces a clear error.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class AssemblySchemaProviderTests
 {

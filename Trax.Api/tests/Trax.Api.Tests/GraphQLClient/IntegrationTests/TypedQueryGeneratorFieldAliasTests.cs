@@ -13,6 +13,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// (<c>displayName: name</c>), so the server answers under the key the property binds to and
 /// no matching <c>[JsonPropertyName]</c> is needed.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class TypedQueryGeneratorFieldAliasTests
 {

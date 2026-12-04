@@ -34,7 +34,7 @@ sample and checked against it in CI.
 | Sample | The problem it solves | Run (from `Trax.Samples/`) | Port |
 |---|---|---|---|
 | [Bookworm](/docs/samples/bookworm) | Two domains with a schema and context each, joined by a batched cross-schema GraphQL edge, with owner-scoped rows | `dotnet run --project samples/Bookworm/Trax.Samples.Bookworm.Api` | 5250 |
-| [GraphQL Client](/docs/samples/graphql-client) | A .NET service calling other Trax servers through keyed clients, each request validated against its server's schema before it is sent | `dotnet run --project samples/GraphQLClient/Trax.Samples.GraphQLClient.Gateway` | 5310-5314 |
+| [GraphQL Client](/docs/samples/graphql-client) | A .NET service calling two Trax servers and a plain HotChocolate server through Trax.Client, one client per server | `dotnet run --project samples/GraphQLClient/Trax.Samples.GraphQLClient.Gateway` | 5310-5314 |
 | [Content Shield](/docs/samples/content-shield) | An API that executes nothing: queued and synchronous runs go, signed, to a Lambda-style runner | runner and API, see the page | 5204-5205 |
 | [SupportDesk](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/samples/SupportDesk) | Decisions written in features: tickets routed by what the customer wrote, a costly refund held to a limit, and the decider's answers to the examples recorded and held to a floor | `samples/SupportDesk/demo.sh` | 5225 |
 | [SignalR Broadcaster](/docs/samples/signalr-broadcaster) | Live train events in a browser through SignalR rather than GraphQL, on a hub only signed-in operators may join | `dotnet run --project samples/SignalRBroadcaster/Trax.Samples.SignalRBroadcaster` | 5270 |

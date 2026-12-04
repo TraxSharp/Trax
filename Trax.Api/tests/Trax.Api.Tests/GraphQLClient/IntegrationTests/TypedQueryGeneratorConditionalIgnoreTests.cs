@@ -14,6 +14,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// response, so the typed generator has to select it; only the unconditional
 /// <c>[JsonIgnore]</c> (Condition = Always) means "never on the wire".
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class TypedQueryGeneratorConditionalIgnoreTests
 {

@@ -1,6 +1,5 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Trax.Api.GraphQL.Client;
 
@@ -9,6 +8,11 @@ namespace Trax.Api.GraphQL.Client;
 /// schema and runs them. Start with <c>AddTraxGraphQLClient</c>, then resolve
 /// <see cref="IGraphQLClientExecutor"/>.
 /// </summary>
+/// <remarks>
+/// <c>AddTraxGraphQLClient</c> and <c>AddKeyedTraxGraphQLClient</c> are obsolete with the executor they register:
+/// <c>Trax.Client</c> is the .NET client for any GraphQL schema, and they are removed at the next major.
+/// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client">Trax.Client, the replacement</seealso>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-client/add-trax-graphql-client">SDK reference</seealso>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client">SDK reference</seealso>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-client/validate-graphql-client-assemblies">SDK reference</seealso>
@@ -24,7 +28,12 @@ public static class ServiceExtensions
     /// </code>
     /// Calling without chaining is valid: it registers the kernel with default settings
     /// (<see cref="IntrospectingSchemaProvider"/>, <see cref="ResponseStrictness.Lenient"/>).
+    /// Obsolete with the <see cref="IGraphQLClientExecutor"/> it registers: <c>Trax.Client</c> replaces both.
     /// </summary>
+    [Obsolete(
+        "AddTraxGraphQLClient registers IGraphQLClientExecutor, which Trax.Client's TraxClient, the .NET client for any "
+            + "schema, replaces: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client. It is removed at the next major."
+    )]
     public static TraxGraphQLClientBuilder AddTraxGraphQLClient(
         this IServiceCollection services,
         Uri baseAddress
@@ -35,6 +44,7 @@ public static class ServiceExtensions
 
         var configBuilder = new GraphQLClientConfigurationBuilder(baseAddress);
         var http = Register(services, configBuilder, serviceKey: null);
+        ClientExecutor.Register(services, serviceKey: null);
         return new TraxGraphQLClientBuilder(services, configBuilder, serviceKey: null, http);
     }
 
@@ -51,8 +61,14 @@ public static class ServiceExtensions
     ///         .UseFileSchema("c.graphql");
     /// </code>
     /// The key identifies the downstream server; each key gets its own configuration,
-    /// <see cref="HttpClient"/>, schema provider, and validator cache.
+    /// <see cref="HttpClient"/>, schema provider, and validator cache. Obsolete with the
+    /// <see cref="IGraphQLClientExecutor"/> it registers: <c>Trax.Client</c> replaces both.
     /// </summary>
+    [Obsolete(
+        "AddKeyedTraxGraphQLClient registers a keyed IGraphQLClientExecutor, which Trax.Client's TraxClient, the .NET client "
+            + "for any schema, replaces: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client. It is removed at "
+            + "the next major."
+    )]
     public static TraxGraphQLClientBuilder AddKeyedTraxGraphQLClient(
         this IServiceCollection services,
         object serviceKey,
@@ -65,6 +81,7 @@ public static class ServiceExtensions
 
         var configBuilder = new GraphQLClientConfigurationBuilder(baseAddress);
         var http = Register(services, configBuilder, serviceKey);
+        ClientExecutor.Register(services, serviceKey);
         return new TraxGraphQLClientBuilder(services, configBuilder, serviceKey, http);
     }
 
@@ -78,13 +95,8 @@ public static class ServiceExtensions
             ? "Trax.Api.GraphQL.Client"
             : $"Trax.Api.GraphQL.Client:{serviceKey.GetType().FullName}:{serviceKey}";
 
-    // The executor's drift logger, under the category ILogger<GraphQLClientExecutor> has always written to; none when
-    // the app registers no logging.
-    private static ILogger? ExecutorLogger(IServiceProvider sp) =>
-        sp.GetService<ILoggerFactory>()?.CreateLogger(ClientExecutor.LogCategory);
-
     /// <summary>
-    /// Registers the four client services either unkeyed (<paramref name="serviceKey"/> is
+    /// Registers the client's configuration, schema provider and validator either unkeyed (<paramref name="serviceKey"/> is
     /// <see langword="null"/>) or keyed, and the named HttpClient they send through. Keyed registrations
     /// resolve their dependencies by the same key, because Microsoft DI does not cascade the key to
     /// a service's own constructor arguments. The configuration is built lazily so chained builder
@@ -123,11 +135,6 @@ public static class ServiceExtensions
             services.AddSingleton<IGraphQLClientConfiguration>(Configuration);
             services.AddSingleton<ISchemaProvider, IntrospectingSchemaProvider>();
             services.AddSingleton<IGraphQLClientValidator, GraphQLClientValidator>();
-            services.AddSingleton<IGraphQLClientExecutor>(sp => new ClientExecutor(
-                sp.GetRequiredService<IGraphQLClientValidator>(),
-                sp.GetRequiredService<IGraphQLClientConfiguration>(),
-                ExecutorLogger(sp)
-            ));
             return http;
         }
 
@@ -146,15 +153,6 @@ public static class ServiceExtensions
             serviceKey,
             (sp, key) =>
                 new GraphQLClientValidator(sp.GetRequiredKeyedService<ISchemaProvider>(key))
-        );
-        services.AddKeyedSingleton<IGraphQLClientExecutor>(
-            serviceKey,
-            (sp, key) =>
-                new ClientExecutor(
-                    sp.GetRequiredKeyedService<IGraphQLClientValidator>(key),
-                    sp.GetRequiredKeyedService<IGraphQLClientConfiguration>(key),
-                    ExecutorLogger(sp)
-                )
         );
         return http;
     }

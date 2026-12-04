@@ -5,7 +5,7 @@ namespace Trax.Samples.GraphQLClient.E2E;
 
 /// <summary>
 /// The two Trax servers serve their schema the way Trax does by default: to anyone in
-/// Development, where the keyed clients read it, and to no one in Production.
+/// Development and to no one in Production. The clients read none of it: their documents are written against it.
 /// </summary>
 [TestFixture]
 public class IntrospectionPostureE2ETests

@@ -19,6 +19,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// build the schema through one step, so a request that validates against one validates against
 /// the others.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class CustomScalarSchemaTests
 {

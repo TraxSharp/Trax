@@ -13,6 +13,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// (b) it executes against the real server and returns the same data the hand-written
 /// equivalents would, and (c) deleting/renaming a POCO property changes the generated query.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class TypedRequestTests
 {

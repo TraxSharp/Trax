@@ -55,11 +55,20 @@ The same `TraxGraphQLClientBuilder`.
 
 ## Example
 
+A client is registered with [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client),
+which is obsolete in favour of [Trax.Client](/docs/sdk-reference/client-api/dotnet-client) and removed at the next
+major, so the example marks its registration `[Obsolete]` and builds without warning CS0618.
+
 ```csharp compile
-services
-    .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
-    .UseFileSchema("schema.graphql")
-    .UseStartupValidation(typeof(Program).Assembly);
+[Obsolete("Moves to Trax.Client before the next major: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client")]
+public static class ApiClient
+{
+    public static void Register(IServiceCollection services) =>
+        services
+            .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))
+            .UseFileSchema("schema.graphql")
+            .UseStartupValidation(typeof(ApiClient).Assembly);
+}
 ```
 
 ## See also

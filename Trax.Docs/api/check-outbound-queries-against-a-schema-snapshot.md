@@ -1,6 +1,6 @@
 ---
 title: Check outbound queries against a schema snapshot
-description: "Validate every outbound GraphQL query against a checked-in SDL file, in a test and at startup, with no server running."
+description: "Check every outbound GraphQL document against a checked-in SDL file when its Trax.Client code is generated, and again in CI, with no server running."
 type: how-to
 area: api
 nav_order: 30
@@ -8,78 +8,51 @@ nav_order: 30
 
 # Check outbound queries against a schema snapshot
 
-The GraphQL client validates each query against the server's schema before it sends it. With a
-checked-in SDL file as the schema, the same check runs in CI and at startup without reaching the
-server, which matters against a Trax server outside Development: it refuses introspection unless its
-host admits the client.
+`trax client --schema` checks every document against the server's schema before it writes the
+[Trax.Client](/docs/sdk-reference/client-api/dotnet-client) code that sends it. With a checked-in SDL file as the
+schema, the same check runs on a developer's machine and in CI without reaching the server, which matters against a
+Trax server outside Development: it refuses introspection unless its host admits the caller.
+
+> **Obsolete.** `Trax.Api.GraphQL.Client` checked queries when the host started instead, through
+> [UseFileSchema](/docs/sdk-reference/graphql-client/trax-graphql-client-builder) and
+> [UseStartupValidation](/docs/sdk-reference/graphql-client/use-startup-validation) on `AddTraxGraphQLClient`. That
+> registration and the executor it hands out are obsolete and removed at the next major.
 
 ## 1. Check in the schema
 
-Save the server's schema as SDL in the client's repository, for example `Schemas/players.graphql`,
-and copy it to the output directory:
+Save the server's schema as SDL in the client's repository, for example `Schemas/players.graphql`, beside the
+documents written against it (`ops/*.graphql`).
 
-```xml
-<ItemGroup>
-  <None Include="Schemas/*.graphql" CopyToOutputDirectory="PreserveNewest" />
-</ItemGroup>
+## 2. Generate the client from it
+
+```bash
+trax client --schema Schemas/players.graphql --documents 'ops/*.graphql' --out Players
 ```
 
-## 2. Point the client at it
+A document that selects a field the schema lacks, passes an argument it does not take, or declares a variable of the
+wrong type is refused, every refusal is reported at once, and nothing is written. Commit the generated files.
 
-```csharp compile
-using Trax.Api.GraphQL.Client;
-using Trax.Api.GraphQL.Client.Trax;
+## 3. Check it in CI
 
-builder.Services
-    .AddTraxGraphQLClient(new Uri("https://players.example.com/graphql"))
-    .UseFileSchema(Path.Combine(AppContext.BaseDirectory, "Schemas", "players.graphql"))
-    .UseStartupValidation(typeof(Program).Assembly);
+```bash
+trax client --schema Schemas/players.graphql --documents 'ops/*.graphql' --out Players --check
 ```
 
-[UseStartupValidation](/docs/sdk-reference/graphql-client/use-startup-validation) stops the host
-from starting when a query no longer validates. Without the `Trax.Api.GraphQL.Client.Trax` package,
-call [ValidateGraphQLClientAssembliesAsync](/docs/sdk-reference/graphql-client/validate-graphql-client-assemblies)
-after `builder.Build()` instead.
-
-## 3. Check it in a test
-
-Build a container with the same registration and validate the assembly that holds the request
-types. It needs no server.
-
-```csharp compile
-using Microsoft.Extensions.DependencyInjection;
-using Trax.Api.GraphQL.Client;
-
-public static class OutboundQueryChecks
-{
-    public static async Task Every_query_validates_against_the_snapshot()
-    {
-        var services = new ServiceCollection();
-        services
-            .AddTraxGraphQLClient(new Uri("https://players.example.com/graphql"))
-            .UseFileSchema(Path.Combine(AppContext.BaseDirectory, "Schemas", "players.graphql"));
-
-        await using var provider = services.BuildServiceProvider();
-        await provider.ValidateGraphQLClientAssembliesAsync(typeof(OutboundQueryChecks).Assembly);
-    }
-}
-```
-
-The call throws `GraphQLValidationException` naming the failing query, or
-`InvalidOperationException` when no request type belongs to the client. A request for a keyed client
-is checked with the keyed overload, `ValidateGraphQLClientAssembliesAsync(key, assemblies)`.
+`--check` writes nothing and exits 1 when the committed client is not what the schema and the documents generate,
+naming each file, so a document edited without regenerating, or a schema refreshed under documents it no longer
+accepts, fails the build. It needs no server.
 
 ## 4. Keep the snapshot current
 
-The snapshot only proves the queries match the file. Refresh it whenever the server's schema
-changes, for example in a scheduled job that fetches the schema from a non-production server and
-fails on a difference, so "the queries validate" and "the snapshot is current" are two separate
-signals.
+The check only proves the documents match the file. Refresh it whenever the server's schema changes, for example in
+a scheduled job that fetches the schema from a non-production server and fails on a difference, so "the documents
+match" and "the snapshot is current" are two separate signals.
 
 ## See also
 
-- [GraphQL Client](/docs/api/call-another-graphql-server)
+- [Call another GraphQL server](/docs/api/call-another-graphql-server)
+- [A schema the app does not host](/docs/reference/cli#a-schema-the-app-does-not-host)
 
 ## SDK Reference
 
-> [AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client) | [TraxGraphQLClientBuilder](/docs/sdk-reference/graphql-client/trax-graphql-client-builder) | [UseStartupValidation](/docs/sdk-reference/graphql-client/use-startup-validation) | [ValidateGraphQLClientAssembliesAsync](/docs/sdk-reference/graphql-client/validate-graphql-client-assemblies) | [ISchemaProvider](/docs/sdk-reference/graphql-client/i-schema-provider)
+> [TraxClient](/docs/sdk-reference/client-api/dotnet-client)

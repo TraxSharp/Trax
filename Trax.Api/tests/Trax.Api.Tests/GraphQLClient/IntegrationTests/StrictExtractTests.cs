@@ -15,6 +15,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// behavior under Lenient is desired, a logged warning under WarnOnDrift is the production
 /// signal, and an exception under ThrowOnDrift is the dev/test signal.
 /// </summary>
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class StrictExtractTests
 {

@@ -17,6 +17,10 @@ namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 /// <para>Guard for <c>docs/adr/0031-a-request-names-the-client-that-validates-it.md</c>.</para>
 /// </summary>
 [Property("adr", "docs/adr/0031-a-request-names-the-client-that-validates-it.md")]
+[Obsolete(
+    "Covers the client AddTraxGraphQLClient registers, which is obsolete in favour of Trax.Client; these tests go "
+        + "with it at the next major."
+)]
 [TestFixture]
 public class UnregisteredClientKeyTests
 {

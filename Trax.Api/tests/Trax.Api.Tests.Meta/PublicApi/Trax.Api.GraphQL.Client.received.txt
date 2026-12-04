@@ -91,6 +91,9 @@ namespace Trax.Api.GraphQL.Client
         Trax.Api.GraphQL.Client.ResponseStrictness ResponseStrictness { get; }
         GraphQL.Client.Abstractions.Websocket.IGraphQLWebsocketJsonSerializer WebsocketJsonSerializer { get; }
     }
+    [System.Obsolete("IGraphQLClientExecutor is replaced by Trax.Client\'s TraxClient, the .NET client f" +
+        "or any schema, which also follows subscriptions: https://traxsharp.net/docs/sdk-" +
+        "reference/client-api/dotnet-client. It is removed at the next major.")]
     public interface IGraphQLClientExecutor
     {
         System.Threading.Tasks.Task<TReturn> Run<TReturn>(Trax.Api.GraphQL.Client.IGraphQLClientRequest<TReturn> request, System.Threading.CancellationToken cancellationToken = default);
@@ -122,7 +125,13 @@ namespace Trax.Api.GraphQL.Client
     }
     public static class ServiceExtensions
     {
+        [System.Obsolete("AddKeyedTraxGraphQLClient registers a keyed IGraphQLClientExecutor, which Trax.Cl" +
+            "ient\'s TraxClient, the .NET client for any schema, replaces: https://traxsharp.n" +
+            "et/docs/sdk-reference/client-api/dotnet-client. It is removed at the next major.")]
         public static Trax.Api.GraphQL.Client.TraxGraphQLClientBuilder AddKeyedTraxGraphQLClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, object serviceKey, System.Uri baseAddress) { }
+        [System.Obsolete("AddTraxGraphQLClient registers IGraphQLClientExecutor, which Trax.Client\'s TraxCl" +
+            "ient, the .NET client for any schema, replaces: https://traxsharp.net/docs/sdk-r" +
+            "eference/client-api/dotnet-client. It is removed at the next major.")]
         public static Trax.Api.GraphQL.Client.TraxGraphQLClientBuilder AddTraxGraphQLClient(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Uri baseAddress) { }
         public static System.Threading.Tasks.Task ValidateGraphQLClientAssembliesAsync(this System.IServiceProvider services, params System.Reflection.Assembly[] assemblies) { }
         public static System.Threading.Tasks.Task ValidateGraphQLClientAssembliesAsync(this System.IServiceProvider services, object serviceKey, params System.Reflection.Assembly[] assemblies) { }
