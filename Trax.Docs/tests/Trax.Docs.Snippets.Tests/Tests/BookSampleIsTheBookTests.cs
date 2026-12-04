@@ -129,14 +129,53 @@ public class BookSampleIsTheBookTests
             );
     }
 
-    private static List<string> SampleFiles()
+    [Test]
+    public async Task ReqnrollsGeneratedFeatureCode_IsNotASampleFile()
+    {
+        var root = Directory.CreateTempSubdirectory("book-sample-").FullName;
+        try
+        {
+            var features = Directory.CreateDirectory(Path.Combine(root, "features")).FullName;
+            await File.WriteAllTextAsync(
+                    Path.Combine(features, "returns.feature"),
+                    "Feature: Returns"
+                )
+                .ConfigureAwait(false);
+            await File.WriteAllTextAsync(
+                    Path.Combine(features, "returns.feature.cs"),
+                    "// generated"
+                )
+                .ConfigureAwait(false);
+
+            SampleFiles(root)
+                .Should()
+                .Equal(
+                    ["features/returns.feature"],
+                    "Reqnroll writes a test class beside each feature file on every build of the "
+                        + "book's tests, as build output, which the comparison skips like bin and obj"
+                );
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static List<string> SampleFiles() => SampleFiles(Sample);
+
+    private static List<string> SampleFiles(string root)
     {
         var s = Path.DirectorySeparatorChar;
+        // Build output, which no page prints and git ignores: the build folders, and the test class
+        // Reqnroll writes beside each feature file when the tests build.
         string[] skipped = [$"{s}bin{s}", $"{s}obj{s}", $"{s}node_modules{s}", $"{s}dist{s}"];
         return Directory
-            .EnumerateFiles(Sample, "*", SearchOption.AllDirectories)
-            .Where(f => !skipped.Any(x => f.Contains(x, StringComparison.Ordinal)))
-            .Select(f => Path.GetRelativePath(Sample, f).Replace('\\', '/'))
+            .EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Where(f =>
+                !skipped.Any(x => f.Contains(x, StringComparison.Ordinal))
+                && !f.EndsWith(".feature.cs", StringComparison.Ordinal)
+            )
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Order(StringComparer.Ordinal)
             .ToList();
     }
