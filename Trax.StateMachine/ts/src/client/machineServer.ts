@@ -16,6 +16,7 @@ import type {
   ServerProblem,
   ServerSnapshot,
   StartResponse,
+  StreamEndReason,
   StreamMessage,
 } from '../server/serverController';
 import { createMachineExecutor, isContext, isDueAt, isRevision, machineField, withoutNulls, type MachineDocument } from './machines';
@@ -63,6 +64,14 @@ export interface MachineServerOptions extends HttpExecutorOptions {
    */
   resubscribeDelays?: readonly number[];
   /**
+   * How many times in a row a dropped stream is subscribed again without the new stream delivering anything before it
+   * ends as `lost`: an `ended` message coded `TRANSPORT_ERROR`, which stops the controller. The count starts over each
+   * time a stream delivers an event. {@link DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS} (5) when absent; `null` or `Infinity`
+   * subscribes again for as long as the stream is wanted, and 0 ends it at the first drop. Any other value that is not
+   * a whole number from 0 up throws when the server is built.
+   */
+  maxResubscribeAttempts?: number | null;
+  /**
    * The codes of an error that ends the controller for good. A socket error whose `code` is one of them, or a stream
    * event or error whose first GraphQL error has one as its `extensions.code`, is not subscribed again: it reaches the
    * controller as `ended`. A request rejected with one (its `headers` threw it, say)
@@ -91,6 +100,9 @@ export interface TypedMachineServer extends MachineServer {
 /** The default delays before subscribing again after a stream ended without a reason. */
 export const DEFAULT_RESUBSCRIBE_DELAYS: readonly number[] = [1000, 2000, 5000];
 
+/** How many times in a row a dropped stream is subscribed again before it ends as `lost`, by default. */
+export const DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS = 5;
+
 /**
  * Leaves an empty `query` out of a graphql-ws message. graphql-ws requires a subscribe message to carry a document,
  * and a host that runs persisted documents refuses one beside an id, so the stream is subscribed with an empty one
@@ -105,6 +117,20 @@ export function persistedMessageReplacer(key: string, value: unknown): unknown {
  * dropped together do not all subscribe again at the same moment.
  */
 export const jittered = (step: number): number => step * (1 - Math.random() / 2);
+
+// The message a stream for an outdated client ends with: the host turns this version of the machine away.
+const OUTDATED: StreamMessage = { type: 'client-outdated', reason: 'refused' };
+
+// The most resubscribes in a row the options allow: Infinity for null or Infinity, the default when absent.
+const mostAttemptsOf = (given: number | null | undefined): number => {
+  if (given === undefined) return DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS;
+  if (given === null || given === Infinity) return Infinity;
+  if (typeof given !== 'number' || !Number.isInteger(given) || given < 0)
+    throw new Error(
+      `maxResubscribeAttempts must be a whole number from 0 up, null or Infinity, not ${String(given)}.`,
+    );
+  return given;
+};
 
 /** The operation a machine's push document is registered under. */
 const CHANGED = 'changed';
@@ -240,6 +266,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
   const pushField = `${machineField(machine.id)}Changed`;
   requireDelays(options.resubscribeDelays, 'resubscribeDelays');
   const delays = options.resubscribeDelays?.length ? options.resubscribeDelays : DEFAULT_RESUBSCRIBE_DELAYS;
+  const most = mostAttemptsOf(options.maxResubscribeAttempts);
   const terminal = new Set(options.terminalStreamErrors ?? []);
   // The code and message of a socket error the caller marked terminal, or null for one to subscribe again after.
   const terminalOf = (error: unknown): { code: string; message: string } | null => {
@@ -318,6 +345,8 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
   const subscribe = (id: string, onMessage: (message: StreamMessage) => void): (() => void) => {
     let wanted = true;
     let attempt = 0;
+    // Resubscribes since a stream last delivered anything; past `most`, the stream is lost.
+    let tries = 0;
     let unsubscribe: (() => void) | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -331,29 +360,48 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
       let pushes = 0;
       const deliver = (message: StreamMessage) => {
         if (!wanted || ended) return;
-        if (message.type === 'gone' || message.type === 'client-outdated' || message.type === 'ended') ended = true;
+        if (message.type === 'gone' || message.type === 'client-outdated' || message.type === 'ended') {
+          ended = true;
+          if (message.type === 'ended') {
+            const close = unsubscribe;
+            unsubscribe = null;
+            close?.();
+          }
+        }
         onMessage(message);
       };
       const again = () => {
         if (!wanted || ended) return;
+        if (tries >= most)
+          return deliver({
+            type: 'ended',
+            code: ClientProblemCode.TransportError,
+            message: `The stream was lost: it could not be subscribed again after ${tries} tries.`,
+            reason: 'lost',
+          });
         ended = true;
         const close = unsubscribe;
         unsubscribe = null;
         close?.();
         const step = delays[Math.min(attempt, delays.length - 1)];
         attempt++;
-        timer = setTimeout(open, jittered(step));
+        tries++;
+        timer = setTimeout(reopen, jittered(step));
       };
+      const endOf = (end: { code: string; message: string }, reason: StreamEndReason = 'refused') =>
+        deliver({ type: 'ended', ...end, reason });
 
       unsubscribe = socket.subscribe(
         { query: '', id: changed.id, variables: { id } },
         {
           next: (value) => {
+            // The stream started: the host answered its subscribe, so the drops in a row are counted again from zero.
+            tries = 0;
             const error = value.errors?.[0];
             if (error) {
               const end = endOfErrors(value.errors);
-              if (error.extensions?.code === CLIENT_OUTDATED) deliver({ type: 'client-outdated' });
-              else if (end) deliver({ type: 'ended', ...end });
+              if (error.extensions?.code === CLIENT_OUTDATED) deliver(OUTDATED);
+              else if (end) endOf(end);
               else again();
               return;
             }
@@ -368,13 +416,13 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
             // A rowId is a whole number, as a host serves a GraphQL Long, or null.
             if (change.rowId != null && !Number.isInteger(change.rowId)) return deliver({ type: 'reconnected' });
             if (change.problem) {
-              if (change.problem.code === CLIENT_OUTDATED) deliver({ type: 'client-outdated' });
-              else if (change.problem.code === NOT_FOUND) deliver({ type: 'gone', notFound: true });
+              if (change.problem.code === CLIENT_OUTDATED) deliver(OUTDATED);
+              else if (change.problem.code === NOT_FOUND) deliver({ type: 'gone', notFound: true, reason: 'completed' });
               else again();
               return;
             }
             if (change.gone != null && typeof change.gone !== 'boolean') return deliver({ type: 'reconnected' });
-            if (change.gone) return deliver({ type: 'gone' });
+            if (change.gone) return deliver({ type: 'gone', reason: 'completed' });
             if (change.reload != null && change.reload !== false) return deliver({ type: 'reconnected' });
             if (!isPushedSnapshot(change)) return deliver({ type: 'reconnected' });
             // A context no store could have written (nested deeper than a stored snapshot may) is malformed too.
@@ -399,14 +447,32 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
           error: (error) => {
             // graphql-ws hands an `error` message's errors to the sink as the array itself.
             const errors = Array.isArray(error) ? (error as GraphQLErrors) : undefined;
-            if (firstErrorOf(errors)?.code === CLIENT_OUTDATED) return deliver({ type: 'client-outdated' });
+            if (firstErrorOf(errors)?.code === CLIENT_OUTDATED) return deliver(OUTDATED);
             const end = refusedOf(error) ?? terminalOf(error) ?? endOfErrors(errors);
-            if (end) deliver({ type: 'ended', ...end });
+            if (end) endOf(end);
             else again();
           },
           complete: again,
         },
       );
+    };
+
+    // Subscribes again after a delay. A socket whose subscribe throws (one the page disposed) has no stream to follow:
+    // the stream ends as failed rather than throwing from a timer.
+    const reopen = () => {
+      try {
+        open();
+      } catch (error) {
+        if (!wanted) return;
+        wanted = false;
+        const said = error instanceof Error ? error.message : String(error);
+        onMessage({
+          type: 'ended',
+          code: ClientProblemCode.TransportError,
+          message: `The stream could not be subscribed again: the socket's subscribe threw: ${said}`,
+          reason: 'failed',
+        });
+      }
     };
 
     open();

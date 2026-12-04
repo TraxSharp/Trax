@@ -84,6 +84,7 @@ exports[`the published exports > match the committed baseline 1`] = `
   ],
   "@traxsharp/state-machine/client": [
     "AdvanceOptions",
+    "DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS",
     "DEFAULT_REQUEST_TIMEOUT",
     "DEFAULT_RESUBSCRIBE_DELAYS",
     "DEFAULT_RETRY_DELAYS",
@@ -116,6 +117,7 @@ exports[`the published exports > match the committed baseline 1`] = `
     "StartOptions",
     "StartResponse",
     "StartResult",
+    "StreamEndReason",
     "StreamMessage",
     "SubscriptionSink",
     "SyncOptions",

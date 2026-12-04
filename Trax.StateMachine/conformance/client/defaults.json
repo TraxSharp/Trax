@@ -8,6 +8,7 @@
     "leastFraction": 0.5,
     "mostFraction": 1
   },
+  "maxResubscribeAttempts": 5,
   "maxResponseBytes": 16777216,
   "maxSocketMessageBytes": {
     "_comment": "The TypeScript client does not own its socket: the page builds its graphql-ws client, which reads every message whole.",

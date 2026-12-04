@@ -7,7 +7,7 @@ use std::time::Duration;
 use trax_state_machine::Value;
 use trax_state_machine_client::{
     GraphQLMachineServerOptions, DEFAULT_CONNECT_TIMEOUT, DEFAULT_IDLE_TIMEOUT, DEFAULT_MAX_MESSAGE_SIZE,
-    DEFAULT_REQUEST_TIMEOUT, DEFAULT_RESUBSCRIBE_DELAYS, DEFAULT_RETRY_DELAYS,
+    DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS, DEFAULT_REQUEST_TIMEOUT, DEFAULT_RESUBSCRIBE_DELAYS, DEFAULT_RETRY_DELAYS,
 };
 
 fn defaults() -> Value {
@@ -48,6 +48,17 @@ fn the_request_timeout_and_the_delays_are_the_kits() {
     );
     let options = GraphQLMachineServerOptions::new("https://h/graphql", "wss://h/graphql", "turnstile", Vec::new());
     assert_eq!(options.request_timeout, ms(&kit, "requestTimeoutMs"));
+}
+
+#[test]
+fn the_most_resubscribe_attempts_are_the_kits() {
+    let kit = defaults();
+    assert_eq!(
+        DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS as f64,
+        number(&kit, "maxResubscribeAttempts")
+    );
+    let options = GraphQLMachineServerOptions::new("https://h/graphql", "wss://h/graphql", "turnstile", Vec::new());
+    assert_eq!(options.max_resubscribe_attempts, Some(DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS));
 }
 
 // One limit holds a response body and a socket message alike.
