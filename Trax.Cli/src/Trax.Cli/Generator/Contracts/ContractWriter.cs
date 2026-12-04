@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using GraphQLParser.AST;
 using Trax.Cli.Clients;
@@ -89,16 +90,58 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
         sb.Append($"{Indent}{Indent}global::System.ArgumentNullException.ThrowIfNull(graphql);\n");
         sb.Append($"{Indent}{Indent}return graphql.AddContractSchema(\n");
         sb.Append($"{Indent}{Indent}{Indent}\"{schema.Name}\",\n");
-        sb.Append(
-            $"{Indent}{Indent}{Indent}contract =>\n{Indent}{Indent}{Indent}{Indent}contract\n"
+        sb.Append($"{Indent}{Indent}{Indent}contract =>\n");
+        var groups = Groups().ToList();
+        var configured = groups.Aggregate(
+            $"contract.FromFile({Literal("contracts/" + schema.FileName)}).At(\"/{schema.Name}/graphql\")",
+            (inner, group) => $"{group.Method}({inner})"
         );
-        var chain = $"{Indent}{Indent}{Indent}{Indent}{Indent}";
-        sb.Append($"{chain}.FromFile({Literal("contracts/" + schema.FileName)})\n");
-        sb.Append($"{chain}.At(\"/{schema.Name}/graphql\")");
-        foreach (var field in schema.Fields)
-            sb.Append($"\n{chain}.Field({Literal(field.Coordinate)}, f => {Mapping(field)})");
-        sb.Append($"\n{Indent}{Indent});\n{Indent}}}\n}}\n");
+        sb.Append($"{Indent}{Indent}{Indent}{Indent}{configured}\n");
+        sb.Append($"{Indent}{Indent});\n{Indent}}}\n");
+        foreach (var (method, fields) in groups)
+            sb.Append(MappingMethod(method, fields));
+        sb.Append("}\n");
         return sb.ToString();
+    }
+
+    // At most this many fields are mapped in one method, so a registration method stays short (TRX0051)
+    // however many fields the file has.
+    private const int FieldsPerMethod = 8;
+
+    private const string ContractBuilder =
+        "global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder";
+
+    // The fields of each root type, in methods of at most FieldsPerMethod: Queries, Queries2, Mutations, ...
+    private IEnumerable<(string Method, IReadOnlyList<ContractRootField> Fields)> Groups()
+    {
+        foreach (
+            var (kind, plural) in new[]
+            {
+                (OperationKind.Query, "Queries"),
+                (OperationKind.Mutation, "Mutations"),
+                (OperationKind.Subscription, "Subscriptions"),
+            }
+        )
+        {
+            var chunks = schema.Fields.Where(f => f.Kind == kind).Chunk(FieldsPerMethod).ToList();
+            for (var i = 0; i < chunks.Count; i++)
+                yield return (
+                    i == 0 ? plural : plural + (i + 1).ToString(CultureInfo.InvariantCulture),
+                    chunks[i]
+                );
+        }
+    }
+
+    private string MappingMethod(string method, IReadOnlyList<ContractRootField> fields)
+    {
+        var sb = new StringBuilder(
+            $"\n{Indent}private static {ContractBuilder} {method}({ContractBuilder} contract) =>\n{Indent}{Indent}contract"
+        );
+        foreach (var field in fields)
+            sb.Append(
+                $"\n{Indent}{Indent}{Indent}.Field({Literal(field.Coordinate)}, f => {Mapping(field)})"
+            );
+        return sb.Append(";\n").ToString();
     }
 
     private string Mapping(ContractRootField field)
@@ -277,9 +320,12 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName)
         var sb = new StringBuilder($"namespace {ns};\n\n");
         if (summary is not null)
             sb.Append($"/// <summary>{summary}</summary>\n");
+        var list = members.ToList();
+        if (list.Count == 0)
+            return sb.Append($"public record {name};\n").ToString();
         sb.Append($"public record {name}\n{{\n");
         var first = true;
-        foreach (var (wire, type, description, _) in members)
+        foreach (var (wire, type, description, _) in list)
         {
             if (!first)
                 sb.Append('\n');

@@ -190,6 +190,46 @@ public class ContractGeneratorTests
             .BeEmpty();
     }
 
+    /// <summary>
+    /// What the generator writes keeps to the analyzer profile a Trax host builds under: a field with no arguments
+    /// takes a record with no braces (TRX0206), and the registration maps each root type in methods of at most
+    /// eight fields, so no method grows past TRX0051's limit however many fields the file has.
+    /// </summary>
+    [Test]
+    public void The_generated_code_keeps_to_the_analyzer_profile()
+    {
+        var fields = string.Join(
+            '\n',
+            Enumerable
+                .Range(1, 20)
+                .Select(i => "f" + i.ToString(CultureInfo.InvariantCulture) + ": String")
+        );
+        var writer = new ContractWriter(
+            ContractSchema.Read(
+                "wide.graphql",
+                Encoding.UTF8.GetBytes($"type Query {{\n{fields}\n}}")
+            ),
+            Project
+        );
+
+        writer
+            .TrainsFiles()
+            .Single(f => f.Path.EndsWith("/F1Input.cs", StringComparison.Ordinal))
+            .Text.Should()
+            .Contain("public record F1Input;")
+            .And.NotContain("{");
+        var registration = writer.Registration("Acme.Hub");
+        registration
+            .Should()
+            .Contain(
+                "private static global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder Queries("
+            )
+            .And.Contain("Queries2(")
+            .And.Contain("Queries3(")
+            .And.NotContain("Queries4(");
+        registration.Split(".Field(").Length.Should().Be(21, "every field is still mapped");
+    }
+
     [TestCase("interface Node { id: ID! }", "Interface")]
     [TestCase("scalar DateTime", "custom")]
     [TestCase("union Found = Query", "Union")]

@@ -276,9 +276,7 @@ public class MeJunction
 namespace Acme.Tracker.Trains.Mes.Me;
 
 /// <summary>The arguments of Query.me.</summary>
-public record MeInput
-{
-}
+public record MeInput;
 === Acme.Tracker.Trains/Trains/Mes/Me/MeTrain.cs
 using Acme.Tracker.Trains.Mes.Me.Junctions;
 
@@ -395,15 +393,22 @@ public static class TrackerContract
         return graphql.AddContractSchema(
             "tracker",
             contract =>
-                contract
-                    .FromFile("contracts/tracker.graphql")
-                    .At("/tracker/graphql")
-                    .Field("Query.item", f => f.Train<global::Acme.Tracker.Trains.Items.Item.IItemTrain>())
-                    .Field("Query.items", f => f.Train<global::Acme.Tracker.Trains.Items.Items.IItemsTrain>())
-                    .Field("Query.me", f => f.Train<global::Acme.Tracker.Trains.Mes.Me.IMeTrain>())
-                    .Field("Mutation.fileWork", f => f.Train<global::Acme.Tracker.Trains.FileWorks.FileWork.IFileWorkTrain>().Idempotent("input.idempotencyKey"))
-                    .Field("Mutation.label", f => f.Train<global::Acme.Tracker.Trains.Labels.Label.ILabelTrain>())
-                    .Field("Subscription.sessionChanged", f => f.Topic<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTopicTrain>().AnswerWith<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTrain>())
+                Subscriptions(Mutations(Queries(contract.FromFile("contracts/tracker.graphql").At("/tracker/graphql"))))
         );
     }
+
+    private static global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder Queries(global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder contract) =>
+        contract
+            .Field("Query.item", f => f.Train<global::Acme.Tracker.Trains.Items.Item.IItemTrain>())
+            .Field("Query.items", f => f.Train<global::Acme.Tracker.Trains.Items.Items.IItemsTrain>())
+            .Field("Query.me", f => f.Train<global::Acme.Tracker.Trains.Mes.Me.IMeTrain>());
+
+    private static global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder Mutations(global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder contract) =>
+        contract
+            .Field("Mutation.fileWork", f => f.Train<global::Acme.Tracker.Trains.FileWorks.FileWork.IFileWorkTrain>().Idempotent("input.idempotencyKey"))
+            .Field("Mutation.label", f => f.Train<global::Acme.Tracker.Trains.Labels.Label.ILabelTrain>());
+
+    private static global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder Subscriptions(global::Trax.Api.GraphQL.Contracts.ContractSchemaBuilder contract) =>
+        contract
+            .Field("Subscription.sessionChanged", f => f.Topic<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTopicTrain>().AnswerWith<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTrain>());
 }
