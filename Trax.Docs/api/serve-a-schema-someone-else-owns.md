@@ -68,9 +68,11 @@ public sealed class ItemTrain : ServiceTrain<ItemQuery, ItemAnswer?>, IItemTrain
 Every train says who may run it: `[TraxAuthorize]` (with a policy or roles) or `[TraxAllowAnonymous]` for a field
 anyone may read, such as a discovery field.
 
-`trax generate --schema contracts/tracker.graphql --contract` writes these trains and the registration below from the
-file, subscriptions included, and records the file's hash; `trax generate --check` then fails once the file changes and
-a field has no train.
+`trax generate --schema tracker.graphql --output ./Widgets --name Acme.Widgets --contract` writes these trains, a
+record per type and the registration below from the file, subscriptions included, and records the file's hash. A field
+the schema lets answer null gets a train whose output may be null. Run the same command with `--check` in place of
+`--contract` when the owner publishes a new file: it fails, naming each field, once a field has no train. The
+[CLI reference](/docs/reference/cli#a-contract-schema) has the details.
 
 ## 3. Map the fields
 
@@ -112,7 +114,7 @@ public sealed class SessionTopicJunction(SessionBoard board, ICurrentPrincipalPr
     public override Task<string> Run(SessionTopic input) =>
         board.HasJoined(input.Id, caller.GetCurrentPrincipalId())
             ? Task.FromResult("tracker.session." + input.Id)
-            : throw new InvalidOperationException("Join the session first.");
+            : throw new TrainException("Join the session first.");
 }
 ```
 
@@ -144,15 +146,26 @@ contract often has a field anyone may read. Gate the whole contract on its build
 A caller who is not signed in is refused with `UNAUTHENTICATED`, which the owner's client reads as "sign in again".
 A signed-in caller who may not is refused with `TRAX_AUTHORIZATION`.
 
+A client may send its token on the socket as it does on HTTP, `{ "authorization": "Bearer eyJ…" }` in
+`connection_init`, besides `authToken`, `apiKey` and `bearer`; see
+[Subscriptions](/docs/sdk-reference/graphql-api/subscriptions#authentication).
+
+A file whose owner wrapped a description over several lines in `"…"`, which the GraphQL specification does not allow,
+is still served: Trax reads it as the block string it means. Every other part of the file must be GraphQL as written.
+
+`/trax/graphql` still needs a query of its own to start: mark one train `[TraxQuery]`, such as the contract's
+discovery train, or expose the operations namespace.
+
 ## 6. Call it from .NET
 
-`trax client --schema contracts/tracker.graphql --operations "ops/*.graphql" --target dotnet` writes a `TraxDocument`
-per operation and a typed client over [Trax.Client](/docs/sdk-reference/client-api/dotnet-client). A subscription
+`trax client --schema tracker.graphql --documents "ops/*.graphql" --target dotnet --out Tracker` writes a
+`TraxDocument` per operation and a typed client, `TrackerClient`, over
+[Trax.Client](/docs/sdk-reference/client-api/dotnet-client). A subscription
 returns `IAsyncEnumerable<TraxStreamEvent<T>>`, whose last event says why it ended. When the socket is refused or
 lost, read the data again instead:
 
 ```csharp fragment
-await foreach (var e in tracker.SessionChangedAsync(new("s1"), ct))
+await foreach (var e in tracker.SessionChangedAsync(new() { Id = "s1" }, ct))
 {
     switch (e)
     {
@@ -160,7 +173,7 @@ await foreach (var e in tracker.SessionChangedAsync(new("s1"), ct))
             Show(next.Data);
             break;
         case TraxStreamEvent<SessionChangedResult>.Ended { Reason: TraxStreamEndReason.Refused or TraxStreamEndReason.Lost }:
-            Show(await tracker.SessionAsync(new("s1"), ct));
+            Show(await tracker.SessionAsync(new() { Id = "s1" }, ct));
             break;
     }
 }
@@ -171,3 +184,8 @@ await foreach (var e in tracker.SessionChangedAsync(new("s1"), ct))
 - [AddContractSchema](/docs/sdk-reference/graphql-api/add-contract-schema)
 - [Secure a GraphQL host](/docs/security/secure-a-graphql-host)
 - [The .NET client](/docs/sdk-reference/client-api/dotnet-client)
+- [The `trax` CLI](/docs/reference/cli#a-contract-schema)
+
+## SDK Reference
+
+> [AddContractSchema](/docs/sdk-reference/graphql-api/add-contract-schema) | [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [The .NET client](/docs/sdk-reference/client-api/dotnet-client)

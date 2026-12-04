@@ -181,15 +181,23 @@ under `contracts/`, copied to its output, and `TrackerContract.cs`, named after 
 
 ```csharp fragment
 public static TraxGraphQLBuilder AddTrackerContract(this TraxGraphQLBuilder graphql) =>
-    graphql.AddContractSchema("tracker", contract => contract
-        .FromFile("contracts/tracker.graphql")
-        .At("/tracker/graphql")
-        .Field("Query.item", f => f.Train<IItemTrain>())
-        .Field("Mutation.fileWork", f => f.Train<IFileWorkTrain>().Idempotent("input.idempotencyKey"))
-        .Field("Subscription.sessionChanged", f => f.Topic<ISessionChangedTopicTrain>().AnswerWith<ISessionChangedTrain>()));
+    graphql.AddContractSchema("tracker", contract =>
+        Subscriptions(Mutations(Queries(contract.FromFile("contracts/tracker.graphql").At("/tracker/graphql")))));
+
+private static ContractSchemaBuilder Queries(ContractSchemaBuilder contract) =>
+    contract.Field("Query.item", f => f.Train<IItemTrain>());
+
+private static ContractSchemaBuilder Mutations(ContractSchemaBuilder contract) =>
+    contract.Field("Mutation.fileWork", f => f.Train<IFileWorkTrain>().Idempotent("input.idempotencyKey"));
+
+private static ContractSchemaBuilder Subscriptions(ContractSchemaBuilder contract) =>
+    contract.Field("Subscription.sessionChanged", f => f.Topic<ISessionChangedTopicTrain>().AnswerWith<ISessionChangedTrain>());
 ```
 
-`Program.cs` calls it first in `AddTraxGraphQL`. The schema's name, and its path, are the file's name in kebab case;
+Each root type is mapped in methods of at most eight fields (`Queries`, `Queries2`, ...), so the file keeps to the
+analyzer profile however many fields the schema has; a field with no arguments takes a record with no body. Change
+`.At(...)` if the owner names another path: Ollo's file, for one, is served at `/ollo/graphql`. `Program.cs` calls it
+first in `AddTraxGraphQL`. The schema's name, and its path, are the file's name in kebab case;
 `trax` is the host's own schema and is refused. Each train is shaped as `AddContractSchema` checks it at startup:
 
 - **Input.** A field whose only argument is `input`, an input object, takes that input object's record. Any other

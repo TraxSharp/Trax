@@ -1,6 +1,6 @@
 ---
 title: AddContractSchema
-description: "Reference for AddContractSchema: serve a GraphQL schema file someone else wrote, each root field answered by a train, under every protection the trax schema has."
+description: "Reference for AddContractSchema: serve a GraphQL schema file someone else wrote, each root field answered by a train, with the trax schema's protections."
 type: reference
 area: api
 surface: graphql
