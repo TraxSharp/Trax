@@ -25,6 +25,7 @@ sample and checked against it in CI.
 |---|---|---|---|
 | [Chat Service](/docs/samples/chat-service) | A chat app in React: each message is a train, and a lifecycle hook feeds an `onChatEvent` subscription only a room's participants may join | `dotnet run --project samples/ChatService/Trax.Samples.ChatService.Api` | 5210 |
 | [Board](/docs/samples/board) | Scripted agents working bug tickets through a board's lanes as clients with keys of their own; the server reruns everything they send before a ticket moves | `dotnet run --project samples/Board/Trax.Samples.Board.Api` | 5290 |
+| [CheckIn](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/samples/CheckIn) | Online check-in for a flight, two people in two windows, with machines derived from features and a lexicon and no C# machine class | `samples/CheckIn/demo.sh` | 5281-5282 |
 | [Recovery](/docs/samples/recovery) | A run that crashes and resumes on a live page: recorded decisions replayed instead of asking the model again, a checkpoint, parallel branches, state machines that run trains | `dotnet run --project samples/Recovery/Trax.Samples.Recovery.Api` | 5260 |
 | [Persisted Operations](/docs/samples/persisted-operations) | An API that runs only stored documents, on a page: gated management mutations, a hot-fix by id, the shape-diff guardrail | `dotnet run --project samples/PersistedOperations/Trax.Samples.PersistedOperations.Api` | 5240 |
 
@@ -66,8 +67,9 @@ host port when something else holds 5432; the samples themselves read their conn
 `appsettings.json`, so change it there too. If you copy the compose file to a server, keep the `127.0.0.1:` prefix and
 replace the passwords.
 
-Every Postgres sample has a database of its own (`trax_auth`, `trax_bookworm`, `trax_contentshield`, `trax_energyhub`,
-`trax_persisted_operations`, `trax_recovery`, `trax_scheduling`, `trax_statemachine`, `trax_supportdesk`), because a scheduler polls every
+Every Postgres sample has a database of its own (`trax_auth`, `trax_board`, `trax_bookworm`, `trax_checkin`, `trax_contentshield`,
+`trax_energyhub`, `trax_persisted_operations`, `trax_recovery`, `trax_scheduling`, `trax_statemachine`,
+`trax_supportdesk`), because a scheduler polls every
 manifest and job in its database and would fail another sample's. `docker compose up -d` creates them on a fresh
 volume. Its init script runs only once, so on a volume from before a database was added, create the database yourself:
 `docker exec trax_database createdb -U trax trax_scheduling`.

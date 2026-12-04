@@ -111,6 +111,9 @@ answered `FORBIDDEN`, and a booking with no passport number is answered with the
 | a guard, with a scenario where it holds and one where it fails | the transition's `guard` and `guardMessage` | | the refusal's message |
 | `When 10 seconds pass` then a new state | `timers` (`<State>.after`) | | nothing: the server fires it |
 | `Runs: <train> in <State>` and its `Outcome:` lines | `outcomes` (`<State>.done`, `.failed`, `.cancelled`) with `output` | `invokes.<State>.train` and `input` | nothing: outcomes come from the run |
+| `Decision:` and its `About:`, `Option:` or `Level:`, `At least:`, `Refuses to guess` and `Decided by:` lines | nothing | the question, its options, bars and decider key, on the invoke of each state that makes it | nothing: the decider is asked on the server |
+| `Decides: <decision> in <State>` and its `Outcome:` lines | `outcomes` of `<State>`, naming an answer only where a rule does | `invokes.<State>.decides`; the state runs [`IDecideTrain`](/docs/sdk-reference/statemachine-api/decide-train) | nothing: outcomes come from the run |
+| `<name>.answers`, written by `trax machine eval` | nothing | nothing | nothing: only the CLI reads it |
 | `Input: <field> from the owner`, or `owner` in `Takes:` | nothing | `invokes.<State>.input` | nothing: the server sets it |
 | a Then about another instance moving after a When | the moved machine's transition | `policies` (`linked`, `toSystem`, `broadcast`) | nothing: the server fires it |
 | `Link:` | nothing | the `linked` policy's `link` field | nothing |
@@ -196,6 +199,11 @@ Each step checks the one before it, so a mismatch is found where it was made rat
   included, names its lexicon line.
 - `from-gherkin --check` in CI fails when the committed `machines/`, `glossary.json` among it, no longer matches the
   features and the lexicon.
+- For a decision, CI answers each case from the When that names its outcome, so the features prove the routing.
+  `trax machine eval` asks a live decider the same cases and records its answers in `<name>.answers`, and
+  `from-gherkin --check` fails when those are stale or under the decision's `Eval: at least` floor. A reworded
+  question changes `host.json` and makes the recorded answers stale; neither it nor a moved bar changes the IR's hash.
+  [Semantic control flow](/docs/core/semantic-control-flow#the-features-are-the-examples) says what each proves.
 - The host refuses a `host.json` whose `schemaHash` is not the IR's, and a machine that does not export back to the
   IR it was built from.
 - `trax machine run` plays the features on the committed files, and the
@@ -206,4 +214,4 @@ which Then caused which. It is the quickest way to see why a part of the table a
 
 ## SDK Reference
 
-> [Lexicon](/docs/reference/lexicon) | [ServeFeatures](/docs/sdk-reference/statemachine-api/add-state-machines) | [FeatureMachines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [IR format](/docs/sdk-reference/statemachine-api/ir-format) | [Machine](/docs/sdk-reference/statemachine-api/machine) | [Views root](/docs/sdk-reference/graphql-api/views)
+> [Lexicon](/docs/reference/lexicon) | [IDecideTrain](/docs/sdk-reference/statemachine-api/decide-train) | [ServeFeatures](/docs/sdk-reference/statemachine-api/add-state-machines) | [FeatureMachines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [IR format](/docs/sdk-reference/statemachine-api/ir-format) | [Machine](/docs/sdk-reference/statemachine-api/machine) | [Views root](/docs/sdk-reference/graphql-api/views)

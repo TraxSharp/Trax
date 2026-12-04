@@ -18,11 +18,11 @@ address: the button is disabled. Give an address, pay by card and place the orde
 shows `Placing`, and a few seconds later `Placed`, with the order's id, when the worker has run
 `PlaceOrder` and the hub has applied its end.
 
-What the hub answered, as the hook saw it:
+What the hub answered to each event, one line each; the browser's network tab has the full
+answers:
 
 ```text
 SetLines      confirmed  revision 2  Cart     {"lines":[{"sku":"MUG","quantity":2}]}
-SetAddress    refused    GUARD_FAILED  Put something in the cart and give an address to send it to.
 SetAddress    confirmed  revision 3  Address
 ChoosePayment confirmed  revision 4  Payment
 PlaceOrder    confirmed  revision 5  Placing
@@ -30,8 +30,10 @@ PlaceOrder    confirmed  revision 5  Placing
 Track         confirmed  revision 7  Shipping
 ```
 
-The refused `SetAddress` was sent with an empty address, which the page's own button never
-allows: the hub applies the guard whatever the page does, and the page shows the reason.
+No `SetAddress` with an empty address reaches the hub, because the page's own button never allows
+one. The hub applies the guard whatever the page does: sent anyway, as `curl` sent it in chapter
+12, it is refused with `GUARD_FAILED` and stores nothing, and the hook rolls the prediction back and
+shows the guard's reason.
 
 Reload the page and the checkout is where it was. Sign in as someone else, change the `signIn` in
 `main.tsx`, and they get a checkout of their own.

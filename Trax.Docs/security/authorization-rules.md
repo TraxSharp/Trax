@@ -446,10 +446,10 @@ through `TraxCompositeSocketInterceptor`; see
 |---|---|---|
 | `workQueue.queueTrain`, `workQueue.runTrain`, `requeueExecution`, `resumeExecution` | The caller | The operations gate, and the train's own `[TraxAuthorize]` through `ITrainExecutionService` |
 | `triggerManifest`, `triggerManifestDelayed`, `triggerGroup`, the dead-letter requeues | A manifest | The operations gate only |
-| The dashboard's queue dialog, Re-queue, and Run dialog | The dashboard user | The dashboard host's gate. The calls run inside a trusted scope (`"dashboard"`), so the train's `[TraxAuthorize]` is skipped; `OnQueue`, the input cap and, for a queue, `QueueSubjectKey` apply |
+| The console's **Queue** dialog, **Requeue**, and **Run** dialog | The console user | The same as the mutations they send (the first row): the console calls the operations surface over GraphQL and opens no trusted scope, so the operations gate and the train's own `[TraxAuthorize]` both apply |
 | The ManifestManager, and dormant dependents a parent train activates | The system | Nothing further: the work runs inside a scheduled or already authorized train, and skips `QueueSubjectKey` and `OnQueue` |
 
-A run started through `workQueue.runTrain` or the dashboard's Run dialog runs the train's `OnQueue`
+A run started through `workQueue.runTrain` or the console's **Run** dialog runs the train's `OnQueue`
 hook and the input cap, and is handed to the job submitter the train is routed to; it does not
 take its `QueueSubjectKey`, so it is not serialized against other work for that subject. Outside a
 trusted scope, a train that declares `QueueSubjectKey` is refused a run and must be queued.

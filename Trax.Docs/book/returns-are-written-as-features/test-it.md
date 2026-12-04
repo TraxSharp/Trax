@@ -400,6 +400,9 @@ public class CheckTheOrderJunctionTests
 dotnet test
 ```
 
+Every test passes: the scenarios in memory, the committed files checked against what the feature
+derives, the scenarios against the hub, and the train's own tests, beside the earlier chapters'.
+
 ## SDK Reference
 
 > [Write machines as features](/docs/statemachine/write-machines-as-features) | [Feature files](/docs/reference/feature-files) | [Feature machines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines) | [Views root](/docs/sdk-reference/graphql-api/views) | [trax CLI](/docs/reference/cli)

@@ -18,11 +18,13 @@ has no outage and one that cannot start is put back.
 
 ## On a cluster
 
-You need a cluster your kubeconfig's current context names, and a registry it pulls from. On one
-machine, run k3s in a virtual machine with a registry on `localhost:5001`, as
-[A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s) sets up in its
-step 3; this section ran on k3s v1.36.6 in a Debian 13 VM. kind does not work: a pod there cannot
-have the user namespace every Trax pod asks for.
+You need `kubectl`, a cluster your kubeconfig's current context names, and a registry it pulls
+from. On one machine, run k3s in a virtual machine with a registry on `localhost:5001`, as
+[A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s) sets up: follow its
+"What you need" list, step 3 to start k3s and the registry in the VM, and step 4 to reach the VM
+from your machine. The VM needs a Linux kernel of 6.3 or later, since every Trax pod asks for a user
+namespace of its own. This section ran on k3s v1.36.6 in a Debian 13 VM. kind does not work: a pod
+there cannot have that user namespace.
 
 trax writes no secret into what it applies. The passwords and the signing key come from one Secret,
 `shopfront-cluster`, which you create, through a file rather than the command line so they stay out
@@ -197,7 +199,10 @@ reaches it.
 - **Secrets** from a secret store, not a file on a laptop.
 - **A database you run and back up.** The `try` profile runs Postgres and RabbitMQ in the cluster,
   one copy each, with no backups. The `production` profile refuses that: it names an existing
-  database with `"database": { "secret": "...", "key": "connection" }`.
+  database with `"database": { "secret": "...", "key": "connection" }`. It also refuses any host
+  that uses RabbitMQ, because it will not run a broker in the cluster and `trax deploy` cannot name
+  an existing broker yet. Shopfront's hub and worker both use RabbitMQ, so Shopfront stays on the
+  `try` profile until `trax deploy` can name a broker you run.
 - **Fakes.** The payment provider, the courier, the supplier and the warehouse are fakes, registered
   in `AddShopfront`. Each is an interface, so a real one replaces it there, and nothing else
   changes. A real one calls out, so its domain goes in that service's `egress`, or the call fails.

@@ -31,6 +31,7 @@ these docs.
 | Entry | Holds | Page |
 |---|---|---|
 | **Overview** | Totals and charts for the whole deployment | [Overview](/docs/dashboard/overview) |
+| **Board** | Each machine written as features, drawn as an event-storming board | [Board](/docs/dashboard/board) |
 | **Runs** | Every run, with the views All, Failed, Queued and Dead letters | [Runs](/docs/dashboard/runs), and [A run](/docs/dashboard/a-run) for one run |
 | **Trains** | Every registered train; a train's page holds its chain, recent runs, manifests and the machines that start it | [Trains](/docs/dashboard/trains) |
 | **Machines** | Every registered state machine; a machine's page holds its diagram and its instances | [Machines](/docs/dashboard/machines) |
@@ -88,6 +89,7 @@ and clicking opens the term's entry in the [Glossary](/docs/reference/glossary).
 **Reference**
 
 - [Overview](/docs/dashboard/overview)
+- [Board](/docs/dashboard/board)
 - [Runs](/docs/dashboard/runs)
 - [A run](/docs/dashboard/a-run)
 - [Trains](/docs/dashboard/trains)

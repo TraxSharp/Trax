@@ -86,7 +86,7 @@ The fixture, subclassed in an NUnit test project:
 
 ```csharp fragment
 [TestFixture]
-public sealed class CrossSchemaGuards : CrossSchemaGuardFixture
+public sealed class CrossSchemaGuardTests : CrossSchemaGuardFixture
 {
     protected override ArchitectureGuardOptions Options => new() { SourceScanRoots = ["libs"] };
     protected override IReadOnlyList<CrossSchemaEdge> Edges => MyCrossSchemaEdges.All;

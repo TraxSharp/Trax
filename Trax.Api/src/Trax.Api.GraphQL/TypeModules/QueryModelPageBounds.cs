@@ -41,16 +41,21 @@ internal static class QueryModelPageBounds
                 return next(context);
             };
 
-    /// <summary>Guards a cursor-paged field: neither cursor may name a row past the cap.</summary>
+    /// <summary>
+    /// Guards a cursor-paged field: neither cursor may name a row past the cap, and <c>last</c>
+    /// needs a <c>before</c> cursor. Without one the page is counted back from the end of the set,
+    /// so it starts wherever the set's size puts it, which the guard cannot know without reading.
+    /// </summary>
     public static FieldMiddleware Cursor(int maxSkip) =>
         next =>
             context =>
             {
-                if (
-                    IndexOf(context.ArgumentValue<string?>("after")) > maxSkip
-                    || IndexOf(context.ArgumentValue<string?>("before")) > maxSkip
-                )
+                var before = IndexOf(context.ArgumentValue<string?>("before"));
+                if (IndexOf(context.ArgumentValue<string?>("after")) > maxSkip || before > maxSkip)
                     throw TooDeep(maxSkip);
+
+                if (context.ArgumentValue<int?>("last") is not null && before < 0)
+                    throw LastWithoutBefore(maxSkip);
 
                 return next(context);
             };
@@ -95,15 +100,28 @@ internal static class QueryModelPageBounds
         );
 
     private static GraphQLException TooDeep(int maxSkip) =>
+        TooDeep(
+            maxSkip,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"A page may start at most {maxSkip} rows in. Narrow the query with where or order instead."
+            )
+        );
+
+    private static GraphQLException LastWithoutBefore(int maxSkip) =>
+        TooDeep(
+            maxSkip,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"last needs a before cursor, because a page may start at most {maxSkip} rows in. To read the end of the set, reverse the order and use first."
+            )
+        );
+
+    private static GraphQLException TooDeep(int maxSkip, string message) =>
         new(
             ErrorBuilder
                 .New()
-                .SetMessage(
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"A page may start at most {maxSkip} rows in. Narrow the query with where or order instead."
-                    )
-                )
+                .SetMessage(message)
                 .SetCode(OperationsPageBounds.SkipTooDeepCode)
                 .SetExtension("maxSkip", maxSkip)
                 .Build()

@@ -225,7 +225,15 @@ view returns: customer
 Each line is a grant a scenario showed. A grant added to a feature is a new line in this file in
 the same pull request, and a word changed in the lexicon is a change to `glossary.json`. `dotnet trax machine from-gherkin --features features --out
 machines/from-features --check` writes nothing and fails when a committed file is stale, and is the
-step to run in CI.
+step to run in CI. It also fails when a feature's decisions have recorded `.answers` that are stale
+or under their `Eval: at least` floor; returns ask no decision, so here only the files count.
+
+The lexicon writes out the train's input and output, in its `Takes:` and `Returns:` lines. The
+`--trains` option, given the built assembly the train is in (repeat it for several), reads them from
+the train's records instead, as the hub does, so those lines become optional and one that disagrees
+with the record is reported. The commands here leave it off, since the lexicon already says both;
+the test project in 14.9 reads the lexicon with the train's assembly, so the `Returns:` line is
+checked there.
 
 When a scenario does not derive what was meant, `explain` prints what derivation read from it:
 

@@ -128,7 +128,7 @@ distinct retention, and `DeleteBatchSize` is the limit per group. The work queue
 row owns follow it, so they inherit its train's cutoff. The options and their defaults are on
 [AddMetadataCleanup](/docs/sdk-reference/scheduler-api/add-metadata-cleanup).
 
-> **The runtime override applies to the default only.** The retention is also editable without a restart, through the dashboard's Server Settings page and the `updateScheduler` mutation. That edit replaces `RetentionPeriod`, so it moves every train that is on the default and leaves a retention passed to `AddTrainType` exactly where it was. A per-train value is usually there because of what the row holds rather than as an operational preference, and an edit to a field labelled "Retention Period" should not quietly shorten it. Shortening one is a code change.
+> **The runtime override applies to the default only.** The retention is also editable without a restart, through the dashboard's **System > Scheduler** page and the `updateScheduler` mutation. That edit replaces `RetentionPeriod`, so it moves every train that is on the default and leaves a retention passed to `AddTrainType` exactly where it was. A per-train value is usually there because of what the row holds rather than as an operational preference, and an edit to a field labelled "Keep scheduler train runs for" should not quietly shorten it. Shortening one is a code change.
 
 ### What cannot take its own retention
 

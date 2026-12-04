@@ -80,7 +80,7 @@ behind and runs again cleanly at the next start.
 | [IQueuedWorkListener](/docs/sdk-reference/configuration/i-queued-work-listener) | Singleton | An in-process signal raised when a save through one of these contexts commits queued work |
 | `ICheckpointRows` | Singleton, if none is registered | The rows checkpoints are stored in |
 | `IHostedService` (`HostHeartbeatService`) | Singleton | Writes this host's row in `trax.host_heartbeat` at start and every 15 seconds. See [Host Tracking](/docs/sdk-reference/configuration/host-tracking#heartbeat). |
-| `TimeProvider` | Singleton, if none is registered | `TimeProvider.System`, the heartbeat's clock |
+| `TimeProvider` | Singleton, if none is registered | `TimeProvider.System`, the clock every Trax service reads, as [AddTrax](/docs/sdk-reference/configuration/add-trax#registered-services) registers it |
 | `ITraxFeatureDbConfigurator` | Singleton | A `DelegateFeatureDbConfigurator` that points a feature's own `DbContext` at the same file (`UseSqlite`) |
 
 ## Example

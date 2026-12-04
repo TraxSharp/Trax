@@ -16,7 +16,7 @@ export default function MachineOnServer() {
       }
       links={[
         { href: "/docs/statemachine/authoring", label: "How a machine is written" },
-        { href: "/docs/statemachine#two-runtimes-one-behavior", label: "What travels and what does not" },
+        { href: "/docs/statemachine#three-engines-one-behavior", label: "What travels and what does not" },
       ]}
       source={{
         folder: "Recovery",

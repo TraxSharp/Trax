@@ -30,6 +30,7 @@ public partial class PackagesPageTests
         "Trax.Effect",
         "Trax.Effect.Broadcaster.RabbitMQ",
         "Trax.Effect.Broadcaster.SignalR",
+        "Trax.Effect.Configuration.Aws",
         "Trax.Effect.Data",
         "Trax.Effect.Data.InMemory",
         "Trax.Effect.Data.Postgres",

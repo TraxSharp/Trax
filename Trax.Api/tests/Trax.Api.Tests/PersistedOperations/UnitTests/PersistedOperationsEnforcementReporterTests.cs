@@ -15,11 +15,14 @@ public class PersistedOperationsEnforcementReporterTests
 {
     private static async Task<List<(LogLevel Level, string Message)>> ReportAsync(
         bool requirePersisted,
-        bool shadowLogging = false
+        bool shadowLogging = false,
+        bool introspection = true
     )
     {
         var builder = new PersistedOperationsBuilder().SingleNode();
         builder.RequirePersisted(requirePersisted);
+        if (!introspection)
+            builder.DisableIntrospection();
 
         // Enforcement off with no shadow logging is refused by Build(), so the shadow flag comes
         // along whenever the caller asks for enforcement off without it.
@@ -55,6 +58,28 @@ public class PersistedOperationsEnforcementReporterTests
                 "not an authorization boundary",
                 "conflating the two is the mistake this line exists to prevent"
             );
+    }
+
+    [Test]
+    public async Task EnforcementOn_NamesOnlyTheCarveOutsThisHostHas()
+    {
+        var entries = await ReportAsync(requirePersisted: true);
+
+        var message = entries.Should().ContainSingle().Subject.Message;
+        message.Should().Contain("is introspection");
+        message.Should().NotContain("allowlisted", "this host declares no allowlist");
+    }
+
+    [Test]
+    public async Task EnforcementOn_WithIntrospectionDisabled_DoesNotClaimIntrospectionPasses()
+    {
+        var entries = await ReportAsync(requirePersisted: true, introspection: false);
+
+        entries
+            .Should()
+            .ContainSingle()
+            .Which.Message.Should()
+            .NotContain("introspection", "DisableIntrospection() refuses it like any inline query");
     }
 
     [Test]

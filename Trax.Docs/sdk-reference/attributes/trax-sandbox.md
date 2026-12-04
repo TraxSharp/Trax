@@ -65,7 +65,10 @@ cannot run anywhere (a value that is not positive), or null.
 - Every limit is required; none has a default. What the work needs is the train author's to say.
 - The launcher refuses a run whose limits are over its host-wide caps, with the reason. It does
   not lower them.
-- Put it on the train's class, not its interface. It is not inherited.
+- Put it on the concrete train class, not its interface, and do not subclass a sandboxed train. A
+  subclass is refused everywhere: the confinement check walks the base classes, so the subclass
+  is still refused outside a sandbox, but the sandbox entry point reads the attribute on the
+  registered class only, so it refuses the subclass inside one too.
 - A train without it is refused by the sandbox entry point even if a request names it, and
   `ITraxSandbox.RunAsync` throws before sending anything.
 - The train runs only in a process that called `AddTraxSandboxRunner`, the sandbox image. On a

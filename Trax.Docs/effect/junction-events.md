@@ -323,7 +323,7 @@ reach it.
 
 ## Dashboard
 
-The dashboard's run page draws a **Junction Timeline** from the stored steps: one numbered row per
+The dashboard's run page draws its **Timeline** tab from the stored steps: one numbered row per
 step, a junction on a track indented under its route and labelled "on track of step #N", with a bar placed against the run's start and coloured by state, a running step extending to now on
 each refresh, a question's key, answer, confidence and whether it was replayed, a withheld answer
 or step name shown as "withheld" (a question or route on a withheld track shows "withheld" for both

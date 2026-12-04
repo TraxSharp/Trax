@@ -113,6 +113,11 @@ at startup and is not checked.
 
 | Cause | Raised | Message begins | Answer |
 |---|---|---|---|
+| `AddTraxGraphQL()` was not called | `UseTraxApiDashboard` | `UseTraxApiDashboard() requires AddTraxGraphQL(): the dashboard reads and changes everything through the Trax GraphQL endpoint. ...` | Call `AddTraxGraphQL(...)` before `builder.Build()` and map it with `UseTraxGraphQL()` |
+| `AddTraxGraphQL()` does not expose the operations namespace | `UseTraxApiDashboard` | `UseTraxApiDashboard() requires the GraphQL operations namespace, which every page of the dashboard reads, and AddTraxGraphQL() does not expose it. ...` | Call `ExposeOperationQueries()`, and `ExposeOperationMutations()` for the actions, with a gate (`GateOperations(...)` or `GateOperationsToAuthenticatedUsers()`) |
+| The build of `Trax.Api.Dashboard` carries no app (a build from the repository without the ClientApp's npm packages) | `UseTraxApiDashboard` | `This build of Trax.Api.Dashboard carries no app. ...` | Use the package from nuget.org, or run `npm ci --ignore-scripts` in `Trax.Api/src/Trax.Api.Dashboard/ClientApp` and build again |
+| `UseTraxApiDashboard()` called after the host started, when the console's persisted documents have already been registered | `UseTraxApiDashboard` | `UseTraxApiDashboard() was called after the host started, when the operations console's documents have already been registered, so they would never be. ...` | Call it while configuring the app, before `app.Run()` or `app.StartAsync()` |
+| The host has no `DiagnosticListener` (not an ASP.NET Core host) | `UseTraxApiDashboard` | `UseTraxApiDashboard() needs the host's DiagnosticListener, which ASP.NET Core registers, ...` | Map it on an ASP.NET Core host |
 | No posture: no `RequirePolicy(...)`, `RequireRoles(...)` or `AllowAnonymousShell()` | `UseTraxApiDashboard` | `UseTraxApiDashboard() needs to know who may load the dashboard, ...` | Choose one |
 | `AllowAnonymousShell()` together with `RequirePolicy(...)` or `RequireRoles(...)` | The options call | `AllowAnonymousShell() and RequirePolicy()/RequireRoles() contradict each other: ...` | Remove one |
 | `AllowAnonymousShell()` together with `HostAuthenticates()` | The options call | `AllowAnonymousShell() and HostAuthenticates() contradict each other: ...` | Remove one |

@@ -1,6 +1,6 @@
 ---
 title: IOperationsService
-description: "Reference for IOperationsService, the operations the dashboard and the GraphQL operations namespace share: queueing, running, batch actions and read models."
+description: "Reference for IOperationsService, the operations behind the GraphQL operations namespace and the console: queueing, running, batch actions and read models."
 type: reference
 area: scheduling
 parent: Scheduler API
@@ -18,7 +18,7 @@ source:
 
 # IOperationsService
 
-The operations the dashboard and the GraphQL `operations` namespace share. Each action an operator can take has one method here, and both surfaces call it, so the dashboard and the API validate, authorize and report failures the same way.
+The operations behind the GraphQL `operations` namespace. Each action an operator can take has one method here, and the operations console calls it through that namespace like any other API caller, so the console and the API validate, authorize and report failures the same way.
 
 ## Signature
 
@@ -70,6 +70,8 @@ public interface IOperationsService
     Task<ManifestGroupDependencyGraph?> GetManifestGroupDependencyGraphAsync(long groupId, CancellationToken ct);
     Task<ManifestGroupDependencyGraph> GetGlobalManifestGroupGraphAsync(CancellationToken ct);
     SchedulerConfigSnapshot GetSchedulerConfig();
+    ServerMetrics GetServerMetrics();
+    Task<IReadOnlyList<LookupMatch>> LookupAsync(string text, CancellationToken ct);
     Task<DrainStatus> GetDrainAsync(CancellationToken ct);
     Task<OperationResult> DrainAsync(TimeSpan? duration, string startedBy, CancellationToken ct);
     Task<OperationResult> EndDrainAsync(CancellationToken ct);
@@ -86,7 +88,7 @@ public record OperationResult(bool Success, long? Id = null, int? Count = null, 
 | [Batch actions](#batch-actions) | `CancelExecutionsAsync`, `CancelWorkQueueEntriesAsync`, `CancelWorkQueueEntryAsync`, `SetManifestsEnabledAsync`, `SetManifestsReplayDecisionsOnRetryAsync`, `SetManifestGroupsEnabledAsync`, `SetAllManifestGroupsEnabledAsync`, `CancelManifestGroupsAsync`, `TriggerManifestAsync`, `TriggerManifestsAsync`, `TriggerManifestGroupsAsync`, `UpdateManifestAsync` |
 | [Settings](#settings) | `UpdateManifestGroupAsync`, `GetSchedulerConfig`, `UpdateSchedulerConfigAsync` |
 | [Drain](#drain) | `GetDrainAsync`, `DrainAsync`, `EndDrainAsync` |
-| [Read models](#read-models) | `GetManifestExecutionStatsAsync`, `GetManifestGroupExecutionStatsAsync`, `GetUpcomingRunsAsync`, `GetLogsAsync`, `CountLogsAsync`, `CountLogsCappedAsync`, `GetWorkQueueEntryDetailAsync`, `GetRecordedDecisionsAsync`, `GetDashboardMetricsAsync`, `GetMetricSeriesAsync`, `GetAttentionAsync`, `GetManifestGroupDependencyGraphAsync`, `GetGlobalManifestGroupGraphAsync` |
+| [Read models](#read-models) | `GetManifestExecutionStatsAsync`, `GetManifestGroupExecutionStatsAsync`, `GetUpcomingRunsAsync`, `GetLogsAsync`, `CountLogsAsync`, `CountLogsCappedAsync`, `GetWorkQueueEntryDetailAsync`, `LookupAsync`, `GetRecordedDecisionsAsync`, `GetDashboardMetricsAsync`, `GetMetricSeriesAsync`, `GetAttentionAsync`, `GetManifestGroupDependencyGraphAsync`, `GetGlobalManifestGroupGraphAsync`, `GetServerMetrics` |
 | [State-machine instances](#state-machine-instances) | `GetMachineInstancesAsync`, `CountMachineInstancesAsync`, `GetMachineInstanceAsync`, `GetMachineInstanceStateCountsAsync`, `WatchMachineInstancesAsync`, `GetMachineInstanceRunsAsync`, `GetMachineInstanceTransitionsAsync`, `CancelMachineInstanceAsync` |
 | [State-machine definitions](#state-machine-definitions) | `GetMachinesAsync`, `GetMachineBoardAsync` |
 
@@ -116,7 +118,7 @@ The form a queued input is stored in, and the form a run's submitter writes for 
 
 A run applies the per-record checks a queue applies. When the train overrides `OnQueue`, the hook runs on the run's input before the run's row is saved, as it runs for an enqueue: on an instance in a scope of its own, with `TrainInput` reading the input, with the `metadata.ExternalId` the run executes under, with writes on [`IEnqueueContextAccessor.Current`](/docs/sdk-reference/mediator-api/i-enqueue-context-accessor) saved together with the run's row, and within `MaxQueueHookDuration`. A hook that throws refuses the run and nothing is written.
 
-A run is otherwise a deliberate bypass of the work queue. It skips dispatch priority, group `MaxActiveJobs`, and the subject lock. A train that overrides [`QueueSubjectKey`](/docs/mediator/queued-work#two-mutations-for-one-record) serializes its work per subject through the queue, so it is run now only inside a trusted scope, such as the dashboard's; any other caller gets a failed result telling it to queue the train instead. Use `QueueTrainAsync` when a run must wait its turn.
+A run is otherwise a deliberate bypass of the work queue. It skips dispatch priority, group `MaxActiveJobs`, and the subject lock. A train that overrides [`QueueSubjectKey`](/docs/mediator/queued-work#two-mutations-for-one-record) serializes its work per subject through the queue, so it is run now only inside a trusted scope; any other caller, the console included, gets a failed result telling it to queue the train instead. Use `QueueTrainAsync` when a run must wait its turn.
 
 ### When nothing can dispatch a queued run
 
@@ -131,14 +133,13 @@ Task<OperationResult> RequeueExecutionAsync(long metadataId, bool askAfresh, Can
 
 | Parameter | Type | Description |
 |---|---|---|
-| `metadataId` | `long` | The run (metadata row) to re-queue |
+| `metadataId` | `long` | The run (metadata row) to requeue |
 | `askAfresh` | `bool` | When `true`, the new entry carries no replay link and the new run asks every question again; nothing else differs. The overload without it is `askAfresh: false`. |
 
-Re-queues a run: queues a fresh run of the same train with the input the run recorded. The GraphQL
-[`requeueExecution`](/docs/sdk-reference/graphql-api/mutations/executions#requeueexecution) mutation and the
-dashboard's **Re-queue** button both call it, so the two refuse the same runs with the same
-messages and enqueue the same way. The dashboard calls it inside its `"dashboard"` trusted scope;
-the API does not.
+Requeues a run: queues a fresh run of the same train with the input the run recorded. The GraphQL
+[`requeueExecution`](/docs/sdk-reference/graphql-api/mutations/executions#requeueexecution) mutation calls
+it, and the console's **Requeue** button goes through that mutation, so the two refuse the same
+runs with the same messages and enqueue the same way.
 
 It reads the run by `metadataId` and refuses, with a failed result and nothing queued, when the
 run does not exist (`Execution {id} not found.`), when its train is no longer registered
@@ -410,7 +411,7 @@ polling or cleanup interval outside 1 second to 30 days; a job timeout, stale-pe
 metadata retention under 1 second; a negative retry count, retry delay or dead-letter retention;
 any duration over ten years; a `MaxActiveJobs` below 1; a `LocalWorkerCount` outside 1 to 256; a
 failure count window outside 1 second to ten years; or a backoff multiplier below 1 or not finite.
-The dashboard's Server Settings page and the API's `updateScheduler` call it.
+The API's `updateScheduler` calls it, and the console's **System > Scheduler** page goes through that mutation.
 
 ## Drain
 
@@ -511,7 +512,7 @@ A `RecordedDecisionPage` of the run's rows in `trax.decision`, in the order they
 
 The numbers behind the dashboard's home page and the API's metrics query. `range` sets the
 granularity of the executions-over-time chart only; `hideAdminTrains` leaves the framework's admin
-trains (`AdminTrains.FullNames`) out of every series, as the dashboard's "Hide admin trains" toggle
+trains (`AdminTrains.FullNames`) out of every series, as the console's "Hide scheduler trains" setting
 does. The fields are listed under the GraphQL [queries](/docs/sdk-reference/graphql-api/queries).
 
 ### GetMetricSeriesAsync
@@ -533,6 +534,13 @@ Runs over time for one train (`MetricSeriesScope.Train`, by `name`, its interfac
 | `AsOf` | When the read was made (UTC). |
 
 The reads run at once, each through an index: dead letters by status, the week of finished runs through the metrics index, stuck instances through the partial indexes on due time and invoke token, the dispatchable queue entries, and the heartbeat table. Enum values in a `Link` are spelled as the GraphQL schema spells them. The API's [`attention`](/docs/sdk-reference/graphql-api/queries/operations#attention) calls it. A custom implementation that does not override it throws `NotSupportedException`.
+
+### GetServerMetrics
+
+`GetServerMetrics()` returns a `ServerMetrics(ProcessStartTimeUtc, UptimeSeconds, WorkingSetBytes, GcHeapBytes)` for the
+process it runs in, read from `System.Diagnostics.Process` and the GC, so it is synchronous. CPU use is not on it: it
+needs two samples, and the API's `serverCpuPercent` field keeps them. The API's
+[`metrics.server`](/docs/sdk-reference/graphql-api/queries/metrics#server) query calls it.
 
 ### GetManifestGroupDependencyGraphAsync
 
@@ -893,7 +901,7 @@ in, a `Label`, and the `Scenarios` that produced it, each a `MachineScenarioDesc
 
 ### Authorization
 
-Neither method decides authorization itself: both leave it to the mediator, `QueueTrainAsync` and `RequeueExecutionAsync` through `QueueAsync`, and `RunTrainAsync` through `PrepareAsync`. An `ITrainAuthorizationService` decides when one is registered (Trax.Api registers one). Without one, a call inside a trusted scope passes, and a `[TraxAuthorize]` train is refused unless the host called `AllowMissingAuthorizationService()`. The dashboard calls both inside the `"dashboard"` trusted scope, because it is gated as a whole by its host (see [Authorization: The Operations Surface](/docs/security/authorization-rules#the-operations-surface)).
+Neither method decides authorization itself: both leave it to the mediator, `QueueTrainAsync` and `RequeueExecutionAsync` through `QueueAsync`, and `RunTrainAsync` through `PrepareAsync`. An `ITrainAuthorizationService` decides when one is registered (Trax.Api registers one). Without one, a call inside a trusted scope passes, and a `[TraxAuthorize]` train is refused unless the host called `AllowMissingAuthorizationService()`. The console calls them through the GraphQL operations namespace and opens no trusted scope, so it is authorized as any caller is: the operations gate, then the train's own `[TraxAuthorize]` requirements (see [Authorization: The Operations Surface](/docs/security/authorization-rules#the-operations-surface)).
 
 ### Effects and log levels
 
@@ -928,5 +936,5 @@ public class ReportQueue(IOperationsService operations)
 ## See also
 
 - [ITraxScheduler](/docs/sdk-reference/scheduler-api/i-trax-scheduler), the scheduler API it builds on
-- [Dashboard](/docs/dashboard) and the GraphQL [mutations](/docs/sdk-reference/graphql-api/mutations), its two callers
+- The GraphQL [mutations](/docs/sdk-reference/graphql-api/mutations) that call it, and the [console](/docs/dashboard) that calls them
 - [Authorization: The Operations Surface](/docs/security/authorization-rules#the-operations-surface)

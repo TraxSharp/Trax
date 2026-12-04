@@ -39,7 +39,9 @@ public partial class TraxGraphQLBuilder
     /// row with <c>skip</c> or with an <c>after</c>/<c>before</c> cursor. The default is
     /// <see cref="DefaultMaxOffsetSkip"/>. A deeper page is refused with <c>TRAX_SKIP_TOO_DEEP</c>
     /// (carrying <c>extensions.maxSkip</c>) before the query reaches the database, because the
-    /// database reads and discards every row before the page.
+    /// database reads and discards every row before the page. On a cursor field <c>last</c> without
+    /// a <c>before</c> cursor is refused the same way, since that page starts wherever the set's size
+    /// puts it.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxSkip"/> is negative.</exception>
     public TraxGraphQLBuilder MaxOffsetSkip(int maxSkip)

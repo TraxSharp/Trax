@@ -12,8 +12,10 @@ follows: book/the-shops-own-data/the-catalogue-reads-the-database
 
 # 4.6 Two orders, one T-shirt
 
-The concurrency check turns a lost race into a `DbUpdateConcurrencyException`. Running the same
-order again would read the new stock and could succeed, so it is a transient failure.
+The concurrency check turns a lost race into a `DbUpdateConcurrencyException`. The order was
+valid; another order changed the stock first. That is a conflict rather than a transient failure:
+running the same order again reads the new stock and could succeed, but only because it starts from
+the current state, not because the same call might answer next time.
 
 `Failures/ShopfrontFailureClassifier.cs`:
 
@@ -34,7 +36,7 @@ public class ShopfrontFailureClassifier : IFailureClassifier
             // The provider did not answer this time; it may next time.
             TimeoutException => FailureClass.Transient,
             // Another order changed the stock first; trying again reads the new stock.
-            DbUpdateConcurrencyException => FailureClass.Transient,
+            DbUpdateConcurrencyException => FailureClass.Conflict,
             _ => null,
         };
 }

@@ -15,8 +15,8 @@ redirect_from:
 > NO WARRANTY FOR SECURITY. Trax.Api.Auth and Trax.Api.GraphQL.Audit are provided AS-IS. Trax, its authors, and contributors are NOT LIABLE for any security breach, credential leak, data loss, or damage arising from systems built on top of these packages. Securing your deployment is the SOLE RESPONSIBILITY OF THE CONSUMER. Read the [security disclaimer](https://github.com/TraxSharp/Trax/blob/main/Trax.Api/SECURITY-DISCLAIMER.md) before shipping any of this.
 
 This guide builds a host that accepts API keys and JWTs, serves a gated mutation, a query any
-signed-in caller can run, an `operations` namespace only operators reach, and records every
-request in an audit trail. It is the [Auth sample](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/samples/Auth)'s shape, trimmed; the
+signed-in caller can run, an `operations` namespace only operators reach, and records its
+requests in an audit trail. It is the [Auth sample](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/samples/Auth)'s shape, trimmed; the
 sample's E2E suite proves each gate.
 
 The defaults are closed. Until a surface declares who may reach it, the host does not start, and a
@@ -192,7 +192,10 @@ A production sink writes to a store of its own; the Auth sample's writes each en
 ### What an entry records
 
 An entry records who called what and whether it was allowed, with the document's literals blanked,
-no variables, and error codes rather than messages. Refused requests are recorded too. The fields
+no variables, and error codes rather than messages. Refused requests are recorded too. By default
+two kinds of successful request are not: introspection queries and accepted subscriptions
+(`TraxAuditOptions.SkipIntrospection` and `SkipSubscriptions`, both `true`). A refused or failed one
+of either kind is always recorded. Set both to `false` to record every request. The fields
 are on [TraxAuditEntry](/docs/sdk-reference/api-audit/trax-audit-entry), the batching, retry and
 truncation settings on [TraxAuditOptions](/docs/sdk-reference/api-audit/trax-audit-options).
 
@@ -327,9 +330,9 @@ record instead. See [ITraxAuditRedactor](/docs/sdk-reference/api-audit/i-trax-au
 
 ## Tighten the limits
 
-`AddTraxGraphQL` caps query depth, cost, operations per request and per socket, and socket
-lifetime, turns introspection off outside Development and serves GraphQL over POST only. Change
-any of them on the builder:
+`AddTraxGraphQL` caps query depth, cost, operations per request and per socket, socket lifetime,
+and how deep into a query model a page may start, turns introspection off outside Development and
+serves GraphQL over POST only. Change any of them on the builder:
 
 ```csharp compile
 using Trax.Api.GraphQL.Extensions;
@@ -341,11 +344,14 @@ services.AddTraxGraphQL(graphql => graphql
     .MaxOperationsPerRequest(25)
     .MaxOperationsPerConnection(20)
     .MaxConnectionLifetime(TimeSpan.FromMinutes(30))
+    .MaxOffsetSkip(2_000)
     .AllowIntrospection(ctx => ctx.User.IsInRole("Developer")));
 ```
 
-A predicate passed to `AllowIntrospection` decides in every environment, Development included, so
-make it check the caller. The defaults and every builder method are on
+`MaxOffsetSkip(int)` sets the deepest row a query-model page may start at, whether the caller names
+it with `skip` or with an `after`/`before` cursor; the default is 10,000. A deeper page is refused
+with `TRAX_SKIP_TOO_DEEP`. A predicate passed to `AllowIntrospection` decides in every environment,
+Development included, so make it check the caller. The defaults and every builder method are on
 [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql). How many runs one principal
 may have in flight, how large an input may be, and how long an `OnQueue` hook may hold its enqueue
 are mediator settings: [Dispatch limits](/docs/mediator/dispatch-limits).
@@ -363,7 +369,7 @@ Trax does none of these for you:
 - Alert on a non-zero `trax.audit.dropped` (in process, `TraxAuditChannel.TotalDropped`). A dropped
   entry is an operation nobody can see.
 - Protect the dashboard, if the host serves one, with its own gate; see
-  [Add the dashboard to a host](/docs/dashboard).
+  [Add the console to a host](/docs/dashboard/add-the-console-to-a-host).
 
 ## See also
 

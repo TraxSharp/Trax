@@ -46,6 +46,8 @@ public interface IDataContext : IEffectProvider, IAsyncDisposable  // IEffectPro
     DbSet<Checkpoint> Checkpoints { get; }
     DbSet<SnapshotTransition> SnapshotTransitions { get; }
     DbSet<MachinePolicyFire> MachinePolicyFires { get; }
+    DbSet<Drain> Drains { get; }
+    DbSet<HostHeartbeat> HostHeartbeats { get; }
 
     int Changes { get; set; }
 
@@ -93,6 +95,8 @@ From `IEffectProvider` it also has `Track(IModel)`, `Update(IModel)` and `SaveCh
 | `Checkpoints` | `trax.checkpoint` | The state a train declared with `Checkpoint<TState>()`, one row per run and node, from which a later run resumes. |
 | `SnapshotTransitions` | `trax.snapshot_transition` | Each state-machine instance's history: one row per snapshot write, deleted with the instance |
 | `MachinePolicyFires` | `trax.machine_policy_fire` | The fires machine policies still owe: written with the transition that sets one off, deleted with the fire. Server-only |
+| `Drains` | `trax.drain` | At most one row: while it holds, every host sharing the database starts no new work. No row, or one whose `Until` has passed, means no drain |
+| `HostHeartbeats` | `trax.host_heartbeat` | One row per running host process, rewritten every beat whether or not it has work, so an idle host and a dead one can be told apart |
 
 A `Checkpoint` row holds the run (`MetadataId`), the declared node (`NodeId`, and `BranchPath` inside a
 `Parallel` branch), the stored state as JSON (`State`) with its type (`StateType`), the tracks the routing steps

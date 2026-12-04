@@ -83,7 +83,7 @@ query { operations { machineInstances(machine: "source-partition", ownerKind: SY
   totalCount items { id state hasLiveInvokedRun } } } }
 ```
 
-Operators see the instances on the dashboard's State machines page and through
+Operators see the instances on the dashboard's **Machines** page and through
 `operations.machineInstances`: state, timestamps and whether a run is live, never the context.
 
 ## Build my topic map

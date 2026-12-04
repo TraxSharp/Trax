@@ -139,10 +139,8 @@ error (`Trax.Docs/adr/0061`, the list in `Trax.Analyzers/rules.txt`). What that 
 
 A test that cannot run in the current environment calls `Assert.Ignore("...")` after an
 explicit reachability check, so the skip and its reason appear in the run output instead of
-hiding at declaration time. `NoIgnoreAttributeTests` rejects new `[Ignore]` attributes.
-
-One survives, on its exceptions list: a Trax.Samples E2E test waiting on an unreleased
-scheduler feature. Do not read it as precedent for a second.
+hiding at declaration time. `NoIgnoreAttributeTests` rejects every `[Ignore]` attribute, and a
+per-case `Ignore =` or `IgnoreReason =`, in every folder. It has no exceptions list.
 
 When CI provides what the test needs (a service in `.github/ci/packages.json`, node and the
 `Trax.StateMachine/ts` packages for `"state-machine": true`), the check fails instead of

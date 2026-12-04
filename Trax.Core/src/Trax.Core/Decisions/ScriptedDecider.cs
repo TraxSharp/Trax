@@ -9,6 +9,7 @@ namespace Trax.Core.Decisions;
 /// shown. A question it has no answer for is left unanswered, which fails the run the way a model
 /// that skipped a question would.
 /// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/train-methods/scripted-decider">SDK reference</seealso>
 public sealed class ScriptedDecider : IDecider
 {
     private readonly Dictionary<string, Func<DecisionRequest, Answer?>> _answers = [];

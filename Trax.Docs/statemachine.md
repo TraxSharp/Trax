@@ -1,6 +1,6 @@
 ---
 title: State machines
-description: "How Trax state machines work: the definition and snapshot documents, the three guarantees, matching C# and TypeScript runtimes, and run-once effects."
+description: "How Trax state machines work: the definition and snapshot documents, the three guarantees, matching C#, TypeScript and Rust engines, and run-once effects."
 type: explanation
 area: machines
 nav_order: 1
@@ -30,7 +30,8 @@ moves, guards, timers, access, the policies between machines and the views from 
 scenarios as tests. See [Write machines as features](/docs/statemachine/write-machines-as-features), and
 [How features become machines](/docs/statemachine/how-features-become-machines) for what each part becomes.
 [Serve features from the hub template](/docs/statemachine/serve-features-from-the-hub-template) serves them from a
-`trax-hub` project.
+`trax-hub` project. A feature can also route on what a person wrote, through a recorded decision rather than a
+fixed field; [Semantic control flow](/docs/core/semantic-control-flow) explains how.
 
 ## The two-document model
 
@@ -39,7 +40,7 @@ A machine has two documents, and most mistakes come from treating them as one.
 | | Definition | Snapshot |
 | --- | --- | --- |
 | What it is | the machine's states, transitions, guards, and per-state context rules | one instance's current position and data |
-| Where it lives | in code (a C# or TypeScript `MachineDefinition`) | in data (a Postgres row, a GraphQL payload) |
+| Where it lives | in code (a C# or TypeScript `MachineDefinition`) or in features, and in the IR exported from either | in data (a Postgres row, a GraphQL payload) |
 | How often it changes | rarely (a deploy) | constantly (every user action) |
 | Crosses the wire | no | yes |
 
@@ -65,30 +66,31 @@ A state or trigger token is matched by its exact declared name. `"1"`, `" Unlock
 are not aliases of `Unlocked`, as they would be to `Enum.TryParse`, and a rehydrated snapshot always carries
 the declared name, so the value that is stored and served is canonical.
 
-## Two runtimes, one behavior
+## Three engines, one behavior
 
-The engine is implemented twice, once in C# (`Trax.StateMachine`) and once in TypeScript
-(`@traxsharp/state-machine`). They are kept identical not by generating one engine from the other but by a shared set of
-language-neutral conformance fixtures that both engines drive and must agree on. Only the result codes are contract;
+The engine is implemented three times: in C# (`Trax.StateMachine`), in TypeScript (`@traxsharp/state-machine`) and in
+Rust (the `trax-state-machine` crate, not published yet). They are kept identical not by generating one engine from
+another but by a shared set of language-neutral conformance fixtures that every engine drives and must agree on. Only the result codes are contract;
 human-readable detail text is free to differ. [Result codes](/docs/sdk-reference/statemachine-api/result-codes)
 lists every code a client can receive, the engine's and the persistence layer's.
 
-The machine is authored in C#, which is the source of truth, and exported to a neutral
-[IR](/docs/sdk-reference/statemachine-api/ir-format) (`<machine>.ir.json`). Common guards and reducers are authored
-declaratively and travel in the IR as data; a small interpreter on each side runs them, so they are single-sourced
+A machine is written once, either as a C# class or as features and a lexicon, and what every engine builds from is
+the neutral [IR](/docs/sdk-reference/statemachine-api/ir-format) (`<machine>.ir.json`) exported from it: a C# machine
+exports its IR, and `trax machine from-gherkin` derives the IR from the features. Common guards and reducers are authored
+declaratively and travel in the IR as data; a small interpreter in each engine runs them, so they are single-sourced
 rather than hand-written per language. A guard or reducer the vocabulary cannot express is bound by name in the IR
 and hand-written once per runtime: in C# with `CustomGuard(name, fn)` / `CustomReducer(name, fn)`, in TypeScript
-with `customGuards` / `customReducers`. A C# machine that names a custom rule or reduction with no handler bound
+with `customGuards` / `customReducers`, in Rust with `with_guard` / `with_reducer`. A C# machine that names a custom rule or reduction with no handler bound
 fails at `Build()`, rather than refusing that edge forever. A guard or reducer written as a plain C# delegate cannot
 be carried by the IR at all, so export refuses a declarative machine that still has one, naming the edge, rather
 than emit it as an unconditional edge (see
 [Delegate vs declarative](/docs/statemachine/delegates-and-declarative-rules)). The
 snapshot itself carries only structure and data, never logic.
 
-Agreement on structure is not enough on its own, because a custom guard exists once per language and the two
+Agreement on structure is not enough on its own, because a custom guard exists once per language and the
 interpreters must agree too. Two committed goldens, the differential corpus and the migration golden, are replayed by
-both engines and compared byte for byte; [The codegen pipeline](/docs/statemachine/codegen-pipeline) explains how
-they are produced and what each one catches. A byte-for-byte compare needs one serialization that both engines emit
+the engines and compared byte for byte; [The codegen pipeline](/docs/statemachine/codegen-pipeline) explains how
+they are produced and what each one catches. A byte-for-byte compare needs one serialization that every engine emits
 whatever built the snapshot: the [canonical wire](/docs/statemachine/canonical-wire), RFC 8785 with the
 `JSON.stringify` number and string rules. It is also what makes a hash or a signature over a stored snapshot
 meaningful.
@@ -153,7 +155,12 @@ terminal step. The [TypeScript package](/docs/sdk-reference/statemachine-api/typ
 
 | Piece | Location |
 | --- | --- |
-| C# engine (pure, total, dependency-free) | Trax.StateMachine |
+| C# engine (pure, total, dependency-free) | Trax.StateMachine (`Trax.StateMachine/dotnet`) |
 | C# persistence, run-once effects, mutation trains | Trax.StateMachine.Persistence |
-| TypeScript engine, typed facade, React hook | the @traxsharp/state-machine package |
+| Machines derived from Gherkin features and a lexicon, checked by replaying the scenarios | Trax.StateMachine.Gherkin |
+| Reqnroll bindings that run the features against a host | Trax.StateMachine.Gherkin.Reqnroll |
+| .NET client that drives a machine a host serves | Trax.StateMachine.Client |
+| TypeScript engine, typed facade, React hook | the @traxsharp/state-machine package (`Trax.StateMachine/ts`) |
+| Rust engine, and its client in `client/` | the `trax-state-machine` crate (`Trax.StateMachine/rust`) |
+| Conformance cases every engine answers, and the runner that sends them | `Trax.StateMachine/conformance` |
 | Shared machines (the exported IR, differential and migration goldens) and the frontend generators | the shared machines directory and the codegen tools |

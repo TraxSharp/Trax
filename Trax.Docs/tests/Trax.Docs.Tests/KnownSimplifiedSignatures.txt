@@ -1,0 +1,8 @@
+# Declarations an SDK reference page's `## Signature` fence shows simplified on purpose, which
+# SdkReferenceSignatureTests would otherwise report as not matching the public API baseline. One
+# entry per line, `<page> <declaration> | <reason>`, in ordinal order; `<declaration>` is the name
+# the failure message gives (`Type`, `Type.Member`, or `Member` for one shown on its own).
+#
+# Prefer fixing the page: show the declaration as shipped, or leave it out. Add an entry only when
+# the simplification is the point of the fence, and say why. An entry the test no longer catches
+# fails it until it is deleted.

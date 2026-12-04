@@ -239,18 +239,18 @@ services.AddTrax(trax => trax.AddEffects(effects => effects
 
 ## Re-queued and retried runs replay their decisions
 
-Re-queueing an execution, with the dashboard's **Re-queue** button or the
+Requeueing a run, with the **Requeue** button on its page in the dashboard or the
 [`requeueExecution`](/docs/sdk-reference/graphql-api/mutations/executions#requeueexecution) mutation, queues a
 run that replays the original's recorded decisions. Both go through
 [`IOperationsService.RequeueExecutionAsync`](/docs/sdk-reference/scheduler-api/i-operations-service#requeueexecutionasync),
 which sets the new run's `ReplayDecisionsOf` to the original's id when the original has decisions
 to replay: it recorded a decision it acted on, or was itself queued to replay another run. A run of
-a train that never decides is re-queued as an ordinary enqueue. A run's answers are replayed once:
-when a queued entry or another run already replays the run being re-queued, the requeue asks afresh
-and its message says so. **Re-queue, Ask Afresh** and `requeueExecution(askAfresh: true)` ask
+a train that never decides is requeued as an ordinary enqueue. A run's answers are replayed once:
+when a queued entry or another run already replays the run being requeued, the requeue asks afresh
+and its message says so. **Requeue, ask afresh** and `requeueExecution(askAfresh: true)` ask
 afresh on purpose. Each question the new run asks is answered from what was recorded for the same
 question and asking, without calling a decider or its shadows, and recorded with `replayed` set.
-`Trax.Docs/adr/0041` records why a re-queue replays rather than asks again.
+`Trax.Docs/adr/0041` records why a requeue replays rather than asks again.
 
 A manifest's automatic retry, and a requeue of its dead letter, replay the failed run's decisions
 too, at most once in a row and only when the scheduler can show the answers were given by that

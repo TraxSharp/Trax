@@ -62,6 +62,7 @@ public interface ITrainBus
 
 **Throws**:
 
+- `TrainException` when `trainInput` is null, before any train is looked up.
 - [`NoTrainForInputException`](/docs/sdk-reference/mediator-api/exceptions) when no train is
   registered for the input's type. The message names the input type, the scanned assemblies and
   `ScanAssemblies(...)`; see

@@ -84,13 +84,13 @@ of an unchanged train give equal graphs.
 | `Junction` | The junction type, the decider (`IDecider`) for a `Decide` step, or null for a step that names neither |
 | `In`, `Out` | The types the step consumes from and contributes to Memory, or null |
 | `Opaque` | True when what runs is decided only at run time. See [Opaque nodes](#opaque-nodes) |
-| `Tracks` | The tracks of a `Switch`, `Gate` or `Scale` step, in declared order; empty for any other step |
+| `Tracks` | The tracks of a `Switch`, `Gate` or `Scale` step, or the branches of a `Parallel` step, in declared order; empty for any other step |
 
 | `ChainGraphTrack` member | Description |
 |---|---|
-| `Name` | An enum member's name, or `Yes`, `No`, `Unsure` or `Otherwise` |
-| `Description` | What the track is for, as offered to the decider, or null |
-| `IsFallback` | True for the `Otherwise` or `Unsure` track |
+| `Name` | An enum member's name, or `Yes`, `No`, `Unsure` or `Otherwise`; for a `Parallel` branch, the branch's name |
+| `Description` | What the track is for, as offered to the decider, or null (always null for a `Parallel` branch) |
+| `IsFallback` | True for the `Otherwise` or `Unsure` track; false for a `Parallel` branch |
 | `Nodes` | The track's own steps, in declared order |
 
 ## Behavior
@@ -108,9 +108,12 @@ steps in the same chain or track share that key:
 | `Extract` | Both types | `Extract<Int32, Int64>#0` |
 | `Seed` | The seeded type | `Seed<IDecider>#0` |
 | `Resolve` | `Resolve` | `Resolve#0` |
+| `Parallel` | `Parallel` | `Parallel#0` |
+| `Checkpoint` | The state it stores | `Checkpoint<PackState>#0` |
 
 A node inside a track is prefixed with its routing step's id and the track's name, and numbered
-within that track: `Switch<Source>#0/Papers/SearchPapers#0`.
+within that track: `Switch<Source>#0/Papers/SearchPapers#0`. A step inside a `Parallel` branch is
+prefixed the same way, with the branch's name: `Parallel#0/cocitation/FetchCitations#0`.
 
 Because an id names the step, inserting a step leaves every other node's id unchanged; only a second step with the same key takes a new ordinal, and only the occurrences after it move.
 

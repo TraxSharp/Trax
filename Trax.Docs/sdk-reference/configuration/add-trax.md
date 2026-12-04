@@ -94,8 +94,17 @@ order (CS0619) instead of a missing method:
 | `ITraxChangeSignal`, `TraxChangeSignal` | Singleton | Collects the data-change signals behind `onDataChanged`. Its meter counts dropped signals as `TraxChangeSignal.DroppedCounterName` (`trax.change_signal.dropped`). |
 | `ChangeSignalCoalescer` | Hosted service | Flushes the collected signals to every registered `IChangeSignalSink` (`FlushAsync`), one per changed domain per window |
 | `ChangeSignalOptions` | Singleton, if none is registered | `CoalesceWindow` (250 ms) and `ChannelCapacity` (1024). Register a configured instance before `AddTrax` to change them. |
-| `TimeProvider` | Singleton, if none is registered | `TimeProvider.System` |
+| `TimeProvider` | Singleton, if none is registered | `TimeProvider.System`. Trax's clock: see below. |
 | `CheckpointOptions`, `IRunResumes`, `ICheckpointStore` | Singleton, if none is registered | The [checkpoint](/docs/sdk-reference/train-methods/checkpoint) store and resume path |
+
+`TimeProvider` is registered with `TryAdd`, so a `TimeProvider` the host registers before `AddTrax`
+is the one Trax uses. Every service Trax builds from the container reads the time from it rather
+than from `DateTime.UtcNow` or a `Stopwatch`: a `ServiceTrain`'s run times, the host heartbeat,
+the work queue, checkpoints, junction events and progress, the change signal, data context
+logging, the decision journal, the broadcasters, the System One decider, the wait for shadow
+deciders, and the state machines' snapshot and claim stores, draft sweeper and policy runner. A test that registers a
+`FakeTimeProvider` first controls all of them. A train run without a container, and a public
+constructor called without a clock, use `TimeProvider.System`.
 
 ## Example
 

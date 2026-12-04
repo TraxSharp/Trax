@@ -201,6 +201,51 @@ View: "bookings"
 Then Ada's bookings show status "Passport not accepted"
 ```
 
+## Add a decision
+
+A decision is a question a decider answers when an instance enters a state, with every answer it may give declared.
+The lexicon declares it once with `Decision:`, and each state that makes it says where every answer goes with
+`Decides:`. The example is the SupportDesk sample's:
+
+```text
+Decision: ticket-route "Which team should handle this support ticket?"
+  About: message
+  Option: Refund    "The customer wants their money back for something they paid for." at 0.7 costly
+  Option: Escalate  "Something is broken or unsafe: an outage, lost data, a break-in to an account or a legal threat."
+  Option: SelfServe "A how-to question the help centre already answers."
+  At least: 0.5
+  Eval: at least 0.8
+  Decided by: support-model
+
+Decides: ticket-route in Triaging
+  Outcome: "the ticket goes to refunds"  when Refund and context refund is at most 200
+  Outcome: "the ticket goes to a person" when Refund
+  Outcome: "the ticket is escalated"     when Escalate
+  Outcome: "the ticket gets an article"  when SelfServe
+  Outcome: "the triage is unsure"        when unsure
+  Outcome: "the triage fails"            when it fails
+  Outcome: "the triage is called off"    when it is called off
+```
+
+`... yes or no` after the question asks a yes or no, and `... on a scale` with `Level:` lines a score. A scenario that
+reaches the decision names an outcome in a When, as it would a train's, and that When is the labelled case:
+
+```gherkin
+When Ada sends her ticket saying "My new laptop arrived with a cracked screen. I want a full refund, not a repair."
+Then Ada's ticket is being triaged
+When the ticket goes to a person
+Then Ada's ticket is with a person
+```
+
+In CI nobody is asked: each decision is answered from the When that names its outcome, so the features prove the
+routing. `trax machine eval` asks a live decider each case and writes `<name>.answers` beside each `<name>.feature`;
+commit them, and `from-gherkin --check` fails when one is stale or a decision's accuracy is under its `Eval: at least`
+floor. The host registers an `IDecider` under each `Decided by:` key (`default` when a decision names none), as
+[IDecideTrain](/docs/sdk-reference/statemachine-api/decide-train#registering-the-decider) shows.
+
+[Semantic control flow](/docs/core/semantic-control-flow) says what a decision is for and what it does not protect
+against, and the [lexicon reference](/docs/reference/lexicon#under-decision) has every keyword and every refusal.
+
 ## Derive the machines
 
 ```bash
@@ -277,4 +322,4 @@ Some designs need something the lexicon has no word for. Each of these is a limi
 
 ## SDK Reference
 
-> [Lexicon](/docs/reference/lexicon) | [Feature machines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines)
+> [Lexicon](/docs/reference/lexicon) | [IDecideTrain](/docs/sdk-reference/statemachine-api/decide-train) | [Feature machines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines)

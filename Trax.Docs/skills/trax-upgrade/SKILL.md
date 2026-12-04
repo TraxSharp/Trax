@@ -56,7 +56,8 @@ Newest first. "Applies from" is the release that needs it.
 
 | Guide | Applies from |
 |---|---|
-| [Move to the Trax.StateMachine packages](https://traxsharp.net/docs/migration-guides/trax-statemachine-packages) | Trax 1.68.0 (the guide says "the first release after 1.67.0") |
+| [Adapt to the 1.72.0 paging and collection-type changes](https://traxsharp.net/docs/migration-guides/paging-and-collection-types) | Trax 1.72.0; the cursor page-start refusal and `TRAX_SKIP_TOO_DEEP` from the first release after 1.72.0 |
+| [Move to the Trax.StateMachine packages](https://traxsharp.net/docs/migration-guides/trax-statemachine-packages) | Trax 1.68.0 |
 | [Reach trains through your own documents](https://traxsharp.net/docs/migration-guides/reach-trains-through-your-own-documents) | Trax 1.67.0 |
 | [Adapt to the machine wire changes](https://traxsharp.net/docs/migration-guides/machine-wire-changes) | Trax 1.64.0 |
 | [Regenerate twins after the trax machine generate defaults changed](https://traxsharp.net/docs/migration-guides/trax-machine-generate-defaults) | Trax 1.63.1 |

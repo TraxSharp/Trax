@@ -12,11 +12,18 @@ follows: book/a-separate-worker/run-both
 
 # 11.8 Kill the worker mid-run
 
-Place another order, and kill the worker while it packs, within the ten seconds. Kill it, not stop
-it: Ctrl+C asks the worker to finish what it is running first, which is the point of stopping one.
+Place another order with the command from the last section, and kill the worker while it packs,
+within the ten seconds. Kill it, not stop it: Ctrl+C asks the worker to finish what it is running
+first, which is the point of stopping one.
 
 ```bash
 pkill -9 -f Shopfront.Worker
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Get-Process Shopfront.Worker | Stop-Process -Force
 ```
 
 The fulfilment's run says `In progress` in the console, and stays that way, because nothing is
@@ -33,12 +40,17 @@ warn: Shopfront.Staff.LoggingStaffNotifier[0]
 
 Two settings decide when, and both are shortened in Development. `DefaultJobTimeout`, 20 minutes by
 default, is how long a job may run before the hub cancels it. `StaleInProgressTimeout`, an hour by
-default, is how long after that a run still in progress is failed. Shortening only the second
-changes nothing, because the hub waits for the first.
+default, is how long a run may stay in progress before the hub fails it. A run is failed at the
+later of the stale timeout and its own timeout plus the gap the defaults leave between the two
+(`StaleInProgressTimeout` minus `DefaultJobTimeout`, never less than zero), counted from when it
+started, so a run still inside its own timeout is never failed while it runs. With the defaults
+that is an hour. Development sets 30 seconds and a minute, so the fulfilment is failed a minute
+after it started. Shortening only the stale timeout to a minute would fail it after 20 minutes,
+when its own timeout runs out, rather than after an hour.
 
 The run is `Failed` now, and its reason says why. A fulfilment has no manifest, so nothing retries
 it. A member of staff decides: open the run in the console and choose
-**Re-queue**, which runs it again with the input it was given, on whichever worker claims it.
+**Requeue**, which runs it again with the input it was given, on whichever worker claims it.
 
 ## SDK Reference
 

@@ -27,7 +27,8 @@ lists what it registers and every builder option.
 
 The API is designed to run on a different machine from the scheduler. The two share a database:
 the API writes work queue entries and manifest changes, and the scheduler polls them and
-dispatches trains. The API host runs no polling services or background workers of its own.
+dispatches trains. An API-only host, one that does not call `AddScheduler()`, runs no polling
+services or background workers of its own.
 
 ```
 ┌─────────────────────────────┐    ┌─────────────────────────────┐
@@ -54,11 +55,20 @@ dispatches trains. The API host runs no polling services or background workers o
 ```
 
 So an API host needs the mediator (to discover trains and run them) and a data provider, and not
-`AddScheduler()`. Two things change that. A host that exposes the `operations` namespace needs the
-services `AddScheduler()` registers (`IOperationsService`, and for the mutations `ITraxScheduler`
-and a job submitter), and refuses to start without them. A host that also serves the
-[dashboard](/docs/dashboard) needs them for the same reason. A host may also call `AddScheduler()`
-just to seed manifests at startup.
+`AddScheduler()`. A host that exposes the `operations` namespace, or serves the
+[dashboard](/docs/dashboard), needs `IOperationsService`, and for the mutations `ITraxScheduler`
+and a job submitter, and refuses to start without them. There are two ways to get them:
+
+- Call `AddScheduler()`. It registers those services and also runs the scheduler on this host: the
+  manifest manager and job dispatcher polling, and, unless the host routes work elsewhere, a pool of
+  local workers. The host is then a scheduler too, as in the collocated setup.
+- Keep the host API-only: `AddTraxJobRunner()`, `IOperationsService` registered as
+  `OperationsService`, and for the mutations the job submitter the workers read from.
+  [The operations surface](/docs/sdk-reference/graphql-api/add-trax-graphql#the-operations-surface)
+  lists the registrations.
+
+The same holds for a host that calls `AddScheduler()` only to seed manifests at startup: it starts
+the polling and workers with them.
 
 ## Queue or run
 
@@ -67,7 +77,7 @@ A train mutation either hands the work to the scheduler or does it now:
 | Mode | What happens | Suits |
 |---|---|---|
 | Queue | A work queue entry is written. The scheduler picks it up on its next poll and runs the train on its own machine. The mutation returns at once. | Heavy work, work that should run on scheduler infrastructure, work that can wait |
-| Run | `ITrainBus.RunAsync` runs the train on the API machine, or on a remote endpoint with [`UseRemoteRun()`](/docs/sdk-reference/scheduler-api/use-remote-run). The mutation returns the train's output. | Light work whose caller needs the result now |
+| Run | `ITrainExecutionService.RunAsync` authorizes the caller and runs the train on the API machine, or on a remote endpoint with [`UseRemoteRun()`](/docs/sdk-reference/scheduler-api/use-remote-run). The mutation returns the train's output. | Light work whose caller needs the result now |
 
 A train exposes one or both (`GraphQLOperation.Queue`, `GraphQLOperation.Run`). With `UseRemoteRun()`
 the API machine needs only the train's contract, not its code. On a host whose store is in memory

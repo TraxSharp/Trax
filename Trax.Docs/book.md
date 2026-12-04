@@ -41,7 +41,7 @@ quick start, and each chapter compiles as the whole project so far.
 | The storefront | [16. A generated client](/docs/book/a-generated-client) | a React storefront | generated clients |
 | | [17. Checkout in the browser](/docs/book/checkout-in-the-browser) | checkout in React | the TypeScript twin |
 | | [18. Require persisted operations](/docs/book/require-persisted-operations) | only known documents run | persisted operations |
-| Shipping it | [19. Deploy](/docs/book/deploy) | a hub and two workers, deployed | `trax deploy`, migrations, drains, health checks |
+| Shipping it | [19. Deploy](/docs/book/deploy) | a hub and its workers, deployed | `trax deploy`, migrations, drains, health checks |
 
 [What Trax does](/docs/what-trax-does) has the same features grouped by capability, with the page
 that explains each.

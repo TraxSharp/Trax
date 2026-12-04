@@ -42,7 +42,7 @@ redirect_from:
 | `type` | yes | The page's kind: `tutorial`, `how-to`, `reference`, `explanation` or `landing`. |
 | `area` | yes | The subject the page belongs to, from the list below. |
 | `nav_order` | no | The page's order within its group. |
-| `source` | on SDK reference pages | Files or directories the page documents, relative to the repository root. The site links each one to GitHub. |
+| `source` | on SDK reference pages | Files or directories the page documents, relative to the repository root. The site links each one to GitHub. Any page may state it, and every entry must exist. |
 | `redirect_from` | no | Old `/docs/...` paths that now land on this page. |
 | `parent`, `grand_parent`, `has_children` | no | Nest the page under the page whose `title` is `parent`. |
 | `section` | no | The sidebar section, when it is not the one `type` implies. `none` puts the page at the top of the sidebar, under Home, outside every section. |
@@ -61,6 +61,7 @@ backticks, no marketing. Quote the value when it contains `: `, as most do.
 |---|---|
 | `PageDescriptionTests` | a published page with no `description`, or one over 160 characters |
 | `FrontMatterTests` | a published page with no `type` or `area`, a value outside the lists below, or an SDK reference page that is not `type: reference` |
+| `SourcePathsExistTests` | a `source` entry on any published page that is not a forward-slash path relative to the repository root, or names a file or directory that does not exist |
 
 ### Types
 
@@ -192,6 +193,18 @@ has one, and that each `source` path exists. It also reads the fences under `## 
 `## Signatures`, and requires every type name they declare (after `class`, `interface`, `record`,
 `struct`, `enum`, `delegate`) and every member name (before its parameter list, or before
 `{ get`) to be in that baseline.
+
+`SdkReferenceSignatureTests` then compares each declaration a signature fence shows with the one
+the baselines hold, by its name and the type it is shown in (by name alone when the fence shows it
+on its own). Namespace qualifiers, `global::`, attributes, comments, `public` and whitespace are
+ignored, a `record` reads as the `class` the baseline writes, and an enum member used as a default
+reads as its value. Everything else must match: modifiers such as `static`, `sealed`, `abstract`
+and `readonly`, the return type, each parameter's type, name, modifiers and default, nullable
+annotations, type parameters and their `where` clauses, accessors (`init` is not `set`), a
+constant's value, and an enum member's value. A type's base list may leave bases out but may not
+name one the type does not have. A fence may leave members out: only what it shows is compared,
+and a declaration that elides with `...` is not. Conversion operators are not compared, since the
+baseline leaves them out. A type the fence declares must ship in some baseline.
 
 The headings, in this order, leaving out what does not apply:
 
@@ -403,9 +416,13 @@ means updating its line.
 | `tests/Trax.Docs.Tests/KnownIncompleteSdkPages.txt` | an SDK reference page states `package`, `namespace` and `source` |
 | `tests/Trax.Docs.Tests/KnownSignatureMismatches.txt` | a signature declares only what the package's baseline has |
 | `tests/Trax.Docs.Tests/KnownUnlinkedSdkPages.txt` | an SDK reference page's source links back to it |
+| `tests/Trax.Docs.Tests/KnownSimplifiedSignatures.txt` | a signature declaration matches the baseline; an entry is a deliberate simplification, with its reason, rather than a page that predates the rule |
 | `tests/Trax.Docs.Tests/KnownUndocumentedPublicApi.txt` | every public type and member is named on a page (`PublicApiIsDocumentedTests`) |
 
-Never add a line to one of them: fix the page instead.
+Never add a line to one of them: fix the page instead. `KnownSimplifiedSignatures.txt` is the one
+exception, for a fence that simplifies a declaration on purpose: each entry reads `<page>
+<declaration> | <reason>`, and showing the declaration as shipped, or leaving it out, is still
+better.
 
 ## Agent skills
 

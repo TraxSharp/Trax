@@ -9,7 +9,7 @@ nav_order: 0
 
 # Move to the Trax.StateMachine packages
 
-Applies from: the first Trax release after 1.67.0.
+Applies from: Trax 1.68.0.
 
 The state machines left Trax.Effect for a folder of their own, and their packages and namespaces
 were renamed to match. Nothing else changed: the types, their members, the tables and the wire are

@@ -66,13 +66,26 @@ them at the top:
 ```
 Trax.StateMachine/dotnet/        the C# engine: Trax.StateMachine.slnx, src/, tests/
 Trax.StateMachine/ts/            @traxsharp/state-machine, the TypeScript engine and client
+Trax.StateMachine/rust/          the Rust engine (Cargo.toml, src/, tests/) and its client
 Trax.StateMachine/conformance/   the cases every engine answers, and the runner that sends them
 Trax.StateMachine/docs/adr/      decisions that bind every language
 ```
 
-`dotnet/` is laid out like any other .NET folder. A case both engines must answer the same way
+`dotnet/` is laid out like any other .NET folder. A case every engine must answer the same way
 (a canonical-wire vector, a refusal code, a fixture) goes in `conformance/`, never in one
 engine's tests. The tables a machine is stored in are models in Trax.Effect, as above.
+
+## Analyzers and the egress image
+
+`Trax.Analyzers/` holds the Roslyn rules behind the `Trax.Analyzers` package and the analyzer
+profile every Trax folder builds under. Most of `src/` is a copy of Meziantou.Analyzer made by
+`tools/sync-upstream.sh` from the tag in `upstream.txt`; the project files, the package, the ban
+files and `rules.txt` are Trax's own. Its `AGENTS.md` says which is which.
+
+`Trax.Egress/` is the egress image, `ghcr.io/traxsharp/trax-egress`, in Go with no .NET build:
+`cmd/trax-egress/` for its commands, `internal/` for the allow list, the nftables rules, the DNS
+resolver and the proxy, `seccomp/` for the app containers' profile and `test/` for the end-to-end
+run under podman. See [The egress image](/docs/reference/egress-image).
 
 ## Sample applications
 

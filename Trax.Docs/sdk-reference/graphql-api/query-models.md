@@ -98,8 +98,10 @@ so both styles hold a page to start at most
 [`MaxOffsetSkip`](/docs/sdk-reference/graphql-api/add-trax-graphql#builder-methods) rows in (10,000
 unless the host changes it), whether the row is named by `skip` or by an `after`/`before` cursor. A
 deeper page is refused with `TRAX_SKIP_TOO_DEEP`, carrying `extensions.maxSkip`, before the query
-runs; narrow the query with `where` instead. A negative `skip` or `take` is refused with
-`TRAX_INVALID_PAGE`. A model holds one style; to serve both during a move, run one deployment per
+runs; narrow the query with `where` instead. On a cursor field `last` needs a `before` cursor: a
+page counted back from the end of the set would start wherever the set's size puts it, so `last`
+alone is refused with the same code. To read the end of the set, reverse `order` and use `first`.
+A negative `skip` or `take` is refused with `TRAX_INVALID_PAGE`. A model holds one style; to serve both during a move, run one deployment per
 style.
 
 ### Projection and hand-written resolvers

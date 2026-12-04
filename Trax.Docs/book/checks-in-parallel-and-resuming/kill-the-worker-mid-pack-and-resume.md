@@ -74,7 +74,8 @@ info: Shopfront.Trains.FulfilOrder.Junctions.PackOrderJunction[0]
 
 It neither chose a box, asked the rates nor bought a label: the run started after the checkpoint,
 with the label it stored, and packed. The failed run stays failed; the resume is a run of its own,
-and it completed. In the console, the failed run's page has the same as buttons: **Resume**, after its latest checkpoint, and **Resume from here** on a step.
+and it completed. In the console, the failed run's page offers the same two as buttons: **Resume**,
+after its latest checkpoint, and **Resume from here** on a step of its graph.
 
 A few things decide whether a run can resume:
 
@@ -86,8 +87,9 @@ A few things decide whether a run can resume:
 - **The work before the checkpoint must have committed.** A checkpoint refuses to be stored while
   the run's Trax data context holds unsaved changes. A junction that writes, writes and saves
   before the checkpoint, so a resumed run never skips work that never happened.
-- **A retry resumes too.** A manifest run that fails, the restock say, resumes after its latest
-  checkpoint on its next retry, and so does a dead letter that is requeued. `requeueExecution`
+- **A retry resumes too.** A manifest run that fails resumes after its latest checkpoint on its
+  next retry, and so does a dead letter that is requeued. The restock has no checkpoint, so its
+  retries start from the top; a manifest train with one would pick up after it. `requeueExecution`
   never does: it is the way to run something again from the top.
 
 ## SDK Reference

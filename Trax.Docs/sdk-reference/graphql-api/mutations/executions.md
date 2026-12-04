@@ -65,9 +65,9 @@ mutation {
 
 ## requeueExecution
 
-Re-queues an execution: reads its train name + input from the metadata row and enqueues a
-fresh work queue entry for the dispatcher (the GraphQL counterpart of the dashboard's Re-queue
-button). Both call [`IOperationsService.RequeueExecutionAsync`](/docs/sdk-reference/scheduler-api/i-operations-service#requeueexecutionasync),
+Requeues a run: reads its train name + input from the metadata row and enqueues a
+fresh work queue entry for the dispatcher (the GraphQL counterpart of the **Requeue** button on a
+run's page in the dashboard). Both call [`IOperationsService.RequeueExecutionAsync`](/docs/sdk-reference/scheduler-api/i-operations-service#requeueexecutionasync),
 so they refuse the same runs with the same messages. The enqueue goes through the same path as
 [`queueTrain`](/docs/sdk-reference/graphql-api/mutations/work-queue#queuetrain), so a caller who may not
 run the train gets a GraphQL error with code `TRAX_AUTHORIZATION` (`"Not authorized."`) rather

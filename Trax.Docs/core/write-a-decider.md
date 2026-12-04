@@ -33,7 +33,8 @@ explains how a chain asks and routes.
 
 ## Implement IDecider
 
-Every type is in `Trax.Core.Decisions`, in the `Trax.Core` package, which Trax.Effect brings in:
+Every type is in `Trax.Core.Decisions`, in the `Trax.Core` package, which Trax.Effect brings in.
+[IDecider](/docs/sdk-reference/train-methods/i-decider) has each member:
 
 ```csharp fragment
 public interface IDecider
@@ -112,6 +113,13 @@ services.AddSingleton<IDecider, TicketRules>();
 To use a different decider for one step, register it and name it on that step with
 `Decide(q => q.DecidedBy<TDecider>())`, or hand an instance to the chain with
 [AddServices](/docs/sdk-reference/train-methods/add-services).
+
+A host that runs trains (`AddScheduler`, `AddTraxJobRunner`, or `AddTraxWorker`) also needs
+`AddDecisionRecording()` once any registered train asks a decider. Without it the host refuses to
+start, with an `InvalidOperationException` that begins `1 registered train asks a decider, but
+this host does not record decisions:`, lists the trains, and ends `Call AddDecisionRecording() on
+the effects builder of every host that runs these trains.` See
+[A host that does not record](/docs/effect/decisions#a-host-that-does-not-record).
 
 ## Write policy as rules
 
@@ -211,4 +219,4 @@ with each of its tiers.
 
 ## SDK Reference
 
-> [Decide](/docs/sdk-reference/train-methods/decide) | [AddServices](/docs/sdk-reference/train-methods/add-services) | [AddNimbleDecider](/docs/sdk-reference/configuration/add-nimble-decider) | [AddSystemOneDecider](/docs/sdk-reference/configuration/add-system-one-decider)
+> [Decide](/docs/sdk-reference/train-methods/decide) | [IDecider](/docs/sdk-reference/train-methods/i-decider) | [RuleDecider](/docs/sdk-reference/train-methods/rule-decider) | [CascadingDecider](/docs/sdk-reference/train-methods/cascading-decider) | [ScriptedDecider](/docs/sdk-reference/train-methods/scripted-decider) | [AddDecisionRecording](/docs/sdk-reference/configuration/add-decision-recording) | [AddServices](/docs/sdk-reference/train-methods/add-services) | [AddNimbleDecider](/docs/sdk-reference/configuration/add-nimble-decider) | [AddSystemOneDecider](/docs/sdk-reference/configuration/add-system-one-decider)

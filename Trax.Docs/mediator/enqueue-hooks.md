@@ -7,7 +7,7 @@ nav_order: 10
 source:
   - Trax.Effect/src/Trax.Effect/Services/ServiceTrain/ServiceTrain.cs
   - Trax.Mediator/src/Trax.Mediator/Services/TrainExecution/TrainExecutionService.cs
-  - Trax.Effect/src/Trax.Effect/Data/Services/EnqueueContext/IEnqueueContextAccessor.cs
+  - Trax.Effect/src/Trax.Effect.Data/Services/EnqueueContext/IEnqueueContextAccessor.cs
 ---
 
 # Enqueue hooks
@@ -26,7 +26,7 @@ exist and what they guarantee is in [How queued work stays durable and serialize
 
 | Path | `QueueSubjectKey`, `OnQueue` |
 |---|---|
-| `ITrainExecutionService.QueueAsync` (GraphQL queue mutations, the dashboard's queue dialog and re-queue button) | Called |
+| `ITrainExecutionService.QueueAsync` (GraphQL queue mutations, the dashboard's **Queue** dialog and **Requeue** button) | Called |
 | `IOperationsService.RunTrainAsync` (the dashboard's **Run** dialog) | `OnQueue` runs on the run's input before the run's row is written; a throw refuses the run. The key is not used: the run has no work queue entry. |
 | `ITrainExecutionService.RunAsync`, `ITrainBus` | Not called |
 | The scheduler running the queued entry later | Not called |
@@ -144,11 +144,11 @@ reached a terminal state. `null` means no serialization.
 | Comparison | Exact, case-sensitive, across all trains. Keys are not namespaced by train. |
 | Refused keys | Empty or whitespace only; containing an unpaired surrogate; containing a NUL character; longer than 512 Unicode characters (`WorkQueue.MaxSubjectKeyLength`; a character outside the Basic Multilingual Plane counts once). `WorkQueue.Create` applies the rules, and the enqueue reports a refusal as an `InvalidOperationException` naming the train. |
 | Exceptions | Propagate and abort the enqueue. |
-| Work that carries a key | Entries created through the mediator's queue path, including the dashboard's queue dialog and re-queue button. |
+| Work that carries a key | Entries created through the mediator's queue path, including the dashboard's **Queue** dialog and **Requeue** button. |
 | Work that carries none | Work queued from a manifest (its runs, retries and dead-letter requeues), dormant dependents, synchronous runs (`RunAsync`, `ITrainBus`), the dashboard's **Run** dialog. |
-| Run-now of a keyed train | `IOperationsService.RunTrainAsync` refuses a train that overrides `QueueSubjectKey` outside a trusted execution scope, such as the dashboard's, and says to queue it. The dashboard's **Run** dialog warns that it bypasses serialization. |
+| Run-now of a keyed train | `IOperationsService.RunTrainAsync` refuses a train that overrides `QueueSubjectKey` outside a trusted execution scope and says to queue it. The console opens no trusted scope, so its **Run** dialog gets the same refusal. |
 | Order within a subject | Dispatch order: priority, then age. An entry whose `scheduledAt` has not arrived is not a candidate. Order holds with one dispatcher; with `MaxConcurrentDispatch` above 1 or several dispatching hosts, only mutual exclusion holds. |
-| Per cycle | Dispatch offers only the first queued entry per subject. The dashboard's work queue detail page shows what an entry waits on under **Waiting On**. |
+| Per cycle | Dispatch offers only the first queued entry per subject. A queued entry's page in the dashboard (**Runs > Queued**, then the entry) shows what it waits on under **Waiting on**. |
 | Claim | On Postgres the claim takes a transaction-scoped advisory lock on the subject, held only for the claim. SQLite needs none. See [Multi-Server Concurrency](/docs/scheduler/concurrency#subject-serialization-advisory-lock-per-subject). |
 
 A subject is released when its run reaches any terminal state, including `Failed` written by a

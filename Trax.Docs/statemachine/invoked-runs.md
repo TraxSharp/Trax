@@ -181,7 +181,7 @@ dispatched run counts until it stops at its next junction. A machine's `InvokedR
 count across all machines, so the most one user can hold is the largest limit among the host's machines.
 
 The scheduler never retries or dead-letters an invoked run (it has no manifest). `requeueExecution` and the
-dashboard's Re-queue refuse one with the same reason.
+console's **Requeue** refuse one with the same reason.
 
 ## Host refusals
 
@@ -220,7 +220,7 @@ junction is not cancelled with its parent.
 
 | Surface | Behaviour |
 | --- | --- |
-| The dashboard's State Machines pages, the GraphQL [`machineInstances` and `machineInstance`](/docs/sdk-reference/graphql-api/queries/machine-instances#machineinstances) queries | every instance, system-owned and users' drafts alike: its state, timestamps, owner kind, and the runs it invoked, newest first, with the one its state waits on marked live. Never its context, and never a run's input or output. |
+| The console's **Machines** pages, the GraphQL [`machineInstances` and `machineInstance`](/docs/sdk-reference/graphql-api/queries/machine-instances#machineinstances) queries | every instance, system-owned and users' drafts alike: its state, timestamps, owner kind, and the runs it invoked, newest first, with the one its state waits on marked live. Never its context, and never a run's input or output. |
 | Runs listed for a system instance | every run it invoked (a system instance is unique by machine and id) |
 | Runs listed for a user's draft | only its live run, the one its own token names |
 | The dashboard's Cancel on an instance, [`cancelMachineInstance`](/docs/sdk-reference/graphql-api/mutations/machine-instances#cancelmachineinstance) | one service method, the same outcome and message. Cancels a system-owned instance's live run, and the instance then moves through `OnCancelled`. Refused for a user's draft, an instance whose state waits on no run, and one whose run has already ended. |

@@ -98,6 +98,21 @@ Before Trax.Mediator 1.23.3, `ITrainBus` threw a `TrainException` with the same 
 now throws `NoTrainForInputException`. The conditions under which each exception is thrown are on
 the page of the member that throws it.
 
+### Through IOperationsService
+
+`OperationsService` in Trax.Scheduler, behind the operations GraphQL namespace and the console,
+queues, requeues and runs trains through `ITrainExecutionService` and sorts what comes back:
+
+| Exception | What `IOperationsService` does with it |
+|-----------|----------------------------------------|
+| `TrainNotFoundException`, `TrainInputValidationException`, input that is not JSON | Answers `Success: false` with a message; nothing is thrown |
+| `QueueHookTimeoutException`, `QueuedWorkCancelledException`, anything else an `OnQueue` hook or `QueueSubjectKey` throws | Answers `Success: false`: a refusal of this enqueue |
+| `TrainAuthorizationNotConfiguredException`, `DecisionReplayNotSupportedException` | Logs it at Error and throws it: the host is misconfigured, which is not an answer about the enqueue |
+| `UnauthorizedAccessException` (`TrainAuthorizationException` among them) | Throws it, unlogged |
+| A database, network or timeout failure | Logs it at Error and throws it; the GraphQL error filter masks its message |
+
+See [IOperationsService](/docs/sdk-reference/scheduler-api/i-operations-service).
+
 ## Example
 
 ```csharp compile

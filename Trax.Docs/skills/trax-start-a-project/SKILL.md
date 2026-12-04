@@ -54,7 +54,9 @@ A [state machine that invokes trains](https://traxsharp.net/docs/statemachine/in
 6. **Before deploying**, read
    [Prepare a template for deployment](https://traxsharp.net/docs/reference/prepare-a-template-for-deployment). The
    demo keys and the console exist only in Development, and the host refuses to start elsewhere with a demo key
-   registered. Register real credentials; do not remove the `IsDevelopment()` checks to get past it.
+   registered. Register real credentials; do not remove the `IsDevelopment()` checks to get past it. Then deploy
+   with `trax deploy`, not a hand-written compose file or `dotnet publish`:
+   [Deploy a Trax app](https://traxsharp.net/docs/reference/deploy-a-trax-app).
 
 ## trax generate
 

@@ -20,7 +20,7 @@ It adds to [Core](/docs/core):
 - **The run record**: every run produces a queryable row (state, timing, input and output when saved, errors). [Metadata](/docs/effect/metadata) lists its fields.
 - **Dependency injection**: junctions are resolved from your container.
 - **Effect providers**: pluggable providers for persistence, logging and serialization. [Choose effect providers](/docs/effect/effect-providers) lists them.
-- **Lifecycle hooks**: fire on run state transitions (started, completed, failed, cancelled) for notifications, metrics or real-time updates.
+- **Lifecycle hooks**: fire on run state transitions (started, completed, failed, cancelled, and state changed after each of them) for notifications, metrics or real-time updates.
 
 ## Train and ServiceTrain
 

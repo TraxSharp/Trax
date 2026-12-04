@@ -24,6 +24,7 @@ namespace Trax.Core.Decisions;
 /// escalated. A switch's own confidence bars and fallback tracks still apply to whatever answer
 /// the cascade returns, which is how a person ends up as the third tier.</para>
 /// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/train-methods/cascading-decider">SDK reference</seealso>
 public sealed class CascadingDecider : IDecider, IVetsQuestions
 {
     private readonly IDecider _first;

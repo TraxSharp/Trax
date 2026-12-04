@@ -101,12 +101,12 @@ ORDER BY failures DESC;
 ## GraphQL
 
 - The [`executions`](/docs/sdk-reference/graphql-api/queries/executions#executions) and [`executionDetail`](/docs/sdk-reference/graphql-api/queries/executions#executiondetail) queries under `operations` return `hostName`, `hostEnvironment` and `hostInstanceId`.
-- [`hosts`](/docs/sdk-reference/graphql-api/queries/operations#hosts) lists the hosts that have run trains.
+- [`hosts`](/docs/sdk-reference/graphql-api/queries/operations#hosts) reads `trax.host_heartbeat`: every host process that has beaten in the last day, online or offline, whether or not it has run a train. The heartbeat is described in [Host Tracking](/docs/sdk-reference/configuration/host-tracking#heartbeat).
 - The lifecycle subscriptions (`onTrainStarted`, `onTrainCompleted` and the rest) carry `hostName` and `hostEnvironment`.
 
 ## Dashboard
 
-The metadata detail page shows an "Execution Host" card with the hostname, environment, instance id and labels. The metadata list has `Host Env` and `Host` columns, hidden until picked in the column picker.
+A run's page (`/trax/dashboard/runs/{id}`) shows a **Host** panel on its **Related** tab, with the hostname, environment, instance id and labels. **Runs > All runs** filters by host name, an exact match, and **System > Hosts** lists the hosts from the heartbeat.
 
 ## SDK Reference
 

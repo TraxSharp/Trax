@@ -118,6 +118,7 @@ The `TrainLifecycleEventMessage` (namespace `Trax.Effect.Services.TrainEventBroa
 | `ChangeDomain` | `string?` | The changed domain on a `DataChanged` signal (`WorkQueue`, `DeadLetter`, `Manifest`, `ManifestGroup`, `SchedulerConfig`, `Execution`); `null` otherwise |
 | `InstanceId` | `string?` | Id of the host that published the message, used for de-duplication (see above); `null` from a publisher that predates it |
 | `FailureException` | `string?` | Type name of the exception a failed run recorded (`Metadata.FailureException`), such as `TrainException`; `null` otherwise, and from a publisher that predates it |
+| `Junction` | `JunctionEventPayload?` | The step, on a junction event (`JunctionStarted`, `JunctionCompleted`, `JunctionFailed`, `JunctionCancelled`, see `IsJunctionEvent`); `null` on every other event. A junction event leaves `Output`, `FailureReason`, `FailureJunction` and `FailureException` null. See [junction events](/docs/effect/junction-events) |
 
 `Output`, `HostName`, `HostEnvironment`, `ChangeDomain`, `InstanceId` and `FailureException` are optional on the wire, so a message from an older publisher still deserializes.
 

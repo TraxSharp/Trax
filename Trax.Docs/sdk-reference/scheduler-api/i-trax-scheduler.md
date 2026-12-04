@@ -26,21 +26,33 @@ public interface ITraxScheduler
 {
     // Scheduling
     Task<Manifest> ScheduleAsync<TTrain, TInput, TOutput>(string externalId, TInput input, Schedule schedule,
-        Action<ScheduleOptions>? options = null, CancellationToken ct = default);
+        Action<ScheduleOptions>? options = null, CancellationToken ct = default)
+        where TTrain : IServiceTrain<TInput, TOutput>
+        where TInput : IManifestProperties;
     Task<IReadOnlyList<Manifest>> ScheduleManyAsync<TTrain, TInput, TOutput, TSource>(IEnumerable<TSource> sources,
         Func<TSource, (string ExternalId, TInput Input)> map, Schedule schedule,
         Action<ScheduleOptions>? options = null, Action<TSource, ManifestOptions>? configureEach = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default)
+        where TTrain : IServiceTrain<TInput, TOutput>
+        where TInput : IManifestProperties;
     Task<Manifest> ScheduleDependentAsync<TTrain, TInput, TOutput>(string externalId, TInput input,
-        string dependsOnExternalId, Action<ScheduleOptions>? options = null, CancellationToken ct = default);
+        string dependsOnExternalId, Action<ScheduleOptions>? options = null, CancellationToken ct = default)
+        where TTrain : IServiceTrain<TInput, TOutput>
+        where TInput : IManifestProperties;
     Task<IReadOnlyList<Manifest>> ScheduleManyDependentAsync<TTrain, TInput, TOutput, TSource>(
         IEnumerable<TSource> sources, Func<TSource, (string ExternalId, TInput Input)> map,
         Func<TSource, string> dependsOn, Action<ScheduleOptions>? options = null,
-        Action<TSource, ManifestOptions>? configureEach = null, CancellationToken ct = default);
+        Action<TSource, ManifestOptions>? configureEach = null, CancellationToken ct = default)
+        where TTrain : IServiceTrain<TInput, TOutput>
+        where TInput : IManifestProperties;
     Task<Manifest> ScheduleOnceAsync<TTrain, TInput, TOutput>(TInput input, TimeSpan delay,
-        Action<ScheduleOptions>? options = null, CancellationToken ct = default);
+        Action<ScheduleOptions>? options = null, CancellationToken ct = default)
+        where TTrain : IServiceTrain<TInput, TOutput>
+        where TInput : IManifestProperties;
     Task<Manifest> ScheduleOnceAsync<TTrain, TInput, TOutput>(string externalId, TInput input, TimeSpan delay,
-        Action<ScheduleOptions>? options = null, CancellationToken ct = default);
+        Action<ScheduleOptions>? options = null, CancellationToken ct = default)
+        where TTrain : IServiceTrain<TInput, TOutput>
+        where TInput : IManifestProperties;
 
     // Manifest control
     Task DisableAsync(string externalId, CancellationToken ct = default);

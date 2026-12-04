@@ -58,7 +58,7 @@ query {
 | `nameContains` | `String` | `null` | Case-sensitive substring match on the train name |
 | `afterId` | `Long` | `null` | Keyset cursor. Returns records with `id < afterId`. When provided, `skip` is ignored. See [Pagination](/docs/sdk-reference/graphql-api/queries/paged-result#pagination) |
 | `manifestGroupId` | `Long` | `null` | Only manifests belonging to this group. The dashboard uses it to list a group's manifests |
-| `hideAdminTrains` | `Boolean!` | `false` | When `true`, leaves out the manifests of the framework's internal scheduler trains, by the same `AdminTrains.FullNames` list and exact match as `executions(hideAdminTrains:)`. The dashboard's manifests page hides the same rows from its "Hide admin trains" toggle |
+| `hideAdminTrains` | `Boolean!` | `false` | When `true`, leaves out the manifests of the framework's internal scheduler trains, by the same `AdminTrains.FullNames` list and exact match as `executions(hideAdminTrains:)`. The dashboard's **Schedules > Manifests** page hides the same rows from its "Hide scheduler trains" toggle |
 
 **Returns**: `PagedResult<ManifestSummary>`
 

@@ -47,6 +47,6 @@ it writes:
 
 ## See also
 
-- [State machines](/docs/statemachine#two-runtimes-one-behavior): why both engines must agree byte for byte.
+- [State machines](/docs/statemachine#three-engines-one-behavior): why every engine must agree byte for byte.
 - [IR format](/docs/sdk-reference/statemachine-api/ir-format)
 - [The codegen pipeline](/docs/statemachine/codegen-pipeline): the goldens compared over this wire.

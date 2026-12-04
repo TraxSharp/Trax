@@ -277,7 +277,7 @@ No transition carries the instance's context or its owner's key. The history is 
 
 How many instances each machine has in each state, for each owner kind, ordered by machine, state
 and owner kind. Exact. It reads through `IOperationsService.GetMachineInstanceStateCountsAsync`,
-the counts the dashboard's State Machines page shows.
+the counts the dashboard's **Machines** page shows.
 
 ```graphql
 query {
