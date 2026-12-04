@@ -25,9 +25,20 @@ public partial class TraxProjectGenerator
         bool force
     )
     {
+        schema = WithoutSubscriptions(schema);
         // Before the output directory is touched, so a refused schema deletes nothing.
         SchemaNames.Validate(schema, projectName);
+        await StagedAsync(
+                outputDir,
+                force,
+                staging => GenerateIntoAsync(schema, staging, projectName)
+            )
+            .ConfigureAwait(false);
+    }
 
+    // Builds the project in a sibling directory with `generate` and swaps it in for outputDir.
+    private static async Task StagedAsync(string outputDir, bool force, Func<string, Task> generate)
+    {
         outputDir = Path.GetFullPath(outputDir);
         var replacing = Directory.Exists(outputDir);
         if (replacing)
@@ -51,7 +62,7 @@ public partial class TraxProjectGenerator
         try
         {
             Directory.CreateDirectory(staging);
-            await GenerateIntoAsync(schema, staging, projectName).ConfigureAwait(false);
+            await generate(staging).ConfigureAwait(false);
         }
         catch
         {
@@ -108,6 +119,24 @@ public partial class TraxProjectGenerator
         // 4. Patch hub Program.cs to scan the trains assembly
         await PatchProgramCsAsync(hubDir, projectName).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// The schema without its subscription fields: a scaffold serves its trains on the trax schema, which has no
+    /// field for one. Only a contract schema (<c>trax generate --contract</c>) serves them.
+    /// </summary>
+    internal static ApiSchema WithoutSubscriptions(ApiSchema schema) =>
+        schema.Operations.All(o => o.Kind != OperationKind.Subscription)
+            ? schema
+            : new ApiSchema
+            {
+                SourceFile = schema.SourceFile,
+                SchemaType = schema.SchemaType,
+                Operations = schema
+                    .Operations.Where(o => o.Kind != OperationKind.Subscription)
+                    .ToList(),
+                Types = schema.Types,
+                Enums = schema.Enums,
+            };
 
     /// <summary>
     /// Refuses a <c>--force</c> target that replacing would do real damage to: the current directory or one of
@@ -283,6 +312,7 @@ public partial class TraxProjectGenerator
         IReadOnlyDictionary<string, string>? packageVersions = null
     )
     {
+        schema = WithoutSubscriptions(schema);
         SchemaNames.Validate(schema, projectName);
 
         var trainsProjectName = $"{projectName}.Trains";

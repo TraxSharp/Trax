@@ -1,0 +1,66 @@
+# A contract schema another party owns: a tracker the host serves as written.
+
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+type Query {
+  "An item, or null when the caller may not see it."
+  item(id: ID!): Item
+  items(kind: ItemKind, labels: [String!]): [Item!]!
+  "Who the caller is signed in as."
+  me: Person!
+}
+
+type Mutation {
+  "File a piece of work. A repeated idempotencyKey answers the first answer."
+  fileWork(input: FileWorkInput!): FileWorkResult!
+  label(itemId: ID!, label: String!): Item!
+}
+
+type Subscription {
+  "The session as the caller sees it, after each change."
+  sessionChanged(id: ID!, participant: ID!): Session!
+}
+
+enum ItemKind {
+  ISSUE
+  "A change waiting for review."
+  PULL_REQUEST
+}
+
+type Person {
+  login: String!
+  name: String
+}
+
+type Item {
+  id: ID!
+  title: String!
+  kind: ItemKind!
+  labels: [String!]!
+  htmlURL: String
+  score: Float
+  comments: Int!
+  open: Boolean!
+}
+
+input FileWorkInput {
+  idempotencyKey: ID!
+  title: String!
+  kind: ItemKind
+  assignees: [ID!]
+}
+
+type FileWorkResult {
+  item: Item
+  problem: String
+}
+
+type Session {
+  id: ID!
+  title: String!
+  participants: [Person!]!
+}

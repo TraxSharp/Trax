@@ -76,6 +76,8 @@ dotnet tool run trax client --manifest web/src/trax/manifest.json --out web/src/
 
 ```bash
 trax generate --schema <path> --output <dir> --name <project-name> [--type graphql|openapi] [--force]
+trax generate --schema <file.graphql> --output <dir> --name <project-name> --contract [--force]
+trax generate --schema <file.graphql> --output <dir> --name <project-name> --check
 ```
 
 ### Options
@@ -87,6 +89,8 @@ trax generate --schema <path> --output <dir> --name <project-name> [--type graph
 | `--name` | Yes | Project name (used for namespace and `.csproj`) |
 | `--type` | No | Force schema type: `graphql` or `openapi`. Auto-detected from file extension if omitted. |
 | `--force` | No | Replace the output directory if it already exists, once generation has succeeded |
+| `--contract` | No | Serve the GraphQL file as a contract schema, as written. See [A contract schema](#a-contract-schema). |
+| `--check` | No | Implies `--contract`. Write nothing: exit 1 when the file changed since the hub in `--output` was generated and a field has no train, or a mapping names a field the file no longer declares. |
 
 `generate` builds the project in a hidden directory beside `--output` and moves it into place only
 when every step has succeeded, so a failed run (most often a missing `trax-hub` template) leaves an
@@ -160,11 +164,62 @@ backslashes and quotes are escaped in the `Description = "..."` string of the tr
 [`trax machine new`](#trax-machine-new-name) holds its arguments to the same rule: the machine name must make a
 PascalCase identifier and `--namespace` must be a dotted one.
 
+### A contract schema
+
+A schema another party owns, written as SDL, is served exactly as written with `--contract`, rather than shaped
+from the trains:
+
+```bash
+trax generate --schema tracker.graphql --output ./Tracker --name Acme.Tracker --contract
+trax generate --schema tracker.graphql --output ./Tracker --name Acme.Tracker --check   # in CI
+```
+
+The trains library gets a train per field of `Query` and `Mutation`, and two per field of `Subscription`: a topic
+train, which answers the name of the topic a subscriber hears (or throws to refuse them), and an answering train,
+which answers the field's type each time that topic is published. Both take the same input. The hub gets the file
+under `contracts/`, copied to its output, and `TrackerContract.cs`, named after the file, beside `Program.cs`:
+
+```csharp fragment
+public static TraxGraphQLBuilder AddTrackerContract(this TraxGraphQLBuilder graphql) =>
+    graphql.AddContractSchema("tracker", contract => contract
+        .FromFile("contracts/tracker.graphql")
+        .At("/tracker/graphql")
+        .Field("Query.item", f => f.Train<IItemTrain>())
+        .Field("Mutation.fileWork", f => f.Train<IFileWorkTrain>().Idempotent("input.idempotencyKey"))
+        .Field("Subscription.sessionChanged", f => f.Topic<ISessionChangedTopicTrain>().AnswerWith<ISessionChangedTrain>()));
+```
+
+`Program.cs` calls it first in `AddTraxGraphQL`. The schema's name, and its path, are the file's name in kebab case;
+`trax` is the host's own schema and is refused. Each train is shaped as `AddContractSchema` checks it at startup:
+
+- **Input.** A field whose only argument is `input`, an input object, takes that input object's record. Any other
+  field takes `<Field>Input`, a property per argument. Each property keeps its argument's name in camelCase,
+  through `[JsonPropertyName]` where PascalCase would not give it back.
+- **Output.** A record per object type and an enum per enum type, under `Models/`, with lists as `IReadOnlyList<T>`
+  and `String` and `ID` as `string`, `Int` as `int`, `Float` as `double`, `Boolean` as `bool`. An enum's values must
+  be UPPER_SNAKE, since the host writes each member that way. A train's output cannot be null, so a root field
+  the schema lets answer null is still answered by a non-null record; its train's summary says so.
+- **Authorization.** Each train is `[TraxAuthorize]`, which admits any signed-in caller, with a comment asking you to
+  narrow it with roles or a policy, or to make it `[TraxAllowAnonymous]`.
+- **Idempotency.** A mutation with a non-null `ID` or `String` argument named `idempotencyKey`, at any depth of its
+  input objects, is mapped with `.Idempotent("<path>")`: an argument of its own first, then the first one found
+  through its input objects in order.
+
+The host serves only object, input object and enum types, so a file with an interface, union, custom scalar,
+`extend`, or a field of a non-root type that takes arguments is refused, naming each. So is a file the GraphQL
+specification does not accept, such as a description in `"..."` that runs over several lines (use `"""..."""`).
+
+`TrackerContract.SchemaSha256` records the file's SHA-256. `--check` compares the file with it: the same file
+passes. A changed file fails when a field it declares has no `.Field(...)` mapping or a mapping names a field it no
+longer declares, since the host would refuse to start, each named (`NO TRAIN Query.people`); otherwise it passes
+with a note to set the new hash once you have checked that each train still fits, which the host checks at startup.
+Generate the new file into another directory and copy its trains across.
+
 ## Schema-to-Train Mapping
 
 ### GraphQL
 
-Each field on the `Query` type becomes a `[TraxQuery]` train. Each field on the `Mutation` type becomes a `[TraxMutation]` train. Subscription fields are skipped.
+Each field on the `Query` type becomes a `[TraxQuery]` train. Each field on the `Mutation` type becomes a `[TraxMutation]` train. Subscription fields are served only from a [contract schema](#a-contract-schema); without `--contract` they are skipped, and named in a warning.
 
 Fields added by `extend type Query`, `extend type Mutation`, or an `extend` of any other object, input or
 enum type are merged into the type they extend, so a modular schema concatenated into one file generates
@@ -728,7 +783,7 @@ C# client does not type one yet; the console selects none.
 ### A schema the app does not host
 
 An app that calls a GraphQL schema someone else owns, served by a Trax host as a
-contract schema or by anything else, gets a .NET client for the documents
+[contract schema](#a-contract-schema) or by anything else, gets a .NET client for the documents
 it wrote against it, over [Trax.Client](/docs/sdk-reference/client-api/dotnet-client):
 
 ```bash

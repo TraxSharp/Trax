@@ -66,7 +66,7 @@ public class SchemaParserEdgeCaseTests
     }
 
     [Test]
-    public async Task GraphQL_SubscriptionType_PrintsWarning()
+    public async Task GraphQL_SubscriptionType_IsReadAsAnOperationWithoutAWarning()
     {
         var path = await WriteAsync(
                 "subs.graphql",
@@ -83,9 +83,12 @@ public class SchemaParserEdgeCaseTests
             .ConfigureAwait(false);
 
         using var stdout = new StringWriter();
-        await new GraphQLSchemaParser(stdout).ParseAsync(path).ConfigureAwait(false);
+        var schema = await new GraphQLSchemaParser(stdout).ParseAsync(path).ConfigureAwait(false);
 
-        stdout.ToString().Should().Contain("Subscription").And.Contain("not supported");
+        stdout.ToString().Should().BeEmpty();
+        schema
+            .Operations.Should()
+            .Contain(o => o.Name == "Tick" && o.Kind == Trax.Cli.Models.OperationKind.Subscription);
     }
 
     [Test]

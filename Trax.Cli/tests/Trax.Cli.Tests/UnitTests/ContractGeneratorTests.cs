@@ -1,0 +1,326 @@
+using System.Globalization;
+using System.Text;
+using AwesomeAssertions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Trax.Cli.Generator;
+using Trax.Cli.Generator.Contracts;
+using Trax.Core.Extensions;
+
+namespace Trax.Cli.Tests.UnitTests;
+
+/// <summary>
+/// <c>trax generate --contract</c>: a train per query and mutation field, a topic train and an answering train per
+/// subscription field, each shaped as <c>AddContractSchema</c> checks it at startup, and the registration that maps
+/// every field and records the file's SHA-256 for <c>--check</c>.
+/// </summary>
+public class ContractGeneratorTests
+{
+    private const string Project = "Acme.Tracker";
+
+    private static string Fixture(params string[] parts) =>
+        Path.Combine([TestContext.CurrentContext.TestDirectory, "Fixtures", .. parts]);
+
+    private static async Task<ContractSchema> TrackerAsync() =>
+        await ContractSchema
+            .ReadAsync(Fixture("Contracts", "tracker.graphql"))
+            .ConfigureAwait(false);
+
+    private static string Snapshot(ContractSchema contract)
+    {
+        var writer = new ContractWriter(contract, Project);
+        var sb = new StringBuilder();
+        foreach (var file in writer.TrainsFiles().OrderBy(f => f.Path, StringComparer.Ordinal))
+            sb.Append($"=== {Project}.Trains/{file.Path}\n").Append(file.Text);
+        sb.Append($"=== {Project}.Hub/{writer.RegistrationFile}\n")
+            .Append(writer.Registration($"{Project}.Hub"));
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// The whole generated contract, against the committed snapshot. A difference writes
+    /// <c>tracker.received.txt</c> beside the snapshot in the source tree: read it, and copy it over the
+    /// snapshot when the change is meant.
+    /// </summary>
+    [Test]
+    public async Task The_tracker_contract_generates_the_committed_snapshot()
+    {
+        var received = Snapshot(await TrackerAsync().ConfigureAwait(false));
+        var expected = await File.ReadAllTextAsync(Fixture("Snapshots", "tracker.txt"))
+            .ConfigureAwait(false);
+
+        if (
+            !string.Equals(
+                received,
+                expected.Replace("\r\n", "\n", StringComparison.Ordinal),
+                StringComparison.Ordinal
+            )
+        )
+        {
+            var source = Path.Combine(
+                TestContext.CurrentContext.TestDirectory,
+                "..",
+                "..",
+                "..",
+                "Fixtures",
+                "Snapshots",
+                "tracker.received.txt"
+            );
+            await File.WriteAllTextAsync(source, received).ConfigureAwait(false);
+        }
+        received.Should().Be(expected.Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The subscription WHEN the schema has one: a topic train answering the topic's name and an answering train
+    /// answering the field's type, both taking the field's arguments, and the mapping that names them.
+    /// </summary>
+    [Test]
+    public async Task A_subscription_gets_a_topic_train_an_answering_train_and_its_mapping()
+    {
+        var contract = await TrackerAsync().ConfigureAwait(false);
+        var writer = new ContractWriter(contract, Project);
+        var files = writer
+            .TrainsFiles()
+            .ToDictionary(f => f.Path, f => f.Text, StringComparer.Ordinal);
+        const string folder = "Trains/SessionChangeds/SessionChanged/";
+
+        files[folder + "ISessionChangedTopicTrain.cs"]
+            .Should()
+            .Contain("IServiceTrain<SessionChangedInput, string>");
+        files[folder + "ISessionChangedTrain.cs"]
+            .Should()
+            .Contain(
+                "IServiceTrain<SessionChangedInput, global::Acme.Tracker.Trains.Models.Session>"
+            );
+        files[folder + "SessionChangedInput.cs"]
+            .Should()
+            .Contain("public required string Id { get; init; }")
+            .And.Contain("public required string Participant { get; init; }");
+        writer
+            .Registration("Acme.Tracker.Hub")
+            .Should()
+            .Contain(
+                ".Field(\"Subscription.sessionChanged\", f => f.Topic<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTopicTrain>().AnswerWith<global::Acme.Tracker.Trains.SessionChangeds.SessionChanged.ISessionChangedTrain>())"
+            )
+            .And.Contain(
+                ".Field(\"Mutation.fileWork\", f => f.Train<global::Acme.Tracker.Trains.FileWorks.FileWork.IFileWorkTrain>().Idempotent(\"input.idempotencyKey\"))"
+            )
+            .And.Contain($"SchemaSha256 = \"{contract.Sha256}\"");
+    }
+
+    /// <summary>
+    /// The trains compile against the Trax the tests run with, and the registration against a stand-in for
+    /// <c>Trax.Api.GraphQL</c>'s builders, which this folder may not reference.
+    /// </summary>
+    [Test]
+    public async Task The_generated_trains_and_registration_compile()
+    {
+        var contract = await TrackerAsync().ConfigureAwait(false);
+        var writer = new ContractWriter(contract, Project);
+        var sources = writer
+            .TrainsFiles()
+            .Select(f => (f.Path, f.Text))
+            .Append(("Registration.cs", writer.Registration($"{Project}.Hub")))
+            .Append(("TraxApiStandIn.cs", TraxApiStandIn))
+            .Append(
+                (
+                    "GlobalUsings.cs",
+                    "global using System;\nglobal using System.Collections.Generic;\nglobal using System.Linq;\nglobal using System.Threading.Tasks;\n"
+                )
+            );
+
+        Compile(sources)
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString())
+            .Should()
+            .BeEmpty();
+    }
+
+    [TestCase("interface Node { id: ID! }", "Interface")]
+    [TestCase("scalar DateTime", "custom")]
+    [TestCase("union Found = Query", "Union")]
+    [TestCase("enum Level { low }", "UPPER_SNAKE")]
+    [TestCase("type Holder { child(id: ID!): String }", "takes arguments")]
+    [TestCase("type Holder { at: Instant }", "Instant")]
+    public void What_a_contract_schema_cannot_serve_is_refused_naming_it(string sdl, string named)
+    {
+        var act = () =>
+            ContractSchema.Read(
+                "x.graphql",
+                Encoding.UTF8.GetBytes("type Query { ping: String }\n" + sdl)
+            );
+
+        act.Should().Throw<InvalidOperationException>().WithMessage($"*{named}*");
+    }
+
+    [Test]
+    public async Task The_hub_serves_the_file_and_calls_the_registration_from_AddTraxGraphQL()
+    {
+        var hub = Directory.CreateTempSubdirectory("trax-contract-hub-");
+        try
+        {
+            File.Copy(
+                Fixture("HubTemplate", "Program.cs.txt"),
+                Path.Combine(hub.FullName, "Program.cs")
+            );
+            await File.WriteAllTextAsync(
+                    Path.Combine(hub.FullName, $"{Project}.Hub.csproj"),
+                    "<Project Sdk=\"Microsoft.NET.Sdk.Web\">\n</Project>\n"
+                )
+                .ConfigureAwait(false);
+
+            await TraxProjectGenerator
+                .WriteContractHubAsync(
+                    await TrackerAsync().ConfigureAwait(false),
+                    hub.FullName,
+                    Project
+                )
+                .ConfigureAwait(false);
+
+            (
+                await File.ReadAllTextAsync(Path.Combine(hub.FullName, "Program.cs"))
+                    .ConfigureAwait(false)
+            )
+                .Should()
+                .Contain(
+                    "AddTraxGraphQL(graphql =>\n    global::Acme.Tracker.Hub.TrackerContract.AddTrackerContract(graphql)\n        .AddDbContext<AppDbContext>()"
+                );
+            (
+                await File.ReadAllTextAsync(Path.Combine(hub.FullName, $"{Project}.Hub.csproj"))
+                    .ConfigureAwait(false)
+            )
+                .Should()
+                .Contain(
+                    "<None Update=\"contracts/tracker.graphql\" CopyToOutputDirectory=\"PreserveNewest\" />"
+                );
+            (
+                await File.ReadAllBytesAsync(
+                        Path.Combine(hub.FullName, "contracts", "tracker.graphql")
+                    )
+                    .ConfigureAwait(false)
+            )
+                .Should()
+                .Equal(
+                    await File.ReadAllBytesAsync(Fixture("Contracts", "tracker.graphql"))
+                        .ConfigureAwait(false)
+                );
+        }
+        finally
+        {
+            hub.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// <c>--check</c>: the same file passes; a changed file passes while every field has its train, and fails,
+    /// naming the field, once one has none.
+    /// </summary>
+    [Test]
+    public async Task Check_fails_only_when_the_file_changed_and_a_field_has_no_train()
+    {
+        var dir = Directory.CreateTempSubdirectory("trax-contract-check-");
+        try
+        {
+            var original = await TrackerAsync().ConfigureAwait(false);
+            var registration = Path.Combine(dir.FullName, "Registration.cs");
+            await File.WriteAllTextAsync(
+                    registration,
+                    new ContractWriter(original, Project).Registration("Acme")
+                )
+                .ConfigureAwait(false);
+            var text = Encoding.UTF8.GetString(original.Bytes);
+            var reworded = ContractSchema.Read(
+                original.FileName,
+                Encoding.UTF8.GetBytes(
+                    text.Replace("Who the caller", "Whom the caller", StringComparison.Ordinal)
+                )
+            );
+            var grown = ContractSchema.Read(
+                original.FileName,
+                Encoding.UTF8.GetBytes(
+                    text.Replace(
+                        "  me: Person!",
+                        "  me: Person!\n  people: [Person!]!",
+                        StringComparison.Ordinal
+                    )
+                )
+            );
+
+            var same = await CheckAsync(original, registration).ConfigureAwait(false);
+            var changed = await CheckAsync(reworded, registration).ConfigureAwait(false);
+            var unmapped = await CheckAsync(grown, registration).ConfigureAwait(false);
+
+            (same.Code, changed.Code, unmapped.Code).Should().Be((0, 0, 1));
+            changed.Output.Should().Contain("every field still has a train");
+            unmapped.Output.Should().Contain("NO TRAIN Query.people");
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    private static async Task<(int Code, string Output)> CheckAsync(
+        ContractSchema contract,
+        string registration
+    )
+    {
+        using var stdout = new StringWriter();
+        using var stderr = new StringWriter();
+        var code = await ContractCheck
+            .RunAsync(contract, registration, stdout, stderr)
+            .ConfigureAwait(false);
+        return (code, stdout.ToString() + stderr);
+    }
+
+    private static IEnumerable<Diagnostic> Compile(IEnumerable<(string Path, string Text)> sources)
+    {
+        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES").NotNull())
+            .Split(Path.PathSeparator)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        return CSharpCompilation
+            .Create(
+                "Contract" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
+                sources.Select(s => CSharpSyntaxTree.ParseText(s.Text, path: s.Path)),
+                references,
+                new CSharpCompilationOptions(
+                    OutputKind.DynamicallyLinkedLibrary,
+                    nullableContextOptions: NullableContextOptions.Enable
+                )
+            )
+            .GetDiagnostics();
+    }
+
+    // The members of Trax.Api.GraphQL the registration calls, with their signatures.
+    private const string TraxApiStandIn = """
+        namespace Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder
+        {
+            public partial class TraxGraphQLBuilder
+            {
+                public TraxGraphQLBuilder AddContractSchema(
+                    string name,
+                    System.Func<Trax.Api.GraphQL.Contracts.ContractSchemaBuilder, Trax.Api.GraphQL.Contracts.ContractSchemaBuilder> configure
+                ) => this;
+            }
+        }
+
+        namespace Trax.Api.GraphQL.Contracts
+        {
+            public sealed class ContractSchemaBuilder
+            {
+                public ContractSchemaBuilder FromFile(string path) => this;
+                public ContractSchemaBuilder At(string path) => this;
+                public ContractSchemaBuilder Field(string coordinate, System.Func<ContractFieldBuilder, ContractFieldBuilder> map) => this;
+            }
+
+            public sealed class ContractFieldBuilder
+            {
+                public ContractFieldBuilder Train<TTrain>() where TTrain : class => this;
+                public ContractFieldBuilder Idempotent(string argumentPath) => this;
+                public ContractFieldBuilder Topic<TTopicTrain>() where TTopicTrain : class => this;
+                public ContractFieldBuilder AnswerWith<TTrain>() where TTrain : class => this;
+            }
+        }
+        """;
+}

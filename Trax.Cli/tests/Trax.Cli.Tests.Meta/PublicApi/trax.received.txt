@@ -89,6 +89,7 @@ namespace Trax.Cli.Models
     {
         Query = 0,
         Mutation = 1,
+        Subscription = 2,
     }
 }
 namespace Trax.Cli.Schema.GraphQL
