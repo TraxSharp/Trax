@@ -309,29 +309,19 @@ internal static partial class AwsStack
         bool production
     )
     {
-        AddClusterAndExecutionRole(resources, file, env, stack);
-        var environment = TaskEnvironment(file, env);
-        var secrets = TaskSecrets(file, env, stack);
         var migrator = Migrator(file, exports);
+        AddClusterAndExecutionRoles(resources, file, env, stack, migrator);
+        var environment = TaskEnvironment(file, env);
         AddMigrateTask(
             resources,
             outputs,
             stack,
             environment,
-            secrets,
+            TaskSecrets(file, env, stack, file.SecretsOf(migrator)),
+            ExecutionRole(file, migrator, MigrateContainer),
             ServiceHardening.Trax(file.Services[migrator])
         );
-        AddServices(
-            resources,
-            outputs,
-            file,
-            stack,
-            api,
-            environment,
-            secrets,
-            network,
-            production
-        );
+        AddServices(resources, outputs, file, env, stack, api, environment, network, production);
         AddClusterOutputs(
             outputs,
             network.Subnets,
@@ -364,6 +354,7 @@ internal static partial class AwsStack
         string stack,
         List<(string Name, JsonNode Value)> environment,
         List<(string Name, JsonNode From)> secrets,
+        string executionRole,
         ServiceHardening hardening
     )
     {
@@ -374,6 +365,7 @@ internal static partial class AwsStack
             Ref(MigrateImageParameter),
             environment,
             secrets,
+            executionRole,
             port: false,
             command: TraxMigrate.Argument,
             hardening
@@ -559,18 +551,46 @@ internal static partial class AwsStack
         );
     }
 
-    private static void AddClusterAndExecutionRole(
+    /// <summary>The execution role every task whose service names no secrets of its own shares.</summary>
+    private const string SharedExecutionRole = "TaskExecutionRole";
+
+    /// <summary>
+    /// The execution role <paramref name="task"/>, run from <paramref name="service"/>'s image, pulls its image and
+    /// reads its secrets with: one of its own, allowed only the secrets its service names, when the service names
+    /// them; else the shared one, allowed every secret the stack holds.
+    /// </summary>
+    private static string ExecutionRole(DeployFile file, string service, string task) =>
+        file.Services[service].Secrets is null
+            ? SharedExecutionRole
+            : $"{LogicalId(task)}ExecutionRole";
+
+    private static void AddClusterAndExecutionRoles(
         JsonObject resources,
         DeployFile file,
         DeployEnvironment env,
-        string stack
+        string stack,
+        string migrator
     )
     {
         resources["Cluster"] = Resource(
             "AWS::ECS::Cluster",
             new JsonObject { ["ClusterName"] = stack }
         );
-        resources["TaskExecutionRole"] = Resource(
+        var tasks = file
+            .Services.Keys.Select(s => (Service: s, Task: s))
+            .Append((Service: migrator, Task: MigrateContainer));
+        foreach (var (service, task) in tasks)
+        {
+            var role = ExecutionRole(file, service, task);
+            if (!resources.ContainsKey(role))
+                resources[role] = ExecutionRoleResource(
+                    SecretResources(file, env, stack, file.Services[service].Secrets)
+                );
+        }
+    }
+
+    private static JsonObject ExecutionRoleResource(JsonArray secrets) =>
+        Resource(
             "AWS::IAM::Role",
             new JsonObject
             {
@@ -588,7 +608,7 @@ internal static partial class AwsStack
                                 {
                                     ["Effect"] = "Allow",
                                     ["Action"] = new JsonArray("secretsmanager:GetSecretValue"),
-                                    ["Resource"] = SecretResources(file, env, stack),
+                                    ["Resource"] = secrets,
                                 }
                             ),
                         },
@@ -596,7 +616,6 @@ internal static partial class AwsStack
                 ),
             }
         );
-    }
 
     private static List<(string Name, JsonNode Value)> TaskEnvironment(
         DeployFile file,
@@ -633,10 +652,12 @@ internal static partial class AwsStack
         return environment;
     }
 
+    /// <summary>A task's secrets: the database's, and of the app's, <paramref name="appSecrets"/>.</summary>
     private static List<(string Name, JsonNode From)> TaskSecrets(
         DeployFile file,
         DeployEnvironment env,
-        string stack
+        string stack,
+        IReadOnlyList<string> appSecrets
     )
     {
         var secrets = new List<(string Name, JsonNode From)>();
@@ -644,7 +665,7 @@ internal static partial class AwsStack
             secrets.Add(($"ConnectionStrings__{file.ConnectionStrings.Trax}", byo));
         else
             secrets.Add(("PGPASSWORD", Sub("${DatabaseSecretArn}:password::")));
-        foreach (var name in file.Secrets)
+        foreach (var name in appSecrets)
             secrets.Add((name, AppSecretName(stack, name)));
         return secrets;
     }
@@ -653,10 +674,10 @@ internal static partial class AwsStack
         JsonObject resources,
         JsonObject outputs,
         DeployFile file,
+        DeployEnvironment env,
         string stack,
         string? api,
         List<(string Name, JsonNode Value)> environment,
-        List<(string Name, JsonNode From)> secrets,
         ServiceNetwork network,
         bool production
     )
@@ -670,7 +691,10 @@ internal static partial class AwsStack
                 stack,
                 api,
                 serving,
-                secrets,
+                new TaskAccess(
+                    TaskSecrets(file, env, stack, file.SecretsOf(service)),
+                    ExecutionRole(file, service, service)
+                ),
                 network,
                 production,
                 ServiceHardening.Trax(file.Services[service])
@@ -684,7 +708,7 @@ internal static partial class AwsStack
         string stack,
         string? api,
         List<(string Name, JsonNode Value)> serving,
-        List<(string Name, JsonNode From)> secrets,
+        TaskAccess access,
         ServiceNetwork network,
         bool production,
         ServiceHardening hardening
@@ -697,7 +721,8 @@ internal static partial class AwsStack
             service,
             Ref(ImageParameter(service)),
             serving,
-            secrets,
+            access.Secrets,
+            access.ExecutionRole,
             port: isApi,
             command: null,
             hardening
@@ -1413,6 +1438,7 @@ internal static partial class AwsStack
         JsonNode image,
         IReadOnlyList<(string Name, JsonNode Value)> environment,
         IReadOnlyList<(string Name, JsonNode From)> secrets,
+        string executionRole,
         bool port,
         string? command,
         ServiceHardening hardening
@@ -1468,7 +1494,7 @@ internal static partial class AwsStack
                     ["CpuArchitecture"] = "X86_64",
                     ["OperatingSystemFamily"] = "LINUX",
                 },
-                ["ExecutionRoleArn"] = GetAtt("TaskExecutionRole", "Arn"),
+                ["ExecutionRoleArn"] = GetAtt(executionRole, "Arn"),
                 ["TaskRoleArn"] = GetAtt($"{id}TaskRole", "Arn"),
                 ["ContainerDefinitions"] = new JsonArray(container),
                 ["Volumes"] = hardening.ReadOnlyRoot
@@ -1542,20 +1568,43 @@ internal static partial class AwsStack
             },
         };
 
-    private static JsonArray SecretResources(DeployFile file, DeployEnvironment env, string stack)
+    /// <summary>
+    /// The secrets an execution role may read: the database's, and of the app's, <paramref name="only"/>, or every one
+    /// under <c>&lt;stack&gt;/app/</c> when it is null.
+    /// </summary>
+    private static JsonArray SecretResources(
+        DeployFile file,
+        DeployEnvironment env,
+        string stack,
+        IReadOnlyList<string>? only
+    )
     {
         var resources = new JsonArray();
         if (env.DatabaseSecretArn is { } byo)
             resources.Add(byo);
         else
             resources.Add(Ref("DatabaseSecretArn"));
-        if (file.Secrets.Count > 0)
-            resources.Add(
-                Sub(
-                    $"arn:${{AWS::Partition}}:secretsmanager:${{AWS::Region}}:${{AWS::AccountId}}:secret:{stack}/app/*"
-                )
-            );
+        foreach (var arn in AppSecretArns(file, stack, only))
+            resources.Add(arn);
         return resources;
+    }
+
+    /// <summary>
+    /// The ARNs of the app secrets a role may read: each of <paramref name="only"/>'s, or, when it is null and the
+    /// file lists any, every one under <c>&lt;stack&gt;/app/</c>. Secrets Manager ends a secret's ARN with a dash and
+    /// six characters of its own, which <c>-??????</c> matches, so <c>Api</c> does not also match <c>ApiKey</c>.
+    /// </summary>
+    internal static IEnumerable<JsonNode> AppSecretArns(
+        DeployFile file,
+        string stack,
+        IReadOnlyList<string>? only
+    )
+    {
+        const string prefix =
+            "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:";
+        if (only is null)
+            return file.Secrets.Count > 0 ? [Sub($"{prefix}{stack}/app/*")] : [];
+        return only.Select(name => (JsonNode)Sub($"{prefix}{AppSecretName(stack, name)}-??????"));
     }
 
     /// <summary>The Secrets Manager name an app secret is stored under: <c>&lt;stack&gt;/app/&lt;NAME&gt;</c>.</summary>

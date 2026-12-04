@@ -72,7 +72,7 @@ The deploying identity needs create, update, delete, describe and tag permission
 | Runtime | `AWS::Route53::RecordSet` | `production` with `hostedZoneId`. |
 | Runtime | `AWS::CloudFront::Distribution` | `try`. |
 | Runtime | `AWS::ECS::Cluster`, `TaskDefinition`, `Service` | Always. |
-| Runtime | `AWS::IAM::Role`: the task execution role (the managed `AmazonECSTaskExecutionRolePolicy` and an inline policy reading the stack's secrets), and one role per task with no permissions | Always. |
+| Runtime | `AWS::IAM::Role`: the task execution role (the managed `AmazonECSTaskExecutionRolePolicy` and an inline policy reading the stack's secrets), one execution role per task whose service names its `secrets` (reading only those), and one task role per task with no permissions | Always. |
 | Runtime | `AWS::Logs::LogGroup` (`/trax/<stack>/<service>`, 30 days) | Always. |
 
 CloudFormation names the roles `<stack>-<logical id>-<suffix>`, so `arn:aws:iam::<account>:role/<stack>-*` covers them
@@ -95,7 +95,7 @@ The foundation, `<stack>-base`, is the ECS foundation without Cognito, plus:
 
 | Resource types | What for |
 |---|---|
-| `AWS::IAM::Role` | The role the pods assume through Pod Identity, allowed `secretsmanager:GetSecretValue` on the database's secret and `<stack>/app/*`. Needs `iam:PassRole` on it. |
+| `AWS::IAM::Role` | The role the pods assume through Pod Identity, allowed `secretsmanager:GetSecretValue` on the database's secret and `<stack>/app/*`, and one per service that names its `secrets`, allowed only those. Needs `iam:PassRole` on each. |
 | `AWS::EKS::PodIdentityAssociation` | One per service account, binding it to that role. |
 | `AWS::EC2::VPCEndpoint`, with its own `AWS::EC2::SecurityGroup` | The interface endpoint for Secrets Manager the pods read through. |
 | `AWS::EC2::SecurityGroupIngress` | With `"databaseAccess": "nodes"`: the database admitting the cluster's security group. |

@@ -43,4 +43,11 @@ internal sealed class DeployService
     /// the egress image beside the service on compose and kubernetes; aws refuses it.
     /// </summary>
     public List<string>? Egress { get; set; }
+
+    /// <summary>
+    /// The secrets, of those the file lists under <c>secrets</c>, this service reads. Without it the service is given
+    /// every one; with it only these (an empty list, none), and on AWS its own role may read only these. On aws and
+    /// kubernetes, EKS included; compose gives every service the whole <c>.env</c>.
+    /// </summary>
+    public List<string>? Secrets { get; set; }
 }

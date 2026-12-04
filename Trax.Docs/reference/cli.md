@@ -812,6 +812,7 @@ lockfile pins.
 | `services` | Each deployed project, relative to the file, under its service name. `port` is the loopback port compose publishes a hub's HTTP on. `count` is how many copies run; a service whose host runs the `api` or `scheduler` role runs one. `memory` is the memory each copy may use, in MiB, at least 128; with none a copy has no memory limit (on aws a Fargate task needs one, so it gets 1024). `cpus` is the CPU each copy may use (`1.5`), from 0.1 to 16; with none, no limit (on aws, half a vCPU). `pids` is how many processes and threads a copy may run, at least 64; 512 when left out. Only compose applies it: Kubernetes and Fargate have no per-container process limit, so an aws or kubernetes environment refuses a file whose services name `pids`. Set `memory` in production: a copy with no limit that leaks can take the memory Postgres and its neighbours need, and on Kubernetes a pod with no request or limit is the first evicted when its node runs short. `init` names a lone project `hub` and several by the last part of their names. |
 | `connectionStrings` | The name under `ConnectionStrings:` the hosts read Postgres from, and the name they read RabbitMQ's settings under. Default `Trax` and `RabbitMq`. |
 | `settings`, `secrets` | Configuration the deployment must supply, as environment names (`__` for `:`). Every one is required. |
+| `services.<name>.secrets` | The secrets, of those listed under `secrets`, this service reads. Without it the service is given every one, as before; with it only those (`[]` for none). On aws each such service, and the migrate task when the migrator names them, gets an ECS execution role of its own allowed only its secrets; on EKS a pod role of its own; on any cluster and under the podman runtime its containers reference only those keys of the Secret. Compose gives every service the whole `.env`. A name not listed under `secrets` is refused. Set it in production, so a compromised worker cannot read the API's keys. |
 | `environments` | Each environment by name (lower-case letters and digits), with its `target` and that target's keys below. |
 | `egressImage` | The egress image to run beside a service that names `egress`, by digest (`ghcr.io/traxsharp/trax-egress@sha256:...`). Without it, the one this trax was released with. A development build of trax has none, and refuses `egress` until the file names one. |
 
@@ -1410,7 +1411,11 @@ What a deploy does, in order, changing nothing until every check passes:
 4. the images are pushed to ECR;
 5. the foundation stack `<app>-<env>-base` is created or updated, with a role the pods assume through EKS Pod Identity
    (the cluster needs the Pod Identity Agent add-on), allowed to read only the database's secret and
-   `<app>-<env>/app/*`, one Pod Identity association per service account, and an interface VPC endpoint for
+   `<app>-<env>/app/*`, and for each service that names its `secrets` a role of its own allowed only the database's
+   secret and those. Each role trusts Pod Identity only for its own service accounts in the environment's namespace
+   on the named cluster (the `eks-cluster-arn`, `kubernetes-namespace` and `kubernetes-service-account` session tags
+   Pod Identity sets), so do not turn session tags off on the associations. Then one Pod Identity association per
+   service account, binding it to its service's role, and an interface VPC endpoint for
    Secrets Manager in the service subnets. The endpoint's policy lets only this account's principals read this
    account's secrets (`secretsmanager:GetSecretValue`), its security group admits 443 from the VPC's range, and its
    private DNS is off, so other workloads in the VPC keep the public endpoint and a second environment in the same

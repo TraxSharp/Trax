@@ -402,12 +402,12 @@ internal static partial class KubernetesTarget
             MigrateJobName(file, tag),
             image,
             hardening,
-            r.TraxEnv(rabbit),
+            r.TraxEnv(migrator, rabbit),
             [TraxMigrate.Argument]
         );
         List<V1EnvVar> drainEnv =
         [
-            .. r.TraxEnv(rabbit),
+            .. r.TraxEnv(migrator, rabbit),
             Value(TraxMigrate.Variable, TraxMigrate.SkipValue),
         ];
         if (force)
@@ -425,7 +425,7 @@ internal static partial class KubernetesTarget
             JobName(file, ResumeName, tag),
             image,
             hardening,
-            [.. r.TraxEnv(rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
+            [.. r.TraxEnv(migrator, rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
             [TraxDrain.ResumeArgument]
         );
         foreach (var j in new[] { job, drain, resume })
@@ -557,7 +557,7 @@ internal static partial class KubernetesTarget
                 hub ? 1 : file.Count(env, name),
                 hub,
                 ServiceHardening.Trax(service),
-                [.. r.TraxEnv(rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
+                [.. r.TraxEnv(name, rabbit), Value(TraxMigrate.Variable, TraxMigrate.SkipValue)],
                 export,
                 drainTimeout
             );
@@ -1008,13 +1008,14 @@ internal static partial class KubernetesTarget
             };
 
         /// <summary>
-        /// What every Trax container is given: its database, its broker, the settings by value and the secrets by
-        /// reference to the environment's Secret.
+        /// What a Trax container of <paramref name="service"/> is given: its database, its broker, the settings by
+        /// value and the secrets its service reads (<see cref="DeployFile.SecretsOf"/>) by reference to the
+        /// environment's Secret.
         /// </summary>
-        public List<V1EnvVar> TraxEnv(bool rabbit)
+        public List<V1EnvVar> TraxEnv(string service, bool rabbit)
         {
             if (eks is not null)
-                return EksEnv(eks);
+                return EksEnv(eks, service);
             var vars = new List<V1EnvVar>();
             var connection = $"ConnectionStrings__{file.ConnectionStrings.Trax}";
             if (env.Database is { Secret: { } dbSecret, Key: { } dbKey })
@@ -1039,7 +1040,7 @@ internal static partial class KubernetesTarget
             }
             foreach (var name in file.Settings.Order(StringComparer.Ordinal))
                 vars.Add(Value(name, env.Settings[name]));
-            foreach (var name in file.Secrets.Order(StringComparer.Ordinal))
+            foreach (var name in file.SecretsOf(service).Order(StringComparer.Ordinal))
                 vars.Add(FromSecret(name, secret, name));
             return vars;
         }
@@ -1049,7 +1050,7 @@ internal static partial class KubernetesTarget
         /// entries <c>AddTraxAwsSecretsAsync</c> follows to read the password and each app secret from Secrets
         /// Manager with the pod's role, through the foundation's endpoint. No value is in the manifest.
         /// </summary>
-        private List<V1EnvVar> EksEnv(EksTarget target)
+        private List<V1EnvVar> EksEnv(EksTarget target, string service)
         {
             var trax = file.ConnectionStrings.Trax;
             var vars = new List<V1EnvVar>
@@ -1073,7 +1074,8 @@ internal static partial class KubernetesTarget
                 (target.DatabaseSecretArn, "password", "PasswordOf", trax),
             };
             entries.AddRange(
-                file.Secrets.Order(StringComparer.Ordinal)
+                file.SecretsOf(service)
+                    .Order(StringComparer.Ordinal)
                     .Select(name =>
                         (AwsStack.AppSecretName(secret, name), (string?)null, "Key", name)
                     )

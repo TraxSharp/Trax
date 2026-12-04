@@ -44,20 +44,31 @@ internal static partial class AwsStack
         var outputs = template["Outputs"].NotNull().AsObject();
         var stack = file.StackName(environmentName);
 
-        resources["PodRole"] = PodRole(file, stack);
-        outputs[PodRoleOutput] = Output(GetAtt("PodRole", "Arn"));
+        var cluster = aws.Cluster.NotNull();
+        var shared = file.Services.Where(s => s.Value.Secrets is null).Select(s => s.Key).ToList();
+        // The shared role, for every service that names no secrets of its own; with none left, no shared role.
+        if (shared.Count > 0)
+        {
+            resources["PodRole"] = PodRole(file, stack, cluster, ns, shared, only: null);
+            outputs[PodRoleOutput] = Output(GetAtt("PodRole", "Arn"));
+        }
         AddSecretsManagerEndpoint(resources, outputs, stack);
-        foreach (var service in file.Services.Keys)
+        foreach (var (service, entry) in file.Services)
+        {
+            var role = entry.Secrets is null ? "PodRole" : $"{LogicalId(service)}PodRole";
+            if (entry.Secrets is { } only)
+                resources[role] = PodRole(file, stack, cluster, ns, [service], only);
             resources[$"{LogicalId(service)}PodIdentity"] = Resource(
                 "AWS::EKS::PodIdentityAssociation",
                 new JsonObject
                 {
-                    ["ClusterName"] = aws.Cluster.NotNull(),
+                    ["ClusterName"] = cluster,
                     ["Namespace"] = ns,
                     ["ServiceAccount"] = service,
-                    ["RoleArn"] = GetAtt("PodRole", "Arn"),
+                    ["RoleArn"] = GetAtt(role, "Arn"),
                 }
             );
+        }
         if (nodeSecurityGroup is not null)
             resources["DatabaseFromNodes"] = Resource(
                 "AWS::EC2::SecurityGroupIngress",
@@ -169,18 +180,23 @@ internal static partial class AwsStack
         };
 
     /// <summary>
-    /// The role the pods assume: trusted only by EKS Pod Identity, and allowed only to read the database's secret and
-    /// this environment's app secrets.
+    /// A role pods assume: trusted only by EKS Pod Identity, and only for <paramref name="serviceAccounts"/> in
+    /// <paramref name="ns"/> on <paramref name="cluster"/>, which Pod Identity states in the session tags it sets on
+    /// every assumption. It may read only the database's secret and, of the app's, <paramref name="only"/>, or every
+    /// one of this environment's when that is null.
     /// </summary>
-    private static JsonObject PodRole(DeployFile file, string stack)
+    private static JsonObject PodRole(
+        DeployFile file,
+        string stack,
+        string cluster,
+        string ns,
+        IReadOnlyList<string> serviceAccounts,
+        IReadOnlyList<string>? only
+    )
     {
         var secrets = new JsonArray(Ref("DatabaseSecret"));
-        if (file.Secrets.Count > 0)
-            secrets.Add(
-                Sub(
-                    $"arn:${{AWS::Partition}}:secretsmanager:${{AWS::Region}}:${{AWS::AccountId}}:secret:{stack}/app/*"
-                )
-            );
+        foreach (var arn in AppSecretArns(file, stack, only))
+            secrets.Add(arn);
         return Resource(
             "AWS::IAM::Role",
             new JsonObject
@@ -197,6 +213,19 @@ internal static partial class AwsStack
                                 ["Service"] = "pods.eks.amazonaws.com",
                             },
                             ["Action"] = new JsonArray("sts:AssumeRole", "sts:TagSession"),
+                            ["Condition"] = new JsonObject
+                            {
+                                ["StringEquals"] = new JsonObject
+                                {
+                                    ["aws:RequestTag/eks-cluster-arn"] = Sub(
+                                        $"arn:${{AWS::Partition}}:eks:${{AWS::Region}}:${{AWS::AccountId}}:cluster/{cluster}"
+                                    ),
+                                    ["aws:RequestTag/kubernetes-namespace"] = ns,
+                                    ["aws:RequestTag/kubernetes-service-account"] = new JsonArray([
+                                        .. serviceAccounts.Select(a => (JsonNode)a),
+                                    ]),
+                                },
+                            },
                         }
                     ),
                 },
@@ -218,7 +247,9 @@ internal static partial class AwsStack
                         },
                     }
                 ),
-                ["Tags"] = NameTag($"{stack}-pods"),
+                ["Tags"] = NameTag(
+                    only is null ? $"{stack}-pods" : $"{stack}-{serviceAccounts[0]}-pods"
+                ),
             }
         );
     }
