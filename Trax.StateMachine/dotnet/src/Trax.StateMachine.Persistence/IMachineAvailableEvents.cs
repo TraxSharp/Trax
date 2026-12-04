@@ -32,4 +32,24 @@ public interface IMachineAvailableEvents
         Actor actor,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// <see cref="Of(IMachine, string, JsonObject, Actor, CancellationToken)"/> for the instance <paramref name="id"/>,
+    /// read first as the machine's <c>get</c> reads it (<see cref="ISnapshotDraftService.Load(Actor, Guid, CancellationToken)"/>):
+    /// only the caller's own instance, and only when the <c>get</c> rule admits the caller. Null when <c>get</c> would
+    /// answer with no instance, alike: an unknown id, another user's instance, a caller the rule refuses, an actor that
+    /// names no user, a system-owned machine, and a machine the host does not serve. Empty for a stored instance this
+    /// version of the machine cannot read, which <c>get</c> answers with a problem. A service that does not override
+    /// this answers null to every caller.
+    /// </summary>
+    /// <param name="machine">The machine the instance belongs to.</param>
+    /// <param name="id">The instance's id.</param>
+    /// <param name="actor">The caller, as <c>get</c> and a send of any of the events would be checked.</param>
+    /// <param name="cancellationToken">Cancels the store read and a policy evaluation.</param>
+    Task<IReadOnlyList<string>?> Of(
+        IMachine machine,
+        Guid id,
+        Actor actor,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult<IReadOnlyList<string>?>(null);
 }
