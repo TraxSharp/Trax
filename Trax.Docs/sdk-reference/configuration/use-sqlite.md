@@ -42,7 +42,7 @@ public static TraxEffectBuilderWithData UseSqlite(
 
 ## Behavior
 
-`UseSqlite` runs, in order, before it registers anything: the migration (unless
+`UseSqlite` runs, in order, before it registers anything: the creation of a missing database file (below), the migration (unless
 [SkipMigrations](/docs/sdk-reference/configuration/skip-migrations) was called earlier in the chain), then
 `PRAGMA journal_mode=WAL`. A process started with `--trax-export-client <path>` skips both and opens no database,
 and registers a hosted service that refuses to start the host if it serves anyway (see
@@ -55,6 +55,13 @@ and registers a hosted service that refuses to start the host if it serves anywa
 - Writes are serialized at the file. There are no advisory locks or `FOR UPDATE SKIP LOCKED`, so dispatch is not
   coordinated across processes sharing one file.
 - NUL characters are stored unchanged.
+- On Linux and macOS, a database file that does not exist yet is created before anything opens it, with mode
+  `0600` (readable and writable by the process's user only), and SQLite gives its `-wal` and `-shm` files the
+  database file's mode. Without this SQLite created it with the process's umask, often readable by every account
+  on the machine, and the file holds every run's input, output and failure. A file that already exists keeps its
+  mode, so a file you created for a service account to share is left as you made it. Nothing is created for an
+  in-memory database (`:memory:`, `Mode=Memory`), a `file:` URI, a `|DataDirectory|` path, a connection whose
+  `Mode` is not `ReadWriteCreate`, or a directory that does not exist, and nothing is done on Windows.
 
 ### DatabaseMigrator
 
