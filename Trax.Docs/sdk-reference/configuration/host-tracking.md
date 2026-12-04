@@ -28,7 +28,7 @@ the identity they build. All are optional: without them the identity is auto-det
 public TraxBuilder SetHostEnvironment(string environment)
 public TraxBuilder SetHostInstanceId(string instanceId)
 public TraxBuilder AddHostLabel(string key, string value)
-public TraxBuilder AddHostLabels(Dictionary<string, string> labels)
+public TraxBuilder AddHostLabels(IReadOnlyDictionary<string, string> labels)
 ```
 
 ```csharp fragment
@@ -39,7 +39,7 @@ public record TraxHostInfo
     public string HostName { get; init; }
     public string HostEnvironment { get; init; }
     public string HostInstanceId { get; init; }
-    public Dictionary<string, string> Labels { get; init; }
+    public IReadOnlyDictionary<string, string> Labels { get; init; }
 
     public static TraxHostInfo? Current { get; }
     public static TraxHostInfo AutoDetect();

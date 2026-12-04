@@ -151,9 +151,9 @@ train.
   `UnauthorizedAccessException` thrown by its `ITrainAuthorizationService`) when the train's
   `[TraxAuthorize]` requirements refuse the caller. Authorization runs before the input is read,
   and applies to every caller-built enqueue, including the operations surface (`queueTrain`,
-  `requeueExecution`). The dashboard's queue dialog and re-queue button also go through this
-  method, inside a trusted execution scope, so per-train requirements are skipped there; the
-  dashboard is gated by its host. `Trax.Docs/adr/0017` records why.
+  `requeueExecution`). The operations console uses those same operations under the caller's own
+  principal, so the train's requirements apply to it as to any caller; nothing opens a trusted
+  scope for it. `Trax.Docs/adr/0017` records why.
 - `TrainAuthorizationNotConfiguredException` when the train declares `[TraxAuthorize]` and no
   `ITrainAuthorizationService` is registered, unless the call runs inside a trusted execution scope
   or the host called `AddMediator(m => m.AllowMissingAuthorizationService())`. The mediator's
@@ -233,8 +233,8 @@ leaves the entry unconfirmed, and the scheduler's
 [stale staged entry sweep](/docs/scheduler/admin-trains/manifest-manager#resolvestalestagedentriesjunction)
 cancels it (or promotes it, if the host opted in) once it is older than `StaleStagedEntryTimeout`.
 The sweep runs in the ManifestManager, so it does not run while the ManifestManager is disabled
-(`SchedulerConfiguration.ManifestManagerEnabled = false`, also the dashboard's Server Settings
-switch); some host sharing the database must run it.
+(`SchedulerConfiguration.ManifestManagerEnabled = false`, also the Manifest manager switch on
+the console's System > Scheduler page); some host sharing the database must run it.
 
 An enqueue started from inside another train's `OnQueue` hook, while that enqueue's transaction is
 open, tracks its entry on the outer enqueue's context, runs its own hook, and flushes the entry

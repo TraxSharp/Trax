@@ -175,8 +175,7 @@ set up through `AddTrax`. When the `TraxMarker` singleton `AddTrax()` registers 
 throws:
 
 ```text
-InvalidOperationException: AddTrax() must be called before AddTraxGraphQL().
-Call services.AddTrax(...) in your service configuration before calling AddTraxGraphQL().
+InvalidOperationException: AddTraxGraphQL() requires AddTrax() to be called first. Call services.AddTrax(trax => ...) before services.AddTraxGraphQL(). See https://traxsharp.net/docs/cross-cutting/troubleshooting#addtraxgraphql-requires-addtrax-to-be-called-first
 ```
 
 ### Registration order

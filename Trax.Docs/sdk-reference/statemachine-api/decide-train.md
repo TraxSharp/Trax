@@ -111,9 +111,11 @@ services.AddTrax(trax => trax
 
 The defaults are also the constants `DefaultPerOwner`, `DefaultSystemOwned`, `DefaultWindow` and
 `DefaultRefusalMessage`, and `MaxWindow` is the longest window. A host that never calls `DecisionBudget` has these
-defaults; there is no setting for no budget. A value out of range
-throws `ArgumentOutOfRangeException` when `AddStateMachines` runs, and so does a `Decision(...)` naming a decision the
-host file does not declare. Calling `DecisionBudget` without `ServeFeatures` is refused.
+defaults; there is no setting for no budget. When `AddStateMachines` runs, a negative
+`PerOwner`, `SystemOwned` or `Decision(...)` budget, or a `Window` out of range, throws `ArgumentOutOfRangeException`;
+an empty `RefusalMessage` or decision name, or a `Decision(...)` naming a decision the host file does not declare, throws
+`ArgumentException`; and a decision given a budget twice throws `InvalidOperationException`. Calling `DecisionBudget`
+without `ServeFeatures` is refused.
 
 How it is held:
 

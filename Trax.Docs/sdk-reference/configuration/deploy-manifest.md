@@ -41,12 +41,12 @@ public sealed class DeployManifest
     public const int CurrentVersion = 1;
     public const string SecretSourcesSection = "Trax:Deploy:SecretSources";
     public int Version { get; set; }
-    public List<string> Roles { get; set; }
+    public IList<string> Roles { get; set; }
     public DeployDatabase? Database { get; set; }
-    public List<string> Transports { get; set; }
+    public IList<string> Transports { get; set; }
     public DeployEndpoints Endpoints { get; set; }
-    public List<DeployAuthenticationScheme> Authentication { get; set; }
-    public List<string> SecretSources { get; set; }
+    public IList<DeployAuthenticationScheme> Authentication { get; set; }
+    public IList<string> SecretSources { get; set; }
     public string Write();
     public static DeployManifest Read(string json);
 }

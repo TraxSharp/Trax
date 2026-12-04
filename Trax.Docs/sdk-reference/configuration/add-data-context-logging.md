@@ -33,7 +33,7 @@ recorded.
 public static TraxEffectBuilderWithData AddDataContextLogging(
     this TraxEffectBuilderWithData configurationBuilder,
     LogLevel? minimumLogLevel = null,
-    List<string>? blacklist = null
+    IReadOnlyList<string>? blacklist = null
 )
 ```
 
@@ -42,7 +42,7 @@ public static TraxEffectBuilderWithData AddDataContextLogging(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `minimumLogLevel` | `LogLevel?` | `LogLevel.Information` | The lowest level stored |
-| `blacklist` | `List<string>?` | empty | Logger categories not to store: an exact category name, or a pattern in which `*` matches any run of characters, such as `"Microsoft.EntityFrameworkCore.*"` |
+| `blacklist` | `IReadOnlyList<string>?` | empty | Logger categories not to store: an exact category name, or a pattern in which `*` matches any run of characters, such as `"Microsoft.EntityFrameworkCore.*"` |
 
 ## Returns
 
@@ -60,7 +60,7 @@ compile (CS0619) with `Call UsePostgres(...), UseSqlite(...) or UseInMemory(...)
   would log another one. Listing it in `blacklist` changes nothing.
 - Lines are queued, up to 4,096, and written in the background; a full queue drops its oldest line. When the host
   stops, the provider writes the lines already queued, waiting up to five seconds.
-- The dashboard's Server Settings page changes the levels at runtime.
+- The console's **System > Scheduler** page (**Log levels**) changes the levels at runtime.
 
 ### Registered services
 

@@ -96,7 +96,7 @@ A branch that fails fails the step with a `BranchesFailedException`:
 | `Step` | The step's id, as in `Parallel#0`. |
 | `Failures` | Each `FailedBranch` (`Branch`, `Exception`, `FailureClass`), in the order the step recorded them. Branches failing at the same moment are ordered as the step happened to see them. |
 | `CancelledBySibling` | Branches that failed after a sibling's failure cancelled them, whatever they threw. They are not failures. |
-| `Combine(classes)` | The class of several failures: `Permanent` if any is, `Transient` only if every one is. |
+| `Combine(classes)` | The class of several failures, the strongest of them in this order: `Permanent`, then `Unclassified` (a null counts as `Unclassified`), then `Conflict`, then `Transient`. So it is `Permanent` if any is, `Transient` only if every one is, and a mix of `Conflict` and `Unclassified` is `Unclassified`. |
 
 The run's recorded failure carries the combined class, so the step is retried as a whole only
 when every failure could be. A run that is cancelled while a `Parallel` runs (its token, or its

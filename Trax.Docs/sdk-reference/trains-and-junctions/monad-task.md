@@ -50,7 +50,7 @@ public readonly struct MonadTask<TInput, TReturn>
 ```csharp fragment
 namespace Trax.Core.Monad;
 
-public class Monad<TInput, TReturn>
+public sealed class Monad<TInput, TReturn>
 {
     public MonadTask<TInput, TReturn> Chain<TJunction>() where TJunction : class;
     public Monad<TInput, TReturn> Extract<TIn, TOut>();

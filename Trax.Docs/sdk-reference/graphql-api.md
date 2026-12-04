@@ -52,6 +52,7 @@ app.Run();
 - [TraxQuery and TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute): expose a train as a query or mutation.
 - [TraxBroadcast](/docs/sdk-reference/graphql-api/trax-broadcast-attribute): stream a train's lifecycle events.
 - [TraxQueryModel](/docs/sdk-reference/graphql-api/query-models): expose an EF Core entity as a query.
+- [TraxRunProgress](/docs/sdk-reference/graphql-api/run-progress): let the caller who started a run follow it step by step through `runProgress`.
 
 ## Trax.Api
 

@@ -24,6 +24,7 @@ namespace Trax.Mediator.Configuration;
 
 public class MediatorConfiguration
 {
+    public MediatorConfiguration();
     public ServiceLifetime TrainLifetime { get; }
     public Assembly[] Assemblies { get; }
     public int? GlobalMaxConcurrentRun { get; }
@@ -52,7 +53,8 @@ public class MediatorConfiguration
 
 Per-train limits from `ConcurrentRunLimit<TTrain>(int)` are kept internally and are not exposed
 here. `AddServiceTrainBus` called on its own registers an instance with the defaults when none is
-registered.
+registered. The public parameterless constructor builds that same instance: every property at its default,
+which nothing outside the builder can change.
 
 ## Example
 

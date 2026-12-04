@@ -69,6 +69,13 @@ public static class VocabularyGuards
         ArchitectureGuardOptions? options = null,
         IReadOnlyDictionary<string, string>? allowed = null
     );
+
+    public static Task<GuardResult> TraxVocabularyIsUsedAsync(
+        IReadOnlyList<ForeignVocabulary> banned,
+        ArchitectureGuardOptions? options = null,
+        IReadOnlyDictionary<string, string>? allowed = null,
+        CancellationToken cancellationToken = default
+    );
 }
 ```
 
@@ -179,7 +186,7 @@ These encode a build convention for a codebase split across several repositories
 
 ### Vocabulary guard
 
-`TraxVocabularyIsUsed` reports every use of a listed third-party attribute where Trax has its own, in both `SourceScanRoots` and `TestScanRoots`. Comments and string literals are ignored.
+`TraxVocabularyIsUsed` reports every use of a listed third-party attribute where Trax has its own, in both `SourceScanRoots` and `TestScanRoots`. Comments and string literals are ignored. `TraxVocabularyIsUsedAsync` is the same check reading the files asynchronously; `cancellationToken` stops the scan.
 
 | Parameter | Description |
 |-----------|-------------|

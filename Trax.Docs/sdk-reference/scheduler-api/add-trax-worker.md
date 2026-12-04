@@ -36,7 +36,7 @@ public static IServiceCollection AddTraxWorker(
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `WorkerCount` | `int` | `Environment.ProcessorCount` | Number of concurrent worker tasks polling for jobs. 1 to 256 |
+| `WorkerCount` | `int` | `Environment.ProcessorCount`, or 1 on a single-writer database such as SQLite | Number of concurrent worker tasks polling for jobs. 1 to 256. A value set explicitly is kept on any database |
 | `PollingInterval` | `TimeSpan` | 1 second | How often idle workers poll for new jobs. Greater than zero, up to 30 days |
 | `VisibilityTimeout` | `TimeSpan` | 30 minutes | How long a claimed job stays invisible before another worker can reclaim it (crash recovery). 1 second to 10 years |
 | `BatchSize` | `int` | `1` | Jobs each worker claims per poll. At least 1 |

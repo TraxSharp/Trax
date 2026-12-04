@@ -80,8 +80,8 @@ The `NpgsqlDataSource` is built by the container, once per service provider, wit
 `ModelBuilderExtensions.BuildDataSource(connectionString, configureDataSource)`, and disposed with that provider,
 which closes its connection pool. Two providers built from one service collection each get their own. It maps
 these enums to their `trax` schema types: `TrainState`, `FailureClass`, `LogLevel`, `ScheduleType`,
-`DeadLetterStatus`, `WorkQueueStatus`, `MisfirePolicy`, `JunctionRunKind`, `JunctionRunState` and
-`SnapshotOwnerKind`.
+`DeadLetterStatus`, `WorkQueueStatus`, `MisfirePolicy`, `JunctionRunKind`, `JunctionRunState`,
+`SnapshotOwnerKind`, `SnapshotTransitionKind` and `SnapshotTransitionActor`.
 
 `BuildDataSource(connectionString)` and `BuildDataSource(connectionString, configure)` are public, for code that
 needs a data source mapped the same way outside the container.
@@ -99,7 +99,7 @@ needs a data source mapped the same way outside the container.
 | `IInvokedRunListener`, `ISnapshotNoticeSource` | Singleton | The notifications the state machine runtime waits on |
 | `ICheckpointRows` | Singleton, if none is registered | The rows checkpoints are stored in |
 | `IHostedService` (`HostHeartbeatService`) | Singleton | Writes this host's row in `trax.host_heartbeat` at start and every 15 seconds. See [Host Tracking](/docs/sdk-reference/configuration/host-tracking#heartbeat). |
-| `TimeProvider` | Singleton, if none is registered | `TimeProvider.System`, the heartbeat's clock |
+| `TimeProvider` | Singleton, if none is registered | `TimeProvider.System`, the clock every Trax service reads, as [AddTrax](/docs/sdk-reference/configuration/add-trax#registered-services) registers it |
 | `ITraxFeatureDbConfigurator` | Singleton | A `DelegateFeatureDbConfigurator` that points a feature's own `DbContext` at the same data source (`UseNpgsql`), so it needs no `AddDbContext` of the host's |
 
 ### The RDS CA bundle

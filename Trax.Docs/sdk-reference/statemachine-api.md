@@ -23,6 +23,7 @@ Reference for authoring and hosting portable snapshot state machines. The concep
 - [Migrations](/docs/sdk-reference/statemachine-api/migrations): `MigrateFrom` and forward-migrating stored drafts.
 - [Result codes](/docs/sdk-reference/statemachine-api/result-codes): the typed outcomes of advance, rehydrate and the draft operations.
 - [IrMachine](/docs/sdk-reference/statemachine-api/ir-machine): the engine built from a machine's IR, for a client that holds only the manifest.
+- [Client manifest](/docs/sdk-reference/statemachine-api/client-manifest): `RunTraxAsync`, `--trax-export-client` and the manifest `trax client` reads.
 
 ## Trax.StateMachine.Persistence
 
@@ -34,6 +35,15 @@ Reference for authoring and hosting portable snapshot state machines. The concep
 - [InvokedRun](/docs/sdk-reference/statemachine-api/invoked-run): the instance and owner a train a machine invokes acts for.
 - [Runtime integrity](/docs/sdk-reference/statemachine-api/runtime-integrity): the schema-hash handshake, divergence detection and the self-check.
 - [AddTraxStateMachineSelfCheck](/docs/sdk-reference/statemachine-api/add-trax-state-machine-self-check): the self-check as an ASP.NET Core health check.
+- [IDecideTrain](/docs/sdk-reference/statemachine-api/decide-train): the train a state runs to make a decision the lexicon declares, its decider and the decision budget.
+
+## Trax.StateMachine.Gherkin
+
+- [Feature machines](/docs/sdk-reference/statemachine-api/feature-machines): reading a lexicon, deriving machines from features, running the features in memory.
+
+## Trax.StateMachine.Gherkin.Reqnroll
+
+- [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings): Reqnroll bindings that run Trax features against a host in the test process.
 
 ## Trax.StateMachine.Testing
 
