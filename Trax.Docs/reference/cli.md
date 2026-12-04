@@ -1,6 +1,6 @@
 ---
 title: Trax CLI
-description: "The trax CLI: generate scaffolds a hub and trains from GraphQL or OpenAPI, machine scaffolds and exports machines, lexicon formats, deploy writes a deployment."
+description: "The trax CLI: generate scaffolds a hub from a schema, machine and lexicon work on machines, client writes a frontend client, deploy deploys the hosts."
 type: reference
 area: tooling
 nav_order: 1
@@ -11,17 +11,31 @@ source:
   - Trax.Cli/src/Trax.Cli/Commands/MachineCommand.cs
   - Trax.Cli/src/Trax.Cli/Commands/LexiconCommand.cs
   - Trax.Cli/src/Trax.Cli/Machines
+  - Trax.Cli/src/Trax.Cli/Commands/MachineEvalCommand.cs
+  - Trax.Cli/src/Trax.Cli/Commands/ClientCommand.cs
+  - Trax.Cli/src/Trax.Cli/Clients
   - Trax.Cli/src/Trax.Cli/Commands/DeployCommand.cs
+  - Trax.Cli/src/Trax.Cli/Commands/DeployAwsCommands.cs
+  - Trax.Cli/src/Trax.Cli/Commands/DeployKubernetesCommands.cs
   - Trax.Cli/src/Trax.Cli/Deploy
+  - Trax.Cli/src/Trax.Cli/Commands/TraxCommandLine.cs
 ---
 
 # Trax CLI
 
-The Trax CLI generates Trax projects from existing API schemas. Point it at a GraphQL SDL file or an OpenAPI spec and it scaffolds a hub project (via `dotnet new trax-hub`: the GraphQL API, the scheduler and the dashboard in one process) alongside a shared trains library with trains, junctions, input/output records, and wiring, following the same structure as the DistributedWorkers sample.
+`trax` is a .NET tool with five commands:
+
+| Command | What it does |
+|---|---|
+| [`trax generate`](#usage) | Scaffolds a hub project (via `dotnet new trax-hub`: the GraphQL API, the scheduler and the console in one process) and a trains library from a GraphQL SDL file or an OpenAPI spec: one train per operation, with its junctions, input and output records, and wiring. |
+| [`trax machine`](#state-machines-trax-machine) | Scaffolds a state machine, exports its IR, TypeScript twin and corpus, derives machines from features and their lexicon, and records and checks a decider's answers (`eval`). |
+| [`trax client`](#frontend-clients-trax-client) | Generates a frontend's typed client from the client manifest a host exports, or the operations console's client from the operations schema. |
+| [`trax lexicon`](#trax-lexicon-format) | Formats lexicon files. |
+| [`trax deploy`](#deployments-trax-deploy) | Deploys the hosts named in `trax.deploy.json`: a compose stack, an AWS environment, or a Kubernetes namespace. |
 
 ## Prerequisites
 
-- The `trax-hub` template must be installed. It ships in the `Trax.Samples.Templates` package
+- For `trax generate`, the `trax-hub` template. It ships in the `Trax.Samples.Templates` package
   (see [Project Templates](/docs/reference/templates)):
 
 ```bash
@@ -646,7 +660,9 @@ manifest is checked before it is written: a machine id or an operation name that
 GraphQL type or fragment named for a type operator (`keyof`, `readonly`, `unique`, `infer`), which no annotation can name, two
 that generate one name (`map-2d` and `map2d`), two documents whose files differ only in case, a train field that is not
 a GraphQL name, an enum with no values (in the operations schema too, for either language), and a name the client's runtime exports (`configureTrax`), a machine's client module declares
-(`server`, `socket`) or a document's module imports or declares (`sendDocument`, `<operation>DocumentId`) are refused; a string is
+(`server`, `socket`) or a document's module imports or declares (`sendDocument`, `<operation>DocumentId`) are refused, and so
+is a field of an input type or a document's variable named `constructor`: every JavaScript object has one, so
+TypeScript would accept no object for a type that declares it. Rename it on the host or in the document. A string is
 written as a literal and a description cannot close its comment. Each machine's IR must name the machine, its states,
 triggers and outcomes must be identifiers and no state or trigger may be named after an `Object.prototype` member
 (`__proto__`, `constructor`), its `context`, `invariants` and `inputs` must be keyed by its own states and triggers,
@@ -731,6 +747,23 @@ trax deploy --target compose --build
 # Deploy one environment, to the target it names.
 trax deploy --env staging
 ```
+
+| Command | Options |
+|---|---|
+| `trax deploy` | `--env <name>`: the environment to deploy. `--target compose\|aws\|kubernetes`: without `--env`, `compose` (the default); with it, must match the environment's target. `--out <dir>`: where compose writes `compose.yaml` and `.env.example` (default: beside the file). `--build`: also build each service's image, tagged `latest`. `--force`: replace the hosts even when work is still busy at the end of the drain (see [Drain before a rollout](#drain-before-a-rollout)). |
+| `trax deploy init` | `--app <name>` (default: this directory's name, lower-cased), `--target compose\|aws\|kubernetes` (the environment it adds, below), `--region` and `--domain` (the `production` environment's, with `--target aws`), `--force` to replace an existing file. It writes `trax.deploy.json` in the current directory. |
+| `trax deploy plan` | `--env <name>`. Writes what a deploy would apply under `.trax/deploy/` and changes nothing. |
+| `trax deploy status` | `--env <name>`. |
+| `trax deploy logs <service>` | `--env <name>`, `--follow` to keep printing new lines, `--since <minutes>`: how far back to start, 60 when left out. |
+| `trax deploy destroy` | `--env <name>`, `--delete-data` (below, per target), `--yes` to skip typing the stack's or namespace's name back. |
+| `trax deploy secret set <name>`, `trax deploy secret list` | `--env <name>`. The aws target, and the kubernetes target on EKS. |
+
+Every command but `init` takes `--file <path>`, the `trax.deploy.json` to read (default: the one in the current
+directory); paths in it, and the `.env` and `.trax/deploy/` it uses, are relative to that file. `--out` and `--build`
+apply only to compose: a deploy whose environment targets aws or kubernetes ignores both, since those targets build
+and push their images themselves and write nothing for you to run.
+
+The AWS permissions and Kubernetes RBAC a deploy needs are in [Deploy permissions](/docs/reference/deploy-permissions).
 
 Each environment under `environments` names its target: `compose`, `aws` or `kubernetes`, so one file can hold
 a compose stack for one machine, staging on a Kubernetes cluster and production on AWS. With `--env`, the
@@ -997,7 +1030,8 @@ environment's name is lower-case letters and digits only, and never `base`, so n
 stack whose `trax:app` tag names another app, or that has none, and one deployed before the split into two stacks
 (destroy it and deploy again: the new database starts empty, production's final snapshot of the old one is restored
 by hand, and a `try` environment loses its data and its users). Credentials come from the
-standard AWS chain (a profile, SSO, the environment, a role); trax stores none. Nothing beyond the .NET SDK is
+standard AWS chain (a profile, SSO, the environment, a role); trax stores none, and what they must allow is in
+[Deploy permissions](/docs/reference/deploy-permissions#aws-ecs). Nothing beyond the .NET SDK is
 needed: the stack is CloudFormation that trax generates, and the images are built and pushed with
 `dotnet publish -t:PublishContainer`.
 
@@ -1081,8 +1115,10 @@ nothing, when the foundation's network holds a network interface trax did not cr
 lists them. A secret `--delete-data` deleted can be recovered for seven days, and
 `secret set` restores it with the new value, so the environment can be deployed again the same day.
 
-`secret set` and `secret list` are for aws environments; on a kubernetes environment they are refused, pointing at
-`kubectl`.
+`secret set` and `secret list` work on aws environments and on kubernetes environments on EKS (with an `aws` block,
+[below](#on-eks)), whose pods read the same Secrets Manager secrets. On any other kubernetes environment they are
+refused, pointing at `kubectl` and the Secret `<app>-<env>`; on a compose environment they are refused too, since
+its values come from `.env`.
 
 A production Cognito user pool outlives `destroy`, with its users, their MFA and their groups. `destroy` records
 its id in the SSM parameter `/<app>-<name>/user-pool` and prints it with the number of users in it, and the next deploy
@@ -1258,7 +1294,7 @@ Every pod in the namespace refuses connections unless a network policy admits th
 selects every pod and admits nothing, and `<app>-within`, which lets the app's own pods (`trax/app: <app>`) reach
 each other: the hubs, Postgres and RabbitMQ accept only the app's pods, not any other pod in the cluster. The
 policies limit what comes in, not what goes out. They need a network plugin that enforces NetworkPolicy (Calico,
-Cilium, the VPC CNI with its network policy agent on EKS, kindnet on recent kind); on one that does not, they are
+Cilium, the VPC CNI with its network policy agent on EKS, k3s's built-in policy controller); on one that does not, they are
 accepted and ignored, and nothing says so, except on a tailnet deploy, which refuses it (below).
 
 Without an `exposure`, reach a hub with `kubectl port-forward -n orders-staging service/hub 8080`.
@@ -1323,7 +1359,7 @@ The operator's HA mode (a `ProxyGroup`) labels its pods differently and is not s
 nothing.
 
 ```bash
-trax deploy plan --env staging       # write the manifests under .trax/deploy/kubernetes/<app>-<env>/, without a cluster
+trax deploy plan --env staging       # write the manifests under .trax/deploy/kubernetes/<app>-<env>/, without a cluster (on EKS, the foundation's template too)
 trax deploy --env staging
 trax deploy status --env staging
 trax deploy logs hub --env staging --follow   # or migrate, database, rabbitmq, tailnet (the edge)
@@ -1392,8 +1428,16 @@ whose addresses serve every AWS account. Instance metadata (`169.254.169.254`) s
 reach. Security Groups for Pods and egress work together: the group decides what the pod's address may reach in the
 VPC, the egress what the app inside it may.
 
+`plan --env <name>` on EKS writes the manifests and, beside them, the foundation's CloudFormation template,
+`<app>-<env>-base.template.json`. It reaches neither the cluster nor AWS, so the values a deploy reads from the
+foundation (the database's address, the pod role, the Secrets Manager endpoint) appear as placeholders such as
+`<foundation DatabaseAddress>`.
+
 `destroy` deletes the app's objects in the namespace, then the foundation as on ECS: production's database leaves a
 final snapshot, and `--delete-data` also deletes the images and the app's secrets.
+
+The deploying identity needs both AWS permissions and Kubernetes RBAC here; [Deploy permissions](/docs/reference/deploy-permissions#kubernetes-on-eks)
+lists them.
 
 #### On one host, under podman
 
@@ -1420,6 +1464,12 @@ this host's podman as `localhost/<app>-<service>:<tag>` and writes:
 - `~/.config/trax/<app>-<env>/secret.yaml` (or under `$XDG_CONFIG_HOME`), mode 0600 in a 0700 folder: the
   Secrets with their values from `.env`, which each unit plays before its pod. It is never written beside the
   project.
+
+trax reads that `.env` itself, more simply than compose does: one `NAME=value` per line, the name and the value trimmed of surrounding
+spaces, blank lines and lines starting with `#` skipped, and an `export ` before the name allowed. A value wrapped in
+matching single or double quotes is taken without them, and nothing else about it changes: no escape (`\n` stays two
+characters), no `${VAR}` expansion, and a `#` after the value is part of it. A value cannot span lines. A line with no
+`=`, or nothing before it, is skipped, and a name given twice takes its last value.
 
 It starts nothing. It prints the commands that do:
 

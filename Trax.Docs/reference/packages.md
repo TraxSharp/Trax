@@ -8,7 +8,7 @@ nav_order: 3
 
 # Packages
 
-Trax ships as 51 NuGet packages from one repository, [TraxSharp/Trax](https://github.com/TraxSharp/Trax). Most applications install four or five of them. This page lists every one: what it is for, the namespace you import to use it, the methods it adds, and what it needs beside it.
+Trax ships as 52 NuGet packages from one repository, [TraxSharp/Trax](https://github.com/TraxSharp/Trax). Most applications install four or five of them. This page lists every one: what it is for, the namespace you import to use it, the methods it adds, and what it needs beside it.
 
 Every package releases at the same version, so install them all at one version. The site is published from the latest release, and the nuget.org link shows that release and its dependencies.
 
@@ -84,6 +84,7 @@ dotnet add package Trax.Api.Dashboard
 | [Trax.Effect.JunctionProvider.Progress](https://www.nuget.org/packages/Trax.Effect.JunctionProvider.Progress) | `AddJunctionProgress()`: writes the current junction to the Metadata row and checks for cancellation before each junction. See [Junction Progress](/docs/effect/effect-providers/junction-progress). | `Trax.Effect.JunctionProvider.Progress.Extensions` | `Trax.Effect` and a data provider, without which the host refuses to build. |
 | [Trax.Effect.Provider.Json](https://www.nuget.org/packages/Trax.Effect.Provider.Json) | `AddJson()`: logs each tracked model's state as JSON while a train runs. For debugging. See [JSON Effect](/docs/effect/effect-providers/json-effect). | `Trax.Effect.Provider.Json.Extensions` | `Trax.Effect`. |
 | [Trax.Effect.Provider.Parameter](https://www.nuget.org/packages/Trax.Effect.Provider.Parameter) | `SaveTrainParameters()`: serializes each train's input and output into its Metadata row, masking members marked `[TraxSensitive]`. See [Parameter Effect](/docs/effect/effect-providers/parameter-effect). | `Trax.Effect.Provider.Parameter.Extensions` | `Trax.Effect` and a data provider. |
+| [Trax.Effect.Configuration.Aws](https://www.nuget.org/packages/Trax.Effect.Configuration.Aws) | `AddTraxAwsSecretsAsync()` on the host's configuration: reads its secrets from AWS Secrets Manager before the host is built, with the credentials the process already has (on EKS, the Pod Identity role `trax deploy` gives it). A host deployed to a kubernetes environment on EKS needs it. See [AddTraxAwsSecretsAsync](/docs/sdk-reference/configuration/add-trax-aws-secrets). | `Trax.Effect.Configuration.Aws` | `Trax.Effect`, and `AWSSDK.SecretsManager`, which it brings with it. |
 | [Trax.Effect.Broadcaster.RabbitMQ](https://www.nuget.org/packages/Trax.Effect.Broadcaster.RabbitMQ) | `UseRabbitMq(connectionString)` on the `UseBroadcaster` builder, so lifecycle events raised in one process reach handlers in every other. See [Broadcaster Sinks](/docs/effect/broadcaster-sinks). | `Trax.Effect.Broadcaster.RabbitMQ.Extensions` | `Trax.Effect`. |
 | [Trax.Effect.Broadcaster.SignalR](https://www.nuget.org/packages/Trax.Effect.Broadcaster.SignalR) | `UseSignalRHub()` on the `UseBroadcaster` builder and `MapTraxTrainEventHub()` for the endpoint, so browser and Blazor clients see train events as they happen. See [UseSignalRHub](/docs/sdk-reference/configuration/use-signalr-hub). | `Trax.Effect.Broadcaster.SignalR.Extensions` | `Trax.Effect`. |
 
@@ -154,7 +155,7 @@ it. See [Trax.Core.Analyzers](/docs/core/analyzer).
 
 | Package | What it is for | Install | Pairs with |
 |---|---|---|---|
-| [Trax.Cli](https://www.nuget.org/packages/Trax.Cli) | The `trax` dotnet tool: `trax generate` scaffolds a project from a GraphQL SDL or OpenAPI schema, and `trax machine` scaffolds a state machine and generates its TypeScript twin. See [CLI](/docs/reference/cli). | `dotnet tool install --global Trax.Cli` | Nothing; it is a tool, not a library. |
+| [Trax.Cli](https://www.nuget.org/packages/Trax.Cli) | The `trax` dotnet tool: `trax generate` scaffolds a project from a GraphQL SDL or OpenAPI schema, `trax machine` scaffolds a state machine, generates its TypeScript twin and derives machines from features, `trax lexicon` formats lexicons, `trax client` generates a frontend's typed client, and `trax deploy` deploys the hosts to compose, AWS or Kubernetes. See [CLI](/docs/reference/cli). | `dotnet tool install --global Trax.Cli` | Nothing; it is a tool, not a library. |
 | [Trax.Samples.Templates](https://www.nuget.org/packages/Trax.Samples.Templates) | `dotnet new` templates: `trax-api`, `trax-scheduler` and `trax-hub`, each a runnable host with a README and an NUnit test project. See [Templates](/docs/reference/templates). | `dotnet new install Trax.Samples.Templates` | Nothing; the generated projects reference the packages they need. |
 
 ## SDK Reference

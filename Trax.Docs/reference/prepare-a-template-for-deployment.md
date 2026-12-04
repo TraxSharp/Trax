@@ -21,6 +21,9 @@ environment says otherwise, and two things exist only in Development:
 | The demo API key (`X-Api-Key: demo-key-do-not-use-in-production`) | `trax-api`, `trax-hub` | Not registered. Every template train and the `Note` query model carry `[TraxAuthorize]`, so every operation is refused. |
 | The operator key (`X-Api-Key: operator-key-do-not-use-in-production`) | `trax-scheduler`, `trax-hub` | Not registered. The `operations` namespace is gated to `Operator`, so the console's every read and write is refused. |
 
+Fix both below, then deploy with `trax deploy`, which builds the images, runs the migration and rolls the hosts on
+compose, AWS or Kubernetes: [Deploy a Trax app](/docs/reference/deploy-a-trax-app).
+
 ## Serve the console outside Development
 
 The console can queue, run and cancel trains and change scheduler settings, and
@@ -55,22 +58,33 @@ than a 401 or 403.
 
 A load balancer that ends TLS calls the host over plain HTTP and says who the caller was in
 `X-Forwarded-For` and `X-Forwarded-Proto`. The templates believe those headers only from the
-networks in `Trax:Proxy:KnownNetworks`, comma-separated CIDR ranges:
+networks in `Trax:Proxy:KnownNetworks`, comma-separated CIDR ranges. With it unset the host reads
+neither header, so behind a load balancer it sees every request as `http` from the load balancer's
+address: a sign-in redirect is built with `http`, and anything keyed on the caller's address sees
+one caller. The templates do not fall back to believing any sender, which is what ASP.NET Core's
+forwarded headers middleware does when it is given no networks: then any client could claim to
+have arrived over HTTPS, or from any address.
+
+Who sets it depends on where the host runs:
+
+| Deployed with | `Trax__Proxy__KnownNetworks` |
+|---|---|
+| `trax deploy`, aws target | Set for you on every task, to the VPC's range, the network the load balancer sends from. |
+| `trax deploy`, kubernetes target | Not set. Behind an ingress controller or load balancer of your own, list it under `settings` in `trax.deploy.json` and give the environment the range it sends from, usually the cluster's pod range (`10.42.0.0/16` on k3s), as [the k3s walkthrough](/docs/reference/a-zero-downtime-deploy-on-k3s) does. With `"exposure": "tailnet"` the hub is reached through trax's edge, which sends plain HTTP; nothing is set there either. |
+| `trax deploy`, compose target | Not set. A reverse proxy on the host in front of the loopback port is yours, and so is this setting: list it under `settings` in `trax.deploy.json` and give its value in `.env`. |
+| By hand | Set it to the network the load balancer sends from. |
 
 ```bash
 Trax__Proxy__KnownNetworks=10.0.0.0/16
 ```
 
-Set it to the network the load balancer sends from, such as the VPC's range. With it unset the host
-reads neither header, so behind a load balancer it sees every request as `http` from the load
-balancer's address: a sign-in redirect is built with `http`, and anything keyed on the caller's
-address sees one caller. The templates do not fall back to believing any sender, which is what
-ASP.NET Core's forwarded headers middleware does when it is given no networks: then any client
-could claim to have arrived over HTTPS, or from any address.
+A range covers every sender in it, not only the load balancer: any pod or task in that network can
+send the headers and be believed. Keep it as narrow as the network allows.
 
-## Build a container image
+## Build a container image by hand
 
-Each template publishes as a container image with no Dockerfile:
+`trax deploy` builds and pushes the images itself. To build one without it, each template
+publishes as a container image with no Dockerfile:
 
 ```bash
 dotnet publish -t:PublishContainer
@@ -85,4 +99,4 @@ first form loads it into the local Docker or Podman; the second pushes it to the
 
 ## SDK Reference
 
-> [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard) | [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth)
+> [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard) | [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [DeployManifest](/docs/sdk-reference/configuration/deploy-manifest)

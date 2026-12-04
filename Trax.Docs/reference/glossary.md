@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: "Definitions of the names Trax uses for trains, effects, the mediator, scheduling, the API and state machines, each with the namespace that holds it."
+description: "Definitions of the names Trax uses for trains, effects, the mediator, scheduling, the API, state machines and deploys, each with the namespace that holds it."
 type: reference
 area: general
 nav_order: 4
@@ -140,6 +140,10 @@ An `ITrainLifecycleHook`, registered with `AddLifecycleHook`. Trax calls its `On
 
 A row of `trax.log`: one `ILogger` message captured by `AddDataContextLogging`. See [Debugging with the Log Table](/docs/effect/debug-across-processes-with-the-log-table).
 
+### Host heartbeat
+
+`HostHeartbeat` in `Trax.Effect.Models.HostHeartbeat`, a row of `trax.host_heartbeat`. Every process with a data provider writes one when it starts and every 15 seconds after, whether or not it has work, so an idle host can be told from a dead one: its name, environment and instance id, its Trax version, and whether it runs the dispatcher, the manifest manager and local workers. A row is deleted a day after its last beat. The console's System > Hosts page and the GraphQL `hosts` query read it. See [Host tracking](/docs/sdk-reference/configuration/host-tracking#heartbeat).
+
 ## The mediator
 
 ### Mediator
@@ -208,6 +212,12 @@ Where a dispatched job runs. Local workers are threads in the scheduler's own pr
 
 `IJobSubmitter` in `Trax.Scheduler.Services.JobSubmitter`: what the job dispatcher hands a run to. `PostgresJobSubmitter` writes it to `trax.background_job` for local workers or `AddTraxWorker` processes; the remote submitters post it over HTTP, SQS or AWS Lambda.
 
+### Sandbox
+
+*Roughly:* a throwaway VM for one run of untrusted work.
+
+A train marked `[TraxSandbox]` (`TraxSandboxAttribute` in `Trax.Scheduler.Services.Sandbox`) runs in a fresh, short-lived sandbox per run, with no network and no credentials: a Kata microVM on a cluster, gVisor under podman on one host. The sandbox launcher is the one process that starts sandboxes; a hub hands it the input through `ITraxSandbox` and gets the output back once the sandbox exits. Outside a sandbox the train refuses to run. See [Run a train in a sandbox](/docs/scheduler/run-a-train-in-a-sandbox).
+
 ### Dependent train
 
 *Roughly:* a job that runs after another one succeeds.
@@ -230,8 +240,34 @@ An EF entity marked `[TraxQueryModel]` (in `Trax.Effect.Attributes`), which `Add
 
 A machine deriving `Machine<TState, TTrigger>` in `Trax.StateMachine.Persistence`: states, triggers and a context record, stored as a language-neutral snapshot that the C# engine and its TypeScript twin both read. See [State Machines](/docs/statemachine).
 
+### Lexicon
+
+*Roughly:* the dictionary for a folder of feature files.
+
+A `.lexicon` file beside a features directory that says what its words mean: who acts, the machines, their states, triggers, guards and trains, and the views. `trax machine from-gherkin` elaborates it, with the features, into each machine's IR and a derived `glossary.json`; `trax lexicon format` lays it out. Only the .NET tooling reads it; every engine reads the glossary. See [Lexicon](/docs/reference/lexicon).
+
 ### Run-once effect
 
 *Roughly:* an idempotent side effect, the kind usually called "exactly-once".
 
 An `ISnapshotEffect` bound to a transition with `RunsOnce<TEffect>()`, or any call made through `IdempotentEffect`. Trax records its result once per intent, and a retry, a second device or a repeated send replays that result instead of calling again. The call itself is at least once: if the process dies after the downstream system acted but before the receipt was recorded, the lease expires and the effect runs again under the same key. The effect passes that key to the system it calls, so the downstream system can tell it is a repeat. See [Effects](/docs/sdk-reference/statemachine-api/i-snapshot-effect#exactly-once-and-the-receipt).
+
+## Deploying
+
+### trax.deploy.json
+
+The file `trax deploy` reads: the app's name, the host projects to deploy as services (with their counts, memory, CPUs and `egress`), the names of the settings and secrets every deployment must supply, and the **environments**. What each host needs beyond that (its database, its roles, its endpoints) is not in the file: trax runs each host once with `--trax-export-deploy` and reads what it reports. `trax deploy init` writes a first one. See [`trax.deploy.json`](/docs/reference/cli#traxdeployjson).
+
+### Environment and target
+
+An environment is one named deployment under `environments` in `trax.deploy.json`, such as `staging` or `production`, with its own settings, counts and profile. Its target is where it goes: `compose` (a compose stack for one host), `aws` (CloudFormation stacks on ECS) or `kubernetes` (a namespace of a cluster, EKS among them, or one host under podman). `trax deploy --env <name>` deploys one environment to its target. See [Deploy a Trax app](/docs/reference/deploy-a-trax-app).
+
+### Drain
+
+*Roughly:* a pause on new work, so the hosts can be replaced.
+
+`Drain` in `Trax.Effect.Models.Drain`, the one row of `trax.drain`. While it holds, every host sharing the database stops starting work: the job dispatcher dispatches nothing, the manifest manager queues no scheduled run and no worker claims a job, while what is already running carries on. `trax deploy` sets it (`--trax-drain`) before it replaces the hosts and ends it (`--trax-resume`) after; an operator can set and end one from the console or the API. A drain whose time has passed holds no longer. See [Drain before a deploy](/docs/reference/drain-before-a-deploy) and [TraxDrain](/docs/sdk-reference/configuration/trax-drain).
+
+### Egress
+
+The domains a deployed service may reach, listed as `egress` on the service in `trax.deploy.json`. A service that names it reaches those, its deployment's own database and broker, and nothing else; one that does not is left open. It is held by [the egress image](/docs/reference/egress-image), run beside the service on compose and Kubernetes; the aws target refuses it. See [Egress](/docs/reference/cli#egress).

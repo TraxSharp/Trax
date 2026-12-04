@@ -68,7 +68,7 @@ runs anywhere else or broadcasts through RabbitMQ (`UseRabbitMq`). It also refus
 one API service, an API with no health check, and more than one copy of the API or the scheduler. Deploy those with
 `--target compose`, or to Kubernetes, whose `try` profile runs RabbitMQ in the cluster.
 
-Sign in to the account the usual way (`aws sso login`, a profile, or a role in CI), then:
+Sign in to the account the usual way (`aws sso login`, a profile, or a role in CI); [Deploy permissions](/docs/reference/deploy-permissions) lists what that identity must be allowed to do. Then:
 
 ```bash
 trax deploy plan --env production        # read .trax/deploy/aws/orders-production{-base,}.template.json and the cost estimate
