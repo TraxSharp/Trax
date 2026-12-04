@@ -52,6 +52,20 @@ internal sealed class WirePeer(NetworkStream stream, CancellationToken stopping)
         await SendAsync("""{"type":"connection_ack"}""").ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Accepts the upgrade, reads <c>connection_init</c> and refuses it: closes the socket with
+    /// <paramref name="status"/> (4403 Forbidden, as graphql-transport-ws says) and waits for the client's answer.
+    /// </summary>
+    public async Task RefuseInitAsync(int status, string reason)
+    {
+        await UpgradeAsync().ConfigureAwait(false);
+        await ReceiveAsync().ConfigureAwait(false);
+        await Socket
+            .CloseOutputAsync((WebSocketCloseStatus)status, reason, Stopping)
+            .ConfigureAwait(false);
+        await GoneAsync().ConfigureAwait(false);
+    }
+
     /// <summary>Accepts the upgrade and reads nothing yet.</summary>
     public async Task UpgradeAsync()
     {

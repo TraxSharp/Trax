@@ -1,7 +1,9 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using System.Threading.Channels;
 using Trax.Client.Checks;
 
 namespace Trax.Client;
@@ -24,6 +26,7 @@ public sealed class TraxClient
     private readonly ITraxTransport _transport;
     private readonly JsonSerializerOptions _json;
     private readonly IReadOnlyList<TimeSpan> _delays;
+    private readonly int? _maxAttempts;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
 
@@ -37,7 +40,7 @@ public sealed class TraxClient
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// One of <see cref="TraxClientOptions.ResubscribeDelays"/> is below zero or longer than <see cref="int.MaxValue"/>
-    /// milliseconds.
+    /// milliseconds, or <see cref="TraxClientOptions.MaxResubscribeAttempts"/> is below zero.
     /// </exception>
     public TraxClient(ITraxTransport transport, TraxClientOptions? options = null)
     {
@@ -47,7 +50,14 @@ public sealed class TraxClient
             "resubscribe delay",
             nameof(options)
         );
+        if (options?.MaxResubscribeAttempts is < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.MaxResubscribeAttempts,
+                "The most resubscribe attempts must not be below zero."
+            );
         _transport = transport;
+        _maxAttempts = options?.MaxResubscribeAttempts;
         _json = TraxJson.LeavingOutUnset(options?.Json);
         _delays = options?.ResubscribeDelays is { Count: > 0 } delays
             ? delays
@@ -110,6 +120,57 @@ public sealed class TraxClient
         );
         stream.Open();
         return stream;
+    }
+
+    /// <summary>
+    /// Follows a subscription for as long as it is enumerated: each event <see cref="Subscribe{TVariables, TResult}"/>
+    /// would hand its handler, in order, the last always an <see cref="TraxStreamEvent{T}.Ended"/>, after which the
+    /// enumeration ends. Its <see cref="TraxStreamEvent{T}.Ended.Reason"/> says whether to fall back to reading:
+    /// <see cref="TraxStreamEndReason.Refused"/> or <see cref="TraxStreamEndReason.Lost"/>. Leaving the loop early, or
+    /// cancelling <paramref name="cancellationToken"/>, ends the subscription; the cancellation is thrown as an
+    /// <see cref="OperationCanceledException"/>. Events wait in memory until the loop reads them. Throws an
+    /// <see cref="ArgumentException"/>, before anything is sent, for a document that is not a subscription or for
+    /// variables that do not serialize to a JSON object.
+    /// </summary>
+    public IAsyncEnumerable<TraxStreamEvent<TResult>> SubscribeAsync<TVariables, TResult>(
+        TraxDocument<TVariables, TResult> document,
+        TVariables variables,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.Kind != TraxOperationKind.Subscription)
+            throw new ArgumentException(
+                $"{document.Name} is not a subscription: send it with SendAsync.",
+                nameof(document)
+            );
+        return Follow<TResult>(
+            new TraxRequest(document, VariablesOf(variables)),
+            cancellationToken
+        );
+    }
+
+    // One stream, read through a channel: subscribed on the first MoveNextAsync, ended when the loop leaves.
+    private async IAsyncEnumerable<TraxStreamEvent<TResult>> Follow<TResult>(
+        TraxRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken
+    )
+    {
+        var events = Channel.CreateUnbounded<TraxStreamEvent<TResult>>(
+            new UnboundedChannelOptions { SingleReader = true }
+        );
+        var stream = new Stream<TResult>(this, request, e => events.Writer.TryWrite(e));
+        using (stream)
+        {
+            stream.Open();
+            for (; ; )
+            {
+                var next = await events.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                yield return next;
+                if (next is TraxStreamEvent<TResult>.Ended)
+                    yield break;
+            }
+        }
     }
 
     private JsonObject VariablesOf<TVariables>(TVariables variables)
@@ -188,6 +249,9 @@ public sealed class TraxClient
         private bool _ended;
         private bool _interrupted;
         private int _attempt;
+
+        // Resubscribes since a subscription last started; past the client's most, the stream is lost.
+        private int _tries;
         private IDisposable? _current;
         private CancellationTokenSource? _timer;
 
@@ -227,6 +291,7 @@ public sealed class TraxClient
                     return;
                 resumed = _interrupted;
                 _interrupted = false;
+                _tries = 0;
             }
             if (resumed)
                 Deliver(new TraxStreamEvent<TResult>.Resumed());
@@ -282,7 +347,8 @@ public sealed class TraxClient
                     }
                     End(
                         errors,
-                        errors.Count == 0 ? new TraxTransportFailure(refused.Message) : null
+                        errors.Count == 0 ? new TraxTransportFailure(refused.Message) : null,
+                        TraxStreamEndReason.Refused
                     );
                     return;
                 case SocketClosedException { Refused: true } closed:
@@ -291,7 +357,8 @@ public sealed class TraxClient
                         new TraxTransportFailure(closed.Message, closed.HttpStatus)
                         {
                             CloseStatus = closed.CloseStatus,
-                        }
+                        },
+                        TraxStreamEndReason.Refused
                     );
                     return;
                 case SocketUnavailableException:
@@ -305,7 +372,12 @@ public sealed class TraxClient
 
         public void Complete() => End([], failure: null);
 
-        private void End(IReadOnlyList<TraxGraphQLError> errors, TraxTransportFailure? failure)
+        // Ends the stream; with no reason, Completed when neither errors nor a failure is given and Failed otherwise.
+        private void End(
+            IReadOnlyList<TraxGraphQLError> errors,
+            TraxTransportFailure? failure,
+            TraxStreamEndReason? reason = null
+        )
         {
             IDisposable? close;
             lock (_gate)
@@ -317,7 +389,8 @@ public sealed class TraxClient
                 _current = null;
             }
             close?.Dispose();
-            Deliver(new TraxStreamEvent<TResult>.Ended(errors, failure), last: true);
+            var ended = new TraxStreamEvent<TResult>.Ended(errors, failure);
+            Deliver(reason is { } given ? ended with { Reason = given } : ended, last: true);
         }
 
         // Hands one event to onEvent, unless the stream is over. A handler that throws ends the stream, so it is told
@@ -347,9 +420,31 @@ public sealed class TraxClient
                 End([], new TraxTransportFailure($"The stream's handler threw: {thrown.Message}"));
         }
 
-        // The socket dropped the stream: say so once, and subscribe again after the next delay.
+        // The socket dropped the stream: say so once, and subscribe again after the next delay; or, past the client's
+        // most tries since a subscription last started, end it as lost.
         private void Again(string reason)
         {
+            bool lost;
+            int tries;
+            lock (_gate)
+            {
+                tries = _tries;
+                lost = client._maxAttempts is { } most && tries >= most;
+            }
+            if (lost)
+            {
+                End(
+                    [],
+                    new TraxTransportFailure(
+                        string.Create(
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            $"The stream was lost: it could not be subscribed again after {tries} tries: {reason}"
+                        )
+                    ),
+                    TraxStreamEndReason.Lost
+                );
+                return;
+            }
             IDisposable? close;
             TimeSpan delay;
             CancellationTokenSource? previous;
@@ -366,6 +461,7 @@ public sealed class TraxClient
                 _interrupted = true;
                 delay = Backoff.Delay(client._delays, _attempt, client._random);
                 _attempt++;
+                _tries++;
                 // A delay already pending is replaced, so the stream is subscribed again once.
                 previous = _timer;
                 source = _timer = new CancellationTokenSource();

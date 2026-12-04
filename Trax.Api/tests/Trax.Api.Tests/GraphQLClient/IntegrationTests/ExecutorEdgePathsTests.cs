@@ -12,7 +12,7 @@ using Trax.Core.Extensions;
 namespace Trax.Api.Tests.GraphQLClient.IntegrationTests;
 
 /// <summary>
-/// Edge paths in <see cref="GraphQLClientExecutor"/> that the matrix in
+/// Edge paths in the executor <c>AddTraxGraphQLClient</c> registers that the matrix in
 /// <see cref="KernelExecutorTests"/> doesn't cover. Each test pins down a specific failure
 /// or fallback branch:
 /// <list type="bullet">
@@ -63,7 +63,7 @@ public class ExecutorEdgePathsTests
         var subscriptionConfig = _services
             .NotNull()
             .GetRequiredService<IGraphQLClientConfiguration>();
-        var executor = new GraphQLClientExecutor(stubValidator, subscriptionConfig);
+        var executor = new ClientExecutor(stubValidator, subscriptionConfig, logger: null);
 
         var act = async () => await executor.Run(new AllItemsRequest()).ConfigureAwait(false);
 

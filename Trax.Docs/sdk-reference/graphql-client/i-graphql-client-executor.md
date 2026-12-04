@@ -11,14 +11,22 @@ namespace: Trax.Api.GraphQL.Client
 source:
   - Trax.Api/src/Trax.Api.GraphQL.Client/Services/GraphQLClientExecutor/IGraphQLClientExecutor.cs
   - Trax.Api/src/Trax.Api.GraphQL.Client/Services/GraphQLClientExecutor/GraphQLClientExecutor.cs
+  - Trax.Api/src/Trax.Api.GraphQL.Client/Services/GraphQLClientExecutor/ClientExecutor.cs
 ---
 
 # IGraphQLClientExecutor
 
 Runs an [IGraphQLClientRequest](/docs/sdk-reference/graphql-client/i-graphql-client-request):
-validates its query, sends it and reads the result. `GraphQLClientExecutor` is the implementation
-[AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client) registers as a
-singleton (keyed, for [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client)).
+validates its query, sends it and reads the result.
+[AddTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-trax-graphql-client) registers one as a
+singleton (keyed, for [AddKeyedTraxGraphQLClient](/docs/sdk-reference/graphql-client/add-keyed-trax-graphql-client));
+resolve it as `IGraphQLClientExecutor`.
+
+`GraphQLClientExecutor`, the class to build one by hand, is obsolete and is removed at the next major:
+[Trax.Client](/docs/sdk-reference/client-api/dotnet-client) is the .NET client for any GraphQL schema, and follows
+subscriptions over graphql-transport-ws, which this executor refuses. Naming the class raises warning CS0618 pointing
+there. The executor `AddTraxGraphQLClient` registers is no longer a `GraphQLClientExecutor`, and still writes drift
+warnings under the `Trax.Api.GraphQL.Client.GraphQLClientExecutor` category.
 
 ## Signature
 
@@ -30,6 +38,7 @@ public interface IGraphQLClientExecutor
         CancellationToken cancellationToken = default);
 }
 
+[Obsolete("GraphQLClientExecutor is replaced by Trax.Client's TraxClient, ... It is removed at the next major.")]
 public class GraphQLClientExecutor : IGraphQLClientExecutor
 {
     public GraphQLClientExecutor(
@@ -56,7 +65,7 @@ The result of the request's `Extract`.
 4. Throws when the server returned errors or no data.
 5. Checks the response shape when the client's strictness is not `Lenient` and the request's
    `UsesDefaultExtractor` is `true`. Drift is logged at Warning under
-   `ILogger<GraphQLClientExecutor>` for `WarnOnDrift`.
+   the `Trax.Api.GraphQL.Client.GraphQLClientExecutor` category for `WarnOnDrift`.
 6. Returns `request.Extract(data, options)`.
 
 | Exception | When |
@@ -66,7 +75,7 @@ The result of the request's `Extract`.
 | `GraphQLExecutionException` | The server returned GraphQL errors (`Errors`), the response had no `data`, or `Extract` produced `null` (`Errors` is empty) |
 | `JsonException` | The default extractor could not read the data as `TReturn`. Not wrapped |
 | `GraphQLResponseShapeException` | The response shape differs from `TReturn` under `ThrowOnDrift` |
-| `NotSupportedException` | The operation is a subscription and the schema kept its subscription type (`RemoveSubscriptionsFromSchema = false`) |
+| `NotSupportedException` | The operation is a subscription and the schema kept its subscription type (`RemoveSubscriptionsFromSchema = false`); the message points to [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), which follows subscriptions |
 
 Transport failures surface as the exceptions GraphQL.Client and `HttpClient` throw.
 

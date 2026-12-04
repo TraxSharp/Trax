@@ -78,6 +78,11 @@ public static class ServiceExtensions
             ? "Trax.Api.GraphQL.Client"
             : $"Trax.Api.GraphQL.Client:{serviceKey.GetType().FullName}:{serviceKey}";
 
+    // The executor's drift logger, under the category ILogger<GraphQLClientExecutor> has always written to; none when
+    // the app registers no logging.
+    private static ILogger? ExecutorLogger(IServiceProvider sp) =>
+        sp.GetService<ILoggerFactory>()?.CreateLogger(ClientExecutor.LogCategory);
+
     /// <summary>
     /// Registers the four client services either unkeyed (<paramref name="serviceKey"/> is
     /// <see langword="null"/>) or keyed, and the named HttpClient they send through. Keyed registrations
@@ -118,7 +123,11 @@ public static class ServiceExtensions
             services.AddSingleton<IGraphQLClientConfiguration>(Configuration);
             services.AddSingleton<ISchemaProvider, IntrospectingSchemaProvider>();
             services.AddSingleton<IGraphQLClientValidator, GraphQLClientValidator>();
-            services.AddSingleton<IGraphQLClientExecutor, GraphQLClientExecutor>();
+            services.AddSingleton<IGraphQLClientExecutor>(sp => new ClientExecutor(
+                sp.GetRequiredService<IGraphQLClientValidator>(),
+                sp.GetRequiredService<IGraphQLClientConfiguration>(),
+                ExecutorLogger(sp)
+            ));
             return http;
         }
 
@@ -141,10 +150,10 @@ public static class ServiceExtensions
         services.AddKeyedSingleton<IGraphQLClientExecutor>(
             serviceKey,
             (sp, key) =>
-                new GraphQLClientExecutor(
+                new ClientExecutor(
                     sp.GetRequiredKeyedService<IGraphQLClientValidator>(key),
                     sp.GetRequiredKeyedService<IGraphQLClientConfiguration>(key),
-                    sp.GetService<ILogger<GraphQLClientExecutor>>()
+                    ExecutorLogger(sp)
                 )
         );
         return http;

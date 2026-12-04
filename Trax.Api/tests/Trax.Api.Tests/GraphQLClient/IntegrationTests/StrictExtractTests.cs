@@ -28,7 +28,7 @@ public class StrictExtractTests
 
     private IGraphQLClientExecutor BuildExecutor(
         ResponseStrictness strictness,
-        ILogger<GraphQLClientExecutor>? logger = null
+        CapturedLogger? logger = null
     )
     {
         var services = new ServiceCollection();
@@ -38,7 +38,7 @@ public class StrictExtractTests
             .WithStrictness(strictness);
         if (logger is not null)
         {
-            services.AddSingleton(logger);
+            services.AddLogging(logging => logging.AddProvider(logger));
         }
         var sp = services.BuildServiceProvider();
         return sp.GetRequiredService<IGraphQLClientExecutor>();
@@ -150,9 +150,21 @@ public class StrictExtractTests
         result.NotNull().Id.Should().Be("player-1");
     }
 
-    private sealed class CapturedLogger : ILogger<GraphQLClientExecutor>
+    // Keeps what is written under the executor's category, the one ILogger<GraphQLClientExecutor> writes to.
+    private sealed class CapturedLogger : ILogger, ILoggerProvider
     {
         public List<(LogLevel Level, string Message)> Entries { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) =>
+            string.Equals(
+                categoryName,
+                "Trax.Api.GraphQL.Client.GraphQLClientExecutor",
+                StringComparison.Ordinal
+            )
+                ? this
+                : NullLogger.Instance;
+
+        public void Dispose() { }
 
         public IDisposable BeginScope<TState>(TState state)
             where TState : notnull => NullScope.Instance;

@@ -23,6 +23,14 @@ public sealed record TraxClientOptions
     /// </summary>
     public IReadOnlyList<TimeSpan>? ResubscribeDelays { get; init; }
 
+    /// <summary>
+    /// How many times in a row a dropped stream is subscribed again without the subscription starting (the subscribe
+    /// going out over an acknowledged connection) before the stream ends as <see cref="TraxStreamEndReason.Lost"/>.
+    /// The count starts over each time a subscription starts. Null, the default, subscribes again for as long as the
+    /// stream is followed; zero ends it as lost at the first drop. It must not be below zero.
+    /// </summary>
+    public int? MaxResubscribeAttempts { get; init; }
+
     /// <summary>The clock the resubscribe delays run on; the system's when null.</summary>
     public TimeProvider? Time { get; init; }
 

@@ -1,21 +1,25 @@
-using System.Text.Json;
-using GraphQL.Client.Http;
-using GraphQLParser.AST;
 using Microsoft.Extensions.Logging;
 
 namespace Trax.Api.GraphQL.Client;
 
 /// <summary>
-/// The default <see cref="IGraphQLClientExecutor"/>, registered by <c>AddTraxGraphQLClient</c>.
-/// Resolve it through <see cref="IGraphQLClientExecutor"/>. Response-shape drift is logged under
-/// the <c>ILogger&lt;GraphQLClientExecutor&gt;</c> category.
+/// An <see cref="IGraphQLClientExecutor"/> built by hand. <c>AddTraxGraphQLClient</c> registers its own, so resolve
+/// <see cref="IGraphQLClientExecutor"/> instead. Response-shape drift is logged under the
+/// <c>ILogger&lt;GraphQLClientExecutor&gt;</c> category.
 /// </summary>
+/// <remarks>
+/// Obsolete: <c>Trax.Client</c> is the .NET client for any GraphQL schema. It sends queries and mutations, and follows
+/// subscriptions over graphql-transport-ws, which this executor refuses. This type is removed at the next major.
+/// </remarks>
+/// <seealso href="https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client">Trax.Client, its replacement</seealso>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-client/i-graphql-client-executor">SDK reference</seealso>
+[Obsolete(
+    "GraphQLClientExecutor is replaced by Trax.Client's TraxClient, the .NET client for any schema, which also follows "
+        + "subscriptions: https://traxsharp.net/docs/sdk-reference/client-api/dotnet-client. It is removed at the next major."
+)]
 public class GraphQLClientExecutor : IGraphQLClientExecutor
 {
-    private readonly IGraphQLClientValidator _validator;
-    private readonly IGraphQLClientConfiguration _configuration;
-    private readonly ILogger<GraphQLClientExecutor>? _logger;
+    private readonly ClientExecutor _executor;
 
     /// <summary>Creates an executor over a validator and a configuration.</summary>
     /// <param name="validator">Validates each query before it is sent.</param>
@@ -25,68 +29,11 @@ public class GraphQLClientExecutor : IGraphQLClientExecutor
         IGraphQLClientValidator validator,
         IGraphQLClientConfiguration configuration,
         ILogger<GraphQLClientExecutor>? logger = null
-    )
-    {
-        _validator = validator;
-        _configuration = configuration;
-        _logger = logger;
-    }
+    ) => _executor = new ClientExecutor(validator, configuration, logger);
 
     /// <inheritdoc/>
-    public async Task<TReturn> Run<TReturn>(
+    public Task<TReturn> Run<TReturn>(
         IGraphQLClientRequest<TReturn> request,
         CancellationToken cancellationToken = default
-    )
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var operationType = await _validator
-            .ValidateAsync(request.Query, cancellationToken)
-            .ConfigureAwait(false);
-
-        var httpRequest = new GraphQLHttpRequest(request.Query, request.Variables);
-
-        var response = operationType switch
-        {
-            OperationType.Query => await _configuration
-                .GraphQLHttpClient.SendQueryAsync<JsonElement>(httpRequest, cancellationToken)
-                .ConfigureAwait(false),
-            OperationType.Mutation => await _configuration
-                .GraphQLHttpClient.SendMutationAsync<JsonElement>(httpRequest, cancellationToken)
-                .ConfigureAwait(false),
-            OperationType.Subscription => throw new NotSupportedException(
-                "Subscription operations are not supported by GraphQLClientExecutor."
-            ),
-            _ => throw new NotSupportedException($"Unsupported operation type: {operationType}."),
-        };
-
-        if (response.Errors is { Length: > 0 })
-            throw new GraphQLExecutionException(response.Errors);
-
-        if (
-            response.Data.ValueKind == JsonValueKind.Undefined
-            || response.Data.ValueKind == JsonValueKind.Null
-        )
-            throw new GraphQLExecutionException(
-                "GraphQL response contained no data.",
-                new InvalidOperationException("Response data was null/undefined.")
-            );
-
-        if (
-            _configuration.ResponseStrictness != ResponseStrictness.Lenient
-            && request.UsesDefaultExtractor
-        )
-        {
-            ResponseShapeValidator.Validate(
-                request.UnwrapDataElement(response.Data),
-                typeof(TReturn),
-                _configuration.ResponseStrictness,
-                _configuration.JsonSerializerOptions,
-                _logger
-            );
-        }
-
-        return request.Extract(response.Data, _configuration.JsonSerializerOptions);
-    }
+    ) => _executor.Run(request, cancellationToken);
 }
