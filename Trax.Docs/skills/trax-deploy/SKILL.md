@@ -1,6 +1,6 @@
 ---
 name: trax-deploy
-description: Use when deploying or running a Trax app anywhere but a developer's machine, or preparing one to be. Covers trax deploy (init, plan, secret, status, logs, destroy), trax.deploy.json (services, count, settings, secrets, environments), the compose, aws and kubernetes targets (podman, docker, ECS, EKS, Quadlet), container images without a Dockerfile, --trax-export-deploy and the DeployManifest, RunTraxAsync, --trax-migrate, TRAX_MIGRATIONS=skip and MigrateOnDeploy, health probes, scaling hubs and workers, secrets and signing keys, proxies and load balancers, serving the operations console in production, and the startup refusals a host meets outside Development.
+description: Use when deploying or running a Trax app anywhere but a developer's machine, or preparing one to be. Covers trax deploy (init, plan, secret, status, logs, destroy), trax.deploy.json (services, count, settings, secrets, environments), the compose, aws and kubernetes targets (podman, docker, ECS, EKS, Quadlet), container images without a Dockerfile, --trax-export-deploy and the DeployManifest, RunTraxAsync, --trax-migrate, TRAX_MIGRATIONS=skip and MigrateOnDeploy, the drain before a rollout and --force, per-service egress lists, health probes, scaling hubs and workers, secrets and signing keys, proxies and load balancers, serving the operations console in production, and the startup refusals a host meets outside Development.
 metadata:
   internal: true
 ---
@@ -60,6 +60,26 @@ the honest fix is to open something, ask the user.
    the timeout refuses the deploy with a list of it
    ([Drain before a rollout](https://traxsharp.net/docs/reference/cli#drain-before-a-rollout)). Scale with workers (`count` on the worker service, or `counts` per environment). Pick the shape with
    [Deployment topologies](https://traxsharp.net/docs/reference/deployment-topologies).
+
+3. **What each service may reach.** A service's `egress` lists the domains it may call; with it, the service
+   reaches those, the deployment's own Postgres and RabbitMQ, and nothing else (no instance metadata, no LAN). A
+   service without `egress` is left open, so ask the user for each service's list rather than leaving it out:
+
+   ```json
+   "services": {
+     "hub": { "project": "Orders/Orders.csproj", "egress": ["login.example.com"] },
+     "worker": { "project": "Orders.Worker/Orders.Worker.csproj", "egress": [] }
+   }
+   ```
+
+   A hub that checks JWTs lists the host in its `Auth__Authority`, where its signing keys come from. An empty list
+   allows only the deployment's own services. Entries are domains, reached over TLS on 443 or on the port after
+   them; no wildcard, scheme, path or address. The `aws` target refuses `egress` (Fargate gives a task no
+   `NET_ADMIN`); use `kubernetes` on EKS for a held service. Under `compose` a held service runs one copy, so a
+   `count` above 1 on it is refused. The app must not run as uid 61000, which the rules let out: give its image a
+   numeric `ContainerUser` other than that.
+   [Egress](https://traxsharp.net/docs/reference/cli#egress) has every rule and
+   [the egress image](https://traxsharp.net/docs/reference/egress-image) what holds it.
 
 ## Get the host ready
 
