@@ -138,6 +138,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 app.UseForwardedHeaders();
 
+// A browser that reached the host over HTTPS keeps to HTTPS for it (Strict-Transport-Security).
+// Sent only on HTTPS requests, so not in Development, where the host is http://localhost.
+if (!app.Environment.IsDevelopment())
+    app.UseHsts();
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseTraxGraphQL();
