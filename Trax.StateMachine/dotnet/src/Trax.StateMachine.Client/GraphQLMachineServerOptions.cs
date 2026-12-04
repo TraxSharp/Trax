@@ -64,6 +64,18 @@ public sealed record GraphQLMachineServerOptions
     /// </summary>
     public IReadOnlyList<TimeSpan>? ResubscribeDelays { get; init; }
 
+    /// <summary>
+    /// How many times in a row a dropped stream is subscribed again without the subscription starting (the subscribe
+    /// going out over an acknowledged connection) or delivering anything, before the stream ends as
+    /// <see cref="StreamEndReason.Lost"/>: it delivers <see cref="StreamMessage.Ended"/> coded
+    /// <see cref="ClientProblemCodes.StreamLost"/>, and the controller stops. The count starts over each time a
+    /// subscription starts. <see cref="GraphQLMachineServer.DefaultMaxResubscribeAttempts"/> (5) unless set; null
+    /// subscribes again for as long as the stream is wanted, and zero ends it at the first drop. It must not be below
+    /// zero.
+    /// </summary>
+    public int? MaxResubscribeAttempts { get; init; } =
+        GraphQLMachineServer.DefaultMaxResubscribeAttempts;
+
     // The clock the resubscribe delays and the request timeout run on, and where each wait is drawn from (a number from
     // 0 to 1); the system's clock and the system's random numbers when null. A test pins them.
     internal TimeProvider? Time { get; init; }

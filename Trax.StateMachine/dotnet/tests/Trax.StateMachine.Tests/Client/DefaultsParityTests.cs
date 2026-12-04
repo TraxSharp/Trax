@@ -89,6 +89,8 @@ public class DefaultsParityTests
         var most = Defaults["maxResubscribeAttempts"].NotNull().GetValue<int>();
         TraxClient.DefaultMaxResubscribeAttempts.Should().Be(most);
         new TraxClientOptions().MaxResubscribeAttempts.Should().Be(most);
+        GraphQLMachineServer.DefaultMaxResubscribeAttempts.Should().Be(most);
+        Unset().MaxResubscribeAttempts.Should().Be(most);
     }
 
     // Only TraxClient.SubscribeAsync holds events for a reader; the other clients hand each to a callback.

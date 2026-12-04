@@ -73,8 +73,9 @@ export type StreamMessage =
   | { type: 'client-outdated'; reason?: StreamEndReason }
   /**
    * The transport ended the stream for good, for a reason of its own (a generated client's `CONNECTION_CHANGED`, or
-   * `UNAUTHENTICATED` or `FORBIDDEN` for a socket the host refused, both `refused`; `TRANSPORT_ERROR` for a stream that
-   * was `lost` or `failed`): it is not subscribed again, and the controller stops with this code and message.
+   * `UNAUTHENTICATED` or `FORBIDDEN` for a socket the host refused, both `refused`; `STREAM_LOST` for a stream that was
+   * `lost`, `TRANSPORT_ERROR` for one that `failed`): it is not subscribed again, and the controller stops with this
+   * code and message.
    */
   | { type: 'ended'; code: string; message: string; reason?: StreamEndReason };
 

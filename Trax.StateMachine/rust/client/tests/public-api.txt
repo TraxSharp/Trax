@@ -240,6 +240,7 @@ impl std::error::Error for TransportError {}
 pub mod codes {
     pub const GONE: &str = "GONE";
     pub const TRANSPORT_ERROR: &str = "TRANSPORT_ERROR";
+    pub const STREAM_LOST: &str = "STREAM_LOST";
     pub const NOTHING_TO_RETRY: &str = "NOTHING_TO_RETRY";
     pub const DISPOSED: &str = "DISPOSED";
     pub const NOT_READY: &str = "NOT_READY";

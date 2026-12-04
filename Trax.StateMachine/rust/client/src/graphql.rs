@@ -82,7 +82,7 @@ pub struct GraphQLMachineServerOptions {
     pub resubscribe_delays: Option<Vec<Duration>>,
     /// How many times in a row a dropped stream is subscribed again without the subscription starting (its subscribe
     /// sent over an acknowledged socket) before the stream ends as [`StreamEndReason::Lost`]: the stream delivers
-    /// [`StreamMessage::Ended`] coded `TRANSPORT_ERROR`, and the controller stops on it. The count starts over each time
+    /// [`StreamMessage::Ended`] coded `STREAM_LOST`, and the controller stops on it. The count starts over each time
     /// a subscription starts. [`DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS`] (5) by default; `None` subscribes again for as long
     /// as the stream is followed, and `Some(0)` ends it at the first drop.
     pub max_resubscribe_attempts: Option<usize>,
@@ -787,7 +787,7 @@ impl Inner {
                     sink(StreamMessage::Ended {
                         reason: StreamEndReason::Lost,
                         problem: ServerProblem {
-                            code: codes::TRANSPORT_ERROR.to_owned(),
+                            code: codes::STREAM_LOST.to_owned(),
                             message: format!(
                                 "The stream was lost: it could not be subscribed again after {tries} tries."
                             ),
@@ -2098,7 +2098,7 @@ mod tests {
         StreamMessage::Ended {
             reason: StreamEndReason::Lost,
             problem: ServerProblem {
-                code: "TRANSPORT_ERROR".into(),
+                code: "STREAM_LOST".into(),
                 message: format!("The stream was lost: it could not be subscribed again after {tries} tries."),
             },
         }

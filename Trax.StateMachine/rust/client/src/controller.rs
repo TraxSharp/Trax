@@ -37,6 +37,10 @@ pub mod codes {
     pub const GONE: &str = "GONE";
     /// The request never reached the server, or its answer never came back.
     pub const TRANSPORT_ERROR: &str = "TRANSPORT_ERROR";
+    /// The change stream was lost: the socket kept dropping it, and it could not be subscribed again within
+    /// [`max_resubscribe_attempts`](crate::GraphQLMachineServerOptions::max_resubscribe_attempts) tries in a row. The
+    /// controller stops with it; read the instance again, and follow it again later.
+    pub const STREAM_LOST: &str = "STREAM_LOST";
     /// A retry was asked for, but nothing has failed since the last one was retried.
     pub const NOTHING_TO_RETRY: &str = "NOTHING_TO_RETRY";
     /// The controller was disposed before the server answered.
@@ -80,8 +84,9 @@ pub struct MachineProblem {
 /// refused the socket or the stream.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MachineError {
-    /// `GONE`, `CLIENT_OUTDATED`, `UNAUTHENTICATED` or `FORBIDDEN` for a socket or a stream the host refused, or a
-    /// stream error's code the server was told is terminal.
+    /// `GONE`, `CLIENT_OUTDATED`, `UNAUTHENTICATED` or `FORBIDDEN` for a socket or a stream the host refused, a
+    /// stream error's code the server was told is terminal, `STREAM_LOST` for a stream the socket kept dropping, or
+    /// `TRANSPORT_ERROR` for one that could not be followed.
     pub code: String,
     /// What stopped it, for people.
     pub message: String,

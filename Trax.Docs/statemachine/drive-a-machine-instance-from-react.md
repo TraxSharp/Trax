@@ -70,9 +70,9 @@ function Wizard({ id }: { id?: string }) {
   `resubscribeDelays` (1, 2, then every 5 seconds, each wait drawn between half the delay and all of it); the new
   stream's first event is the instance as it is then, so nothing is read again. After `maxResubscribeAttempts` (5 by
   default) drops in a row with nothing delivered between them, the stream is lost: it ends as `ended` with
-  `TRANSPORT_ERROR` and `reason: 'lost'`, and the controller stops. Pass `maxResubscribeAttempts: null` to keep trying for
-  as long as the page is open. Every message that ends the stream says why in its `reason`: `completed`, `refused`,
-  `lost` or `failed`.
+  `STREAM_LOST` and `reason: 'lost'`, and the controller stops with `STREAM_LOST`: read the instance again and follow it
+  later. Pass `maxResubscribeAttempts: null` to keep trying for as long as the page is open. Every message that ends the
+  stream says why in its `reason`: `completed`, `refused`, `lost` or `failed`.
 - **Adds `discard(id, requestId)`**, for a page that throws an instance away.
 
 ## A page on another origin

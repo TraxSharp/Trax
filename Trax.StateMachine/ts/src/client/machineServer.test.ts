@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createClient } from 'graphql-ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { conformanceFile } from '../fixtures';
+import { ClientProblemCode } from '../results';
 
 import { turnstile, type TurnstileSpec } from '../machines/turnstile/turnstile';
 import { ServerMachineController, type StreamMessage } from '../server/serverController';
@@ -604,7 +605,7 @@ describe('why a change stream ended', () => {
     expect(messages).toEqual([
       {
         type: 'ended',
-        code: 'TRANSPORT_ERROR',
+        code: 'STREAM_LOST',
         message: `The stream was lost: it could not be subscribed again after ${kit.maxResubscribeAttempts} tries.`,
         reason: 'lost',
       },
@@ -713,7 +714,7 @@ describe('why a change stream ended', () => {
     ]);
   });
 
-  it('stops the controller on a lost stream, with the stream\'s code and message', async () => {
+  it('stops the controller on a lost stream with its own code, STREAM_LOST, and its message', async () => {
     vi.useFakeTimers();
     const socket = new FakeSocket();
     const { fetch } = http(answer('get', { id: 'i-1', revision: 1, state: 'Locked', context: {}, dueAt: null, problem: null }));
@@ -735,9 +736,10 @@ describe('why a change stream ended', () => {
 
     expect(controller.get().status).toBe('stopped');
     expect(controller.get().error).toEqual({
-      code: 'TRANSPORT_ERROR',
+      code: 'STREAM_LOST',
       message: 'The stream was lost: it could not be subscribed again after 1 tries.',
     });
+    expect(controller.get().error?.code).toBe(ClientProblemCode.StreamLost);
     controller.dispose();
   });
 

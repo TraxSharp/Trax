@@ -40,23 +40,23 @@ public class MachineStreamTests
         IReadOnlyList<TimeSpan>? delays = null,
         TimeProvider? time = null,
         Func<double>? random = null,
-        Func<StreamMessage, bool>? throwOn = null
+        Func<StreamMessage, bool>? throwOn = null,
+        Func<GraphQLMachineServerOptions, GraphQLMachineServerOptions>? with = null
     )
     {
         var socket = new HandSocket();
-        var server = new GraphQLMachineServer(
-            new GraphQLMachineServerOptions
-            {
-                Http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }),
-                Endpoint = new Uri("https://host/trax/graphql"),
-                Machine = Turnstile,
-                Socket = socket,
-                ResubscribeDelays = delays ?? [TimeSpan.FromMilliseconds(10)],
-                TerminalStreamErrors = terminal,
-                Time = time,
-                Random = random,
-            }
-        );
+        var options = new GraphQLMachineServerOptions
+        {
+            Http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }),
+            Endpoint = new Uri("https://host/trax/graphql"),
+            Machine = Turnstile,
+            Socket = socket,
+            ResubscribeDelays = delays ?? [TimeSpan.FromMilliseconds(10)],
+            TerminalStreamErrors = terminal,
+            Time = time,
+            Random = random,
+        };
+        var server = new GraphQLMachineServer(with?.Invoke(options) ?? options);
         var messages = Channel.CreateUnbounded<StreamMessage>();
         var stream = server.Subscribe(
             "i-1",
@@ -103,6 +103,7 @@ public class MachineStreamTests
             .AsTask()
             .WaitAsync(Wait, TimeProvider.System);
         message.Should().Be(new StreamMessage.Refused(code, refusal.Message));
+        message.EndReason.Should().Be(StreamEndReason.Refused);
         // Subscribing again would wait on a timer first: none was started.
         time.Delays.Should().BeEmpty();
         socket.Subscriptions.Reader.TryRead(out _).Should().BeFalse();
@@ -130,7 +131,14 @@ public class MachineStreamTests
             .WaitAsync(Wait, TimeProvider.System);
         message
             .Should()
-            .Be(new StreamMessage.Refused(ClientProblemCodes.TransportError, disposed.Message));
+            .Be(
+                new StreamMessage.Ended(
+                    StreamEndReason.Failed,
+                    ClientProblemCodes.TransportError,
+                    disposed.Message
+                )
+            );
+        message.EndReason.Should().Be(StreamEndReason.Failed);
         // Subscribing again would wait on a timer first: none was started.
         time.Delays.Should().BeEmpty();
         socket.Subscriptions.Reader.TryRead(out _).Should().BeFalse();
@@ -380,11 +388,14 @@ public class MachineStreamTests
 
         first.Sink.Complete();
 
-        (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+        var ended = (
+            await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System)
+        )
             .Should()
-            .BeOfType<StreamMessage.Refused>()
-            .Which.Code.Should()
-            .Be(ClientProblemCodes.TransportError);
+            .BeOfType<StreamMessage.Ended>()
+            .Subject;
+        ended.Code.Should().Be(ClientProblemCodes.TransportError);
+        ended.Reason.Should().Be(StreamEndReason.Failed);
     }
 
     [Test]
@@ -429,11 +440,15 @@ public class MachineStreamTests
         (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
             .Should()
             .BeOfType<StreamMessage.Changed>();
-        (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+        var ended = (
+            await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System)
+        )
             .Should()
-            .BeOfType<StreamMessage.Refused>()
-            .Which.Message.Should()
-            .Contain("handler bug");
+            .BeOfType<StreamMessage.Ended>()
+            .Subject;
+        ended.Reason.Should().Be(StreamEndReason.Failed);
+        ended.Code.Should().Be(ClientProblemCodes.TransportError);
+        ended.Message.Should().Contain("handler bug");
         first.Disposed.Should().BeTrue();
         time.Delays.Should().BeEmpty();
         socket.Subscriptions.Reader.TryRead(out _).Should().BeFalse();
@@ -461,6 +476,151 @@ public class MachineStreamTests
         second.Should().NotBeSameAs(first);
         messages.Reader.TryRead(out _).Should().BeFalse();
     }
+
+    // ── How a stream ends, and the most resubscribes in a row ──────────────────────────────────
+
+    // The socket drops the stream before it delivers anything, and the next subscription is awaited.
+    private static async Task<Opened> Drop(HandSocket socket, Opened current)
+    {
+        current.Sink.Error(new SocketClosedException("The socket was closed.", 1006));
+        return await Next(socket).ConfigureAwait(false);
+    }
+
+    private static Task<Opened> Next(HandSocket socket) =>
+        socket.Subscriptions.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System);
+
+    private static StreamMessage.Ended LostAfter(int tries) =>
+        new(
+            StreamEndReason.Lost,
+            ClientProblemCodes.StreamLost,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"The stream was lost: it could not be subscribed again after {tries} tries."
+            )
+        );
+
+    [Test]
+    public async Task A_stream_the_socket_keeps_dropping_ends_as_lost_after_the_default_most_attempts()
+    {
+        var (socket, messages, stream) = Follow(time: TimeProvider.System);
+        using var following = stream;
+        var current = await Next(socket);
+
+        for (var i = 0; i < GraphQLMachineServer.DefaultMaxResubscribeAttempts; i++)
+            current = await Drop(socket, current);
+        messages.Reader.TryRead(out _).Should().BeFalse();
+        current.Sink.Error(new SocketClosedException("The socket was closed.", 1006));
+
+        var message = await messages
+            .Reader.ReadAsync()
+            .AsTask()
+            .WaitAsync(Wait, TimeProvider.System);
+        message.Should().Be(LostAfter(GraphQLMachineServer.DefaultMaxResubscribeAttempts));
+        message.EndReason.Should().Be(StreamEndReason.Lost);
+        current.Disposed.Should().BeTrue();
+        // Subscribing again would wait on a timer first: none is pending.
+        PendingTimer(stream).Should().BeNull();
+        socket.Subscriptions.Reader.TryRead(out _).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task A_subscription_that_starts_counts_the_attempts_again_from_zero()
+    {
+        var (socket, messages, stream) = Follow(
+            time: TimeProvider.System,
+            with: o => o with { MaxResubscribeAttempts = 1 }
+        );
+        using var following = stream;
+        var current = await Next(socket);
+
+        current = await Drop(socket, current);
+        current.Sink.Started();
+        current = await Drop(socket, current);
+        messages.Reader.TryRead(out _).Should().BeFalse();
+        current.Sink.Error(new SocketClosedException("The socket was closed.", 1006));
+
+        (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .Should()
+            .Be(LostAfter(1));
+    }
+
+    [Test]
+    public async Task No_most_attempts_subscribes_again_for_as_long_as_the_stream_is_followed()
+    {
+        var (socket, messages, stream) = Follow(
+            time: TimeProvider.System,
+            with: o => o with { MaxResubscribeAttempts = null }
+        );
+        using var following = stream;
+        var current = await Next(socket);
+
+        for (var i = 0; i < 20; i++)
+            current = await Drop(socket, current);
+
+        messages.Reader.TryRead(out _).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Zero_most_attempts_ends_the_stream_as_lost_at_the_first_drop()
+    {
+        var (socket, messages, stream) = Follow(
+            time: TimeProvider.System,
+            with: o => o with { MaxResubscribeAttempts = 0 }
+        );
+        using var following = stream;
+        var current = await Next(socket);
+
+        current.Sink.Error(new SocketClosedException("The socket was closed.", 1006));
+
+        (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .Should()
+            .Be(LostAfter(0));
+        socket.Subscriptions.Reader.TryRead(out _).Should().BeFalse();
+    }
+
+    [Test]
+    public void Most_attempts_below_zero_are_refused_when_the_server_is_built()
+    {
+        var build = () =>
+            Follow(time: TimeProvider.System, with: o => o with { MaxResubscribeAttempts = -1 });
+
+        build.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*resubscribe attempts*");
+    }
+
+    [Test]
+    public async Task Each_message_that_ends_a_stream_says_why()
+    {
+        var gone = Follow(time: TimeProvider.System);
+        var missing = Follow(time: TimeProvider.System);
+        var outdated = Follow(time: TimeProvider.System);
+        using var a = gone.Stream;
+        using var b = missing.Stream;
+        using var c = outdated.Stream;
+
+        (await Next(gone.Socket)).Push(Push(new JsonObject { ["gone"] = true }));
+        (await Next(missing.Socket)).Push(Push(Problem("NOT_FOUND")));
+        (await Next(outdated.Socket)).Push(Push(Problem("CLIENT_OUTDATED")));
+
+        (await gone.Messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .EndReason.Should()
+            .Be(StreamEndReason.Completed);
+        (await missing.Messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .EndReason.Should()
+            .Be(StreamEndReason.Completed);
+        (await outdated.Messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .EndReason.Should()
+            .Be(StreamEndReason.Refused);
+        new StreamMessage.Reload().EndReason.Should().BeNull();
+    }
+
+    private static JsonObject Push(JsonObject change) =>
+        new() { ["data"] = new JsonObject { ["turnstileChanged"] = change } };
+
+    private static JsonObject Problem(string code) =>
+        new()
+        {
+            ["problem"] = new JsonObject { ["code"] = code, ["message"] = "No." },
+        };
 
     private static JsonObject Changed(long revision) =>
         new()
