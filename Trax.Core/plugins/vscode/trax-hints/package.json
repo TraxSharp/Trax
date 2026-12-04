@@ -5,9 +5,11 @@
   "version": "0.2.0",
   "publisher": "Trax.Core",
   "license": "MIT",
+  "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/theauxm/Trax.Core"
+    "url": "https://github.com/TraxSharp/Trax",
+    "directory": "Trax.Core/plugins/vscode/trax-hints"
   },
   "engines": {
     "vscode": "^1.85.0"
