@@ -37,6 +37,12 @@ internal sealed record SchemaProtections : ISchemaProtections
     /// </summary>
     public string? UnauthenticatedCode { get; init; }
 
+    /// <summary>
+    /// Whether the schema carries HotChocolate's <c>@authorize</c> directive. A contract schema
+    /// does not: its trains' rules decide, and it serves no type or directive its file lacks.
+    /// </summary>
+    public bool AuthorizeDirective { get; init; } = true;
+
     /// <summary>A copy of <paramref name="source"/>'s protections.</summary>
     public static SchemaProtections From(ISchemaProtections source) =>
         new()

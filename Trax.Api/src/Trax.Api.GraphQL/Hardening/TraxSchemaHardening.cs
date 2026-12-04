@@ -49,7 +49,8 @@ internal static class TraxSchemaHardening
         // service calls are additive and idempotent, so a host's own policies are kept.
         services.AddLogging();
         services.AddAuthorization();
-        schema.AddAuthorization();
+        if (protections is not SchemaProtections { AuthorizeDirective: false })
+            schema.AddAuthorization();
 
         // The schema container does not forward to the application one, so the filter's logger
         // comes from the root provider HotChocolate exposes for exactly this.
