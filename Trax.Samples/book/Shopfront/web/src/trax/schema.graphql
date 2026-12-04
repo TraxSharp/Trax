@@ -50,6 +50,8 @@ type CheckoutMachineChange {
   dueAt: DateTime
   "Whether dueAt can be trusted. A push is the row as it is now, so it always can; the field is here so a push and a get decode with one type."
   dueAtKnown: Boolean!
+  "The events you may send to the instance now, each named as its field under the machine: an edge leaves the state on it, the context does not rule out its guard, and your rule for it admits you. A guard that turns on the event's input does not hide it. Empty when the answer carries no instance."
+  availableEvents: [String!]!
   "The instance was deleted or expired. The last event of the stream."
   gone: Boolean!
   "Read the instance again: this event does not stand for it. A skipped revision never sets it."
@@ -79,6 +81,8 @@ type CheckoutMachineResult {
   dueAt: DateTime
   "False when the answer replays a request the instance has moved past since: the server cannot know that state's due time, so dueAt is null and means nothing. Treat dueAt as absent then."
   dueAtKnown: Boolean!
+  "The events you may send to the instance now, each named as its field under the machine: an edge leaves the state on it, the context does not rule out its guard, and your rule for it admits you. A guard that turns on the event's input does not hide it. Empty when the answer carries no instance."
+  availableEvents: [String!]!
   "Why the operation was refused, or null when it was not."
   problem: SnapshotProblem
   "The run this instance's current state queued, while it sits in that state; null otherwise. Only the instance's owner sees it."
@@ -338,6 +342,70 @@ input OrderLineInput {
   quantity: Int!
 }
 
+input OrderReturnDescribeInput {
+  orderId: String
+  reason: String
+}
+
+"One event of the push of 'order-return': the instance's whole snapshot with its revision, in the types its get answers, or the end of the stream."
+type OrderReturnMachineChange {
+  "The incarnation of the instance the stream follows."
+  rowId: Long
+  "The snapshot's revision. Drop an event at or below the revision you hold: each is whole, so a skipped revision loses nothing."
+  revision: Long
+  "The state the instance is in, or null on an event that carries no snapshot."
+  state: OrderReturnMachineState
+  "The instance's context, as get answers it, or null on an event that carries no snapshot."
+  context: OrderReturnMachineContext
+  "When the timer of the state the instance is in fires, or null."
+  dueAt: DateTime
+  "Whether dueAt can be trusted. A push is the row as it is now, so it always can; the field is here so a push and a get decode with one type."
+  dueAtKnown: Boolean!
+  "The events you may send to the instance now, each named as its field under the machine: an edge leaves the state on it, the context does not rule out its guard, and your rule for it admits you. A guard that turns on the event's input does not hide it. Empty when the answer carries no instance."
+  availableEvents: [String!]!
+  "The instance was deleted or expired. The last event of the stream."
+  gone: Boolean!
+  "Read the instance again: this event does not stand for it. A skipped revision never sets it."
+  reload: Boolean!
+  "Why the stream was refused or ended, or null. The last event of the stream."
+  problem: SnapshotProblem
+}
+
+"The context of an instance of 'order-return': every field any of its states declares, null where the state the instance is in does not hold it."
+type OrderReturnMachineContext {
+  orderId: String
+  reason: String
+}
+
+"An instance of 'order-return' as the server stored it, or the problem the operation was refused with."
+type OrderReturnMachineResult {
+  "The instance's id."
+  id: UUID
+  "The instance's revision, bumped by every write. It travels beside the snapshot, never in it."
+  revision: Long
+  state: OrderReturnMachineState
+  context: OrderReturnMachineContext
+  "When the timer of the state the instance is in fires, or null when that state has no timer or the server cleared it. Says nothing when dueAtKnown is false."
+  dueAt: DateTime
+  "False when the answer replays a request the instance has moved past since: the server cannot know that state's due time, so dueAt is null and means nothing. Treat dueAt as absent then."
+  dueAtKnown: Boolean!
+  "The events you may send to the instance now, each named as its field under the machine: an edge leaves the state on it, the context does not rule out its guard, and your rule for it admits you. A guard that turns on the event's input does not hide it. Empty when the answer carries no instance."
+  availableEvents: [String!]!
+  "Why the operation was refused, or null when it was not."
+  problem: SnapshotProblem
+  "The run this instance's current state queued, while it sits in that state; null otherwise. Only the instance's owner sees it."
+  invokedRun: MachineInvokedRun
+}
+
+"The states of 'order-return', named as the machine declares them."
+enum OrderReturnMachineState {
+  Accepted
+  Checking
+  Draft
+  Refused
+  Unchecked
+}
+
 input OrderSortInput {
   id: SortEnumType
   customerId: SortEnumType
@@ -537,7 +605,10 @@ enum RefusalCode {
   DRAFT_COMMITTED
   "The draft's action already ran on content that has changed since; its result is recorded only once that content is restored."
   DRAFT_CHANGED
-  "The owner already has as many invoked runs live as one owner may, so the step that starts another is refused."
+  """
+  The owner already has as many invoked runs live as one owner may, or has set off as many decisions in the window
+  as their decision budget allows, so the step that starts another is refused.
+  """
   INVOKE_LIMIT_REACHED
   "The user entering the state may not run the train it invokes."
   INVOKE_FORBIDDEN
@@ -546,6 +617,19 @@ enum RefusalCode {
   instance chains runs that way.
   """
   INVOKE_CHAIN_USER_OWNED
+}
+
+"One instance of 'order-return' as the view 'returns' shows it."
+type ReturnsOrderReturnRow {
+  id: UUID!
+  reason: String
+  status: String
+}
+
+"The view 'returns': what it reads, for the caller."
+type ReturnsView {
+  "The caller's own instances of 'order-return'."
+  orderReturn: [ReturnsOrderReturnRow!]!
 }
 
 "A run as its starter reads it."

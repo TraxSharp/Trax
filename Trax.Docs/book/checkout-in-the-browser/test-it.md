@@ -30,7 +30,7 @@ Vitest:
     "test": "vitest run"
   },
   "dependencies": {
-    "@traxsharp/state-machine": "1.67.0",
+    "@traxsharp/state-machine": "1.72.0",
     "graphql": "^16.10.0",
     "graphql-ws": "^6.0.0",
     "react": "^19.3.0",
