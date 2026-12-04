@@ -1,0 +1,1 @@
+query FilingOffers { filingOffers { kind how name target titled quotes maxLength } }

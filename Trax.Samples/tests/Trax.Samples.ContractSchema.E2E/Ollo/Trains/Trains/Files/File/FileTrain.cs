@@ -1,0 +1,20 @@
+using Trax.Samples.ContractSchema.E2E.Ollo.Trains.Files.File.Junctions;
+
+namespace Trax.Samples.ContractSchema.E2E.Ollo.Trains.Files.File;
+
+/// <summary>Answers Mutation.file. File a meeting's action or decision. Feature `filing`.</summary>
+// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
+// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+[global::Trax.Effect.Attributes.TraxAuthorize]
+public class FileTrain
+    : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<
+        global::Trax.Samples.ContractSchema.E2E.Ollo.Trains.Models.FileInput,
+        global::Trax.Samples.ContractSchema.E2E.Ollo.Trains.Models.FileResult
+    >,
+        IFileTrain
+{
+    protected override global::System.Threading.Tasks.Task<global::Trax.Core.Functional.Either<
+        global::System.Exception,
+        global::Trax.Samples.ContractSchema.E2E.Ollo.Trains.Models.FileResult
+    >> Junctions() => Chain<FileJunction>().Resolve();
+}

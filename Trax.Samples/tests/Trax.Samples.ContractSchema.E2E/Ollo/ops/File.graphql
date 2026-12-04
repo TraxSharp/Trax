@@ -1,0 +1,1 @@
+mutation File($input: FileInput!) { file(input: $input) { url title problem { code message } } }

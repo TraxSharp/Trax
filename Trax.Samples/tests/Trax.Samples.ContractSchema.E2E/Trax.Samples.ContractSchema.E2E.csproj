@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\samples\ContractSchema\Trax.Samples.ContractSchema.Widgets\Trax.Samples.ContractSchema.Widgets.csproj" />
     <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.Client/Trax.Client.csproj" />
+    <ProjectReference Include="../../../Trax.Api/src/Trax.Api.Auth.Jwt/Trax.Api.Auth.Jwt.csproj" />
+    <ProjectReference Include="../../../Trax.Api/src/Trax.Api.Auth.Jwt.Testing/Trax.Api.Auth.Jwt.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +25,15 @@
     <PackageReference Include="Microsoft.Testing.Platform.MSBuild" />
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+  <!-- Ollo's file, unchanged, served where the generated registration reads it. -->
+  <ItemGroup>
+    <None
+      Include="Ollo/ollo-context.graphql"
+      Link="contracts/ollo-context.graphql"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>

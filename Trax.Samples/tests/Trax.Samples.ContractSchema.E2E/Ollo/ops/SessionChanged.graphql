@@ -1,0 +1,1 @@
+subscription SessionChanged($id: ID!, $participant: ID!) { sessionChanged(id: $id, participant: $participant) { id people participation actions } }
