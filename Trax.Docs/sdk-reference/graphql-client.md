@@ -14,6 +14,10 @@ The outbound client validates hand-written GraphQL queries against a server's sc
 ships in three packages. For the concepts (query modes, schema sources, keyed clients), see
 [GraphQL Client](/docs/api/call-another-graphql-server).
 
+For a new client, and for any subscription, use [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), the .NET
+client for any schema: it sends typed documents `trax client` generates and follows subscriptions over
+graphql-transport-ws. This package's `GraphQLClientExecutor` class is obsolete and is removed at the next major.
+
 ```csharp compile
 services
     .AddTraxGraphQLClient(new Uri("https://api.example.com/graphql"))

@@ -12,6 +12,7 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.Client/TraxClient.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/TraxClientOptions.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/TraxStreamEvent.cs
+  - Trax.StateMachine/dotnet/src/Trax.Client/TraxStreamEndReason.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/Backoff.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/TraxDocument.cs
   - Trax.StateMachine/dotnet/src/Trax.Client/TraxOperationKind.cs
@@ -42,7 +43,8 @@ source:
 `Trax.Client` sends a Trax host's GraphQL documents from .NET: a query or mutation as an HTTP POST, a subscription over
 one graphql-transport-ws socket. A document goes by the persisted id the host registered it under, or as text to a host
 that runs it unregistered. Every answer is a value: data, the host's errors, or a transport failure. A refusal never
-throws.
+throws. It is the .NET client for any GraphQL schema, a Trax host's or another server's; it replaces
+`Trax.Api.GraphQL.Client`'s obsolete `GraphQLClientExecutor`, which sends no subscriptions.
 
 ```bash
 dotnet add package Trax.Client
@@ -69,7 +71,19 @@ public sealed class TraxClient
         TraxDocument<TVariables, TResult> document, TVariables variables, CancellationToken cancellationToken = default);
     public IDisposable Subscribe<TVariables, TResult>(
         TraxDocument<TVariables, TResult> document, TVariables variables, Action<TraxStreamEvent<TResult>> onEvent);
+    public IAsyncEnumerable<TraxStreamEvent<TResult>> SubscribeAsync<TVariables, TResult>(
+        TraxDocument<TVariables, TResult> document, TVariables variables, CancellationToken cancellationToken = default);
 }
+
+public sealed record TraxClientOptions
+{
+    public JsonSerializerOptions? Json { get; init; }
+    public IReadOnlyList<TimeSpan>? ResubscribeDelays { get; init; }
+    public int? MaxResubscribeAttempts { get; init; }
+    public TimeProvider? Time { get; init; }
+}
+
+public enum TraxStreamEndReason { Completed, Refused, Lost, Failed }
 
 public abstract record TraxDocument(string Name, TraxOperationKind Kind, string? Id, string Text);
 public sealed record TraxDocument<TVariables, TResult>(string Name, TraxOperationKind Kind, string? Id, string Text)
@@ -110,9 +124,10 @@ public readonly record struct Optional<T>
 | `TraxClient` | Sends documents through an `ITraxTransport`, writing variables and reading data with `TraxJson.Options` unless `TraxClientOptions.Json` says otherwise. It never talks to the network itself. Built in an app that turned reflection-based serialization off, it throws `ArgumentException` unless `TraxClientOptions.Json` names a resolver. |
 | `SendAsync(document, variables, cancellationToken)` | Sends a query or mutation and reads the answer into a `TraxAnswer<TResult>`. It throws only when `cancellationToken` is cancelled, and, before anything is sent, `ArgumentException` for a subscription document (which `Subscribe` follows) or for variables that do not serialize to a JSON object. Data that does not fit `TResult`, or that the options cannot read at all, is a `Failure`, not a throw, and so is an answer with neither data nor an error (`{"data": null}`, `{"errors": []}`). |
 | `Subscribe(document, variables, onEvent)` | Follows a subscription until the returned handle is disposed, and calls `onEvent` with each `TraxStreamEvent<TResult>`, one call at a time. Throws `ArgumentException` for a document that is not a subscription, or for variables that do not serialize to a JSON object. An `onEvent` that throws ends its stream: the last call it gets is `Ended`, whose `Failure` names the exception. Other streams go on. |
+| `SubscribeAsync(document, variables, cancellationToken)` | The same stream read with `await foreach`: each `TraxStreamEvent<TResult>` in order, the last always `Ended`, after which the loop ends. Nothing is subscribed until the loop starts; leaving it early ends the subscription, and so does cancelling `cancellationToken`, which throws `OperationCanceledException`. Events wait in memory until the loop reads them. Throws `ArgumentException`, before anything is sent, for a document that is not a subscription or for variables that do not serialize to a JSON object. |
 | `Transport` | The transport the client sends through. |
 | `DefaultResubscribeDelays` | 1, 2, then 5 seconds: the delays before subscribing again after the socket dropped a stream. |
-| `TraxClientOptions` | `Json`, the serializer options (`TraxJson.Options` when null), which the client reads through a copy that leaves every unset `Optional<T>` out, whatever their resolver; `ResubscribeDelays`, whose last delay repeats for as long as the stream is followed and which start over once a subscription delivers a frame (`DefaultResubscribeDelays` when null or empty), each a step the wait is drawn at random from, between half of it and the whole, so streams a host dropped together do not all come back together, and each from zero to `int.MaxValue` milliseconds or the client is refused when it is built; `Time`, the `TimeProvider` the delays run on (the system's when null). |
+| `TraxClientOptions` | `Json`, the serializer options (`TraxJson.Options` when null), which the client reads through a copy that leaves every unset `Optional<T>` out, whatever their resolver; `ResubscribeDelays`, whose last delay repeats for as long as the stream is followed and which start over once a subscription delivers a frame (`DefaultResubscribeDelays` when null or empty), each a step the wait is drawn at random from, between half of it and the whole, so streams a host dropped together do not all come back together, and each from zero to `int.MaxValue` milliseconds or the client is refused when it is built; `MaxResubscribeAttempts`, how many times in a row a dropped stream is subscribed again without the subscription starting (its subscribe going out over an acknowledged connection) before the stream ends as `Lost`, the count starting over each time one starts (null, the default, subscribes again for as long as the stream is followed; zero ends it at the first drop; below zero is refused when the client is built); `Time`, the `TimeProvider` the delays run on (the system's when null). |
 
 ### Documents
 
@@ -137,7 +152,8 @@ public readonly record struct Optional<T>
 | `TraxAnswer` | An answer as it arrived, what an `ITraxTransport` returns: `Data` as JSON, `Errors` and `Failure`. `TraxAnswer.Of(json)` reads an answer's JSON and is null when it holds neither `data` nor `errors`; `TraxAnswer.Failed(message, status)` is one that never arrived. |
 | `TraxGraphQLError` | One error: its `Message`, its `Code` (`extensions.code`, such as `CLIENT_OUTDATED` or `TRAX_AUTHORIZATION`), its `Path` and its `Extensions` as sent. |
 | `TraxTransportFailure` | A request that got no GraphQL answer: its `Message`, the HTTP `Status` when a response arrived, and the `CloseStatus` (4401 or 4403) when the host closed a stream's socket to turn it away. `TraxTransportFailure.Code` is `TRANSPORT_ERROR`, the code the state-machine clients report a transport failure under. |
-| `TraxStreamEvent<T>` | What a followed stream delivers: `Next` with one frame's `Data`; `Interrupted` with the `Reason` the socket dropped it; `Resumed` once it is subscribed again, before its first `Next`; `Ended` with the `Errors` or the `Failure` it ended on, both empty only when the host completed it. |
+| `TraxStreamEvent<T>` | What a followed stream delivers: `Next` with one frame's `Data`; `Interrupted` with the `Reason` the socket dropped it; `Resumed` once it is subscribed again, before its first `Next`; `Ended` with the `Errors` or the `Failure` it ended on, both empty only when the host completed it, and the `Reason` it ended for. |
+| `TraxStreamEndReason` | Why a stream ended, `Ended.Reason`: `Completed`, the host completed it; `Refused`, the host turned it away, the connection (a 4401 or 4403 close, its `connection_init` included, or an upgrade answered 401 or 403) or the subscribe (an `error` message), and it is not subscribed again; `Lost`, the socket dropped it and it could not be subscribed again within `MaxResubscribeAttempts` tries; `Failed`, anything else (a frame with errors or that does not fit, no socket, a handler or a transport's `Subscribe` that threw). `Refused` and `Lost` are the two a caller falls back to reading on. An `Ended` built by hand is `Completed` when it has neither errors nor a failure, and `Failed` otherwise. |
 
 ### Transports
 
@@ -178,8 +194,13 @@ public readonly record struct Optional<T>
   drops the stream, a close, a broken connection, an unanswered ping or a malformed message, is `Interrupted`, said
   once, and the stream is subscribed again after the next of `ResubscribeDelays`, starting over at the first once a
   subscription delivers a frame. `Resumed` follows, before the new subscription's first `Next`; frames sent meanwhile are lost,
-  so read again what the stream may have missed. Disposing the handle ends the stream and cancels a pending
-  resubscribe.
+  so read again what the stream may have missed. With `MaxResubscribeAttempts` set, a stream that could not be
+  subscribed again that many times in a row ends as `Lost`; a subscription that starts sets the count back to zero.
+  Disposing the handle ends the stream and cancels a pending resubscribe.
+- **Falling back to reading.** `Ended.Reason` tells the two ends a caller reads instead apart: `Refused`, where the
+  host gave its answer and following again gets the same one, and `Lost`, where the host could not be reached and
+  following again later may work. `Resumed` is the third moment to read again, for the frames lost while the stream
+  was down.
 - **Optional fields.** A generated variables or input record types a field the host may leave as it is as an
   `Optional<T>`, so `MaxActiveJobs = null` sends `"maxActiveJobs": null` and leaving it unset sends nothing, with
   `TraxJson.Options` or any options in `TraxClientOptions.Json`. Read back, a member that is absent is unset and one
@@ -264,6 +285,22 @@ using var feed = client.Subscribe(
         }
     }
 );
+```
+
+Read with `await foreach`, falling back to reading when the stream is refused or lost:
+
+```csharp fragment
+await foreach (var e in client.SubscribeAsync(Documents.OnSessionChanged, variables, stopping))
+{
+    switch (e)
+    {
+        case TraxStreamEvent<OnSessionChangedResult>.Next next: Apply(next.Data); break;
+        case TraxStreamEvent<OnSessionChangedResult>.Resumed: await ReadSessionAsync(stopping); break;
+        case TraxStreamEvent<OnSessionChangedResult>.Ended { Reason: TraxStreamEndReason.Refused or TraxStreamEndReason.Lost }:
+            await ReadSessionAsync(stopping); // then poll, or follow again later
+            break;
+    }
+}
 ```
 
 ## See also

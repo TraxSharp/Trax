@@ -24,6 +24,9 @@ namespace Trax.Api.GraphQL.Client
         public GraphQL.Client.Abstractions.Websocket.IGraphQLWebsocketJsonSerializer WebsocketJsonSerializer { get; set; }
         public Trax.Api.GraphQL.Client.IGraphQLClientConfiguration Build() { }
     }
+    [System.Obsolete("GraphQLClientExecutor is replaced by Trax.Client\'s TraxClient, the .NET client fo" +
+        "r any schema, which also follows subscriptions: https://traxsharp.net/docs/sdk-r" +
+        "eference/client-api/dotnet-client. It is removed at the next major.")]
     public class GraphQLClientExecutor : Trax.Api.GraphQL.Client.IGraphQLClientExecutor
     {
         public GraphQLClientExecutor(Trax.Api.GraphQL.Client.IGraphQLClientValidator validator, Trax.Api.GraphQL.Client.IGraphQLClientConfiguration configuration, Microsoft.Extensions.Logging.ILogger<Trax.Api.GraphQL.Client.GraphQLClientExecutor>? logger = null) { }

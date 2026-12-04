@@ -29,5 +29,17 @@ public abstract record TraxStreamEvent<T>
     public sealed record Ended(
         IReadOnlyList<TraxGraphQLError> Errors,
         TraxTransportFailure? Failure
-    ) : TraxStreamEvent<T>;
+    ) : TraxStreamEvent<T>
+    {
+        /// <summary>
+        /// Why the stream ended: <see cref="TraxStreamEndReason.Refused"/> and <see cref="TraxStreamEndReason.Lost"/>
+        /// are the two a caller falls back to reading on. Unless set, <see cref="TraxStreamEndReason.Completed"/> when
+        /// neither <see cref="Errors"/> nor <see cref="Failure"/> is, and <see cref="TraxStreamEndReason.Failed"/>
+        /// otherwise.
+        /// </summary>
+        public TraxStreamEndReason Reason { get; init; } =
+            Failure is null && Errors.Count == 0
+                ? TraxStreamEndReason.Completed
+                : TraxStreamEndReason.Failed;
+    }
 }
