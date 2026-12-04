@@ -1155,10 +1155,14 @@ impl<S: MachineServer> Actor<S> {
                 self.stream = Some(Box::new(NoStream));
                 let _ = refused.send(Msg::Stream {
                     generation,
-                    message: StreamMessage::Refused(ServerProblem {
-                        code: codes::TRANSPORT_ERROR.to_owned(),
-                        message: "The change stream could not be opened: the server's subscribe panicked.".to_owned(),
-                    }),
+                    message: StreamMessage::Ended {
+                        reason: crate::server::StreamEndReason::Failed,
+                        problem: ServerProblem {
+                            code: codes::TRANSPORT_ERROR.to_owned(),
+                            message: "The change stream could not be opened: the server's subscribe panicked."
+                                .to_owned(),
+                        },
+                    },
                 });
             }
         }
@@ -1199,11 +1203,13 @@ impl<S: MachineServer> Actor<S> {
                 message: "The server no longer serves this version of the machine. Reload.".to_owned(),
                 deleted: None,
             }),
-            StreamMessage::Refused(refusal) => self.stop(MachineError {
-                code: refusal.code,
-                message: refusal.message,
-                deleted: None,
-            }),
+            StreamMessage::Refused(refusal) | StreamMessage::Ended { problem: refusal, .. } => {
+                self.stop(MachineError {
+                    code: refusal.code,
+                    message: refusal.message,
+                    deleted: None,
+                })
+            }
             StreamMessage::Reload => self.reload(None),
         }
     }

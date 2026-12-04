@@ -325,15 +325,15 @@ describe('createMachineServer change stream', () => {
   it('ends with gone on gone and on not-found, with client-outdated on client-outdated, and reloads on reload', () => {
     const gone = follow();
     gone.socket.push({ gone: true });
-    expect(gone.messages).toEqual([{ type: 'gone' }]);
+    expect(gone.messages).toEqual([{ type: 'gone', reason: 'completed' }]);
 
     const missing = follow();
     missing.socket.push({ problem: { code: 'NOT_FOUND', message: 'No instance.' } });
-    expect(missing.messages).toEqual([{ type: 'gone', notFound: true }]);
+    expect(missing.messages).toEqual([{ type: 'gone', notFound: true, reason: 'completed' }]);
 
     const outdated = follow();
     outdated.socket.push({ problem: { code: 'CLIENT_OUTDATED', message: 'Reload.' } });
-    expect(outdated.messages).toEqual([{ type: 'client-outdated' }]);
+    expect(outdated.messages).toEqual([{ type: 'client-outdated', reason: 'refused' }]);
 
     const reload = follow();
     reload.socket.push({ reload: true });
@@ -442,7 +442,7 @@ describe('createMachineServer change stream', () => {
     vi.advanceTimersByTime(10_000);
 
     expect(messages).toEqual([
-      { type: 'ended', code: 'CONNECTION_CHANGED', message: 'configureTrax was called since this server was made.' },
+      { type: 'ended', code: 'CONNECTION_CHANGED', message: 'configureTrax was called since this server was made.', reason: 'refused' },
     ]);
     expect(socket.subscriptions).toHaveLength(1);
   });
@@ -456,11 +456,11 @@ describe('createMachineServer change stream', () => {
     vi.advanceTimersByTime(10_000);
 
     expect(unauthorized.messages).toEqual([
-      { type: 'ended', code: 'UNAUTHENTICATED', message: 'The host refused the socket: 4401 Unauthorized.' },
+      { type: 'ended', code: 'UNAUTHENTICATED', message: 'The host refused the socket: 4401 Unauthorized.', reason: 'refused' },
     ]);
     expect(unauthorized.socket.subscriptions).toHaveLength(1);
     expect(forbidden.messages).toEqual([
-      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403.' },
+      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403.', reason: 'refused' },
     ]);
     expect(forbidden.socket.subscriptions).toHaveLength(1);
   });
@@ -491,7 +491,7 @@ describe('createMachineServer change stream', () => {
     vi.advanceTimersByTime(10_000);
 
     for (const { socket, messages } of [onNext, onError]) {
-      expect(messages).toEqual([{ type: 'ended', code, message: 'The host refused the stream: Not authorized.' }]);
+      expect(messages).toEqual([{ type: 'ended', code, message: 'The host refused the stream: Not authorized.', reason: 'refused' }]);
       expect(socket.subscriptions).toHaveLength(1);
     }
   });
@@ -503,7 +503,7 @@ describe('createMachineServer change stream', () => {
     socket.last.sink.next({ data: null, errors: [{ message: 'Changed.', extensions: { code: 'CONNECTION_CHANGED' } }] });
     vi.advanceTimersByTime(10_000);
 
-    expect(messages).toEqual([{ type: 'ended', code: 'CONNECTION_CHANGED', message: 'Changed.' }]);
+    expect(messages).toEqual([{ type: 'ended', code: 'CONNECTION_CHANGED', message: 'Changed.', reason: 'refused' }]);
     expect(socket.subscriptions).toHaveLength(1);
   });
 
@@ -514,7 +514,7 @@ describe('createMachineServer change stream', () => {
     socket.last.sink.error([{ message: 'Reload the page.', extensions: { code: 'CLIENT_OUTDATED' } }]);
     vi.advanceTimersByTime(10_000);
 
-    expect(messages).toEqual([{ type: 'client-outdated' }]);
+    expect(messages).toEqual([{ type: 'client-outdated', reason: 'refused' }]);
     expect(socket.subscriptions).toHaveLength(1);
   });
 
@@ -554,6 +554,195 @@ describe('createMachineServer change stream', () => {
 
     expect(messages).toEqual([]);
     expect(socket.subscriptions).toHaveLength(2);
+  });
+});
+
+// How a followed stream ends, as the C# and Rust clients end theirs: `completed` when the host finished it, `refused`
+// when it turned the caller away, `lost` when the socket kept dropping it past maxResubscribeAttempts, and `failed`
+// for anything else that ends it for good.
+describe('why a change stream ended', () => {
+  const kit = JSON.parse(fs.readFileSync(conformanceFile('client', 'defaults.json'), 'utf8')) as {
+    maxResubscribeAttempts: number;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+
+  const follow = (options: { maxResubscribeAttempts?: number | null; terminalStreamErrors?: string[] } = {}) => {
+    const socket = new FakeSocket();
+    const server = createMachineServer('/graphql', {
+      fetch: http().fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [100],
+      ...options,
+    });
+    const messages: StreamMessage[] = [];
+    const close = server.subscribe('i-1', (m) => messages.push(m));
+    return { socket, messages, close };
+  };
+
+  // The socket drops the stream before it delivers anything, and the wait before subscribing again passes.
+  const drop = (socket: FakeSocket) => {
+    socket.last.sink.error(new Error('socket closed'));
+    vi.advanceTimersByTime(100);
+  };
+
+  it('ends a stream the socket keeps dropping as lost after the kit\'s most attempts, and subscribes no more', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow();
+
+    for (let i = 0; i < kit.maxResubscribeAttempts; i++) drop(socket);
+    expect(messages).toEqual([]);
+    expect(socket.subscriptions).toHaveLength(kit.maxResubscribeAttempts + 1);
+
+    drop(socket);
+    vi.advanceTimersByTime(10_000);
+
+    expect(messages).toEqual([
+      {
+        type: 'ended',
+        code: 'TRANSPORT_ERROR',
+        message: `The stream was lost: it could not be subscribed again after ${kit.maxResubscribeAttempts} tries.`,
+        reason: 'lost',
+      },
+    ]);
+    expect(socket.subscriptions).toHaveLength(kit.maxResubscribeAttempts + 1);
+    expect(socket.last.closed).toBe(true);
+  });
+
+  it('counts the attempts again from zero once a stream delivers anything', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 2 });
+
+    drop(socket);
+    drop(socket);
+    socket.push({ rowId: 7, revision: 1, state: 'Locked', context: {} });
+    drop(socket);
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['snapshot']);
+
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['snapshot', 'ended']);
+    expect(socket.subscriptions).toHaveLength(5);
+  });
+
+  it.each([null, Infinity])('subscribes again for as long as the stream is wanted with maxResubscribeAttempts %s', (most) => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: most });
+
+    for (let i = 0; i < 50; i++) drop(socket);
+
+    expect(messages).toEqual([]);
+    expect(socket.subscriptions).toHaveLength(51);
+  });
+
+  it('ends a stream at its first drop with maxResubscribeAttempts 0', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 0 });
+
+    drop(socket);
+
+    expect(messages.map((m) => m.type === 'ended' && m.reason)).toEqual(['lost']);
+    expect(socket.subscriptions).toHaveLength(1);
+  });
+
+  it.each([
+    [4401, 'UNAUTHENTICATED'],
+    [4403, 'FORBIDDEN'],
+  ])('ends a socket the host closed with %s as refused, with no retry', (close, code) => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow();
+
+    socket.last.sink.error({ code: close, reason: '' });
+    vi.advanceTimersByTime(10_000);
+
+    expect(messages).toEqual([
+      { type: 'ended', code, message: `The host refused the socket: ${close}.`, reason: 'refused' },
+    ]);
+    expect(socket.subscriptions).toHaveLength(1);
+  });
+
+  it('ends a stream the host refused with an authorization error, or a code marked terminal, as refused', () => {
+    vi.useFakeTimers();
+    const authorization = follow();
+    authorization.socket.last.sink.error([{ message: 'No.', extensions: { code: 'TRAX_AUTHORIZATION' } }]);
+    const terminal = follow({ terminalStreamErrors: ['CONNECTION_CHANGED'] });
+    terminal.socket.last.sink.error(refusal('CONNECTION_CHANGED', 'Changed.'));
+
+    expect(authorization.messages).toEqual([
+      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the stream: No.', reason: 'refused' },
+    ]);
+    expect(terminal.messages).toEqual([
+      { type: 'ended', code: 'CONNECTION_CHANGED', message: 'Changed.', reason: 'refused' },
+    ]);
+  });
+
+  it('ends a stream the host finished with gone as completed, and one for an outdated client as refused', () => {
+    const gone = follow();
+    gone.socket.push({ gone: true });
+    const missing = follow();
+    missing.socket.push({ problem: { code: 'NOT_FOUND', message: 'No such instance.' } });
+    const outdated = follow();
+    outdated.socket.push({ problem: { code: 'CLIENT_OUTDATED', message: 'Reload.' } });
+
+    expect(gone.messages).toEqual([{ type: 'gone', reason: 'completed' }]);
+    expect(missing.messages).toEqual([{ type: 'gone', notFound: true, reason: 'completed' }]);
+    expect(outdated.messages).toEqual([{ type: 'client-outdated', reason: 'refused' }]);
+  });
+
+  it('ends a stream whose socket throws when it is subscribed again as failed', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow();
+    socket.subscribe = () => {
+      throw new Error('The socket was disposed.');
+    };
+
+    socket.last.sink.error(new Error('socket closed'));
+    vi.advanceTimersByTime(100);
+
+    expect(messages).toEqual([
+      {
+        type: 'ended',
+        code: 'TRANSPORT_ERROR',
+        message: 'The stream could not be subscribed again: the socket\'s subscribe threw: The socket was disposed.',
+        reason: 'failed',
+      },
+    ]);
+  });
+
+  it('stops the controller on a lost stream, with the stream\'s code and message', async () => {
+    vi.useFakeTimers();
+    const socket = new FakeSocket();
+    const { fetch } = http(answer('get', { id: 'i-1', revision: 1, state: 'Locked', context: {}, dueAt: null, problem: null }));
+    const server = createMachineServer('/graphql', {
+      fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [100],
+      maxResubscribeAttempts: 1,
+    });
+    const controller = new ServerMachineController<TurnstileSpec>({ machine: turnstile, server, id: 'i-1' });
+    controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    drop(socket);
+    drop(socket);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(controller.get().status).toBe('stopped');
+    expect(controller.get().error).toEqual({
+      code: 'TRANSPORT_ERROR',
+      message: 'The stream was lost: it could not be subscribed again after 1 tries.',
+    });
+    controller.dispose();
+  });
+
+  it.each([-1, 1.5, Number.NaN, '5' as unknown as number])('refuses a maxResubscribeAttempts of %s', (most) => {
+    expect(() => follow({ maxResubscribeAttempts: most })).toThrow(/maxResubscribeAttempts/);
   });
 });
 
@@ -623,7 +812,7 @@ describe('retryClosedSocket', () => {
     await vi.waitFor(() => expect(messages).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(messages).toEqual([{ type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Forbidden.' }]);
+    expect(messages).toEqual([{ type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Forbidden.', reason: 'refused' }]);
     expect(opened).toBe(1);
     await socket.dispose();
   });

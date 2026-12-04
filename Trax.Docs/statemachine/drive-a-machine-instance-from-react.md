@@ -68,7 +68,11 @@ function Wizard({ id }: { id?: string }) {
   there, which a server made before the last `configureTrax` refuses every request and stream with. A stream that ends any
   other way (its host stopped, the socket gave up, `TOO_MANY_SUBSCRIPTIONS`) is subscribed again after
   `resubscribeDelays` (1, 2, then every 5 seconds, each wait drawn between half the delay and all of it); the new
-  stream's first event is the instance as it is then, so nothing is read again.
+  stream's first event is the instance as it is then, so nothing is read again. After `maxResubscribeAttempts` (5 by
+  default) drops in a row with nothing delivered between them, the stream is lost: it ends as `ended` with
+  `TRANSPORT_ERROR` and `reason: 'lost'`, and the controller stops. Pass `maxResubscribeAttempts: null` to keep trying for
+  as long as the page is open. Every message that ends the stream says why in its `reason`: `completed`, `refused`,
+  `lost` or `failed`.
 - **Adds `discard(id, requestId)`**, for a page that throws an instance away.
 
 ## A page on another origin
