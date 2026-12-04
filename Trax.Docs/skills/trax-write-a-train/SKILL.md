@@ -193,6 +193,9 @@ public override Task<Quote> Run(QuoteRequest input)                        // ri
 | `[Inject]` properties on a junction | Constructor parameters. A junction's properties are never filled |
 | Overriding `Run` on a `ServiceTrain`, or ending the chain with `Resolve(value)` | Both are refused. Work before or after the chain is a junction at its head or tail: [Move work into the chain](https://traxsharp.net/docs/core/move-work-into-the-chain) |
 | Running a child train by passing the parent's `Metadata` to `RunAsync` | A junction that takes `ITrainBus` and calls `RunAsync` with the child's input and its `CancellationToken` |
+| Reading `this.Metadata` in `OnQueue` or `QueueSubjectKey` | It is null there. Read the input from the hook's `metadata` argument (`metadata.GetInput<T>()`) ([Enqueue hooks](https://traxsharp.net/docs/mediator/enqueue-hooks)) |
+| Relying on `OnQueue` to check every run | Only the queue path calls it (`ITrainExecutionService.QueueAsync`, GraphQL queue mutations, the console). `RunAsync`, `ITrainBus`, manifests and the scheduler running the queued entry never do. A check every run needs is a junction |
+| `PerPrincipalMaxConcurrentRun` on a host without `AddTraxGraphQL` | It limits nothing until an `ICurrentPrincipalProvider` returns an id: register a singleton one after `AddMediator`, returning an id the caller cannot choose. A run over the limit waits; it is not refused ([Write a principal provider](https://traxsharp.net/docs/mediator/write-a-principal-provider)) |
 | Installing `Trax.Core.Analyzers` for chain errors | It is deprecated and reports nothing. The startup chain check replaces it ([analyzer](https://traxsharp.net/docs/core/analyzer)) |
 
 ## Testing
