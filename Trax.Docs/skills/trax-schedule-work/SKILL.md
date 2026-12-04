@@ -25,8 +25,9 @@ other run. [Scheduling](https://traxsharp.net/docs/scheduler) explains the parts
 
    More than one Trax process against the same data (a hub and several workers) needs
    Postgres. Scale the workers, not the hub: `trax deploy` refuses a second copy of a service
-   that serves the API or runs the scheduler, because a hub that restarts fails the runs live on
-   the other. [SQLite and Postgres](https://traxsharp.net/docs/effect/sqlite-and-postgres) has the
+   that serves the API or runs the scheduler, because a second hub that restarted with no drain
+   before it would fail the runs live on the first. A deploy drains before it rolls a hub
+   (`trax-deploy`). [SQLite and Postgres](https://traxsharp.net/docs/effect/sqlite-and-postgres) has the
    comparison. The `trax-scheduler` and `trax-hub` templates use Postgres when
    `ConnectionStrings:Trax` is set and `UseInMemory()` otherwise, which they allow only in Development;
    set it ([Switch a template to Postgres](https://traxsharp.net/docs/reference/switch-a-template-to-postgres))

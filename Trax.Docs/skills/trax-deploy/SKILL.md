@@ -23,7 +23,10 @@ Deploying changes shared systems, and some of it cannot be undone. Ask the user 
 - `trax deploy destroy`, on any target. With `--delete-data` it deletes the database's data and, on AWS, the
   Cognito user pool with every user in it, the images and the app's secrets;
 - `podman compose down -v`, which drops the database volume;
-- `trax deploy secret set`, or creating or replacing a Kubernetes Secret.
+- `trax deploy secret set`, or creating or replacing a Kubernetes Secret;
+- `trax deploy --force`, or `TRAX_DRAIN_FORCE=true` in a compose `.env`. Either replaces the hosts while work is
+  still busy, cutting off the runs and machine instances the drain listed. When a drain times out, show the user
+  what it listed first.
 
 `plan` writes files and changes nothing; run it freely to show the user what a deploy would do.
 
@@ -50,8 +53,12 @@ the honest fix is to open something, ask the user.
    Kubernetes on the `try` profile, not to AWS yet.
 
 2. **The topology.** A hub (a service that serves the API or runs the scheduler) runs **one** copy:
-   every target refuses a `count` above 1 for it, and Kubernetes stops the old hub before starting the new one.
-   Scale with workers (`count` on the worker service, or `counts` per environment). Pick the shape with
+   every target refuses a `count` above 1 for it. Every deploy drains first: it stops every host starting new work
+   and waits, up to the environment's `drainTimeout` (ten minutes by default), for what is busy. On Kubernetes and
+   AWS the hub's new copy then starts beside the old one and the old one stops once the new one is ready, so the API
+   stays up; under compose and the podman runtime the hub stops before its new version starts. Work still busy at
+   the timeout refuses the deploy with a list of it
+   ([Drain before a rollout](https://traxsharp.net/docs/reference/cli#drain-before-a-rollout)). Scale with workers (`count` on the worker service, or `counts` per environment). Pick the shape with
    [Deployment topologies](https://traxsharp.net/docs/reference/deployment-topologies).
 
 ## Get the host ready
@@ -67,7 +74,8 @@ Do these before the first `trax deploy`. Each one is a refusal or a ten-minute t
    ```
 
    `RunTraxAsync` writes the deploy manifest and exits when the CLI asks (`--trax-export-deploy`), migrates and
-   exits for `--trax-migrate`, and otherwise runs the host. A host started with either flag that calls `app.Run()`
+   exits for `--trax-migrate`, drains or ends the drain and exits for `--trax-drain` and `--trax-resume`, and
+   otherwise runs the host. A host started with any of these flags that calls `app.Run()`
    or `RunAsync()` refuses to start, and the CLI reports that the host did not report what it needs, or stops it
    after ten minutes. [DeployManifest](https://traxsharp.net/docs/sdk-reference/configuration/deploy-manifest)
    has what a host reports.
@@ -117,7 +125,10 @@ Images need no Dockerfile: `--build` and the AWS and Kubernetes targets run `dot
 
 ## Per target
 
-- **compose.** Never commit `.env`; copy `.env.example` and fill it in. Every password reaches the hosts as its own
+- **compose.** Never commit `.env`; copy `.env.example` and fill it in. Release every version with
+  `podman compose up -d migrate drain && podman compose wait drain && podman compose up -d`: the migration and
+  the drain run while the old containers still serve. A plain `podman compose up -d` stops the old containers
+  first, mid-run. Every password reaches the hosts as its own
   value, never inside a connection string: Postgres as `PGPASSWORD`, RabbitMQ as `RabbitMq__Host`,
   `RabbitMq__UserName` and `RabbitMq__Password`, which `UseRabbitMq(builder.Configuration)` and
   `UseRabbitMqInvalidation(builder.Configuration, ...)` read. Every service gets every setting and secret. The hub
@@ -175,8 +186,11 @@ Keys every process must share are secrets: list them under `secrets` so each ser
   write.
 - **`app.Run()` at the end of `Program.cs`.** The export and `--trax-migrate` refuse or time out. Use
   `await app.RunTraxAsync(args)`.
-- **A second hub for availability.** Refused on every target; a restarting hub fails the runs it finds in
-  progress, including another host's. Scale workers.
+- **A second hub for availability.** Refused on every target. A second copy that restarted with no drain before
+  it would fail the runs live on the first; the deploy's own roll overlaps two hubs only after draining. Scale
+  workers.
+- **Retrying a refused drain with `--force`** (or `TRAX_DRAIN_FORCE=true`) without asking. Let the work finish,
+  cancel it, or raise `drainTimeout`; forcing is the user's call.
 - **`MigrateAsync()` in `Program.cs`.** Every replica migrates at once. Use `MigrateOnDeploy<TContext>()`.
 - **Secrets under `settings`,** or secret values in `trax.deploy.json`, `--from-literal` or a committed `.env`.
 - **Expecting separate readiness and liveness probes on Kubernetes.** Both probe the first health endpoint
