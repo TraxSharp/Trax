@@ -528,6 +528,7 @@ transcripts compare those by value.
 | How long a socket may take to connect | — the page's graphql-ws client given as `socket` decides | `GraphQLSubscriptionSocketOptions.ConnectTimeout` | `GraphQLMachineServerOptions.connect_timeout` |
 | How long a socket may stay silent | — the page's graphql-ws client given as `socket` decides | `GraphQLSubscriptionSocketOptions.KeepAliveTimeout` | `GraphQLMachineServerOptions.idle_timeout` |
 | resubscribeDelays | `MachineServerOptions.resubscribeDelays` | `GraphQLMachineServerOptions.ResubscribeDelays` | `GraphQLMachineServerOptions.resubscribe_delays` |
+| maxResubscribeAttempts | `MachineServerOptions.maxResubscribeAttempts` | — `GraphQLMachineServer` subscribes again for as long as the stream is wanted | `GraphQLMachineServerOptions.max_resubscribe_attempts` |
 | terminalStreamErrors | `MachineServerOptions.terminalStreamErrors` | `GraphQLMachineServerOptions.TerminalStreamErrors` | `GraphQLMachineServerOptions.terminal_stream_errors` |
 | The runtime subscriptions run on | — a page has one event loop | — continuations run on the thread pool | `GraphQLMachineServerOptions.runtime` |
 | A predictor from the IR | — the generated twin is the predictor | `MachinePredictor.FromIr` | `Machine.from_ir` |
