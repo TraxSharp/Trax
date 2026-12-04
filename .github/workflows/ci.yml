@@ -82,7 +82,7 @@ jobs:
     # broker does not wait for one.
     services:
       postgres:
-        image: ${{ matrix.package.postgres != '' && 'postgres:17@sha256:2203e6282d9e7de7c24d7da234e2a744fb325df366a3fd8ed940e8abbee39527' || '' }}
+        image: ${{ matrix.package.postgres != '' && 'postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9' || '' }}
         env:
           POSTGRES_USER: trax
           POSTGRES_PASSWORD: trax123
@@ -337,7 +337,7 @@ jobs:
         suite: ${{ fromJSON(needs.changes.outputs.suites) }}
     services:
       postgres:
-        image: ${{ matrix.suite.postgres != '' && 'postgres:17@sha256:2203e6282d9e7de7c24d7da234e2a744fb325df366a3fd8ed940e8abbee39527' || '' }}
+        image: ${{ matrix.suite.postgres != '' && 'postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9' || '' }}
         env:
           POSTGRES_USER: ${{ matrix.suite['postgres-user'] || 'trax' }}
           POSTGRES_PASSWORD: ${{ matrix.suite['postgres-password'] || 'trax123' }}
