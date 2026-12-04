@@ -326,6 +326,9 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
     AdvanceResult IMachineInternals.Advance(Snapshot snapshot, string trigger, JsonNode? input) =>
         Built.Engine.Advance(snapshot, trigger, input);
 
+    IReadOnlyList<string> IMachineInternals.TriggersOpenFrom(string state, JsonObject context) =>
+        Built.TriggersOpenFrom(state, context);
+
     bool IMachineInternals.IsOutcomeTrigger(string trigger) =>
         Built.Engine.IsOutcomeTrigger(trigger);
 
