@@ -1,7 +1,7 @@
 # The egress image, ghcr.io/traxsharp/trax-egress. Built from this folder (podman reads this name too):
 #   podman build --build-arg VERSION=<version> -t trax-egress:<version> .
 # Both base images are pinned by the digest of their multi-arch index; bump the tag and the digest together.
-FROM docker.io/library/golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 AS build
+FROM docker.io/library/golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod ./
@@ -11,21 +11,21 @@ COPY internal ./internal
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath GOPROXY=off
 RUN go build -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /out/trax-egress ./cmd/trax-egress
 
-FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # nftables applies the rules; ca-certificates lets the check verify the names it reaches. Every package is pinned,
 # its dependencies too, so the release installs what CI tested. Alpine keeps only a branch's newest build of a
 # package, so when it replaces one this step fails: test/apk-pins.sh prints the new set (the Egress pins workflow runs
 # it every week), and they are bumped here together.
 RUN apk add --no-cache \
       ca-certificates=20261020-r0 \
-      gmp=6.3.0-r3 \
-      jansson=2.14.1-r0 \
+      gmp=6.3.0-r4 \
+      jansson=2.15.0-r0 \
       libmnl=1.0.5-r2 \
-      libncursesw=6.5_p20250503-r0 \
-      libnftnl=1.2.9-r0 \
-      ncurses-terminfo-base=6.5_p20250503-r0 \
-      nftables=1.1.3-r0 \
-      readline=8.2.13-r1 \
+      libncursesw=6.6_p20260516-r0 \
+      libnftnl=1.3.1-r0 \
+      ncurses-terminfo-base=6.6_p20260516-r0 \
+      nftables=1.1.6-r1 \
+      readline=8.3.3-r1 \
  && addgroup -S -g 61000 egress \
  && adduser -S -D -H -u 61000 -G egress -s /sbin/nologin egress
 COPY --from=build /out/trax-egress /usr/local/bin/trax-egress
