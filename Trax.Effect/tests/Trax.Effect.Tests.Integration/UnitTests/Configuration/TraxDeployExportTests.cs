@@ -18,7 +18,7 @@ namespace Trax.Effect.Tests.Integration.UnitTests.Configuration;
 public class TraxDeployExportTests
 {
     private const string UnreachableConnectionString =
-        "Host=192.0.2.1;Port=1;Database=x;Username=x;Password=x;Timeout=1";
+        "Host=192.0.2.1;Port=1;Database=x;Username=x;Password=x;Timeout=1;SSL Mode=VerifyFull";
 
     [TestCase(new[] { "--trax-export-deploy", "out/deploy.json" }, "out/deploy.json")]
     [TestCase(new[] { "--urls", "x", "--trax-export-deploy=deploy.json" }, "deploy.json")]

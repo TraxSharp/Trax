@@ -15,7 +15,7 @@ public class SkipMigrationsTests
     /// builds the NpgsqlDataSource (which doesn't connect eagerly) and completes successfully.
     /// </summary>
     private const string UnreachableConnectionString =
-        "Host=192.0.2.1;Port=1;Database=x;Username=x;Password=x;Timeout=1";
+        "Host=192.0.2.1;Port=1;Database=x;Username=x;Password=x;Timeout=1;SSL Mode=VerifyFull";
 
     #region Builder State
 

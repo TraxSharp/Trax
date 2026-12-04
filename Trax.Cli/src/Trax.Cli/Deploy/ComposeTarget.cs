@@ -99,6 +99,11 @@ internal static class ComposeTarget
             $"  ConnectionStrings__{file.ConnectionStrings.Trax}: Host=database;Database={file.App};Username={file.App};GSS Encryption Mode=Disable"
         );
         y.AppendLine($"  PGPASSWORD: {Required("POSTGRES_PASSWORD")}");
+        // The database runs beside the app, reached by name on the app's own network without TLS, which
+        // UsePostgres otherwise refuses for a host that is not loopback (Trax.Effect ADR 0024).
+        y.AppendLine(
+            $"  {DeployedDatabase.InsecureTransportVariable}: {DeployedDatabase.AllowValue}"
+        );
         if (rabbit)
         {
             var broker = file.ConnectionStrings.RabbitMq;

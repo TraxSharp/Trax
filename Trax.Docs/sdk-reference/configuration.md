@@ -49,6 +49,7 @@ each member ships in.
 
 - [UsePostgres](/docs/sdk-reference/configuration/use-postgres) (`Trax.Effect.Data.Postgres`): the PostgreSQL provider
 - [SkipMigrations](/docs/sdk-reference/configuration/skip-migrations) (`Trax.Effect.Data.Postgres`): turns off the startup migration
+- [AllowInsecurePostgresTransport](/docs/sdk-reference/configuration/use-postgres#transport-security) (`Trax.Effect.Data.Postgres`): lets `UsePostgres` reach a server off this machine without verified TLS
 - [DatabaseMigrator](/docs/sdk-reference/configuration/database-migrator) (`Trax.Effect.Data.Postgres`): applies the Postgres schema
 - [TraxMigrate](/docs/sdk-reference/configuration/trax-migrate) (`Trax.Effect.Data`): `--trax-migrate`, `TRAX_MIGRATIONS` and `MigrateOnDeploy`, the migrate step of a deployment
 - [TraxDrain](/docs/sdk-reference/configuration/trax-drain) (`Trax.Effect.Data`): `--trax-drain`, `--trax-resume` and `TRAX_DRAIN_FORCE`, the drain step of a deployment, and the `trax.drain` row
