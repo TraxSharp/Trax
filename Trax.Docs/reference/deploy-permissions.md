@@ -8,6 +8,7 @@ source:
   - Trax.Cli/src/Trax.Cli/Deploy/Aws/AwsDeployClient.cs
   - Trax.Cli/src/Trax.Cli/Deploy/Aws/AwsStack.cs
   - Trax.Cli/src/Trax.Cli/Deploy/Aws/AwsStack.Eks.cs
+  - Trax.Cli/src/Trax.Cli/Deploy/Aws/AwsStack.Logs.cs
   - Trax.Cli/src/Trax.Cli/Deploy/Kubernetes/EksClient.cs
   - Trax.Cli/src/Trax.Cli/Deploy/Kubernetes/KubernetesDeployClient.cs
 ---
@@ -50,6 +51,7 @@ runtime). Names below use `<stack>` for `<app>-<env>`.
 | Secrets Manager | `CreateSecret`, `PutSecretValue`, `RestoreSecret`, `TagResource` | `<stack>/app/*` | `secret set`. |
 | Secrets Manager | `DeleteSecret` | `<stack>/app/*` | `destroy --delete-data`. |
 | Secrets Manager | `GetSecretValue` | `<stack>/database-*` | CloudFormation resolving the database password into the instance. |
+| Secrets Manager | `GetSecretValue` | the runtime's origin secret (CloudFormation names it) | A `try` environment: CloudFormation resolving CloudFront's origin header into the distribution and the listener rule. |
 | SSM Parameter Store | `GetParameter`, `PutParameter`, `AddTagsToResource`, `DeleteParameter` | `/<stack>/user-pool` | A production environment with Cognito: `destroy` records the pool it keeps, the next deploy reads it, `--delete-data` deletes it. |
 | Cognito | `DescribeUserPool`, `UpdateUserPool`, `DeleteUserPool` | the environment's user pool | `destroy`: counts its users, and with `--delete-data` turns off its deletion protection and deletes it. |
 | EC2 | `DescribeManagedPrefixLists` | `*` | A `try` environment: the CloudFront origin-facing prefix list its load balancer admits. |
@@ -63,11 +65,14 @@ The deploying identity needs create, update, delete, describe and tag permission
 |---|---|---|
 | Foundation | `AWS::EC2::VPC`, `Subnet`, `InternetGateway`, `VPCGatewayAttachment`, `RouteTable`, `Route`, `SubnetRouteTableAssociation` | No `network` given. |
 | Foundation | `AWS::EC2::EIP`, `AWS::EC2::NatGateway` | No `network`, `production` profile. |
+| Foundation | `AWS::EC2::FlowLog` (`ec2:CreateFlowLogs`, `DescribeFlowLogs`, `DeleteFlowLogs`), `AWS::Logs::LogGroup` (kept on delete, 90 days), and `AWS::IAM::Role` for VPC Flow Logs, with `iam:PassRole` on it | No `network`, `production` profile: the VPC's flow logs. |
 | Foundation | `AWS::EC2::SecurityGroup`, `SecurityGroupIngress`, `SecurityGroupEgress` | Always. |
 | Foundation | `AWS::SecretsManager::Secret` (`<stack>/database`), `AWS::RDS::DBSubnetGroup`, `AWS::RDS::DBInstance` | No `databaseSecretArn`. `destroy` updates the stack to turn off a production database's deletion protection first. |
 | Foundation | `AWS::Cognito::UserPool`, `UserPoolClient`, `UserPoolGroup` | `"auth": { "kind": "cognito" }`. |
 | Runtime | `AWS::EC2::SecurityGroup`, `SecurityGroupIngress`, `SecurityGroupEgress` | Always. |
-| Runtime | `AWS::ElasticLoadBalancingV2::LoadBalancer`, `TargetGroup`, `Listener` | A service serves the API. |
+| Runtime | `AWS::ElasticLoadBalancingV2::LoadBalancer`, `TargetGroup`, `Listener` | A service serves the API. Production's HTTPS listener sets its HSTS header as a listener attribute (`elasticloadbalancing:ModifyListenerAttributes`, `DescribeListenerAttributes`). |
+| Runtime | `AWS::S3::Bucket`, `AWS::S3::BucketPolicy`: `s3:CreateBucket`, `PutBucketPolicy`, `PutBucketPublicAccessBlock`, `PutEncryptionConfiguration`, `PutLifecycleConfiguration`, `PutBucketOwnershipControls`, `PutBucketTagging` and their `Get` counterparts | `production` with a service serving the API: the load balancer's access-log bucket, kept on delete. Emptying and deleting it afterwards is yours (`s3:ListBucket`, `DeleteObject`, `DeleteBucket`). |
+| Runtime | `AWS::SecretsManager::Secret`, `AWS::ElasticLoadBalancingV2::ListenerRule` | `try` with a service serving the API: CloudFront's origin header, and the rule forwarding only requests that carry it. |
 | Runtime | `AWS::CertificateManager::Certificate` | `production`. |
 | Runtime | `AWS::Route53::RecordSet` | `production` with `hostedZoneId`. |
 | Runtime | `AWS::CloudFront::Distribution` | `try`. |

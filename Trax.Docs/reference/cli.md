@@ -1054,11 +1054,12 @@ needed: the stack is CloudFormation that trax generates, and the images are buil
 
 | Key | Meaning |
 |---|---|
-| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects; TLS 1.2 or 1.3 under `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, which adds hybrid post-quantum key exchange for clients that offer it), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot. `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
+| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects; TLS 1.2 or 1.3 under `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, which adds hybrid post-quantum key exchange for clients that offer it), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot, the load balancer's access logs and the VPC's flow logs (below). `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
 | `domain`, `hostedZoneId` | Production's host name. With the Route 53 zone, the certificate is validated and the name pointed at the load balancer by the stack; without it, CloudFormation waits for the validation record you add. |
 | `network` | `vpcId`, `cidr`, two or more `publicSubnets` and `privateSubnets`: deploy into an existing VPC instead of creating one. |
 | `databaseSecretArn` | A Secrets Manager secret holding a whole Postgres connection string: use an existing database instead of creating one. On RDS, it can verify the server with `SSL Mode=VerifyFull;Root Certificate=/app/trax/rds-global-bundle.pem`, the bundle every image carries. Off RDS, copy the server's CA into the app's publish output (it lands under `/app`) and name that path instead. |
-| `auth` | `{ "kind": "cognito" }` creates a user pool, an app client and an `Operator` group, and sets `Auth__Authority` and `Auth__Audience` (`authorityKey`, `audienceKey` rename them). In `production` the pool and the group have deletion protection and are kept when the foundation is deleted; see `destroy` below. Leave it out to give an existing issuer in `settings`. |
+| `databaseCidr` | With `databaseSecretArn`: the IPv4 range the existing database is in (`10.20.0.0/24`, or `10.20.0.5/32` for one address). The services may then reach port 5432 there alone. Without it they may reach 5432 at any address, since the stack cannot know where the database is: set it. Refused without `databaseSecretArn`, and as `0.0.0.0/0`. |
+| `auth` | `{ "kind": "cognito" }` creates a user pool, an app client and an `Operator` group, and sets `Auth__Authority` and `Auth__Audience` (`authorityKey`, `audienceKey` rename them). In `production` the pool and the group have deletion protection and are kept when the foundation is deleted; see `destroy` below. `"mfa": "required"` requires an authenticator app at sign-in (`MfaConfiguration: ON`); the default, `optional`, lets each user choose. Required changes an existing pool in place, and a user with no authenticator is then sent to set one up at their next sign-in (Cognito's `MFA_SETUP` challenge): trax configures no sign-in page, so turn it on only once the app's sign-in handles that challenge (Amplify's `signIn` does, as `CONTINUE_SIGN_IN_WITH_TOTP_SETUP`), or users who have not set one up cannot sign in. It applies to a pool the stack creates, not to one a destroy kept and the stack only reads. Leave `auth` out to give an existing issuer in `settings`. |
 | `settings` | A value for each name the file lists under `settings`. |
 | `counts` | Copies per service here, over the file's `count`. |
 
@@ -1096,9 +1097,37 @@ certificate against the Amazon RDS CA bundle that `Trax.Effect.Data.Postgres` pu
 `/app/trax/rds-global-bundle.pem`. Secrets reach a task by reference: the database password from the secret the stack
 generates (never rotated, so a running task does not lose it), each app secret from `<app>-<name>/app/<NAME>`.
 
+Production's HTTPS listener sets `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every answer,
+over whatever the app sent: a browser that has reached the domain over HTTPS refuses plain HTTP to it, and to every
+subdomain of it, for a year. Do not deploy production on a domain one of whose subdomains must still serve plain
+HTTP.
+
+Production also keeps two security logs, each for 90 days. The load balancer writes its access logs to an S3 bucket
+the runtime creates: every public access blocked, encrypted with S3-managed keys (the only encryption Elastic Load
+Balancing writes to), reached over TLS alone, writable only by Elastic Load Balancing's log delivery for a load
+balancer of this account and region, under `alb/AWSLogs/<account>/`. The VPC the foundation creates sends its flow
+logs (every accepted and rejected flow) to a CloudWatch Logs group, written with a role only VPC Flow Logs may
+assume, and only for a flow log of this account in this region. A VPC given in `network` is its owner's to log. Both
+outlive the stacks: `destroy` names them and leaves them to expire, so the logs of an environment are still there
+after it is gone; CloudFormation names them, so the next deploy creates new ones rather than colliding. They cost
+by volume (S3 storage, and CloudWatch Logs ingestion and storage), which `plan` does not price. A web application
+firewall is not deployed, for its fixed monthly cost; for a production app open to the internet, attach an AWS WAF
+web ACL with the AWS managed rule groups to the load balancer yourself.
+
 In `try`, CloudFront talks to the load balancer over plain HTTP, since the load balancer has no certificate
 without a domain. That hop is inside AWS's network but not encrypted, and the app sees `http` as the scheme. Use it
-to evaluate, not for data you would not send unencrypted.
+to evaluate, not for data you would not send unencrypted. The load balancer's security group admits CloudFront's
+addresses, which every distribution shares, so the listener also wants a header only this distribution sends:
+CloudFront adds `X-Trax-Origin-Verify` to every request it forwards, with a value Secrets Manager generates in the
+runtime stack, and the listener forwards only a request carrying it and answers anything else with a fixed 403. The
+value is resolved into the distribution and the listener rule, so anyone who may read either sees it, and it
+crosses the unencrypted hop; it proves where a request came from, not who sent it.
+
+The roles AWS services assume carry the confused-deputy conditions each service documents. A task role is
+assumed by ECS only for this account (`aws:SourceAccount`) and a resource of it in this region
+(`aws:SourceArn` `arn:aws:ecs:<region>:<account>:*`; ECS does not support naming one cluster). The execution role
+keeps the trust policy ECS documents for it, with no condition: ECS documents none there, and a role ECS cannot
+assume stops every task at start.
 
 ```bash
 trax deploy plan --env production        # write both stacks' templates to .trax/deploy/aws/, count what each creates and the idle cost
@@ -1111,7 +1140,9 @@ trax deploy destroy --env production     # asks you to type <app>-<name>; --dele
 ```
 
 `destroy` deletes the runtime, then turns a production database's deletion protection off and deletes the
-foundation; the database leaves a final snapshot, which RDS keeps until you delete it. It refuses, deleting
+foundation; the database leaves a final snapshot, which RDS keeps until you delete it. Production's access-log bucket
+and flow-log group are kept too, named in what `destroy` prints, and `--delete-data` leaves them: their entries
+expire after 90 days, and to remove them sooner empty and delete the bucket and delete the log group yourself. It refuses, deleting
 nothing, when the foundation's network holds a network interface trax did not create (an EKS cluster's, say), and
 lists them. A secret `--delete-data` deleted can be recovered for seven days, and
 `secret set` restores it with the new value, so the environment can be deployed again the same day.

@@ -13,9 +13,13 @@ namespace Trax.Cli.Tests.UnitTests;
 /// only those: its ECS execution role, or its EKS pod role. A file in which no service names any keeps one shared role
 /// allowed every secret, as before. The EKS pod roles are assumed only through Pod Identity for their own service
 /// accounts in the environment's namespace on its cluster.
+/// <para>Enforces <c>docs/adr/0008-deploy-hardening-never-stops-a-running-app.md</c>.</para>
 /// </summary>
+[Property("adr", "docs/adr/0008-deploy-hardening-never-stops-a-running-app.md")]
 public class DeployScopedSecretsTests
 {
+    private const string Adr =
+        "see cli/0008 (docs/adr/0008-deploy-hardening-never-stops-a-running-app.md)";
 
     private const string Tag = "20261204-120000-abc";
 
@@ -74,7 +78,7 @@ public class DeployScopedSecretsTests
 
         foreach (var task in new[] { "Hub", "Worker", "Migrate" })
         {
-            ExecutionRoleOf(runtime, task).Should().Be("TaskExecutionRole");
+            ExecutionRoleOf(runtime, task).Should().Be("TaskExecutionRole", Adr);
             SecretNames(runtime, task)
                 .Should()
                 .Equal("PGPASSWORD", "Stripe__ApiKey", "Smtp__Password");
@@ -243,7 +247,7 @@ public class DeployScopedSecretsTests
                 .NotNull()
                 .GetValue<string>();
 
-        RoleOf("worker").Should().Be("WorkerPodRole");
+        RoleOf("worker").Should().Be("WorkerPodRole", Adr);
         RoleOf("hub").Should().Be("PodRole");
         RoleOf("reports").Should().Be("PodRole");
         var worker = ReadableSecrets(

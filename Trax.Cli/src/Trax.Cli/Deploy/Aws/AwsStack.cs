@@ -61,6 +61,9 @@ internal static partial class AwsStack
     /// </summary>
     internal const string HttpsSslPolicy = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09";
 
+    /// <summary>The Strict-Transport-Security header production's HTTPS listener sets on every answer.</summary>
+    internal const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
+
     /// <summary>
     /// The foundation's outputs a runtime takes as parameters of the same name. The deployer passes each one the
     /// runtime template declares.
@@ -152,6 +155,9 @@ internal static partial class AwsStack
 
         // ---- Network -------------------------------------------------------------------------------------
         var (vpc, cidr, publicSubnets, serviceSubnets) = Network(resources, stack, env, production);
+        // A VPC given in network is its owner's to log.
+        if (production && env.Network is null)
+            AddFlowLog(resources, outputs, stack);
 
         // ---- The database, and the one group allowed to reach it ---------------------------------------------
         var securityGroups = AddDatabaseAndClients(
@@ -165,8 +171,8 @@ internal static partial class AwsStack
         );
 
         // ---- Sign-in ---------------------------------------------------------------------------------------
-        if (env.Auth is { Kind: DeployAuth.Cognito })
-            AddCognito(resources, outputs, parameters, stack, production);
+        if (env.Auth is { Kind: DeployAuth.Cognito } auth)
+            AddCognito(resources, outputs, parameters, stack, production, auth.Mfa);
 
         outputs["VpcId"] = Output(vpc.DeepClone());
         outputs["VpcCidr"] = Output(cidr.DeepClone());
@@ -208,11 +214,12 @@ internal static partial class AwsStack
                 vpc,
                 ClientsOfTheDatabase,
                 [
+                    // Where the database is, when the file says; anywhere otherwise.
                     Rule(
                         "tcp",
                         5432,
                         5432,
-                        cidr: "0.0.0.0/0",
+                        cidr: env.DatabaseCidr ?? "0.0.0.0/0",
                         description: "The existing Postgres database"
                     ),
                 ]
@@ -741,9 +748,10 @@ internal static partial class AwsStack
                 }
             );
             properties["HealthCheckGracePeriodSeconds"] = 120;
+            // The target group must be behind a listener before a service can register with it.
             resource["DependsOn"] = production
                 ? new JsonArray("HttpsListener", "HttpListener")
-                : new JsonArray("HttpListener");
+                : new JsonArray("HttpListener", "FromCloudFront");
         }
         resources[$"{id}Service"] = resource;
         outputs[ServiceOutput(service)] = Output(GetAtt($"{id}Service", "Name"));
@@ -1035,7 +1043,9 @@ internal static partial class AwsStack
     {
         AddLoadBalancerSecurityGroups(resources, stack, vpc, production, cloudFrontPrefixList);
 
-        AddBalancerAndTargetGroup(resources, stack, api, vpc, publicSubnets);
+        if (production)
+            AddAccessLogBucket(resources, outputs, stack);
+        AddBalancerAndTargetGroup(resources, stack, api, vpc, publicSubnets, production);
 
         var forward = new JsonArray(
             new JsonObject { ["Type"] = "forward", ["TargetGroupArn"] = Ref("TargetGroup") }
@@ -1113,9 +1123,18 @@ internal static partial class AwsStack
         string stack,
         DeployManifest api,
         JsonNode vpc,
-        JsonNode publicSubnets
+        JsonNode publicSubnets,
+        bool production
     )
     {
+        var attributes = new JsonArray(
+            Attribute("routing.http.drop_invalid_header_fields.enabled", "true"),
+            // Subscriptions hold a socket open; the default 60 seconds would cut an idle one.
+            Attribute("idle_timeout.timeout_seconds", "300")
+        );
+        if (production)
+            foreach (var attribute in AccessLogAttributes())
+                attributes.Add(attribute);
         var balancer = Resource(
             "AWS::ElasticLoadBalancingV2::LoadBalancer",
             new JsonObject
@@ -1124,14 +1143,13 @@ internal static partial class AwsStack
                 ["Type"] = "application",
                 ["Subnets"] = publicSubnets.DeepClone(),
                 ["SecurityGroups"] = new JsonArray(Ref("LoadBalancerSecurityGroup")),
-                ["LoadBalancerAttributes"] = new JsonArray(
-                    Attribute("routing.http.drop_invalid_header_fields.enabled", "true"),
-                    // Subscriptions hold a socket open; the default 60 seconds would cut an idle one.
-                    Attribute("idle_timeout.timeout_seconds", "300")
-                ),
+                ["LoadBalancerAttributes"] = attributes,
                 ["Tags"] = NameTag(stack),
             }
         );
+        // Turning access logs on writes a test object, which fails until the bucket admits the load balancer.
+        if (production)
+            balancer["DependsOn"] = "AccessLogBucketPolicy";
         // A VPC the foundation creates has its internet gateway attached before the runtime exists.
         resources["LoadBalancer"] = balancer;
         resources["TargetGroup"] = Resource(
@@ -1189,6 +1207,14 @@ internal static partial class AwsStack
                     new JsonObject { ["CertificateArn"] = Ref("Certificate") }
                 ),
                 ["DefaultActions"] = forward,
+                // The load balancer sets the header on every answer, over whatever the app sent: a browser that has
+                // reached the domain over HTTPS refuses plain HTTP to it, and to its subdomains, for a year.
+                ["ListenerAttributes"] = new JsonArray(
+                    Attribute(
+                        "routing.http.response.strict_transport_security.header_value",
+                        StrictTransportSecurity
+                    )
+                ),
             }
         );
         resources["HttpListener"] = Resource(
@@ -1230,14 +1256,38 @@ internal static partial class AwsStack
         outputs["Url"] = Output($"https://{env.Domain}");
     }
 
-    // Try's listener takes HTTP from CloudFront, which serves the app over HTTPS on its own address.
-    private static void AddCloudFront(
-        JsonObject resources,
-        JsonObject outputs,
-        string stack,
-        JsonArray forward
-    )
+    /// <summary>The header CloudFront proves itself to try's load balancer with.</summary>
+    internal const string OriginHeader = "X-Trax-Origin-Verify";
+
+    /// <summary>The origin secret's value, as CloudFormation resolves it into CloudFront and the listener rule.</summary>
+    private static JsonObject OriginSecretValue() =>
+        Sub("{{resolve:secretsmanager:${OriginSecret}:SecretString:value}}");
+
+    /// <summary>
+    /// Try's listener takes HTTP from CloudFront, which serves the app over HTTPS on its own address. The security
+    /// group admits CloudFront's addresses, which every distribution shares, so the listener also wants a header only
+    /// this one sends: a value Secrets Manager generates, which CloudFront adds to every request to the origin.
+    /// Anything else gets a fixed 403. The hop stays plain HTTP, since the load balancer has no certificate without a
+    /// domain, so the header is a proof of origin, not a secret from anyone on that path.
+    /// </summary>
+    // The secret CloudFront proves itself with, and the listener that forwards only what carries it.
+    private static void AddOriginGate(JsonObject resources, string stack, JsonArray forward)
     {
+        resources["OriginSecret"] = Resource(
+            "AWS::SecretsManager::Secret",
+            new JsonObject
+            {
+                ["Description"] =
+                    $"{stack}: the header CloudFront sends the load balancer, which refuses requests without it.",
+                ["GenerateSecretString"] = new JsonObject
+                {
+                    ["SecretStringTemplate"] = "{}",
+                    ["GenerateStringKey"] = "value",
+                    ["PasswordLength"] = 48,
+                    ["ExcludePunctuation"] = true,
+                },
+            }
+        );
         resources["HttpListener"] = Resource(
             "AWS::ElasticLoadBalancingV2::Listener",
             new JsonObject
@@ -1245,9 +1295,50 @@ internal static partial class AwsStack
                 ["LoadBalancerArn"] = Ref("LoadBalancer"),
                 ["Port"] = 80,
                 ["Protocol"] = "HTTP",
-                ["DefaultActions"] = forward,
+                ["DefaultActions"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Type"] = "fixed-response",
+                        ["FixedResponseConfig"] = new JsonObject
+                        {
+                            ["StatusCode"] = "403",
+                            ["ContentType"] = "text/plain",
+                            ["MessageBody"] = "Forbidden",
+                        },
+                    }
+                ),
             }
         );
+        resources["FromCloudFront"] = Resource(
+            "AWS::ElasticLoadBalancingV2::ListenerRule",
+            new JsonObject
+            {
+                ["ListenerArn"] = Ref("HttpListener"),
+                ["Priority"] = 1,
+                ["Conditions"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Field"] = "http-header",
+                        ["HttpHeaderConfig"] = new JsonObject
+                        {
+                            ["HttpHeaderName"] = OriginHeader,
+                            ["Values"] = new JsonArray(OriginSecretValue()),
+                        },
+                    }
+                ),
+                ["Actions"] = forward,
+            }
+        );
+    }
+
+    private static void AddCloudFront(
+        JsonObject resources,
+        JsonObject outputs,
+        string stack,
+        JsonArray forward
+    )
+    {
+        AddOriginGate(resources, stack, forward);
         resources["Distribution"] = Resource(
             "AWS::CloudFront::Distribution",
             new JsonObject
@@ -1269,6 +1360,13 @@ internal static partial class AwsStack
                                 ["HTTPPort"] = 80,
                                 ["OriginReadTimeout"] = 60,
                             },
+                            ["OriginCustomHeaders"] = new JsonArray(
+                                new JsonObject
+                                {
+                                    ["HeaderName"] = OriginHeader,
+                                    ["HeaderValue"] = OriginSecretValue(),
+                                }
+                            ),
                         }
                     ),
                     ["DefaultCacheBehavior"] = new JsonObject
@@ -1379,7 +1477,8 @@ internal static partial class AwsStack
         JsonObject outputs,
         JsonObject parameters,
         string stack,
-        bool production
+        bool production,
+        string mfa
     )
     {
         if (production)
@@ -1390,7 +1489,7 @@ internal static partial class AwsStack
                 ["Description"] =
                     "The id of a user pool an earlier destroy kept, to sign in against instead of creating one.",
             };
-        var pool = UserPoolResource(stack);
+        var pool = UserPoolResource(stack, mfa);
         resources["UserPool"] = pool;
         resources["UserPoolClient"] = Resource(
             "AWS::Cognito::UserPoolClient",
@@ -1453,7 +1552,7 @@ internal static partial class AwsStack
             "AWS::IAM::Role",
             new JsonObject
             {
-                ["AssumeRolePolicyDocument"] = AssumedByTasks(),
+                ["AssumeRolePolicyDocument"] = AssumedByTasks(fromThisAccount: true),
                 ["Description"] = $"The {name} task's own permissions: none until it needs one.",
             }
         );
@@ -1507,7 +1606,7 @@ internal static partial class AwsStack
     /// <summary>The task volume a read-only container writes its <c>/tmp</c> to.</summary>
     private const string ScratchVolume = "tmp";
 
-    private static JsonObject UserPoolResource(string stack) =>
+    private static JsonObject UserPoolResource(string stack, string mfa) =>
         Resource(
             "AWS::Cognito::UserPool",
             new JsonObject
@@ -1517,7 +1616,15 @@ internal static partial class AwsStack
                 ["AutoVerifiedAttributes"] = new JsonArray("email"),
                 // Users are invited by an operator, never self-registered.
                 ["AdminCreateUserConfig"] = new JsonObject { ["AllowAdminCreateUserOnly"] = true },
-                ["MfaConfiguration"] = "OPTIONAL",
+                // OPTIONAL unless the file asks for required: a user with no authenticator is then sent to set one up
+                // at the next sign-in (MFA_SETUP), which only a sign-in that handles that challenge gets past.
+                ["MfaConfiguration"] = string.Equals(
+                    mfa,
+                    DeployAuth.MfaRequired,
+                    StringComparison.Ordinal
+                )
+                    ? "ON"
+                    : "OPTIONAL",
                 ["EnabledMfas"] = new JsonArray("SOFTWARE_TOKEN_MFA"),
                 ["Policies"] = new JsonObject
                 {
@@ -1665,19 +1772,37 @@ internal static partial class AwsStack
         return rule;
     }
 
-    private static JsonObject AssumedByTasks() =>
-        new()
+    /// <summary>
+    /// A trust policy for ECS tasks. <paramref name="fromThisAccount"/> adds the confused-deputy conditions ECS
+    /// documents for a task role: ECS may assume it only for this account, and for a resource of this account in this
+    /// region (ECS does not support naming one cluster). The execution role keeps the plain policy ECS documents for
+    /// it: the conditions are not documented there, and a role ECS cannot assume stops every task at start.
+    /// </summary>
+    private static JsonObject AssumedByTasks(bool fromThisAccount = false)
+    {
+        var statement = new JsonObject
+        {
+            ["Effect"] = "Allow",
+            ["Principal"] = new JsonObject { ["Service"] = "ecs-tasks.amazonaws.com" },
+            ["Action"] = "sts:AssumeRole",
+        };
+        if (fromThisAccount)
+            statement["Condition"] = new JsonObject
+            {
+                ["StringEquals"] = new JsonObject { ["aws:SourceAccount"] = Ref("AWS::AccountId") },
+                ["ArnLike"] = new JsonObject
+                {
+                    ["aws:SourceArn"] = Sub(
+                        "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*"
+                    ),
+                },
+            };
+        return new JsonObject
         {
             ["Version"] = "2012-10-17",
-            ["Statement"] = new JsonArray(
-                new JsonObject
-                {
-                    ["Effect"] = "Allow",
-                    ["Principal"] = new JsonObject { ["Service"] = "ecs-tasks.amazonaws.com" },
-                    ["Action"] = "sts:AssumeRole",
-                }
-            ),
+            ["Statement"] = new JsonArray(statement),
         };
+    }
 
     private static JsonObject Attribute(string key, string value) =>
         new() { ["Key"] = key, ["Value"] = value };

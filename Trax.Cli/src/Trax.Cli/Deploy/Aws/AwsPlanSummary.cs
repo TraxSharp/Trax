@@ -16,6 +16,7 @@ internal static class AwsPlanSummary
     private const decimal LoadBalancer = 16.43m;
     private const decimal SmallMultiAzDatabase = 51.32m; // db.t4g.small Multi-AZ, 20 GB gp3
     private const decimal MicroDatabase = 14.00m; // db.t4g.micro single-AZ, 20 GB gp3
+    private const decimal Secret = 0.40m;
 
     public static IEnumerable<string> Lines(
         DeployFile file,
@@ -47,6 +48,8 @@ internal static class AwsPlanSummary
                     ? ("Database, db.t4g.small Multi-AZ", SmallMultiAzDatabase)
                     : ("Database, db.t4g.micro", MicroDatabase)
             );
+        if (Has("OriginSecret"))
+            costs.Add(("CloudFront's origin header, a Secrets Manager secret", Secret));
         foreach (var (service, entry) in file.Services)
         {
             var size = FargateSize.For(entry.Memory, entry.Cpus);
@@ -72,7 +75,7 @@ internal static class AwsPlanSummary
                 )
             );
 
-        yield return "Idle cost, roughly (us-east-1 on-demand prices; traffic, storage growth and CloudFront extra):";
+        yield return "Idle cost, roughly (us-east-1 on-demand prices; traffic, storage growth, logs and CloudFront extra):";
         foreach (var (what, monthly) in costs)
             yield return $"  {Money(monthly), 9}  {what}";
         yield return $"  {Money(costs.Sum(c => c.Monthly)), 9}  a month";
