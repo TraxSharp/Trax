@@ -228,10 +228,12 @@ public class TraxRequestHandlerTests
             Junction = "ValidateInputJunction",
             Message = "Input was invalid",
         };
-        var serializedData = JsonSerializer.Serialize(exceptionData);
         var executionService = new FakeTrainExecutionService
         {
-            ExceptionToThrow = new TrainException(serializedData),
+            ExceptionToThrow = RebuiltFailure.Mark(
+                new TrainException(exceptionData.Message),
+                exceptionData
+            ),
         };
         var request = new RemoteRunRequest(
             TrainName: "My.FailingTrain",
@@ -304,7 +306,7 @@ public class TraxRequestHandlerTests
             Junction = "LoadDataJunction",
             Message = "Object reference not set",
         };
-        var ex = new TrainException(JsonSerializer.Serialize(data));
+        var ex = RebuiltFailure.Mark(new TrainException(data.Message), data);
 
         var response = TraxRequestHandler.BuildErrorResponse(ex);
 

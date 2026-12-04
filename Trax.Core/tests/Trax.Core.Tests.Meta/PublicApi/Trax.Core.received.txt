@@ -343,6 +343,12 @@ namespace Trax.Core.Exceptions
         Conflict = 2,
         Permanent = 3,
     }
+    public static class RebuiltFailure
+    {
+        public static bool Is(System.Exception exception) { }
+        public static TException Mark<TException>(TException exception, Trax.Core.Exceptions.TrainExceptionData record)
+            where TException : System.Exception { }
+    }
     public class TrainException : System.Exception
     {
         public TrainException(string message) { }

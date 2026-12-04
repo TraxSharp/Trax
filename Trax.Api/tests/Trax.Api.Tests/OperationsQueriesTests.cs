@@ -719,18 +719,17 @@ public class OperationsQueriesTests
                 );
                 meta.TrainState = TrainState.Failed;
                 meta.AddException(
-                    new TrainException(
-                        System.Text.Json.JsonSerializer.Serialize(
-                            new TrainExceptionData
-                            {
-                                TrainName = "Classified",
-                                TrainExternalId = meta.ExternalId,
-                                Type = "SomeException",
-                                Junction = "SomeJunction",
-                                Message = "failed",
-                                FailureClass = failureClass,
-                            }
-                        )
+                    RebuiltFailure.Mark(
+                        new TrainException("recorded failure"),
+                        new TrainExceptionData
+                        {
+                            TrainName = "Classified",
+                            TrainExternalId = meta.ExternalId,
+                            Type = "SomeException",
+                            Junction = "SomeJunction",
+                            Message = "failed",
+                            FailureClass = failureClass,
+                        }
                     )
                 );
                 await db.Track(meta).ConfigureAwait(false);

@@ -18,25 +18,56 @@ namespace Trax.Core.Tests.Unit.UnitTests.Junction;
 public class JunctionFailureClassTests : TestSetup
 {
     [Test]
-    public async Task AClassCarriedInTheMessage_SurvivesTheJunction()
+    public async Task AClassOnARebuiltFailure_SurvivesTheJunction()
     {
-        var remote = new TrainException(
-            JsonSerializer.Serialize(
-                new TrainExceptionData
-                {
-                    TrainName = "",
-                    TrainExternalId = "",
-                    Type = "DbUpdateConcurrencyException",
-                    Junction = "SaveOrder",
-                    Message = "row changed",
-                    FailureClass = FailureClass.Conflict,
-                }
-            )
+        var remote = RebuiltFailure.Mark(
+            new TrainException("upstream reply"),
+            new TrainExceptionData
+            {
+                TrainName = "",
+                TrainExternalId = "",
+                Type = "DbUpdateConcurrencyException",
+                Junction = "SaveOrder",
+                Message = "row changed",
+                FailureClass = FailureClass.Conflict,
+            }
         );
 
         var data = await DataAfterFailing(remote);
 
         data.FailureClass.Should().Be(FailureClass.Conflict);
+        RebuiltFailure
+            .Is(remote)
+            .Should()
+            .BeTrue("the junction replaces the record, not the mark that says it was rebuilt");
+    }
+
+    [Test]
+    public async Task AClassInATrainExceptionsMessage_IsNotRead()
+    {
+        // The message is the exception's own text, often a remote system's reply. Reading a class
+        // out of it would let that text choose whether the failure is retried.
+        var data = await DataAfterFailing(
+            new TrainException(
+                JsonSerializer.Serialize(
+                    new TrainExceptionData
+                    {
+                        TrainName = "",
+                        TrainExternalId = "",
+                        Type = "DbUpdateConcurrencyException",
+                        Junction = "SaveOrder",
+                        Message = "row changed",
+                        FailureClass = FailureClass.Conflict,
+                    }
+                )
+            )
+        );
+
+        data.FailureClass.Should()
+            .BeNull(
+                "a failure record is read from attached data only, never from a message "
+                    + "(Trax.Docs/adr/0020-a-failure-is-classified-where-it-happens-and-carried.md)"
+            );
     }
 
     [Test]
@@ -68,40 +99,35 @@ public class JunctionFailureClassTests : TestSetup
     }
 
     [Test]
-    public async Task AClassInTheMessage_IsCarriedOnlyByATrainException()
+    public async Task AClassInAnotherExceptionsMessage_IsNotRead()
     {
         var data = await DataAfterFailing(
             new InvalidOperationException(RecordJson(((int)FailureClass.Permanent).ToString()))
         );
 
-        data.FailureClass.Should()
-            .BeNull("only a TrainException carries a failure class in its message");
+        data.FailureClass.Should().BeNull("no exception's message is read as a failure record");
     }
 
     [Test]
     public async Task AClassInTheMessage_IsNotReadFromATypeDerivedFromTrainException()
     {
         // A consumer's own exception type deriving from TrainException carries whatever text it
-        // was built with, often a remote system's response body. Trax never rebuilds a recorded
-        // failure as a derived type, so its message is not a record.
+        // was built with, often a remote system's response body.
         var data = await DataAfterFailing(
             new UpstreamErrorException(RecordJson(((int)FailureClass.Transient).ToString()))
         );
 
-        data.FailureClass.Should()
-            .BeNull(
-                "only a TrainException that Trax rebuilt from a record carries a class in its message"
-            );
+        data.FailureClass.Should().BeNull("no exception's message is read as a failure record");
     }
 
     private sealed class UpstreamErrorException(string body) : TrainException(body);
 
     [Test]
-    public async Task AnUndefinedClassInTheMessage_IsCarriedAsUnclassified()
+    public async Task AnUndefinedClassInATrainExceptionsMessage_IsNotRead()
     {
         var data = await DataAfterFailing(new TrainException(RecordJson("42")));
 
-        data.FailureClass.Should().Be(FailureClass.Unclassified);
+        data.FailureClass.Should().BeNull("no exception's message is read as a failure record");
     }
 
     [Test]

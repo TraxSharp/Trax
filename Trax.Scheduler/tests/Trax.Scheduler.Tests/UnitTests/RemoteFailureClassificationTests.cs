@@ -62,6 +62,30 @@ public class RemoteFailureClassificationTests
     }
 
     [Test]
+    public void A_rebuilt_reply_is_marked_so_the_calling_side_does_not_classify_it()
+    {
+        var rebuilt = new RemoteRunResponse(
+            MetadataId: 0,
+            IsError: true,
+            ErrorMessage: "worker failed",
+            ExceptionType: nameof(InvalidOperationException),
+            FailureJunction: "SomeJunction"
+        ).ToTrainException();
+
+        RebuiltFailure
+            .Is(rebuilt)
+            .Should()
+            .BeTrue(
+                "the calling side skips its classifier only for a failure Trax marked as rebuilt "
+                    + "(Trax.Docs/adr/0020-a-failure-is-classified-where-it-happens-and-carried.md)"
+            );
+        RebuiltFailure
+            .Is(new TrainException(rebuilt.Message))
+            .Should()
+            .BeFalse("the record's JSON in a message does not make an exception rebuilt");
+    }
+
+    [Test]
     public void A_plain_exception_carries_no_classification()
     {
         var response = TraxRequestHandler.BuildErrorResponse(new Exception("no structure here"));
@@ -73,21 +97,18 @@ public class RemoteFailureClassificationTests
     [Test]
     public void A_failure_that_already_crossed_a_boundary_still_carries_it()
     {
-        var json = JsonSerializer.Serialize(
-            new TrainExceptionData
-            {
-                TrainName = "SomeTrain",
-                TrainExternalId = "abc",
-                Type = nameof(InvalidOperationException),
-                Junction = "SomeJunction",
-                Message = "already serialized once",
-                FailureClass = FailureClass.Transient,
-            }
-        );
+        var rebuilt = new RemoteRunResponse(
+            MetadataId: 0,
+            IsError: true,
+            ErrorMessage: "already serialized once",
+            ExceptionType: nameof(InvalidOperationException),
+            FailureJunction: "SomeJunction",
+            FailureClass: FailureClass.Transient
+        ).ToTrainException();
 
-        // A failure that crossed a boundary is rebuilt as a TrainException (ToTrainException).
+        // A failure that crossed a boundary is rebuilt with its record attached (ToTrainException).
         TraxRequestHandler
-            .BuildErrorResponse(new TrainException(json))
+            .BuildErrorResponse(rebuilt)
             .FailureClass.Should()
             .Be(FailureClass.Transient);
     }
