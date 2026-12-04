@@ -2,9 +2,9 @@
 // Trax contract schema sample — the Widgets host
 //
 // Tracker, another app, owns contracts/tracker.graphql. Widgets serves it as
-// written at /tracker/graphql, beside its own /trax/graphql, each root field
-// answered by one of its trains and held to every protection the trax schema
-// has. Tracker's client calls it like any server of its protocol.
+// written at /tracker/graphql, each root field answered by one of its trains
+// and held to every protection the trax schema has. Tracker's client calls it
+// like any server of its protocol.
 //
 //   query    server (anyone), item, session
 //   mutation fileWork, joinSession (each idempotent on input.idempotencyKey)
@@ -55,8 +55,8 @@ builder.Services.AddScoped<Participations>();
 // The contract: every root field of Tracker's file mapped to the train that answers it. The host
 // does not start if one has no train, or a train's input or answer does not fit its field.
 //
-// /trax/graphql needs a query root of its own: the server train is also served there, as
-// discover { widgets { server } }.
+// Widgets serves nothing of its own on /trax/graphql (no [TraxQuery] train, no served machine), so
+// no trax schema is built and only /tracker/graphql is mapped.
 builder.Services.AddTraxGraphQL(graphql =>
     graphql.AddContractSchema(
         "tracker",
@@ -85,5 +85,5 @@ builder.Services.AddTraxGraphQL(graphql =>
 var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseTraxGraphQL(); // /trax/graphql and /tracker/graphql
+app.UseTraxGraphQL(); // /tracker/graphql only: Widgets has nothing for /trax/graphql
 await app.RunAsync().ConfigureAwait(false);

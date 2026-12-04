@@ -2,8 +2,8 @@
 
 Tracker is an app that publishes the GraphQL schema a server must serve for it, and owns it:
 [`contracts/tracker.graphql`](Trax.Samples.ContractSchema.Widgets/contracts/tracker.graphql). Widgets is a Trax host
-that serves that file as written at `/tracker/graphql`, beside its own `/trax/graphql`, with each root field answered
-by one of its trains.
+that serves that file as written at `/tracker/graphql`, with each root field answered by one of its trains. It has
+nothing of its own to serve, so it builds no trax schema and maps no `/trax/graphql`.
 
 | Field | Train | What it shows |
 |---|---|---|

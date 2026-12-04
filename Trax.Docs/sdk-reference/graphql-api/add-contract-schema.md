@@ -49,10 +49,13 @@ services.AddTraxGraphQL(graphql => graphql
             .Topic<ISessionTopicTrain>()
             .AnswerWith<ISessionTrain>())));
 
-app.UseTraxGraphQL(); // maps /trax/graphql and /tracker/graphql
+app.UseTraxGraphQL(); // maps /tracker/graphql, and /trax/graphql when the host has anything for it
 ```
 
 `name` is unique in the host and is not `trax`. `UseTraxGraphQL` maps every contract schema at its path.
+A host whose `AddTraxGraphQL` has contract schemas and nothing for the `trax` schema (no `[TraxQuery]`, `[TraxMutation]`
+or `[TraxBroadcast]` train, served machine, view, query model, operations namespace or type module) builds no `trax`
+schema and maps no `/trax/graphql`; its contracts are served with every protection as before.
 
 ## What the file may hold
 

@@ -90,7 +90,7 @@ builder.Services.AddTraxGraphQL(graphql => graphql
             .AnswerWith<ISessionTrain>())));
 
 var app = builder.Build();
-app.UseTraxGraphQL(); // maps /trax/graphql and /tracker/graphql
+app.UseTraxGraphQL(); // maps /tracker/graphql, and /trax/graphql when the host has anything for it
 ```
 
 The host does not start until the file and the trains agree. A field with no train, a non-null field the train's
@@ -153,8 +153,10 @@ A client may send its token on the socket as it does on HTTP, `{ "authorization"
 A file whose owner wrapped a description over several lines in `"…"`, which the GraphQL specification does not allow,
 is still served: Trax reads it as the block string it means. Every other part of the file must be GraphQL as written.
 
-`/trax/graphql` still needs a query of its own to start: mark one train `[TraxQuery]`, such as the contract's
-discovery train, or expose the operations namespace.
+A host that has nothing of its own for `/trax/graphql` (no `[TraxQuery]`, `[TraxMutation]` or `[TraxBroadcast]` train,
+no served machine, view or query model, no operations namespace and no type module of its own) builds no `trax` schema:
+`UseTraxGraphQL` maps only the contracts, and `/trax/graphql` answers 404. Mark a train `[TraxQuery]` and the host
+serves both.
 
 ## 6. Call it from .NET
 
