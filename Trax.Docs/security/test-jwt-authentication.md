@@ -80,7 +80,8 @@ again on the unknown key id and accepts the token without a restart. Remove the 
 ## Test with Cognito-shaped tokens
 
 Pair the server with a [CognitoTokenIssuer](/docs/sdk-reference/api-auth/cognito-token-issuer) and
-validate through `UseCognito`, pointed at the test server instead of the real pool:
+validate through `UseCognito`, pointed at the test server instead of the real pool. The example
+mints an ID token, so the scheme accepts `CognitoTokenUse.Id`; the default is access tokens only:
 
 ```csharp compile
 using Trax.Api.Auth.Jwt;
@@ -93,7 +94,7 @@ var issuer = server.CreateCognitoIssuer();
 
 services.AddTraxJwtAuth<CognitoJwtPrincipalResolver>(jwt =>
 {
-    jwt.UseCognito("us-east-1", "us-east-1_TestPool", "test-client").AllowHttpMetadata();
+    jwt.UseCognito("us-east-1", "us-east-1_TestPool", "test-client", CognitoTokenUse.Id).AllowHttpMetadata();
     jwt.CustomizeBearerOptions(opts => opts.Authority = server.Issuer);
 });
 

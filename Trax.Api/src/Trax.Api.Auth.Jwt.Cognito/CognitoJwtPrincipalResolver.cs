@@ -24,7 +24,17 @@ namespace Trax.Api.Auth.Jwt.Cognito;
 /// <see cref="CognitoDefaults.IdentityProvider"/> = <c>cognito</c>.</item>
 /// <item>The <see cref="TraxPrincipal.PrincipalType"/> discriminator is
 /// <see cref="CognitoDefaults.PrincipalType"/>.</item>
+/// <item>Every other claim is copied into <see cref="TraxPrincipal.Claims"/>, unless the scheme
+/// calls <see cref="CognitoJwtBuilderExtensions.ForwardOnlyCognitoClaims"/>, which keeps only the
+/// claims it names.</item>
 /// </list>
+/// <para>
+/// A user can change their own <c>email</c> and any writable <c>custom:*</c> attribute through
+/// Cognito's <c>UpdateUserAttributes</c> unless the app client withholds write access, so the
+/// claims forwarded from them must not decide what the caller may do. Authorize on
+/// <see cref="TraxPrincipal.Roles"/>, which come from <c>cognito:groups</c>, and only an
+/// administrator can change those.
+/// </para>
 /// <para>
 /// Apple's second-and-later logins omit <c>email</c>; this resolver tolerates
 /// missing email (the principal is still valid because <c>sub</c> is present).
@@ -47,7 +57,9 @@ public sealed class CognitoJwtPrincipalResolver : ITraxPrincipalResolver<JwtToke
         ClaimTypes.Email,
     ];
 
-    private static readonly HashSet<string> ReservedClaimTypes = new(StringComparer.Ordinal)
+    // The claims the resolver reads an identity, a display name or roles from, and so never forwards.
+    // ForwardOnlyCognitoClaims keeps them whatever its list says.
+    internal static readonly HashSet<string> ReservedClaimTypes = new(StringComparer.Ordinal)
     {
         "sub",
         ClaimTypes.NameIdentifier,
