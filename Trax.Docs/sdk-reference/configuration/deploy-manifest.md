@@ -52,15 +52,25 @@ public sealed class DeployManifest
 }
 ```
 
+```csharp fragment
+public sealed class DeployEndpoints
+{
+    public string? GraphQL { get; set; }
+    public IDictionary<string, string>? Contracts { get; set; }
+    public string? Health { get; set; }
+    public string? Console { get; set; }
+}
+```
+
 ## Properties
 
 | Property | What it holds |
 |---|---|
 | `Version` | The format version, `1`. `Read` refuses a newer one. |
-| `Roles` | Sorted: `api` when the host maps the Trax GraphQL endpoint with `UseTraxGraphQL`, `job-runner` when it maps a runner endpoint with `UseTraxJobRunner` or `UseTraxRunEndpoint`, `scheduler` for `AddScheduler`, `worker` for `AddTraxWorker`. |
+| `Roles` | Sorted: `api` when the host maps the Trax GraphQL endpoint or a contract schema with `UseTraxGraphQL`, `job-runner` when it maps a runner endpoint with `UseTraxJobRunner` or `UseTraxRunEndpoint`, `scheduler` for `AddScheduler`, `worker` for `AddTraxWorker`. |
 | `Database` | `DeployDatabase`: `Provider` is `postgres`, `sqlite` or `in-memory`; `MigratesOnStart` is false when the code calls `SkipMigrations()`. Null with no data provider. |
 | `Transports` | Sorted: `rabbitmq` when the host broadcasts through RabbitMQ (`UseRabbitMq`) or its persisted operations invalidate their caches through it (`UseRabbitMqInvalidation`). |
-| `Endpoints` | `DeployEndpoints`: the paths of `GraphQL` (`UseTraxGraphQL`), `Health` (`MapHealthChecks`) and `Console` (`UseTraxApiDashboard`), each null when not mapped. |
+| `Endpoints` | `DeployEndpoints`: the paths of `GraphQL` (`UseTraxGraphQL`), `Health` (`MapHealthChecks`) and `Console` (`UseTraxApiDashboard`), each null when not mapped, and `Contracts`, each [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema)'s name with the path `UseTraxGraphQL` mapped it at, null when the host serves none. A host that serves only contract schemas has a null `GraphQL` and its contracts in `Contracts`; `trax deploy` treats a host with either as serving HTTP. |
 | `Authentication` | `DeployAuthenticationScheme` per registered scheme, sorted by `Name`, with its `Handler` type name (`JwtBearerHandler`, `OpenIdConnectHandler`, ...). |
 | `SecretSources` | Sorted: where the host reads secrets from at start besides its environment. `aws-secrets` when it calls [AddTraxAwsSecretsAsync](/docs/sdk-reference/configuration/add-trax-aws-secrets). A reader marks itself with `Trax:Deploy:SecretSources:<name> = true` in the host's configuration (`SecretSourcesSection`). A Kubernetes environment on EKS refuses a host without `aws-secrets`, since that is the only way its secrets reach it. |
 
@@ -87,7 +97,11 @@ dotnet Orders.dll --trax-export-deploy deploy.json
   "roles": ["api", "scheduler"],
   "database": { "provider": "postgres", "migratesOnStart": true },
   "transports": [],
-  "endpoints": { "graphQL": "/trax/graphql", "health": "/trax/health" },
+  "endpoints": {
+    "graphQL": "/trax/graphql",
+    "contracts": { "tracker": "/tracker/graphql" },
+    "health": "/trax/health"
+  },
   "authentication": [{ "name": "Bearer", "handler": "JwtBearerHandler" }],
   "secretSources": []
 }

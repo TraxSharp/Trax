@@ -234,7 +234,33 @@ public partial class AddContractSchemaTests
 
     private static async Task<WebApplication> StartAsync(
         Func<ContractSchemaBuilder, ContractSchemaBuilder> contract,
-        Func<TrainRegistration, bool>? trains = null
+        Func<TrainRegistration, bool>? trains = null,
+        Func<TraxGraphQLBuilder, TraxGraphQLBuilder>? graphql = null,
+        Action<IServiceCollection>? more = null
+    )
+    {
+        var app = Build(contract, trains, graphql, more);
+        try
+        {
+            await app.StartAsync(CancellationToken.None).ConfigureAwait(false);
+            return app;
+        }
+        catch
+        {
+            await app.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// A Widgets host serving the Tracker contract, built but not started. <paramref name="trains"/>
+    /// keeps the trains <c>AddTraxGraphQL</c> sees; <paramref name="graphql"/> adds to its builder.
+    /// </summary>
+    private static WebApplication Build(
+        Func<ContractSchemaBuilder, ContractSchemaBuilder> contract,
+        Func<TrainRegistration, bool>? trains = null,
+        Func<TraxGraphQLBuilder, TraxGraphQLBuilder>? graphql = null,
+        Action<IServiceCollection>? more = null
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -257,23 +283,19 @@ public partial class AddContractSchemaTests
         services.AddTraxApi();
         if (trains is not null)
             OnlyTheseTrains(services, trains);
-        services.AddTraxGraphQL(g => g.AddContractSchema("tracker", contract));
+        more?.Invoke(services);
+        services.AddTraxGraphQL(g =>
+        {
+            var withContract = g.AddContractSchema("tracker", contract);
+            return graphql is null ? withContract : graphql(withContract);
+        });
 
         var app = builder.Build();
-        try
-        {
-            app.UseRouting();
-            app.UseAuthentication();
-            app.UseAuthorization();
-            app.UseTraxGraphQL();
-            await app.StartAsync(CancellationToken.None).ConfigureAwait(false);
-            return app;
-        }
-        catch
-        {
-            await app.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
+        app.UseRouting();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.UseTraxGraphQL();
+        return app;
     }
 
     private static async Task<JsonElement> PostAsync(

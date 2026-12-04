@@ -166,6 +166,7 @@ namespace Trax.Effect.Configuration.Deploy
     {
         public DeployEndpoints() { }
         public string? Console { get; set; }
+        public System.Collections.Generic.IDictionary<string, string>? Contracts { get; set; }
         public string? GraphQL { get; set; }
         public string? Health { get; set; }
     }

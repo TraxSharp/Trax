@@ -24,6 +24,7 @@ namespace Trax.Api.GraphQL.Audit
     }
     public sealed class TraxAuditEntry : System.IEquatable<Trax.Api.GraphQL.Audit.TraxAuditEntry>
     {
+        public const string SchemaKey = "schema";
         public TraxAuditEntry(string PrincipalId, string? PrincipalType, string? OperationName, string Document, System.Text.Json.Nodes.JsonObject? Variables, long DurationMs, System.DateTimeOffset Timestamp, bool Success, string? ErrorText, System.Collections.Generic.IReadOnlyDictionary<string, string>? Metadata = null) { }
         public string Document { get; init; }
         public long DurationMs { get; init; }

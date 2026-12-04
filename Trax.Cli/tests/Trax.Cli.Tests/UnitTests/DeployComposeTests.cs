@@ -444,6 +444,32 @@ public partial class DeployComposeTests
     }
 
     [Test]
+    public void A_hub_that_serves_only_a_contract_schema_publishes_its_port()
+    {
+        var hub = Hub();
+        hub.Endpoints = new DeployEndpoints
+        {
+            Contracts = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["tracker"] = "/tracker/graphql",
+            },
+        };
+
+        var compose = ComposeTarget
+            .Render(
+                File_(),
+                new Dictionary<string, DeployManifest>(StringComparer.Ordinal)
+                {
+                    ["hub"] = hub,
+                    ["worker"] = Worker(),
+                }
+            )[0]
+            .Content;
+
+        compose.Should().Contain("\"127.0.0.1:8080:8080\"");
+    }
+
+    [Test]
     public void A_hub_takes_the_next_port_no_other_service_has_asked_for()
     {
         var file = File_();

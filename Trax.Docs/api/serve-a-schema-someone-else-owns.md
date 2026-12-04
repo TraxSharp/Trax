@@ -132,7 +132,9 @@ refuses, the stream ends with `TRAX_AUTHORIZATION`, as a `trax` schema subscript
 ## 5. Decide who may call it
 
 The contract gets the protections set on the `AddTraxGraphQL` builder: depth and cost limits, operation caps, the
-introspection decision, POST only, socket origins, socket authentication with its re-check, and persisted operations.
+introspection decision, POST only, socket origins, socket authentication with its re-check, persisted operations,
+and [audit](/docs/sdk-reference/api-audit/add-audit): each request is an entry like a `trax` schema request's, with
+the contract's name under `schema` in its metadata.
 The endpoint policy is its own: `RequireAuthorization` on `AddTraxGraphQL` gates `/trax/graphql` only, because a
 contract often has a field anyone may read. Gate the whole contract on its builder:
 
@@ -158,6 +160,10 @@ A host that has nothing of its own for `/trax/graphql` (no `[TraxQuery]`, `[Trax
 no served machine, view or query model, no operations namespace and no type module of its own) builds no `trax` schema:
 `UseTraxGraphQL` maps only the contracts, and `/trax/graphql` answers 404. Mark a train `[TraxQuery]` and the host
 serves both.
+
+Either way, the host's [deploy export](/docs/sdk-reference/configuration/deploy-manifest) names each contract and its
+path under `endpoints.contracts`, and the `api` role, so `trax deploy` gives a host that serves only contracts a port,
+a Service and one copy, as it does a host that serves `/trax/graphql`.
 
 ## 6. Call it from .NET
 

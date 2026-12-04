@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using Trax.Api.GraphQL.PersistedOperations.Extensions;
 using Trax.Api.Tests.AuthE2E;
 using Trax.Api.Tests.Contracts;
+using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Mediator.Services.TrainDiscovery;
 
 namespace Trax.Api.Tests;
@@ -53,6 +55,26 @@ public partial class AddContractSchemaTests
         (await trax.Content.ReadAsStringAsync(CancellationToken.None).ConfigureAwait(false))
             .Should()
             .Be("""{"data":{"__typename":"RootQuery"}}""");
+    }
+
+    [Test]
+    public async Task Client_documents_on_a_host_that_serves_only_contracts_refuse_the_start()
+    {
+        var act = () =>
+            StartAsync(
+                Full,
+                trains: InTheContract,
+                graphql: g =>
+                    g.UsePersistedOperations(po =>
+                        po.SingleNode().ClientDocuments("ops/tracker.graphql")
+                    ),
+                // The store reads through the Trax data context; the refusal comes before it is opened.
+                more: s => s.AddSingleton(Substitute.For<IDataContextProviderFactory>())
+            );
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "ClientDocuments(...) names documents for /trax/graphql, but this host serves no trax schema*"
+        );
     }
 
     private static bool InTheContract(TrainRegistration registration) =>
