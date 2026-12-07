@@ -564,12 +564,14 @@ internal static partial class AwsStack
     /// <summary>
     /// The execution role <paramref name="task"/>, run from <paramref name="service"/>'s image, pulls its image and
     /// reads its secrets with: one of its own, allowed only the secrets its service names, when the service names
-    /// them; else the shared one, allowed every secret the stack holds.
+    /// them; else the shared one, allowed every secret the stack holds. A role of its own is
+    /// <c>ExecutionRoleOf&lt;Task&gt;</c>, an id no service name makes <see cref="SharedExecutionRole"/> of (a service
+    /// named <c>task</c> would, as <c>TaskExecutionRole</c>).
     /// </summary>
     private static string ExecutionRole(DeployFile file, string service, string task) =>
         file.Services[service].Secrets is null
             ? SharedExecutionRole
-            : $"{LogicalId(task)}ExecutionRole";
+            : $"ExecutionRoleOf{LogicalId(task)}";
 
     private static void AddClusterAndExecutionRoles(
         JsonObject resources,
@@ -842,6 +844,7 @@ internal static partial class AwsStack
             exports,
             "an aws environment serves through a public load balancer, where anyone can send those headers."
         );
+        RefuseEqualLogicalIds(file);
         var apis = file.Services.Keys.Where(s => exports[s].Roles.Contains("api")).ToList();
         RefuseContractHostBesideTraxHost(apis, exports);
         if (apis.Count > 1)
@@ -867,6 +870,22 @@ internal static partial class AwsStack
             throw new InvalidOperationException(
                 "auth is cognito, and no service serves the Trax API to sign in to."
             );
+    }
+
+    // Every resource of a service is named after its LogicalId, which drops dashes: order-worker and order--worker
+    // would share one task definition, one service and one execution role.
+    private static void RefuseEqualLogicalIds(DeployFile file)
+    {
+        var clash = file
+            .Services.Keys.GroupBy(LogicalId, StringComparer.Ordinal)
+            .FirstOrDefault(g => g.Skip(1).Any());
+        if (clash is null)
+            return;
+        var names = clash.Order(StringComparer.Ordinal).ToList();
+        throw new InvalidOperationException(
+            $"Services '{names[0]}' and '{names[1]}' make the same stack id, {clash.Key}, because an aws stack "
+                + "names a service's resources without its dashes. Rename one of them."
+        );
     }
 
     // A host that serves only contract schemas is an API service of its own, and a stack routes its one load balancer

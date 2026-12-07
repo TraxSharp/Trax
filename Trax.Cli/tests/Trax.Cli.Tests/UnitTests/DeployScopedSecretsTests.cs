@@ -98,19 +98,19 @@ public class DeployScopedSecretsTests
         // The migration runs the hub's image, so it is given what the hub is.
         SecretNames(runtime, "Migrate").Should().Equal("PGPASSWORD", "Stripe__ApiKey");
 
-        ExecutionRoleOf(runtime, "Hub").Should().Be("HubExecutionRole");
-        ExecutionRoleOf(runtime, "Worker").Should().Be("WorkerExecutionRole");
-        ExecutionRoleOf(runtime, "Migrate").Should().Be("MigrateExecutionRole");
+        ExecutionRoleOf(runtime, "Hub").Should().Be("ExecutionRoleOfHub");
+        ExecutionRoleOf(runtime, "Worker").Should().Be("ExecutionRoleOfWorker");
+        ExecutionRoleOf(runtime, "Migrate").Should().Be("ExecutionRoleOfMigrate");
         runtime["Resources"].NotNull().AsObject().Should().NotContainKey("TaskExecutionRole");
 
-        var hub = ReadableSecrets(runtime, "HubExecutionRole");
+        var hub = ReadableSecrets(runtime, "ExecutionRoleOfHub");
         hub.Should().HaveCount(2);
         hub.Should()
             .Contain(r =>
                 r.Contains("orders-production/app/Stripe__ApiKey-??????", StringComparison.Ordinal)
             );
         hub.Should().NotContain(r => r.Contains("/app/*", StringComparison.Ordinal));
-        ReadableSecrets(runtime, "WorkerExecutionRole")
+        ReadableSecrets(runtime, "ExecutionRoleOfWorker")
             .Should()
             .ContainSingle()
             .Which.Should()
@@ -126,8 +126,58 @@ public class DeployScopedSecretsTests
 
         ExecutionRoleOf(runtime, "Hub").Should().Be("TaskExecutionRole");
         ExecutionRoleOf(runtime, "Migrate").Should().Be("TaskExecutionRole");
-        ExecutionRoleOf(runtime, "Worker").Should().Be("WorkerExecutionRole");
+        ExecutionRoleOf(runtime, "Worker").Should().Be("ExecutionRoleOfWorker");
         SecretNames(runtime, "Worker").Should().Equal("PGPASSWORD", "Smtp__Password");
+    }
+
+    [Test]
+    public void A_service_named_task_gets_a_role_of_its_own_beside_the_shared_one()
+    {
+        var file = AwsFile(scoped: false);
+        file.Services["task"] = file.Services["worker"];
+        file.Services.Remove("worker");
+        file.Environments["production"].Counts.Clear();
+        file.Services["task"].Secrets = [];
+        var exports = AwsStackTemplateTests.Exports();
+        exports["task"] = exports["worker"];
+        exports.Remove("worker");
+
+        var runtime = AwsStackTemplateTests.Templates(file, exports).Runtime;
+
+        ExecutionRoleOf(runtime, "Hub").Should().Be("TaskExecutionRole", Adr);
+        ExecutionRoleOf(runtime, "Task").Should().NotBe("TaskExecutionRole", Adr);
+        ReadableSecrets(runtime, "TaskExecutionRole")
+            .Should()
+            .Contain(r => r.Contains("orders-production/app/*", StringComparison.Ordinal));
+        ReadableSecrets(runtime, ExecutionRoleOf(runtime, "Task"))
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("DatabaseSecretArn");
+    }
+
+    [TestCase("order-worker", "order--worker")]
+    [TestCase("worker", "worker-")]
+    public void Two_services_whose_stack_ids_are_equal_are_refused(string first, string second)
+    {
+        var file = AwsFile(scoped: false);
+        var exports = AwsStackTemplateTests.Exports();
+        var (service, manifest) = (file.Services["worker"], exports["worker"]);
+        file.Services.Remove("worker");
+        exports.Remove("worker");
+        file.Environments["production"].Counts.Clear();
+        foreach (var name in new[] { first, second })
+        {
+            file.Services[name] = new DeployService { Project = service.Project };
+            exports[name] = manifest;
+        }
+
+        var act = () => AwsStackTemplateTests.Templates(file, exports);
+
+        var named = new[] { first, second }.Order(StringComparer.Ordinal).ToList();
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage($"*'{named[0]}' and '{named[1]}' make the same stack id*");
     }
 
     [Test]
