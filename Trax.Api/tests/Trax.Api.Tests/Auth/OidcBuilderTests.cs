@@ -101,13 +101,28 @@ public class OidcBuilderTests
     }
 
     [Test]
-    public void DoNotSaveTokens_TogglesFlag()
+    public void SaveTokens_IsOffUntilSaveTokensInSession_AndDoNotSaveTokensTurnsItBackOff()
     {
         var builder = new OidcBuilder();
 
+        builder.SaveTokens.Should().BeFalse();
+        builder.SaveTokensInSession();
         builder.SaveTokens.Should().BeTrue();
         builder.DoNotSaveTokens();
 
         builder.SaveTokens.Should().BeFalse();
+    }
+
+    [Test]
+    public void WithMaxSessionLifetime_SetsTheLifetime_AndRefusesOneThatIsNotPositive()
+    {
+        var builder = new OidcBuilder();
+        builder.MaxSessionLifetime.Should().Be(OidcDefaults.MaxSessionLifetime);
+
+        builder.WithMaxSessionLifetime(TimeSpan.FromHours(2));
+        builder.MaxSessionLifetime.Should().Be(TimeSpan.FromHours(2));
+
+        var act = () => builder.WithMaxSessionLifetime(TimeSpan.Zero);
+        act.Should().Throw<ArgumentOutOfRangeException>();
     }
 }

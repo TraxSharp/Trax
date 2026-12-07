@@ -70,10 +70,15 @@ public class DeployManifestExportTests
             cancellationToken: CancellationToken.None
         );
 
-        var manifest = DeployManifest.Read(
-            await File.ReadAllTextAsync(_path.NotNull(), cancellationToken: CancellationToken.None)
+        var written = await File.ReadAllTextAsync(
+            _path.NotNull(),
+            cancellationToken: CancellationToken.None
         );
+        var manifest = DeployManifest.Read(written);
         manifest.Version.Should().Be(DeployManifest.CurrentVersion);
+        written
+            .Should()
+            .NotContain("\"contracts\"", "a host that serves no contract schema writes none");
         manifest.Roles.Should().Equal("api");
         manifest.Endpoints.GraphQL.Should().Be("/trax/graphql");
         manifest.Endpoints.Health.Should().Be("/trax/health");
@@ -82,6 +87,29 @@ public class DeployManifestExportTests
             .Authentication.Select(a => (a.Name, a.Handler))
             .Should()
             .Equal((TestUserHandler.Name, nameof(TestUserHandler)));
+    }
+
+    [Test]
+    public async Task A_host_with_no_contract_schema_reports_no_contracts()
+    {
+        await using var app = Build();
+
+        await app.RunTraxAsync(
+            ["--trax-export-deploy", _path.NotNull()],
+            cancellationToken: CancellationToken.None
+        );
+
+        var written = await File.ReadAllTextAsync(
+            _path.NotNull(),
+            cancellationToken: CancellationToken.None
+        );
+        DeployManifest.Read(written).Endpoints.Contracts.Should().BeNull();
+        System
+            .Text.Json.JsonDocument.Parse(written)
+            .RootElement.GetProperty("endpoints")
+            .TryGetProperty("contracts", out _)
+            .Should()
+            .BeFalse("a host that serves no contract writes no contracts key: " + written);
     }
 
     [Test]

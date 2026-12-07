@@ -82,15 +82,47 @@ public static class SandboxChannelSignature
         string? signature,
         out long timestamp,
         out string nonce
+    ) => TryVerify([key], body, signature, out timestamp, out nonce);
+
+    /// <summary>
+    /// Whether <paramref name="signature"/> is a valid MAC over <paramref name="body"/> under any
+    /// of <paramref name="keys"/>: the current key and any previous one kept while the key is
+    /// rotated. Every key is tried, each comparison in constant time. Freshness and replay are
+    /// the caller's to judge.
+    /// </summary>
+    public static bool TryVerify(
+        IReadOnlyList<byte[]> keys,
+        ReadOnlySpan<byte> body,
+        string? signature,
+        out long timestamp,
+        out string nonce
     )
     {
-        EnsureKey(key, nameof(key));
+        EnsureKeys(keys, nameof(keys));
         if (!TryParse(signature, out timestamp, out nonce, out var presented))
             return false;
-        return CryptographicOperations.FixedTimeEquals(
-            RequestMac(key, body, timestamp, nonce),
-            presented
-        );
+        var matched = false;
+        foreach (var key in keys)
+            matched |= CryptographicOperations.FixedTimeEquals(
+                RequestMac(key, body, timestamp, nonce),
+                presented
+            );
+        return matched;
+    }
+
+    /// <summary>
+    /// Throws when <paramref name="keys"/> is empty or any of them is shorter than
+    /// <see cref="MinimumKeyLength"/>.
+    /// </summary>
+    public static void EnsureKeys(IReadOnlyList<byte[]>? keys, string paramName)
+    {
+        if (keys is null || keys.Count == 0)
+            throw new ArgumentException(
+                "At least one sandbox launcher key is required.",
+                paramName
+            );
+        foreach (var key in keys)
+            EnsureKey(key, paramName);
     }
 
     /// <summary>
@@ -115,9 +147,21 @@ public static class SandboxChannelSignature
         string requestSignature,
         string? responseSignature,
         ReadOnlySpan<byte> body
+    ) => VerifyResponse([key], requestSignature, responseSignature, body);
+
+    /// <summary>
+    /// Whether <paramref name="responseSignature"/> signs <paramref name="body"/> as the answer to
+    /// <paramref name="requestSignature"/> under any of <paramref name="keys"/>. Every key is
+    /// tried, each comparison in constant time.
+    /// </summary>
+    public static bool VerifyResponse(
+        IReadOnlyList<byte[]> keys,
+        string requestSignature,
+        string? responseSignature,
+        ReadOnlySpan<byte> body
     )
     {
-        EnsureKey(key, nameof(key));
+        EnsureKeys(keys, nameof(keys));
         if (!TryParse(requestSignature, out _, out var nonce, out _))
             return false;
         if (
@@ -137,7 +181,13 @@ public static class SandboxChannelSignature
             return false;
         }
 
-        return CryptographicOperations.FixedTimeEquals(ResponseMac(key, nonce, body), presented);
+        var matched = false;
+        foreach (var key in keys)
+            matched |= CryptographicOperations.FixedTimeEquals(
+                ResponseMac(key, nonce, body),
+                presented
+            );
+        return matched;
     }
 
     /// <summary>The timestamp of a well-formed signature, read before the body is, so a stale request is refused unread.</summary>

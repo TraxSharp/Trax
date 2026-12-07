@@ -329,6 +329,51 @@ public class GraphQLSchemaParserTests
 
     #endregion
 
+    #region Subscriptions
+
+    /// <summary>
+    /// A subscription field is read like a query or mutation field, so <c>trax generate --contract</c> can write
+    /// its topic train and map it; nothing is dropped with a warning.
+    /// </summary>
+    [Test]
+    public async Task A_subscription_field_is_read_as_an_operation_rather_than_skipped()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"trax-cli-subs-{Guid.NewGuid():N}.graphql");
+        await File.WriteAllTextAsync(
+                path,
+                """
+                schema { query: Query subscription: Changes }
+                type Query { session(id: ID!): Session }
+                type Changes { sessionChanged(id: ID!, participant: ID!): Session! }
+                type Session { id: ID! title: String! }
+                """
+            )
+            .ConfigureAwait(false);
+        using var warnings = new StringWriter();
+        try
+        {
+            var schema = await new GraphQLSchemaParser(warnings)
+                .ParseAsync(path)
+                .ConfigureAwait(false);
+
+            warnings.ToString().Should().NotContain("not supported");
+            var subscription = schema
+                .Operations.Should()
+                .ContainSingle(o => o.SourceName == "Changes.sessionChanged")
+                .Which;
+            subscription.Kind.Should().Be(OperationKind.Subscription);
+            subscription.Name.Should().Be("SessionChanged");
+            subscription.InputType.Fields.Select(f => f.Name).Should().Equal("Id", "Participant");
+            schema.Types.Should().NotContain(t => t.Name == "Changes");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    #endregion
+
     #region EmptySchema
 
     [Test]

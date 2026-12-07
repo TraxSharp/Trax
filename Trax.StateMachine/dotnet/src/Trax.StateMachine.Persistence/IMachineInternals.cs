@@ -36,6 +36,13 @@ internal interface IMachineInternals
     /// <summary>Every state that invokes a train, as the startup check describes it to the launcher.</summary>
     IReadOnlyList<InvokedTrainDeclaration> InvokedTrains { get; }
 
+    /// <summary>
+    /// The decision each state declared with <c>Decides&lt;TDecision&gt;</c> makes, by state name. Empty for a machine
+    /// that decides nothing in C#; a machine served from features carries its decisions in the host file instead.
+    /// </summary>
+    IReadOnlyDictionary<string, Features.DeclaredDecision> Decisions =>
+        new Dictionary<string, Features.DeclaredDecision>(StringComparer.Ordinal);
+
     /// <summary>Every state that spawns a child machine. Empty for a machine that spawns none.</summary>
     IReadOnlyList<SpawnDeclaration> Spawns => [];
 
@@ -78,6 +85,13 @@ internal interface IMachineInternals
 
     /// <summary>Fires <paramref name="trigger"/> on <paramref name="snapshot"/> through the engine. Never throws.</summary>
     AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input);
+
+    /// <summary>
+    /// The client triggers an instance in <paramref name="state"/> with <paramref name="context"/> could fire now: an
+    /// edge leaves the state on each and the context does not rule out its guard. Not checked against any caller. A
+    /// machine that does not say opens none. Never throws.
+    /// </summary>
+    IReadOnlyList<string> TriggersOpenFrom(string state, JsonObject context) => [];
 
     /// <summary>Whether <paramref name="trigger"/> is an invoked train's outcome trigger, which only its run applies.</summary>
     bool IsOutcomeTrigger(string trigger);

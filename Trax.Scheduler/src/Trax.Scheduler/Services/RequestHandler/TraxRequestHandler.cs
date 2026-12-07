@@ -248,16 +248,14 @@ internal sealed class TraxRequestHandler(
 
     /// <summary>
     /// Builds a <see cref="RemoteRunResponse"/> with structured error fields from an exception.
-    /// Uses the <see cref="TrainExceptionData"/> attached to the exception when there is one; else,
-    /// for a <see cref="TrainException"/> whose message is a serialized
-    /// <see cref="TrainExceptionData"/>, the fields in that message. Otherwise reports the
-    /// exception's type, and its message only when it is a <see cref="TrainException"/>. No stack
-    /// trace leaves the runner: the train's metadata row and this process's log hold it.
+    /// Uses the <see cref="TrainExceptionData"/> attached to the exception when there is one.
+    /// Otherwise reports the exception's type, and its message only when it is a
+    /// <see cref="TrainException"/>. No stack trace leaves the runner: the train's metadata row and
+    /// this process's log hold it.
     /// </summary>
     /// <remarks>
-    /// Only a <see cref="TrainException"/> is rebuilt from a recorded failure, so only the message
-    /// of that exact type is read as one; any other exception's message, a derived type's
-    /// included, is its own text. A failure class outside
+    /// No exception's message is read as a recorded failure, whatever it looks like: a message
+    /// is the exception's own text. A failure class outside
     /// <see cref="FailureClass"/> is carried as <see cref="FailureClass.Unclassified"/>, as
     /// <see cref="RunExecutor.RemoteRunJson"/> reads one on the wire.
     /// </remarks>
@@ -282,36 +280,8 @@ internal sealed class TraxRequestHandler(
             };
         }
 
-        // Priority 2: JSON-serialized data in a TrainException's message (already crossed a
-        // boundary). No other exception type is rebuilt from a recorded failure, a type derived
-        // from TrainException included: its message is its own text.
-        if (ex.GetType() == typeof(TrainException) && ex.Message.StartsWith('{'))
-        {
-            try
-            {
-                var data = JsonSerializer.Deserialize<TrainExceptionData>(ex.Message);
-
-                if (data is not null)
-                {
-                    return new RemoteRunResponse(
-                        MetadataId: 0,
-                        IsError: true,
-                        ErrorMessage: data.Message,
-                        ExceptionType: data.Type,
-                        FailureJunction: data.Junction,
-                        FailureClass: Defined(data.FailureClass)
-                    )
-                    {
-                        PublicMessage = AuthorsMessage(data.Type, data.Message),
-                    };
-                }
-            }
-            catch (JsonException)
-            {
-                // Not a TrainExceptionData JSON: fall through to plain extraction.
-            }
-        }
-
+        // Otherwise the exception as it is. Its message is never read as a record, whatever its
+        // type: it is the exception's own text, often a remote system's response.
         return new RemoteRunResponse(
             MetadataId: 0,
             IsError: true,

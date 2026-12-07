@@ -220,20 +220,7 @@ internal sealed class IrReplay(
         string machine,
         string state,
         DeclaredDecision decision
-    ) =>
-        (context, _) =>
-            new DecisionAsking(
-                machine,
-                state,
-                decision.Name,
-                context[decision.About] switch
-                {
-                    null => null,
-                    JsonValue value when value.GetValueKind() == JsonValueKind.String =>
-                        value.GetValue<string>(),
-                    var other => other.ToJsonString(),
-                }
-            );
+    ) => (context, _) => DecisionAsking.Of(machine, state, decision, context);
 
     private void ConfigureTimers<TState, TTrigger>(IMachineBuilder<TState, TTrigger> m)
         where TState : struct, Enum

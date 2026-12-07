@@ -62,6 +62,7 @@ public interface ITraxSandbox
 | `LauncherUrl` | `string?` | | The launcher's base URL, on a cluster. `https://` unless its host is loopback or `AllowInsecureTransport` is set. |
 | `AllowInsecureTransport` | `bool` | `false` | Accepts `http://` to a host that is not loopback. Answers are signed either way; the input and output cross in cleartext. |
 | `SigningKey` | `byte[]?` | | The key shared with the launcher, at least 32 bytes. Required. |
+| `PreviousSigningKeys` | `IList<byte[]>` | empty | Keys the launcher's answer may also be signed with while the shared key rotates, each at least 32 bytes. Requests are always signed with `SigningKey`. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
 | `MaxResponseBodyBytes` | `long` | `DefaultMaxResponseBodyBytes` (about 234 MiB) | The most bytes of an answer read; a larger one fails the run unread. The default fits the largest answer the launcher's default caps allow: its files as a base64 tar and its result, which the wire may escape to six bytes for one. Raise it with the launcher's `MaxArchiveBytes`, `MaxArchiveFiles` or `MaxResultBytes`. |
 | `Archive` | `SandboxArchiveLimits` | 64 MiB, 10000 entries | The caps the hub checks the returned files against again. Keep them at or above the launcher's. |
 | `ResponseGrace` | `TimeSpan` | 2 minutes | How long past the train's own timeout the hub waits, for starting and collecting the sandbox. At most a day. |
@@ -148,7 +149,7 @@ packages. They are public for that, and hidden from IntelliSense.
 | `SandboxRunResponse` | `RunId`, `Outcome`, `Reason`, `ResultJson` (the sandbox's own result, untrusted), `Archive` (a base64 tar the launcher wrote) |
 | `SandboxOutcome` | `Completed`, `Refused`, `Busy`, `TimedOut`, `OutOfMemory`, `Exited`, `OutputRefused`, `Failed` |
 | `SandboxJson` | `Options`: web defaults, enums by name, and any member it does not know refused, which is what keeps the request's shape fixed |
-| `SandboxChannelSignature` | `HeaderName` (`Trax-Sandbox-Signature`) and `ResponseHeaderName` (`Trax-Sandbox-Response-Signature`); `MinimumKeyLength` (32) and `EnsureKey`; `Sign` and `TryVerify` for a request, `TryReadTimestamp` to refuse a stale one unread; `SignResponse` and `VerifyResponse` for an answer bound to its request's nonce |
+| `SandboxChannelSignature` | `HeaderName` (`Trax-Sandbox-Signature`) and `ResponseHeaderName` (`Trax-Sandbox-Response-Signature`); `MinimumKeyLength` (32), `EnsureKey` and `EnsureKeys`; `Sign` and `TryVerify` (against one key, or any of a list during a rotation) for a request, `TryReadTimestamp` to refuse a stale one unread; `SignResponse` and `VerifyResponse` (one key or a list) for an answer bound to its request's nonce |
 | `SandboxArchive` | `ReadAsync`: reads a tar without extracting it, refusing it whole for a link, a device, a named pipe, a path out of its directory, a duplicate, or more than its `SandboxArchiveLimits`; `WriteAsync`: a tar of regular files that depends on nothing but the files |
 | `SandboxArchiveLimits` | `MaxBytes`, `MaxFiles`, `MaxPathLength` (1024), `OverheadPerEntry` and `MaxRawBytes`, the most raw tar bytes read |
 

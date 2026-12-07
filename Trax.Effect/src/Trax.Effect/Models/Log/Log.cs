@@ -141,24 +141,11 @@ public class Log : ILog
     }
 
     /// <summary>
-    /// Makes a text field storable: drops NUL, which Postgres text columns refuse, and cuts to
-    /// <paramref name="maxLength"/> UTF-16 units without splitting a surrogate pair, which the
-    /// database driver cannot encode. An entry it cannot store fails its whole flush batch.
+    /// Makes a text field storable (<see cref="StoredText.Truncate"/>). An entry it cannot store
+    /// fails its whole flush batch.
     /// </summary>
-    private static string? Truncate(string? value, int maxLength)
-    {
-        if (value is null)
-            return null;
-
-        if (value.Contains('\0', StringComparison.Ordinal))
-            value = value.Replace("\0", string.Empty, StringComparison.Ordinal);
-
-        if (value.Length <= maxLength)
-            return value;
-
-        var cut = char.IsHighSurrogate(value[maxLength - 1]) ? maxLength - 1 : maxLength;
-        return value[..cut];
-    }
+    private static string? Truncate(string? value, int maxLength) =>
+        StoredText.Truncate(value, maxLength);
 
     /// <summary>
     /// Serializes this log row to JSON for a log line. Not a stable format: read the

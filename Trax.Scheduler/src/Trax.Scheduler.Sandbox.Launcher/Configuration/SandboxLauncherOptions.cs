@@ -23,6 +23,21 @@ public sealed class SandboxLauncherOptions
     public byte[]? SigningKey { get; set; }
 
     /// <summary>
+    /// Keys a hub's request may also be signed with while the shared key is rotated, each at least
+    /// 32 bytes; in configuration as a list of base64 strings under <c>PreviousSigningKeys</c>. A
+    /// request signed with any of them or <see cref="SigningKey"/> is accepted; answers are signed
+    /// with <see cref="SigningKey"/> only. Empty by default.
+    /// </summary>
+    public IList<byte[]> PreviousSigningKeys { get; set; } = [];
+
+    /// <summary>The current key, then the previous ones.</summary>
+    internal IReadOnlyList<byte[]> VerificationKeys =>
+        [
+            SigningKey ?? throw new InvalidOperationException("No signing key."),
+            .. PreviousSigningKeys,
+        ];
+
+    /// <summary>
     /// The Unix socket the launcher listens on, on one host, ending in <c>.sock</c>. Created with
     /// <see cref="ListenSocketMode"/>; an empty file left at the path by an earlier launcher is
     /// removed first.
@@ -76,6 +91,21 @@ public sealed class SandboxLauncherOptions
                 throw new InvalidOperationException($"{Section}:SigningKey is not base64.", ex);
             }
         }
+        options.PreviousSigningKeys = [];
+        foreach (var previous in section.GetSection("PreviousSigningKeys").GetChildren())
+        {
+            try
+            {
+                options.PreviousSigningKeys.Add(Convert.FromBase64String(previous.Value ?? ""));
+            }
+            catch (FormatException ex)
+            {
+                throw new InvalidOperationException(
+                    $"{Section}:PreviousSigningKeys:{previous.Key} is not base64.",
+                    ex
+                );
+            }
+        }
         if (string.IsNullOrEmpty(options.Kubernetes.NodeName))
             options.Kubernetes.NodeName = Environment.GetEnvironmentVariable("NODE_NAME") ?? "";
         return options;
@@ -93,6 +123,12 @@ public sealed class SandboxLauncherOptions
     {
         if (SigningKey is null || SigningKey.Length < SandboxChannelSignature.MinimumKeyLength)
             return $"SigningKey must be at least {SandboxChannelSignature.MinimumKeyLength} bytes";
+        if (
+            PreviousSigningKeys.Any(k =>
+                k is null || k.Length < SandboxChannelSignature.MinimumKeyLength
+            )
+        )
+            return $"every one of PreviousSigningKeys must be at least {SandboxChannelSignature.MinimumKeyLength} bytes";
         if (string.IsNullOrEmpty(ListenSocketPath) == string.IsNullOrEmpty(ListenUrl))
             return "set exactly one of ListenSocketPath and ListenUrl";
         if (

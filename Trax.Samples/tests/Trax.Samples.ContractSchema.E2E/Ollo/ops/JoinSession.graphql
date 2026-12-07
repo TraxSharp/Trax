@@ -1,0 +1,1 @@
+mutation JoinSession($input: JoinInput!) { joinSession(input: $input) { session { id participation participant actions people } problem { code message } } }

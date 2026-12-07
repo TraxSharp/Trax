@@ -74,6 +74,13 @@ public sealed record BuiltMachine<TState, TTrigger>(
     /// <summary>The states that invoke a train, keyed by state. Empty for a machine that invokes nothing.</summary>
     internal IReadOnlyDictionary<TState, InvokeDefinition<TState>> Invokes => Definition.Invokes;
 
+    /// <summary>
+    /// The decision each state declared with <see cref="IMachineBuilder{TState,TTrigger}.Decides{TDecision}"/> makes,
+    /// by state. Empty for a machine that decides nothing in C#.
+    /// </summary>
+    internal IReadOnlyDictionary<TState, Features.DeclaredDecision> Decisions { get; init; } =
+        new Dictionary<TState, Features.DeclaredDecision>();
+
     /// <summary>The states with a timer, keyed by state. Empty for a machine with none.</summary>
     internal IReadOnlyDictionary<TState, TimerDefinition<TState>> Timers => Definition.Timers;
 
@@ -316,4 +323,62 @@ public sealed record BuiltMachine<TState, TTrigger>(
                     ))
             )
             .ToList();
+
+    /// <summary>
+    /// The client triggers an instance in <paramref name="state"/> with <paramref name="context"/> could fire now, by
+    /// name, in the order <see cref="Triggers"/> lists them: each client or effect-bound trigger with an edge out of the
+    /// state whose guard the context does not rule out. A guard is read as its declarative rule on the context alone, so
+    /// one that turns on the trigger's input, or on a custom rule's handler, does not hide its trigger; neither does a
+    /// delegate guard, which the engine cannot read without running. Who may send each one is the caller's to check.
+    /// An unknown state has none. Never throws.
+    /// </summary>
+    internal IReadOnlyList<string> TriggersOpenFrom(string state, JsonObject context)
+    {
+        // Only a declared name, compared ordinally, is a state, as the engine reads one.
+        var named = Enum.GetValues<TState>()
+            .Where(s => string.Equals(s.ToString(), state, StringComparison.Ordinal))
+            .ToList();
+        if (named.Count == 0)
+            return [];
+        var from = named[0];
+
+        var edges = Definition.Transitions;
+        var rules =
+            Declarative is { } declarative && declarative.Transitions.Count == edges.Count
+                ? declarative.Transitions
+                : null;
+        var open = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < edges.Count; i++)
+        {
+            var edge = edges[i];
+            if (
+                EqualityComparer<TState>.Default.Equals(edge.From, from)
+                && MayPass(edge, rules?[i], context)
+            )
+                open.Add(edge.Trigger.ToString());
+        }
+
+        return Triggers
+            .Where(t => t.Kind is TriggerKind.Client or TriggerKind.EffectBound)
+            .Select(t => t.Name)
+            .Where(open.Contains)
+            .ToList();
+    }
+
+    // Whether the edge's guard may pass on the context: false only when its declarative rule is false there.
+    private static bool MayPass(
+        TransitionDefinition<TState, TTrigger> edge,
+        DeclarativeTransition<TState, TTrigger>? declared,
+        JsonObject context
+    )
+    {
+        if (edge.Guard is null)
+            return true;
+        if (
+            declared is not { Guard: { } rule }
+            || !EqualityComparer<TTrigger>.Default.Equals(declared.Trigger, edge.Trigger)
+        )
+            return true;
+        return ContextRuleEvaluator.Evaluate(rule, context) is not false;
+    }
 }

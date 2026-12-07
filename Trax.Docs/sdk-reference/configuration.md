@@ -24,6 +24,7 @@ each member ships in.
 - [AddLifecycleHook](/docs/sdk-reference/configuration/add-lifecycle-hook): `ITrainLifecycleHook` and its factory
 - [SetEffectLogLevel](/docs/sdk-reference/configuration/set-effect-log-level): the level the logging effects write at
 - [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier): how a failed run's exception becomes a `FailureClass`
+- [IFailureRedactor](/docs/sdk-reference/configuration/i-failure-redactor): rewrites a failure's message and stack trace before a run records them
 - [IJunctionEffectProvider](/docs/sdk-reference/configuration/i-junction-effect-provider): code run before and after every `EffectJunction`
 - [UseBroadcaster](/docs/sdk-reference/configuration/use-broadcaster): carries lifecycle events between processes
 - [AddTraxAwsSecretsAsync](/docs/sdk-reference/configuration/add-trax-aws-secrets) (`Trax.Effect.Configuration.Aws`): a host's secrets read from AWS Secrets Manager at start
@@ -48,6 +49,7 @@ each member ships in.
 
 - [UsePostgres](/docs/sdk-reference/configuration/use-postgres) (`Trax.Effect.Data.Postgres`): the PostgreSQL provider
 - [SkipMigrations](/docs/sdk-reference/configuration/skip-migrations) (`Trax.Effect.Data.Postgres`): turns off the startup migration
+- [AllowInsecurePostgresTransport](/docs/sdk-reference/configuration/use-postgres#transport-security) (`Trax.Effect.Data.Postgres`): lets `UsePostgres` reach a server off this machine without verified TLS
 - [DatabaseMigrator](/docs/sdk-reference/configuration/database-migrator) (`Trax.Effect.Data.Postgres`): applies the Postgres schema
 - [TraxMigrate](/docs/sdk-reference/configuration/trax-migrate) (`Trax.Effect.Data`): `--trax-migrate`, `TRAX_MIGRATIONS` and `MigrateOnDeploy`, the migrate step of a deployment
 - [TraxDrain](/docs/sdk-reference/configuration/trax-drain) (`Trax.Effect.Data`): `--trax-drain`, `--trax-resume` and `TRAX_DRAIN_FORCE`, the drain step of a deployment, and the `trax.drain` row

@@ -388,16 +388,15 @@ public class TraxClientTests
         second.Sink.Complete();
         var completion = (await events.Take(1)).Single();
 
-        refusal
-            .Should()
-            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
-            .Which.Errors.Should()
-            .ContainSingle()
-            .Which.Code.Should()
-            .Be("FORBIDDEN");
+        var refusalEnd = refusal.Should().BeOfType<TraxStreamEvent<ChangedResult>.Ended>().Subject;
+        refusalEnd.Errors.Should().ContainSingle().Which.Code.Should().Be("FORBIDDEN");
+        refusalEnd
+            .Reason.Should()
+            .Be(TraxStreamEndReason.Refused, "the host refused the subscribe");
         var ended = completion.Should().BeOfType<TraxStreamEvent<ChangedResult>.Ended>().Subject;
         ended.Errors.Should().BeEmpty();
         ended.Failure.Should().BeNull();
+        ended.Reason.Should().Be(TraxStreamEndReason.Completed);
         first.Disposed.Should().BeTrue();
         second.Disposed.Should().BeTrue();
     }
@@ -421,6 +420,337 @@ public class TraxClientTests
             .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
             .Which.Failure.Should()
             .NotBeNull("an end with neither errors nor a failure reads as the host completing it");
+    }
+
+    [Test]
+    public async Task A_stream_that_cannot_be_subscribed_again_ends_as_lost_after_the_most_tries()
+    {
+        var socket = new HandSocket();
+        var events = new EventLog<ChangedResult>();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions
+            {
+                ResubscribeDelays = [TimeSpan.FromMilliseconds(1)],
+                MaxResubscribeAttempts = 1,
+            }
+        );
+
+        using var stream = client.Subscribe(Changed, TraxNoVariables.Instance, events.Add);
+        var first = await socket.Subscriptions.Take(Wait);
+        first.Sink.Started();
+        first.Sink.Error(new SocketClosedException("dropped", 1006));
+        // The one try delivers a frame, so the count starts over: the next drop is tried again.
+        var second = await socket.Subscriptions.Take(Wait);
+        second.Sink.Started();
+        second.Sink.Next(Frame("WORK_QUEUE"));
+        second.Sink.Error(new SocketClosedException("dropped", 1006));
+        var third = await socket.Subscriptions.Take(Wait);
+        third.Sink.Error(new SocketClosedException("not acknowledged", 1006));
+
+        var taken = await events.Take(4);
+        taken
+            .Select(e => e.GetType().Name)
+            .Should()
+            .Equal("Interrupted", "Resumed", "Next", "Interrupted");
+        var lost = (await events.Take(1))
+            .Single()
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Subject;
+        lost.Reason.Should().Be(TraxStreamEndReason.Lost);
+        lost.Failure.NotNull().Message.Should().Contain("not acknowledged");
+        (await socket.Subscriptions.TryTake(TimeSpan.FromMilliseconds(200)))
+            .Should()
+            .BeNull("a lost stream is not subscribed again");
+    }
+
+    [Test]
+    public async Task A_subscription_that_starts_and_drops_before_a_frame_counts_toward_the_most_tries()
+    {
+        // A host that acknowledges the socket and takes every subscribe, then drops it before a frame, has delivered
+        // nothing: the subscription starting does not start the count over.
+        var socket = new HandSocket();
+        var events = new EventLog<ChangedResult>();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions
+            {
+                ResubscribeDelays = [TimeSpan.FromMilliseconds(1)],
+                MaxResubscribeAttempts = 1,
+            }
+        );
+
+        using var stream = client.Subscribe(Changed, TraxNoVariables.Instance, events.Add);
+        var first = await socket.Subscriptions.Take(Wait);
+        first.Sink.Started();
+        first.Sink.Error(new SocketClosedException("dropped", 1006));
+        var second = await socket.Subscriptions.Take(Wait);
+        second.Sink.Started();
+        second.Sink.Error(new SocketClosedException("dropped again", 1006));
+
+        var taken = await events.Take(3);
+        taken.Select(e => e.GetType().Name).Should().Equal("Interrupted", "Resumed", "Ended");
+        taken[2]
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Which.Reason.Should()
+            .Be(TraxStreamEndReason.Lost);
+        (await socket.Subscriptions.TryTake(TimeSpan.FromMilliseconds(200)))
+            .Should()
+            .BeNull("a lost stream is not subscribed again");
+    }
+
+    [Test]
+    public async Task Null_most_tries_subscribes_again_for_as_long_as_the_stream_is_followed()
+    {
+        var socket = new HandSocket();
+        using var stream = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions
+            {
+                ResubscribeDelays = [TimeSpan.FromMilliseconds(1)],
+                MaxResubscribeAttempts = null,
+            }
+        ).Subscribe(Changed, TraxNoVariables.Instance, _ => { });
+
+        // Well past the default five.
+        for (var i = 0; i < 20; i++)
+            (await socket.Subscriptions.Take(Wait)).Sink.Error(
+                new SocketClosedException("not acknowledged", 1006)
+            );
+
+        (await socket.Subscriptions.Take(Wait)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task Zero_most_tries_ends_the_stream_as_lost_at_the_first_drop()
+    {
+        var socket = new HandSocket();
+        var events = new EventLog<ChangedResult>();
+        using var stream = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions { MaxResubscribeAttempts = 0 }
+        ).Subscribe(Changed, TraxNoVariables.Instance, events.Add);
+
+        (await socket.Subscriptions.Take(Wait)).Sink.Error(
+            new SocketClosedException("dropped", 1006)
+        );
+
+        (await events.Take(1))
+            .Single()
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Which.Reason.Should()
+            .Be(TraxStreamEndReason.Lost);
+    }
+
+    [Test]
+    public void Most_tries_below_zero_are_refused_when_the_client_is_built()
+    {
+        var act = () =>
+            new TraxClient(
+                Transport(new HandSocket()),
+                new TraxClientOptions { MaxResubscribeAttempts = -1 }
+            );
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public void The_most_tries_are_five_unless_set()
+    {
+        new TraxClientOptions().MaxResubscribeAttempts.Should().Be(5);
+        TraxClient.DefaultMaxResubscribeAttempts.Should().Be(5);
+    }
+
+    [TestCase(0)]
+    [TestCase(-1)]
+    public void A_subscription_buffer_below_one_is_refused_when_the_client_is_built(int size)
+    {
+        var act = () =>
+            new TraxClient(
+                Transport(new HandSocket()),
+                new TraxClientOptions { SubscriptionBufferSize = size }
+            );
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    public void A_subscription_buffer_of_int_max_value_is_refused_when_the_client_is_built()
+    {
+        var act = () =>
+            new TraxClient(
+                Transport(new HandSocket()),
+                new TraxClientOptions { SubscriptionBufferSize = int.MaxValue }
+            );
+
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*subscription buffer*");
+    }
+
+    [Test]
+    public async Task A_loop_that_falls_past_the_buffer_reads_the_events_held_then_the_stream_ends_as_lost()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions { SubscriptionBufferSize = 2 }
+        );
+        var stream = client.SubscribeAsync(Changed, TraxNoVariables.Instance).GetAsyncEnumerator();
+        await using var disposal = stream.ConfigureAwait(false);
+
+        var first = stream.MoveNextAsync();
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Started();
+        opened.Sink.Next(Frame("A"));
+        (await first).Should().BeTrue();
+        // The loop does not read: B and C fill the buffer, D does not fit, and E comes after the end.
+        foreach (var domain in new[] { "B", "C", "D", "E" })
+            opened.Sink.Next(Frame(domain));
+
+        opened.Disposed.Should().BeTrue("a stream that fell behind is closed at once");
+        var events = new List<TraxStreamEvent<ChangedResult>> { stream.Current };
+        while (await stream.MoveNextAsync())
+            events.Add(stream.Current);
+        events
+            .OfType<TraxStreamEvent<ChangedResult>.Next>()
+            .Select(e => e.Data.OnDataChanged.Domain)
+            .Should()
+            .Equal("A", "B", "C");
+        var ended = events[^1].Should().BeOfType<TraxStreamEvent<ChangedResult>.Ended>().Subject;
+        ended.Reason.Should().Be(TraxStreamEndReason.Lost);
+        ended.Failure.NotNull().Message.Should().Contain("2 events behind");
+    }
+
+    [Test]
+    public async Task A_loop_that_keeps_up_reads_more_events_than_the_buffer_holds()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions { SubscriptionBufferSize = 1 }
+        );
+        var stream = client.SubscribeAsync(Changed, TraxNoVariables.Instance).GetAsyncEnumerator();
+        await using var disposal = stream.ConfigureAwait(false);
+
+        var next = stream.MoveNextAsync();
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Started();
+        var read = new List<string>();
+        foreach (var domain in new[] { "A", "B", "C", "D" })
+        {
+            opened.Sink.Next(Frame(domain));
+            (await next).Should().BeTrue();
+            read.Add(
+                stream
+                    .Current.Should()
+                    .BeOfType<TraxStreamEvent<ChangedResult>.Next>()
+                    .Which.Data.OnDataChanged.Domain
+            );
+            next = stream.MoveNextAsync();
+        }
+        opened.Sink.Complete();
+
+        (await next).Should().BeTrue();
+        stream
+            .Current.Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Which.Reason.Should()
+            .Be(TraxStreamEndReason.Completed);
+        read.Should().Equal("A", "B", "C", "D");
+    }
+
+    [Test]
+    public async Task A_stream_read_with_await_foreach_ends_after_its_ended_event()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(Transport(socket));
+        var read = Task.Run(async () =>
+        {
+            var events = new List<TraxStreamEvent<ChangedResult>>();
+            await foreach (
+                var e in client
+                    .SubscribeAsync(Changed, TraxNoVariables.Instance)
+                    .ConfigureAwait(false)
+            )
+                events.Add(e);
+            return events;
+        });
+
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Started();
+        opened.Sink.Next(Frame("WORK_QUEUE"));
+        opened.Sink.Complete();
+
+        (await read.WaitAsync(Wait, TimeProvider.System))
+            .Select(e => e.GetType().Name)
+            .Should()
+            .Equal("Next", "Ended");
+        opened.Disposed.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Leaving_an_await_foreach_early_ends_the_subscription()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(Transport(socket));
+        var read = Task.Run(async () =>
+        {
+            await foreach (
+                var e in client
+                    .SubscribeAsync(Changed, TraxNoVariables.Instance)
+                    .ConfigureAwait(false)
+            )
+                if (e is TraxStreamEvent<ChangedResult>.Next)
+                    break;
+        });
+
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Started();
+        opened.Sink.Next(Frame("WORK_QUEUE"));
+        await read.WaitAsync(Wait, TimeProvider.System);
+
+        opened.Disposed.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Cancelling_an_await_foreach_throws_and_ends_the_subscription()
+    {
+        var socket = new HandSocket();
+        var client = new TraxClient(Transport(socket));
+        using var cancel = new CancellationTokenSource();
+        using var guard = new CancellationTokenSource(Wait);
+        var read = Task.Run(
+            async () =>
+            {
+                await foreach (
+                    var _ in client
+                        .SubscribeAsync(Changed, TraxNoVariables.Instance, cancel.Token)
+                        .ConfigureAwait(false)
+                ) { }
+            },
+            CancellationToken.None
+        );
+
+        var opened = await socket.Subscriptions.Take(Wait);
+        await cancel.CancelAsync();
+
+        await FluentActions
+            .Awaiting(() => read.WaitAsync(guard.Token))
+            .Should()
+            .ThrowAsync<OperationCanceledException>();
+        opened.Disposed.Should().BeTrue();
+    }
+
+    [Test]
+    public void SubscribeAsync_refuses_a_document_that_is_not_a_subscription_before_it_is_read()
+    {
+        var client = new TraxClient(Transport(new HandSocket()));
+
+        var act = () => client.SubscribeAsync(Runs, new RunsVariables { Take = 1 });
+
+        act.Should().Throw<ArgumentException>().WithMessage("*not a subscription*");
     }
 
     [Test]

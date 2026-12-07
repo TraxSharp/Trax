@@ -51,7 +51,10 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
 
     private BuiltMachine<TState, TTrigger> BuildOnce()
     {
-        var builder = new MachineBuilder<TState, TTrigger>();
+        var builder = new MachineBuilder<TState, TTrigger>
+        {
+            DecisionTrain = Decisions.DecisionTrain.Instance,
+        };
         Configure(builder);
         return builder.Build();
     }
@@ -197,6 +200,9 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
         || Built.Timers.Count > 0
         || Built.Definition.Ends.Count > 0;
 
+    IReadOnlyDictionary<string, Features.DeclaredDecision> IMachineInternals.Decisions =>
+        Built.Decisions.ToDictionary(d => d.Key.ToString(), d => d.Value, StringComparer.Ordinal);
+
     IReadOnlyList<InvokedTrainDeclaration> IMachineInternals.InvokedTrains =>
         Built
             .Invokes.Values.Where(i => i.Spawn is null)
@@ -325,6 +331,9 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
 
     AdvanceResult IMachineInternals.Advance(Snapshot snapshot, string trigger, JsonNode? input) =>
         Built.Engine.Advance(snapshot, trigger, input);
+
+    IReadOnlyList<string> IMachineInternals.TriggersOpenFrom(string state, JsonObject context) =>
+        Built.TriggersOpenFrom(state, context);
 
     bool IMachineInternals.IsOutcomeTrigger(string trigger) =>
         Built.Engine.IsOutcomeTrigger(trigger);

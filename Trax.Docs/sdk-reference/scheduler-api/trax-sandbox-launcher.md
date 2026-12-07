@@ -57,7 +57,8 @@ error rather than a default left in place.
 |----------|---------|-------------|
 | `Runtime` | `Kata` | A `SandboxRuntime`: `Kata`, a microVM per sandbox, through a RuntimeClass only; or `GVisor`, only by naming it, for a cluster that offers nothing else or for podman. |
 | `Backend` | `Podman` | A `SandboxBackendKind`: `Podman` on one host (gVisor only), `Kubernetes` on a cluster, k3s on one machine included (the only way to Kata). |
-| `SigningKey` | | The key shared with the hub, base64 in configuration, at least 32 bytes. |
+| `SigningKey` | | The key shared with the hub, base64 in configuration, at least 32 bytes. Answers are signed with it. |
+| `PreviousSigningKeys` | empty | Keys a request may also be signed with while the shared key rotates, each base64 in configuration (`PreviousSigningKeys:0`, `PreviousSigningKeys:1`, ...) and at least 32 bytes. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
 | `ListenSocketPath` | | The Unix socket to listen on, on one host, ending in `.sock`. Set this or `ListenUrl`. An empty file left at the path by an earlier launcher is removed first; anything else is left, and the start fails. |
 | `ListenSocketMode` | `0660` | The socket's permissions, set once it listens. |
 | `ListenUrl` | | `http://<IP address>:<port>` to listen on, on a cluster. |

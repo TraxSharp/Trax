@@ -53,7 +53,7 @@ public sealed class TraxCallerProbeMutations
     /// <summary>
     /// Opens <see cref="ITrustedExecutionScope"/> and returns the
     /// <see cref="TraxCaller.IsTrusted"/> value observed inside the scope —
-    /// must be <c>true</c>. Verifies the test instrumentation itself is
+    /// must be <see langword="true"/>. Verifies the test instrumentation itself is
     /// functional: if this returns <see langword="false"/>, the test infrastructure is
     /// broken (not Trax), and every "not-trusted" assertion elsewhere is
     /// trivially passing.

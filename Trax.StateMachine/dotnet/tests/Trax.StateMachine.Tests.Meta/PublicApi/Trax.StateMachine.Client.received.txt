@@ -6,10 +6,12 @@ namespace Trax.StateMachine.Client
         public const string Gone = "GONE";
         public const string NotReady = "NOT_READY";
         public const string NothingToRetry = "NOTHING_TO_RETRY";
+        public const string StreamLost = "STREAM_LOST";
         public const string TransportError = "TRANSPORT_ERROR";
     }
     public sealed class GraphQLMachineServer : Trax.StateMachine.Client.IMachineServer
     {
+        public const int DefaultMaxResubscribeAttempts = 5;
         public static readonly System.TimeSpan DefaultRequestTimeout;
         public static readonly System.Collections.Generic.IReadOnlyList<System.TimeSpan> DefaultResubscribeDelays;
         public GraphQLMachineServer(Trax.StateMachine.Client.GraphQLMachineServerOptions options) { }
@@ -28,6 +30,7 @@ namespace Trax.StateMachine.Client
         public required System.Net.Http.HttpClient Http { get; init; }
         public required Trax.StateMachine.ClientManifestMachine Machine { get; init; }
         public long MaxResponseSize { get; init; }
+        public int? MaxResubscribeAttempts { get; init; }
         public System.TimeSpan RequestTimeout { get; init; }
         public System.Collections.Generic.IReadOnlyList<System.TimeSpan>? ResubscribeDelays { get; init; }
         public required Trax.Client.ISubscriptionSocket Socket { get; init; }
@@ -171,8 +174,16 @@ namespace Trax.StateMachine.Client
         public string? RowId { get; init; }
         public required string State { get; init; }
     }
+    public enum StreamEndReason
+    {
+        Completed = 0,
+        Refused = 1,
+        Lost = 2,
+        Failed = 3,
+    }
     public abstract class StreamMessage : System.IEquatable<Trax.StateMachine.Client.StreamMessage>
     {
+        public virtual Trax.StateMachine.Client.StreamEndReason? EndReason { get; }
         public sealed class Changed : Trax.StateMachine.Client.StreamMessage, System.IEquatable<Trax.StateMachine.Client.StreamMessage.Changed>
         {
             public Changed(Trax.StateMachine.Client.ServerSnapshot Snapshot) { }
@@ -181,16 +192,27 @@ namespace Trax.StateMachine.Client
         public sealed class ClientOutdated : Trax.StateMachine.Client.StreamMessage, System.IEquatable<Trax.StateMachine.Client.StreamMessage.ClientOutdated>
         {
             public ClientOutdated() { }
+            public override Trax.StateMachine.Client.StreamEndReason? EndReason { get; }
+        }
+        public sealed class Ended : Trax.StateMachine.Client.StreamMessage, System.IEquatable<Trax.StateMachine.Client.StreamMessage.Ended>
+        {
+            public Ended(Trax.StateMachine.Client.StreamEndReason Reason, string Code, string Message) { }
+            public string Code { get; init; }
+            public override Trax.StateMachine.Client.StreamEndReason? EndReason { get; }
+            public string Message { get; init; }
+            public Trax.StateMachine.Client.StreamEndReason Reason { get; init; }
         }
         public sealed class Gone : Trax.StateMachine.Client.StreamMessage, System.IEquatable<Trax.StateMachine.Client.StreamMessage.Gone>
         {
             public Gone(bool NotFound) { }
+            public override Trax.StateMachine.Client.StreamEndReason? EndReason { get; }
             public bool NotFound { get; init; }
         }
         public sealed class Refused : Trax.StateMachine.Client.StreamMessage, System.IEquatable<Trax.StateMachine.Client.StreamMessage.Refused>
         {
             public Refused(string Code, string Message) { }
             public string Code { get; init; }
+            public override Trax.StateMachine.Client.StreamEndReason? EndReason { get; }
             public string Message { get; init; }
         }
         public sealed class Reload : Trax.StateMachine.Client.StreamMessage, System.IEquatable<Trax.StateMachine.Client.StreamMessage.Reload>

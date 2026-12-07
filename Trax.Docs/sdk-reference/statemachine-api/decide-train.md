@@ -1,6 +1,6 @@
 ---
 title: IDecideTrain
-description: Reference for IDecideTrain, the library train a state runs when it makes a decision a lexicon declares, and the decider a host registers for it.
+description: Reference for IDecideTrain, the train a state runs to make a decision a lexicon or a C# Decides declares, and the decider a host registers.
 type: reference
 area: machines
 parent: State Machine API
@@ -14,6 +14,7 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionAbout.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionChosen.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecideTrain.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionTrain.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionRetries.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecidersStartupValidator.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionBudget.cs
@@ -25,6 +26,11 @@ source:
 The one train every decision a lexicon declares runs as. A state that `Decides:` a decision names
 `Trax.StateMachine.Persistence.Decisions.IDecideTrain` in `host.json`, with the decision beside it, and the host runs
 this train when the state is entered. A host never implements or calls it; it registers the decider that answers it.
+
+A C# machine declares the same with [`Decides<TDecision>`](/docs/sdk-reference/statemachine-api/machine#idecidesbuilder):
+its state runs this train, with the decision read from the enum's `[Asks]` and its members' `[Description]`s, under
+the same budget, retries and record. `DecidesYesNo<TQuestion>` and `DecidesScore<TLevel>` declare a yes or no decision
+and a score the same way, with per-answer bars and costly answers as a lexicon's `Option:` lines have them.
 
 ## Signature
 
@@ -65,7 +71,7 @@ answers.
 ## Behavior
 
 - **Registered only where it is used.** `AddStateMachines` registers the train, and the check of its deciders, only
-  when the host file `ServeFeatures` loads declares a decision. A host whose machines decide nothing is unchanged, and a
+  when the host file `ServeFeatures` loads declares a decision, or a C# machine it registers declares `Decides`. A host whose machines decide nothing is unchanged, and a
   worker that does not serve the machines never runs it: its dispatcher leaves the run for a host that does.
 - **An ordinary invoked run.** It is queued in the transaction that enters the state, counted against the owner's
   live-run cap, and its outcome comes back to the state as any invoked train's does. Each answer is recorded on the run
@@ -115,7 +121,8 @@ defaults; there is no setting for no budget. When `AddStateMachines` runs, a neg
 `PerOwner`, `SystemOwned` or `Decision(...)` budget, or a `Window` out of range, throws `ArgumentOutOfRangeException`;
 an empty `RefusalMessage` or decision name, or a `Decision(...)` naming a decision the host file does not declare, throws
 `ArgumentException`; and a decision given a budget twice throws `InvalidOperationException`. Calling `DecisionBudget`
-without `ServeFeatures` is refused.
+without `ServeFeatures` is refused, unless a C# machine declares `Decides`. A decision is named in the budget by its
+lexicon name or, for a C# decision, its question key.
 
 How it is held:
 

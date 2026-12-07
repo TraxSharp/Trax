@@ -60,19 +60,36 @@ export type StreamMessage =
   | { type: 'snapshot'; snapshot: ServerSnapshot }
   /**
    * The instance was deleted. Needs no re-read. With `notFound`, the server answered NOT_FOUND instead, which it
-   * answers alike for an instance that is missing and one that is not the caller's.
+   * answers alike for an instance that is missing and one that is not the caller's. `createMachineServer` gives it the
+   * reason `completed`.
    */
-  | { type: 'gone'; notFound?: boolean }
+  | { type: 'gone'; notFound?: boolean; reason?: StreamEndReason }
   /** The transport reconnected after a drop: anything may have been missed. */
   | { type: 'reconnected' }
-  /** The stream ended because the server no longer serves this client's version of the machine. */
-  | { type: 'client-outdated' }
+  /**
+   * The stream ended because the server no longer serves this client's version of the machine. `createMachineServer`
+   * gives it the reason `refused`.
+   */
+  | { type: 'client-outdated'; reason?: StreamEndReason }
   /**
    * The transport ended the stream for good, for a reason of its own (a generated client's `CONNECTION_CHANGED`, or
-   * `UNAUTHENTICATED` or `FORBIDDEN` for a socket the host refused): it is not subscribed again, and the controller stops
-   * with this code and message.
+   * `UNAUTHENTICATED` or `FORBIDDEN` for a socket the host refused, both `refused`; `STREAM_LOST` for a stream that was
+   * `lost`, `TRANSPORT_ERROR` for one that `failed`): it is not subscribed again, and the controller stops with this
+   * code and message.
    */
-  | { type: 'ended'; code: string; message: string };
+  | { type: 'ended'; code: string; message: string; reason?: StreamEndReason };
+
+/**
+ * Why a change stream ended for good, the same four reasons in the TypeScript, C# and Rust clients:
+ * - `completed`: the host finished it (the instance is gone, or the server answered `NOT_FOUND`).
+ * - `refused`: the host turned the caller away (a socket closed with 4401 or 4403, a stream refused with an
+ *   authorization error or a code the caller marked terminal, or `CLIENT_OUTDATED`). Subscribing again would get the
+ *   same answer, so it is not tried.
+ * - `lost`: the socket kept dropping the stream and it could not be subscribed again within
+ *   `maxResubscribeAttempts` tries in a row.
+ * - `failed`: anything else that ends it, such as a socket whose `subscribe` threw.
+ */
+export type StreamEndReason = 'completed' | 'refused' | 'lost' | 'failed';
 
 /**
  * The seam to the server: the machine's own start / event / get operations and its change stream. A

@@ -9,8 +9,8 @@ namespace Trax.Api.GraphQL.Deploy;
 
 /// <summary>
 /// Adds what only the built web host knows to the deploy manifest: the paths <c>UseTraxGraphQL</c>,
-/// <c>UseTraxApiDashboard</c> and <c>MapHealthChecks</c> mapped, and the authentication schemes it registers. A host
-/// that maps the Trax GraphQL endpoint runs the <c>api</c> role.
+/// <c>UseTraxApiDashboard</c> and <c>MapHealthChecks</c> mapped, each contract schema's path, and the authentication
+/// schemes it registers. A host that maps the Trax GraphQL endpoint or a contract schema runs the <c>api</c> role.
 /// </summary>
 internal sealed class ApiDeployManifestSource : IDeployManifestSource
 {
@@ -28,6 +28,16 @@ internal sealed class ApiDeployManifestSource : IDeployManifestSource
         if (graphQL?.MappedRoutePrefix is { } graphQLPath)
         {
             manifest.Endpoints.GraphQL = graphQLPath;
+            manifest.Roles.Add("api");
+        }
+        // A contract schema is served as the trax schema is: a host that maps one runs the api role, even when it
+        // serves no trax schema. The export keeps one of each role.
+        if (graphQL is { MappedContractPaths.Count: > 0 })
+        {
+            manifest.Endpoints.Contracts = new SortedDictionary<string, string>(
+                graphQL.MappedContractPaths,
+                StringComparer.Ordinal
+            );
             manifest.Roles.Add("api");
         }
         manifest.Endpoints.Console = graphQL?.MappedConsolePath;

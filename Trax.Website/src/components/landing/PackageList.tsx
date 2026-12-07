@@ -71,6 +71,10 @@ const folders: Folder[] = [
         desc: "Portable snapshot state-machine engine",
       },
       {
+        name: "Trax.Client",
+        desc: "The .NET client for any GraphQL schema, typed from its documents",
+      },
+      {
         name: "Trax.StateMachine.Persistence",
         desc: "Postgres snapshot store and run-once effects",
       },
@@ -117,7 +121,7 @@ const folders: Folder[] = [
   },
   {
     folder: "Trax.Api",
-    summary: "GraphQL, authentication, the client and the operations console",
+    summary: "GraphQL, authentication and the operations console",
     packages: [
       { name: "Trax.Api", desc: "Workflow catalog, health checks and shared types" },
       { name: "Trax.Api.GraphQL", desc: "Typed GraphQL generated from your workflows" },
@@ -130,18 +134,6 @@ const folders: Folder[] = [
       {
         name: "Trax.Api.GraphQL.Testing",
         desc: "Architecture guards for cross-schema edges",
-      },
-      {
-        name: "Trax.Api.GraphQL.Client",
-        desc: "GraphQL client checked against the schema at runtime, no codegen",
-      },
-      {
-        name: "Trax.Api.GraphQL.Client.Typed",
-        desc: "Queries whose selection set is a plain C# class",
-      },
-      {
-        name: "Trax.Api.GraphQL.Client.Trax",
-        desc: "Run GraphQL queries as steps",
       },
       { name: "Trax.Api.Auth", desc: "The principal and claim types the auth packages share" },
       { name: "Trax.Api.Auth.ApiKey", desc: "API key authentication" },

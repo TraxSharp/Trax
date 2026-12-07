@@ -76,7 +76,11 @@ Each `BulkOperationKind` applies to one list, and a filter for another is refuse
 | `ENABLE` / `DISABLE` | `manifests` | `setManifestsEnabled` |
 
 Requeueing runs (rather than dead letters) is not a bulk kind: `requeueExecution` checks the
-caller's per-train authorization, and a background batch has no caller.
+caller's per-train authorization against the run's input, and a background batch has no caller.
+`TRIGGER` and `REQUEUE` check the manifest's train against the trains the caller could run when
+the operation started, captured as a `TrainAuthorizationGrant`; an id whose train the caller may
+not run fails with "The caller may not run its train, so it was skipped." for a trigger, and stays
+awaiting intervention for a requeue.
 
 A batch is at most 500 ids, in its own short transaction, so the console's reads are served between
 batches and an operation that stops part-way leaves its finished batches applied. A requeue batches

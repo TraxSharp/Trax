@@ -1,0 +1,26 @@
+{
+  "train": "Trax.Samples.ContractSchema.Widgets.Tracker.Server.ServerTrain",
+  "input": "ServerQuery",
+  "output": "ServerAnswer",
+  "nodes": [
+    {
+      "id": "DescribeServerJunction#0",
+      "kind": "Chain",
+      "junction": "DescribeServerJunction",
+      "in": "ServerQuery",
+      "out": "ServerAnswer",
+      "opaque": false,
+      "tracks": []
+    },
+    {
+      "id": "Resolve#0",
+      "kind": "Resolve",
+      "junction": null,
+      "in": null,
+      "out": "ServerAnswer",
+      "opaque": false,
+      "tracks": []
+    }
+  ],
+  "refusals": []
+}

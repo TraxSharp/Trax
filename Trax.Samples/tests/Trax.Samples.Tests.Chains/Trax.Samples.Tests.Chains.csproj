@@ -16,6 +16,7 @@
     <ProjectReference Include="../../samples/Board/Trax.Samples.Board/Trax.Samples.Board.csproj" />
     <ProjectReference Include="../../samples/Bookworm/Trax.Samples.Bookworm/Trax.Samples.Bookworm.csproj" />
     <ProjectReference Include="../../samples/ChatService/Trax.Samples.ChatService/Trax.Samples.ChatService.csproj" />
+    <ProjectReference Include="../../samples/ContractSchema/Trax.Samples.ContractSchema.Widgets/Trax.Samples.ContractSchema.Widgets.csproj" />
     <ProjectReference Include="../../samples/DistributedWorkers/Trax.Samples.EnergyHub/Trax.Samples.EnergyHub.csproj" />
     <ProjectReference Include="../../samples/EphemeralWorkers/Trax.Samples.ContentShield/Trax.Samples.ContentShield.csproj" />
     <ProjectReference Include="../../samples/GraphQLClient/Trax.Samples.GraphQLClient.BillingServer/Trax.Samples.GraphQLClient.BillingServer.csproj" />

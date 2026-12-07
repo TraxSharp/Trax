@@ -20,9 +20,14 @@ dotnet run --project Shopfront.Hub -- --trax-export-client ../web/src/trax/manif
 ```
 
 ```text
+warn: Trax.Api.Dashboard[0]
+      AllowAnonymousShell() is set: the Trax API dashboard at /trax/dashboard applies no authorization of its own, so anyone who can reach it can load the app. What the app shows and changes is still authorized by the Trax GraphQL endpoint. Use RequirePolicy() or RequireRoles() unless something in front of it is the gate.
 info: Trax.Api.GraphQL.PersistedOperations.Extensions.TraxClientManifestExtensions[0]
       Wrote the client manifest to /home/you/Shopfront/web/src/trax/manifest.json.
 ```
+
+The warning is about the console: since chapter 8 anyone may load its page, and the GraphQL
+endpoint decides what it shows. Chapter 19 comes back to it.
 
 The path is relative to the hub's project folder, where `dotnet run` starts it. Then, from `web/`,
 install the packages and generate the client:
@@ -34,7 +39,26 @@ dotnet trax client --manifest src/trax/manifest.json --out src/trax --documents 
 ```
 
 ```text
-Generated 15 file(s) in /home/you/Shopfront/web/src/trax.
+  checkout/checkout.client.g.ts
+  checkout/checkout.contexts.g.ts
+  checkout/checkout.machine.g.ts
+  client.g.ts
+  documents/catalogue.g.ts
+  documents/myOrders.g.ts
+  documents/placeOrder.g.ts
+  format.g.ts
+  graphql.config.yml
+  index.g.ts
+  manifest.json
+  order-return/order-return.client.g.ts
+  order-return/order-return.contexts.g.ts
+  order-return/order-return.machine.g.ts
+  progress.g.ts
+  schema.graphql
+  trax.documents.json
+  types.g.ts
+  views.g.ts
+Generated 19 file(s) in /home/you/Shopfront/web/src/trax.
 ```
 
 ```text
@@ -47,6 +71,8 @@ web/src/trax/
 │   └── placeOrder.g.ts
 ├── progress.g.ts         readRunProgress, followRunProgress, useRunProgress
 ├── checkout/             the checkout machine's client, for the next chapter
+├── order-return/         the client of the returns machine chapter 14 derived
+├── views.g.ts            readReturnsView, the returns view chapter 14 serves
 ├── types.g.ts            the input types and enums
 ├── trax.documents.json   the documents, which the hub registers
 ├── manifest.json         the manifest it was generated from

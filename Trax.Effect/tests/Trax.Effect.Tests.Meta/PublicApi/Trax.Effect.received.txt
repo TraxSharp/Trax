@@ -166,6 +166,7 @@ namespace Trax.Effect.Configuration.Deploy
     {
         public DeployEndpoints() { }
         public string? Console { get; set; }
+        public System.Collections.Generic.IDictionary<string, string>? Contracts { get; set; }
         public string? GraphQL { get; set; }
         public string? Health { get; set; }
     }
@@ -181,7 +182,7 @@ namespace Trax.Effect.Configuration.Deploy
     }
     public sealed class DeployManifest
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         public const string SecretSourcesSection = "Trax:Deploy:SecretSources";
         public DeployManifest() { }
         public System.Collections.Generic.IList<Trax.Effect.Configuration.Deploy.DeployAuthenticationScheme> Authentication { get; set; }
@@ -989,6 +990,10 @@ namespace Trax.Effect.Models.Metadata
 {
     public class Metadata : System.IDisposable, Trax.Effect.Models.IModel
     {
+        public const int MaxFailureReasonLength = 2000;
+        public const int MaxStackTraceLength = 4000;
+        public const string WithheldFailureReason = "The failure\'s message was withheld: the failure redactor threw. See the host\'s lo" +
+            "g.";
         [System.Text.Json.Serialization.JsonConstructor]
         public Metadata() { }
         [System.ComponentModel.DataAnnotations.Schema.Column("cancel_requested")]
@@ -1084,6 +1089,7 @@ namespace Trax.Effect.Models.Metadata
         [System.ComponentModel.DataAnnotations.Schema.Column("train_state")]
         public Trax.Effect.Enums.TrainState TrainState { get; set; }
         public Trax.Core.Functional.Unit AddException(System.Exception trainException) { }
+        public Trax.Core.Functional.Unit AddException(System.Exception trainException, Trax.Effect.Services.FailureRedactor.IFailureRedactor? redactor) { }
         public void Dispose() { }
         public T? GetInput<T>() { }
         public dynamic? GetInputObject() { }
@@ -1583,6 +1589,14 @@ namespace Trax.Effect.Services.FailureClassifier
     public interface IFailureClassifier
     {
         Trax.Core.Exceptions.FailureClass? Classify(System.Exception exception);
+    }
+}
+namespace Trax.Effect.Services.FailureRedactor
+{
+    public interface IFailureRedactor
+    {
+        string RedactMessage(string message);
+        string? RedactStackTrace(string stackTrace);
     }
 }
 namespace Trax.Effect.Services.JunctionEffectProvider

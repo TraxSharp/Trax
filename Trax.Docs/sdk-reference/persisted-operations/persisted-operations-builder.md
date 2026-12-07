@@ -65,6 +65,7 @@ public sealed class RabbitMqInvalidationOptions
 {
     public const int MinimumSigningKeyLength = 32;
     public byte[]? SigningKey { get; set; }
+    public IList<byte[]> PreviousSigningKeys { get; set; }
     public TimeSpan MaxClockSkew { get; set; }
     public bool AllowInsecureTransport { get; set; }
     public string? UserName { get; set; }
@@ -92,7 +93,7 @@ public sealed class RabbitMqInvalidationOptions
 | `GateManagement(string? policy = null, string? roles = null)` | not served | Serve the [management fields](/docs/sdk-reference/persisted-operations/management-mutations), `persistedOperations { ... }` at the root, behind `@authorize` with this policy or these roles. A comma-separated `roles` list is any of; repeated calls are all of. A policy or roles is required. Without this call or the next, the fields are not in the schema. |
 | `GateManagementToAuthenticatedUsers()` | not served | Serve the management fields to any authenticated caller. On a host with public sign-up that is anyone, so prefer `GateManagement`. |
 | `KeepOlderMachineDocumentsFor(TimeSpan grace)` | 7 days | How long a version of the [generated documents](/docs/sdk-reference/graphql-api/machines#persisted-documents) stays active once no node registers it, older or newer. Each node registers its own documents when it starts and again every hour (at most a quarter of this) while it runs, so a node still running another version keeps serving its documents; a version no node has registered for this long is deactivated. Must be positive. The same period applies to [client documents](/docs/api/fetch-only-what-a-component-needs). |
-| `ClientDocuments(string path)` | none | Register the documents a frontend wrote, from the `trax.documents.json` that `trax client --documents` writes, when the host starts. `path` resolves against the content root; repeated calls add files. Each document is one named query or mutation of exposed trains under `dispatch` or `discover`, with no directive, and must pass the host's own validation. A missing or malformed file, a name used twice, or a document breaking either rule refuses the start, naming it. Each is stored under `trax_client_<name>_<hash of its text>`; a version a frontend no longer holds keeps running while it validates, until no node has registered it for the grace period above. |
+| `ClientDocuments(string path)` | none | Register the documents a frontend wrote, from the `trax.documents.json` that `trax client --documents` writes, when the host starts. `path` resolves against the content root; repeated calls add files. Each document is one named query or mutation of exposed trains under `dispatch` or `discover`, with no directive, and must pass the host's own validation. A missing or malformed file, a name used twice, or a document breaking either rule refuses the start, naming it. Each is stored under `trax_client_<name>_<hash of its text>`; a version a frontend no longer holds keeps running while it validates, until no node has registered it for the grace period above. A host that builds no `trax` schema, because its `AddTraxGraphQL` has only [contract schemas](/docs/sdk-reference/graphql-api/add-contract-schema), refuses the start when it names client documents. |
 
 `UseDatabase(string)` is obsolete, hidden from IntelliSense, and does nothing beyond throwing `ArgumentException` for a blank string: storage reads and writes `trax.persisted_operation` through the Trax data context that `AddEffects(e => e.UsePostgres(...))` registers.
 
@@ -111,13 +112,15 @@ header has the format [UseRabbitMq](/docs/sdk-reference/configuration/use-rabbit
 uses for train events, but the MAC is tagged for invalidations, so a train event never verifies as
 an invalidation even when both use the same key. A node drops a message delivered from any exchange
 but the one it subscribed to, then checks the signature before it reads the body and drops a
-message that is unsigned, signed with another key, or further than `MaxClockSkew` from its clock,
+message that is unsigned, signed with a key it does not hold, further than `MaxClockSkew` from its
+clock, or a repeat of one it already accepted within that window (it remembers up to 100,000 ids),
 logging a warning at most once a minute.
 
 | `RabbitMqInvalidationOptions` | Default | Purpose |
 |---|---|---|
 | `SigningKey` | `null` | The shared key, at least `MinimumSigningKeyLength` (32) bytes. Required unless `AllowUnsignedMessages()` is called. |
-| `MaxClockSkew` | 5 minutes | How far a message's timestamp may be from the receiving node's clock, either way. Must be positive and at most one hour. |
+| `PreviousSigningKeys` | empty | Keys a message may also be signed with while the shared key rotates, each at least 32 bytes. Messages are always published with `SigningKey`. Needs a `SigningKey`. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
+| `MaxClockSkew` | 5 minutes | How far a message's timestamp may be from the receiving node's clock, either way, and how long an accepted message id is remembered. Must be positive and at most one hour. |
 | `AllowUnsignedMessages()` | off | Publish unsigned and accept messages without a signature when no key is set. The receiver logs a warning when it starts. Only for a broker no one else can publish to. Read back from `UnsignedMessagesAllowed`. |
 | `UserName` | `null` | The broker user, in place of the one in the connection string. |
 | `Password` | `null` | The broker password, in place of the one in the connection string. Taken as it is: a `/`, `@`, `:` or `;` in it needs no encoding. |

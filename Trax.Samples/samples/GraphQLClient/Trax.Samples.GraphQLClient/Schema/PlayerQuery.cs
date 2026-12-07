@@ -15,7 +15,7 @@ public class PlayerQuery
         };
 
     // The discover.{namespace} envelope mirrors the shape Trax itself produces server-side
-    // when trains are decorated with [TraxQuery(Namespace = "...")]. Clients query through
-    // [GraphQLOperation(Path = "discover.players", RootField = "...")].
+    // when trains are decorated with [TraxQuery(Namespace = "...")]. A client's document selects
+    // through it: discover { players { lookupPlayer(id: ...) { ... } } }.
     public DiscoverQueries Discover() => new();
 }

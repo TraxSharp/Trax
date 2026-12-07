@@ -125,6 +125,21 @@ public static class RunnerRequestSignature
         string? signature,
         out long timestamp,
         out string nonce
+    ) => TryVerifyMac([key], purpose, body, signature, out timestamp, out nonce);
+
+    /// <summary>
+    /// Checks the MAC of <paramref name="signature"/> against <paramref name="body"/> under each of
+    /// <paramref name="keys"/>, the current key and any previous one kept for a rotation, and
+    /// returns its timestamp and nonce when one matches. Every key is tried, each comparison in
+    /// constant time, so how long the check takes does not say which key matched.
+    /// </summary>
+    internal static bool TryVerifyMac(
+        IReadOnlyList<byte[]> keys,
+        RunnerRequestPurpose purpose,
+        ReadOnlySpan<byte> body,
+        string? signature,
+        out long timestamp,
+        out string nonce
     )
     {
         timestamp = 0;
@@ -133,8 +148,13 @@ public static class RunnerRequestSignature
         if (!TryParse(signature, out timestamp, out nonce, out var presented))
             return false;
 
-        var expected = ComputeMac(key, purpose, body, timestamp, nonce);
-        return CryptographicOperations.FixedTimeEquals(expected, presented);
+        var matched = false;
+        foreach (var key in keys)
+            matched |= CryptographicOperations.FixedTimeEquals(
+                ComputeMac(key, purpose, body, timestamp, nonce),
+                presented
+            );
+        return matched;
     }
 
     /// <summary>
@@ -169,6 +189,19 @@ public static class RunnerRequestSignature
         string requestSignature,
         string? responseSignature,
         ReadOnlySpan<byte> body
+    ) => VerifyResponse([key], purpose, requestSignature, responseSignature, body);
+
+    /// <summary>
+    /// <see cref="VerifyResponse(byte[], RunnerRequestPurpose, string, string?, ReadOnlySpan{byte})"/>
+    /// under each of <paramref name="keys"/>: true when any of them made the signature. Every key
+    /// is tried, each comparison in constant time.
+    /// </summary>
+    internal static bool VerifyResponse(
+        IReadOnlyList<byte[]> keys,
+        RunnerRequestPurpose purpose,
+        string requestSignature,
+        string? responseSignature,
+        ReadOnlySpan<byte> body
     )
     {
         if (!TryParse(requestSignature, out _, out var nonce, out _))
@@ -191,9 +224,43 @@ public static class RunnerRequestSignature
             return false;
         }
 
-        var expected = ComputeResponseMac(key, purpose, nonce, body);
-        return CryptographicOperations.FixedTimeEquals(expected, presented);
+        var matched = false;
+        foreach (var key in keys)
+            matched |= CryptographicOperations.FixedTimeEquals(
+                ComputeResponseMac(key, purpose, nonce, body),
+                presented
+            );
+        return matched;
     }
+
+    /// <summary>
+    /// Throws when any of <paramref name="previousKeys"/> is shorter than
+    /// <see cref="MinimumKeyLength"/>, or when there are previous keys and no current one: a
+    /// previous key only verifies, during a rotation, beside the key everything is signed with.
+    /// </summary>
+    internal static void EnsurePreviousKeys(
+        byte[]? currentKey,
+        IEnumerable<byte[]>? previousKeys,
+        string paramName
+    )
+    {
+        var previous = previousKeys?.ToList() ?? [];
+        if (previous.Count == 0)
+            return;
+        if (currentKey is null)
+            throw new ArgumentException(
+                "Previous signing keys verify only beside a current SigningKey; set SigningKey too.",
+                paramName
+            );
+        foreach (var key in previous)
+            EnsureKey(key, paramName);
+    }
+
+    /// <summary>The current key, then the previous ones: every key a signature may be checked against.</summary>
+    internal static IReadOnlyList<byte[]> VerificationKeys(
+        byte[] currentKey,
+        IEnumerable<byte[]>? previousKeys
+    ) => [currentKey, .. previousKeys ?? []];
 
     /// <summary>
     /// Whether <paramref name="signature"/> is well formed, and its timestamp when it is. Checks

@@ -51,6 +51,7 @@ namespace Trax.Scheduler.Sandbox.Launcher.Configuration
         public string? ListenSocketPath { get; set; }
         public string? ListenUrl { get; set; }
         public Trax.Scheduler.Sandbox.Launcher.Configuration.PodmanBackendOptions Podman { get; }
+        public System.Collections.Generic.IList<byte[]> PreviousSigningKeys { get; set; }
         public System.Collections.Generic.IDictionary<string, Trax.Scheduler.Sandbox.Launcher.Configuration.SandboxProfile> Profiles { get; }
         public Trax.Scheduler.Sandbox.Launcher.Configuration.SandboxRuntime Runtime { get; set; }
         public byte[]? SigningKey { get; set; }

@@ -64,11 +64,14 @@ internal sealed class MachineDocumentRegistration(
             : new Dictionary<TrainRegistration, string>();
         var graphQL = services.GetService<GraphQLConfiguration>();
         var console = graphQL?.ConsoleDocuments ?? [];
+        // A host that serves only contract schemas builds no trax schema: there is nothing to
+        // generate from, and nothing a client document could be checked against.
         if (
-            exposed.Count == 0
-            && trains.Count == 0
-            && options.ClientDocumentFiles.Count == 0
-            && console.Count == 0
+            NoTraxSchema(graphQL)
+            || exposed.Count == 0
+                && trains.Count == 0
+                && options.ClientDocumentFiles.Count == 0
+                && console.Count == 0
         )
         {
             await RegisterEmptyAsync(cancellationToken).ConfigureAwait(false);
@@ -106,6 +109,22 @@ internal sealed class MachineDocumentRegistration(
 
     // No document of this node's, but the registration still runs: it marks the documents of every machine no
     // node serves, and collects them after the grace period, so an earlier deploy's clients reload.
+    /// <summary>
+    /// Whether the host serves no trax schema, as one that serves only contract schemas does: there
+    /// is nothing to generate documents from, and nothing a client document could be checked against.
+    /// </summary>
+    private bool NoTraxSchema(GraphQLConfiguration? graphQL)
+    {
+        if (graphQL is not { TraxSchemaServed: false })
+            return false;
+        if (options.ClientDocumentFiles.Count > 0)
+            throw new InvalidOperationException(
+                "ClientDocuments(...) names documents for /trax/graphql, but this host serves "
+                    + "no trax schema: AddTraxGraphQL has nothing for it but contract schemas."
+            );
+        return true;
+    }
+
     private async Task RegisterEmptyAsync(CancellationToken cancellationToken)
     {
         registry.Publish(

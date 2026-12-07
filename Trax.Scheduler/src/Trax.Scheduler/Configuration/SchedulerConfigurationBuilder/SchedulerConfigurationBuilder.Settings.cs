@@ -609,6 +609,11 @@ public partial class SchedulerConfigurationBuilder
                     options.SigningKey,
                     nameof(RemoteRunOptions.SigningKey)
                 );
+            Services.RequestSigning.RunnerRequestSignature.EnsurePreviousKeys(
+                options.SigningKey,
+                options.PreviousSigningKeys,
+                nameof(RemoteRunOptions.PreviousSigningKeys)
+            );
             services.AddSingleton(options);
 
             services.AddHttpClient<IRunExecutor, HttpRunExecutor>(client =>

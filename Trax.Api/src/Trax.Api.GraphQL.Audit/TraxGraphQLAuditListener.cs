@@ -47,6 +47,15 @@ public sealed class TraxGraphQLAuditListener(
     /// </summary>
     private const string PrincipalKey = "Trax.Audit.Principal";
 
+    /// <summary>
+    /// Key under which <see cref="ExecuteRequest"/> keeps the name of the schema the request was sent to, when it is
+    /// not the trax schema, so an entry for a later subscription event names it too.
+    /// </summary>
+    private const string SchemaNameKey = "Trax.Audit.Schema";
+
+    /// <summary>The trax schema's name; its entries carry no schema name.</summary>
+    private const string TraxSchemaName = "trax";
+
     /// <summary>Metadata on an entry recording an error in one event of an accepted subscription.</summary>
     internal const string SubscriptionEventKey = "subscriptionEvent";
 
@@ -61,6 +70,8 @@ public sealed class TraxGraphQLAuditListener(
             var startTime = timeProvider.GetUtcNow();
             var principal = CapturePrincipal();
             context.ContextData[PrincipalKey] = principal;
+            if (!string.Equals(context.Schema.Name, TraxSchemaName, StringComparison.Ordinal))
+                context.ContextData[SchemaNameKey] = context.Schema.Name;
 
             return new RequestScope(this, context, startTicks, startTime, principal);
         }
@@ -261,13 +272,16 @@ public sealed class TraxGraphQLAuditListener(
                 Timestamp: timeProvider.GetUtcNow(),
                 Success: false,
                 ErrorText: Truncate(errorText, _options.MaxErrorTextLength),
-                Metadata: new Dictionary<string, string>(StringComparer.Ordinal)
-                {
-                    [SubscriptionEventKey] = "error",
-                    [SubscriptionEventErrorCountKey] = errorCount.ToString(
-                        CultureInfo.InvariantCulture
-                    ),
-                }
+                Metadata: WithSchema(
+                    contextData,
+                    new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        [SubscriptionEventKey] = "error",
+                        [SubscriptionEventErrorCountKey] = errorCount.ToString(
+                            CultureInfo.InvariantCulture
+                        ),
+                    }
+                )
             )
         );
     }
@@ -397,7 +411,7 @@ public sealed class TraxGraphQLAuditListener(
                 Timestamp: startTime,
                 Success: success,
                 ErrorText: Truncate(errorText, _options.MaxErrorTextLength),
-                Metadata: null
+                Metadata: WithSchema(context.ContextData, metadata: null)
             );
 
             channel.TryEnqueue(entry);
@@ -407,6 +421,23 @@ public sealed class TraxGraphQLAuditListener(
             logger.LogWarning(ex, "Trax audit listener failed to build entry. Skipping.");
             channel.RecordDropped(1, "Trax audit listener failed to build an entry.");
         }
+    }
+
+    /// <summary>
+    /// <paramref name="metadata"/> with the name of the schema the request was sent to under
+    /// <see cref="TraxAuditEntry.SchemaKey"/>, when it is not the trax schema; otherwise <paramref name="metadata"/>
+    /// as it is.
+    /// </summary>
+    private static Dictionary<string, string>? WithSchema(
+        IDictionary<string, object?> contextData,
+        Dictionary<string, string>? metadata
+    )
+    {
+        if (!contextData.TryGetValue(SchemaNameKey, out var name) || name is not string schema)
+            return metadata;
+        metadata ??= new Dictionary<string, string>(StringComparer.Ordinal);
+        metadata[TraxAuditEntry.SchemaKey] = schema;
+        return metadata;
     }
 
     /// <summary>

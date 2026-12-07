@@ -112,19 +112,28 @@ internal sealed class DbPersistedOperationStorage
     /// <c>docs/adr/0034-a-cached-persisted-operation-is-never-older-than-the-last-change-or-its-maximum-age.md</c>.
     /// </para>
     /// </remarks>
-    public async ValueTask<IOperationDocument?> TryReadAsync(
+    public ValueTask<IOperationDocument?> TryReadAsync(
         OperationDocumentId documentId,
         CancellationToken cancellationToken = default
+    ) =>
+        documentId.IsEmpty
+            ? ValueTask.FromResult<IOperationDocument?>(null)
+            : TryReadStoredAsync(documentId.Value, cancellationToken);
+
+    /// <summary>
+    /// Reads the active document stored under <paramref name="id"/>, as
+    /// <see cref="TryReadAsync(OperationDocumentId, CancellationToken)"/> does. Takes the id as text, since a
+    /// schema's stored id (<c>{schema}:{id}</c>) is not one HotChocolate's <see cref="OperationDocumentId"/> accepts.
+    /// </summary>
+    internal async ValueTask<IOperationDocument?> TryReadStoredAsync(
+        string id,
+        CancellationToken cancellationToken
     )
     {
-        if (documentId.IsEmpty)
-            return null;
-
         var scope = PersistedOperationRequestScope.For(_generation);
         if (scope is { CarriesDocument: true })
             return null;
 
-        var id = documentId.Value;
         // v1 has no tenant resolver; hot-path lookups always use the null-tenant row set.
         var tenantKey = (string?)null;
 
@@ -338,7 +347,7 @@ internal sealed class DbPersistedOperationStorage
         // throws structured exceptions that callers project into form errors
         // or GraphQL error payloads. No row is written and no broadcast fires
         // if validation fails.
-        await _validator.ValidateAsync(document, ct).ConfigureAwait(false);
+        await _validator.ValidateAsync(id, document, ct).ConfigureAwait(false);
         RequireExactlyOneOperation(document);
 
         // OperationName is taken from the document's operation definition

@@ -57,7 +57,7 @@ internal sealed record SubscriptionRecheck(
     /// again.
     /// </summary>
     public static SubscriptionRecheck Of(
-        GraphQLConfiguration? configuration,
+        Hardening.ISchemaProtections? configuration,
         TimeProvider time,
         IServiceScopeFactory scopes,
         ClaimsPrincipal? user,
@@ -73,7 +73,7 @@ internal sealed record SubscriptionRecheck(
         );
 
     private static async ValueTask<bool> EndpointPolicyHoldsAsync(
-        GraphQLConfiguration? configuration,
+        Hardening.ISchemaProtections? configuration,
         IServiceScopeFactory scopes,
         ClaimsPrincipal? user
     )

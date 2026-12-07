@@ -29,6 +29,12 @@ public sealed partial class GraphQLMachineServer : IMachineServer
         TimeSpan.FromSeconds(5),
     ];
 
+    /// <summary>
+    /// The default for <see cref="GraphQLMachineServerOptions.MaxResubscribeAttempts"/>: a dropped stream is subscribed
+    /// again five times in a row before it ends as <see cref="StreamEndReason.Lost"/>.
+    /// </summary>
+    public const int DefaultMaxResubscribeAttempts = 5;
+
     /// <summary>How long one request may take before it fails, by default: 30 seconds.</summary>
     public static readonly TimeSpan DefaultRequestTimeout = TimeSpan.FromSeconds(30);
 
@@ -55,6 +61,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
     private readonly IReadOnlyDictionary<string, Document> _documents;
     private readonly Document _changed;
     private readonly IReadOnlyList<TimeSpan> _resubscribeDelays;
+    private readonly int? _maxResubscribeAttempts;
     private readonly IReadOnlySet<string> _terminal;
     private readonly TimeProvider _time;
     private readonly Func<double> _random;
@@ -77,6 +84,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
     /// <see cref="GraphQLMachineServerOptions.RequestTimeout"/> is neither infinite nor between zero, exclusive, and
     /// <see cref="int.MaxValue"/> milliseconds, or one of <see cref="GraphQLMachineServerOptions.ResubscribeDelays"/>
     /// is below zero or longer than <see cref="int.MaxValue"/> milliseconds, or
+    /// <see cref="GraphQLMachineServerOptions.MaxResubscribeAttempts"/> is below zero, or
     /// <see cref="GraphQLMachineServerOptions.MaxResponseSize"/> is zero or less.
     /// </exception>
     public GraphQLMachineServer(GraphQLMachineServerOptions options)
@@ -113,6 +121,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
         _resubscribeDelays = options.ResubscribeDelays is { Count: > 0 } delays
             ? delays
             : DefaultResubscribeDelays;
+        _maxResubscribeAttempts = options.MaxResubscribeAttempts;
         _terminal = (options.TerminalStreamErrors ?? []).ToHashSet(StringComparer.Ordinal);
         _time = options.Time ?? TimeProvider.System;
         _random = options.Random ?? NextJitter;
@@ -130,6 +139,12 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             "resubscribe delay",
             nameof(options)
         );
+        if (options.MaxResubscribeAttempts is < 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(options),
+                options.MaxResubscribeAttempts,
+                "The most resubscribe attempts must not be below zero."
+            );
         TraxHttpTransport.RequireTimeout(
             options.RequestTimeout,
             "request timeout",
@@ -479,14 +494,18 @@ public sealed partial class GraphQLMachineServer : IMachineServer
     /// 4403, or an upgrade answered 401 or 403) is <see cref="StreamMessage.Refused"/>, and is not subscribed again; so
     /// is a stream the host refused with a GraphQL error coded <c>TRAX_AUTHORIZATION</c> or <c>AUTH_NOT_AUTHORIZED</c>
     /// (<c>FORBIDDEN</c>) or <c>AUTH_NOT_AUTHENTICATED</c> (<c>UNAUTHENTICATED</c>), one whose error code is among
-    /// <see cref="GraphQLMachineServerOptions.TerminalStreamErrors"/> (with that code), and a socket that follows no
-    /// more subscriptions (a <see cref="SocketUnavailableException"/>: it was disposed), or a message
-    /// <paramref name="onMessage"/> threw on, as <see cref="ClientProblemCodes.TransportError"/>. A push the client
+    /// <see cref="GraphQLMachineServerOptions.TerminalStreamErrors"/> (with that code). A socket that follows no more
+    /// subscriptions (a <see cref="SocketUnavailableException"/>: it was disposed), one whose <c>Subscribe</c> throws
+    /// when the stream is subscribed again, and a message <paramref name="onMessage"/> threw on end it as
+    /// <see cref="StreamMessage.Ended"/>, <see cref="StreamEndReason.Failed"/> and
+    /// <see cref="ClientProblemCodes.TransportError"/>. A push the client
     /// cannot take as one a host wrote (not an object, a member of the wrong type or given twice, a revision that is not
     /// a whole number from zero, a due time that is not an instant) is dropped and becomes
     /// <see cref="StreamMessage.Reload"/>, so the instance is read again and the stream goes on. A stream that ends any
     /// other way is subscribed again after the resubscribe delays; the new stream's first event is the instance as it
-    /// is then.
+    /// is then. Past <see cref="GraphQLMachineServerOptions.MaxResubscribeAttempts"/> tries in a row without a
+    /// stream delivering a change, gone or a reload, it ends as <see cref="StreamMessage.Ended"/>, <see cref="StreamEndReason.Lost"/> and
+    /// <see cref="ClientProblemCodes.StreamLost"/>.
     /// </remarks>
     public IDisposable Subscribe(string id, Action<StreamMessage> onMessage)
     {
@@ -504,6 +523,10 @@ public sealed partial class GraphQLMachineServer : IMachineServer
         private readonly Lock _gate = new();
         private bool _wanted = true;
         private int _attempt;
+
+        // Resubscribes since a stream last delivered a change, gone or a reload; past the server's most, the stream is
+        // lost. A subscribe going out, or a stream that ends with errors before it delivers, does not count it again.
+        private int _tries;
 
         // The snapshots the current stream delivered. Every stream's first push is the instance as it is, so only a
         // second says the stream held: the resubscribe delays start over then. A reload push is not one.
@@ -567,10 +590,20 @@ public sealed partial class GraphQLMachineServer : IMachineServer
                 Again();
             else if (message is not null)
             {
-                if (message is StreamMessage.Changed)
-                    lock (_gate)
-                        if (++_pushes == 2)
-                            _attempt = 0;
+                lock (_gate)
+                {
+                    // A change, gone or a reload delivered: the stream held, so the drops in a row are counted again
+                    // from zero.
+                    if (
+                        message
+                        is StreamMessage.Changed
+                            or StreamMessage.Gone
+                            or StreamMessage.Reload
+                    )
+                        _tries = 0;
+                    if (message is StreamMessage.Changed && ++_pushes == 2)
+                        _attempt = 0;
+                }
                 Deliver(message);
             }
         }
@@ -616,9 +649,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
                 Deliver(new StreamMessage.Refused(code, error.Message));
             // No socket to follow it over: subscribing again gets the same answer.
             else if (error is SocketUnavailableException)
-                Deliver(
-                    new StreamMessage.Refused(ClientProblemCodes.TransportError, error.Message)
-                );
+                Deliver(Failed(error.Message));
             else if (error is SubscriptionErrorException { Errors: var errors })
             {
                 StreamMessage? ended;
@@ -684,12 +715,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             {
                 if (!_wanted || _ended)
                     return;
-                if (
-                    message
-                    is StreamMessage.Gone
-                        or StreamMessage.ClientOutdated
-                        or StreamMessage.Refused
-                )
+                if (message.EndReason is not null)
                     _ended = true;
             }
             try
@@ -716,16 +742,11 @@ public sealed partial class GraphQLMachineServer : IMachineServer
                 _current = null;
             }
             close?.Dispose();
-            if (on is StreamMessage.Gone or StreamMessage.ClientOutdated or StreamMessage.Refused)
+            if (on.EndReason is not null)
                 return;
             try
             {
-                onMessage(
-                    new StreamMessage.Refused(
-                        ClientProblemCodes.TransportError,
-                        $"The stream's handler threw: {thrown.Message}"
-                    )
-                );
+                onMessage(Failed($"The stream's handler threw: {thrown.Message}"));
             }
             catch (Exception)
             {
@@ -733,40 +754,75 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             }
         }
 
-        // The stream ended without a reason: close it and subscribe again after the next delay.
+        // A stream with nothing left to follow: it ends as failed, coded TRANSPORT_ERROR.
+        private static StreamMessage.Ended Failed(string message) =>
+            new(StreamEndReason.Failed, ClientProblemCodes.TransportError, message);
+
+        // The stream ended without a reason: close it and subscribe again after the next delay; or, past the most tries
+        // since a stream last delivered, end it as lost.
         private void Again()
         {
             IDisposable? close;
-            TimeSpan delay;
-            CancellationTokenSource? previous;
-            CancellationTokenSource source;
-            CancellationToken timer;
+            var tries = 0;
+            Wait? wait = null;
             lock (_gate)
             {
                 if (!_wanted || _ended)
                     return;
-                _ended = true;
                 close = _current;
                 _current = null;
-                delay = Backoff.Delay(server._resubscribeDelays, _attempt, server._random);
-                _attempt++;
-                // A delay already pending is replaced, so the stream is subscribed again once.
-                previous = _timer;
-                source = _timer = new CancellationTokenSource();
-                timer = source.Token;
+                tries = _tries;
+                // Past the most, Deliver marks the stream ended when it hands the end over.
+                if (server._maxResubscribeAttempts is not { } most || tries < most)
+                    wait = NextWait();
             }
             close?.Dispose();
-            _ = CancelAndDisposeAsync(previous);
-            _ = Task.Delay(delay, server._time, timer)
+            if (wait is not { } next)
+            {
+                Deliver(Lost(tries));
+                return;
+            }
+            _ = CancelAndDisposeAsync(next.Previous);
+            _ = Task.Delay(next.Delay, server._time, next.Token)
                 .ContinueWith(
                     t =>
                     {
                         if (!t.IsCanceled)
-                            Reopen(source);
+                            Reopen(next.Source);
                     },
                     TaskScheduler.Default
                 );
         }
+
+        // The wait before subscribing again, its timer's source, its token taken while the source is live, and the
+        // source of a delay already pending, which it replaces so the stream is subscribed again once. Under the gate.
+        private readonly record struct Wait(
+            TimeSpan Delay,
+            CancellationTokenSource Source,
+            CancellationToken Token,
+            CancellationTokenSource? Previous
+        );
+
+        private Wait NextWait()
+        {
+            _ended = true;
+            _tries++;
+            var delay = Backoff.Delay(server._resubscribeDelays, _attempt, server._random);
+            _attempt++;
+            var previous = _timer;
+            var source = _timer = new CancellationTokenSource();
+            return new Wait(delay, source, source.Token, previous);
+        }
+
+        private static StreamMessage.Ended Lost(int tries) =>
+            new(
+                StreamEndReason.Lost,
+                ClientProblemCodes.StreamLost,
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The stream was lost: it could not be subscribed again after {tries} tries."
+                )
+            );
 
         // Subscribes again after a delay. A socket whose Subscribe throws (a custom socket's bug, or one disposed) has
         // no stream to follow: the stream ends as it does on a socket that follows no more subscriptions.
@@ -779,8 +835,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             catch (Exception ex)
             {
                 Deliver(
-                    new StreamMessage.Refused(
-                        ClientProblemCodes.TransportError,
+                    Failed(
                         $"The stream could not be subscribed again: the socket's Subscribe threw: {ex.Message}"
                     )
                 );

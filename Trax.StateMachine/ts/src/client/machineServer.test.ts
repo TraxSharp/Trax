@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createClient } from 'graphql-ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { conformanceFile } from '../fixtures';
+import { ClientProblemCode } from '../results';
 
 import { turnstile, type TurnstileSpec } from '../machines/turnstile/turnstile';
 import { ServerMachineController, type StreamMessage } from '../server/serverController';
@@ -325,15 +326,15 @@ describe('createMachineServer change stream', () => {
   it('ends with gone on gone and on not-found, with client-outdated on client-outdated, and reloads on reload', () => {
     const gone = follow();
     gone.socket.push({ gone: true });
-    expect(gone.messages).toEqual([{ type: 'gone' }]);
+    expect(gone.messages).toEqual([{ type: 'gone', reason: 'completed' }]);
 
     const missing = follow();
     missing.socket.push({ problem: { code: 'NOT_FOUND', message: 'No instance.' } });
-    expect(missing.messages).toEqual([{ type: 'gone', notFound: true }]);
+    expect(missing.messages).toEqual([{ type: 'gone', notFound: true, reason: 'completed' }]);
 
     const outdated = follow();
     outdated.socket.push({ problem: { code: 'CLIENT_OUTDATED', message: 'Reload.' } });
-    expect(outdated.messages).toEqual([{ type: 'client-outdated' }]);
+    expect(outdated.messages).toEqual([{ type: 'client-outdated', reason: 'refused' }]);
 
     const reload = follow();
     reload.socket.push({ reload: true });
@@ -442,7 +443,7 @@ describe('createMachineServer change stream', () => {
     vi.advanceTimersByTime(10_000);
 
     expect(messages).toEqual([
-      { type: 'ended', code: 'CONNECTION_CHANGED', message: 'configureTrax was called since this server was made.' },
+      { type: 'ended', code: 'CONNECTION_CHANGED', message: 'configureTrax was called since this server was made.', reason: 'refused' },
     ]);
     expect(socket.subscriptions).toHaveLength(1);
   });
@@ -456,11 +457,11 @@ describe('createMachineServer change stream', () => {
     vi.advanceTimersByTime(10_000);
 
     expect(unauthorized.messages).toEqual([
-      { type: 'ended', code: 'UNAUTHENTICATED', message: 'The host refused the socket: 4401 Unauthorized.' },
+      { type: 'ended', code: 'UNAUTHENTICATED', message: 'The host refused the socket: 4401 Unauthorized.', reason: 'refused' },
     ]);
     expect(unauthorized.socket.subscriptions).toHaveLength(1);
     expect(forbidden.messages).toEqual([
-      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403.' },
+      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403.', reason: 'refused' },
     ]);
     expect(forbidden.socket.subscriptions).toHaveLength(1);
   });
@@ -491,7 +492,7 @@ describe('createMachineServer change stream', () => {
     vi.advanceTimersByTime(10_000);
 
     for (const { socket, messages } of [onNext, onError]) {
-      expect(messages).toEqual([{ type: 'ended', code, message: 'The host refused the stream: Not authorized.' }]);
+      expect(messages).toEqual([{ type: 'ended', code, message: 'The host refused the stream: Not authorized.', reason: 'refused' }]);
       expect(socket.subscriptions).toHaveLength(1);
     }
   });
@@ -503,7 +504,7 @@ describe('createMachineServer change stream', () => {
     socket.last.sink.next({ data: null, errors: [{ message: 'Changed.', extensions: { code: 'CONNECTION_CHANGED' } }] });
     vi.advanceTimersByTime(10_000);
 
-    expect(messages).toEqual([{ type: 'ended', code: 'CONNECTION_CHANGED', message: 'Changed.' }]);
+    expect(messages).toEqual([{ type: 'ended', code: 'CONNECTION_CHANGED', message: 'Changed.', reason: 'refused' }]);
     expect(socket.subscriptions).toHaveLength(1);
   });
 
@@ -514,7 +515,7 @@ describe('createMachineServer change stream', () => {
     socket.last.sink.error([{ message: 'Reload the page.', extensions: { code: 'CLIENT_OUTDATED' } }]);
     vi.advanceTimersByTime(10_000);
 
-    expect(messages).toEqual([{ type: 'client-outdated' }]);
+    expect(messages).toEqual([{ type: 'client-outdated', reason: 'refused' }]);
     expect(socket.subscriptions).toHaveLength(1);
   });
 
@@ -554,6 +555,226 @@ describe('createMachineServer change stream', () => {
 
     expect(messages).toEqual([]);
     expect(socket.subscriptions).toHaveLength(2);
+  });
+});
+
+// How a followed stream ends, as the C# and Rust clients end theirs: `completed` when the host finished it, `refused`
+// when it turned the caller away, `lost` when the socket kept dropping it past maxResubscribeAttempts, and `failed`
+// for anything else that ends it for good.
+describe('why a change stream ended', () => {
+  const kit = JSON.parse(fs.readFileSync(conformanceFile('client', 'defaults.json'), 'utf8')) as {
+    maxResubscribeAttempts: number;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+
+  const follow = (options: { maxResubscribeAttempts?: number | null; terminalStreamErrors?: string[] } = {}) => {
+    const socket = new FakeSocket();
+    const server = createMachineServer('/graphql', {
+      fetch: http().fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [100],
+      ...options,
+    });
+    const messages: StreamMessage[] = [];
+    const close = server.subscribe('i-1', (m) => messages.push(m));
+    return { socket, messages, close };
+  };
+
+  // The socket drops the stream before it delivers anything, and the wait before subscribing again passes.
+  const drop = (socket: FakeSocket) => {
+    socket.last.sink.error(new Error('socket closed'));
+    vi.advanceTimersByTime(100);
+  };
+
+  it('ends a stream the socket keeps dropping as lost after the kit\'s most attempts, and subscribes no more', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow();
+
+    for (let i = 0; i < kit.maxResubscribeAttempts; i++) drop(socket);
+    expect(messages).toEqual([]);
+    expect(socket.subscriptions).toHaveLength(kit.maxResubscribeAttempts + 1);
+
+    drop(socket);
+    vi.advanceTimersByTime(10_000);
+
+    expect(messages).toEqual([
+      {
+        type: 'ended',
+        code: 'STREAM_LOST',
+        message: `The stream was lost: it could not be subscribed again after ${kit.maxResubscribeAttempts} tries.`,
+        reason: 'lost',
+      },
+    ]);
+    expect(socket.subscriptions).toHaveLength(kit.maxResubscribeAttempts + 1);
+    expect(socket.last.closed).toBe(true);
+  });
+
+  it('counts the attempts again from zero once a stream delivers anything', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 2 });
+
+    drop(socket);
+    drop(socket);
+    socket.push({ rowId: 7, revision: 1, state: 'Locked', context: {} });
+    drop(socket);
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['snapshot']);
+
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['snapshot', 'ended']);
+    expect(socket.subscriptions).toHaveLength(5);
+  });
+
+  it('does not count the attempts again from zero for a stream that ends with errors before it delivers', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 2 });
+
+    // The host took each subscribe and answered it with errors only: nothing was delivered.
+    for (let i = 0; i < 2; i++) {
+      socket.last.sink.next({ errors: [{ message: 'The host is busy.', extensions: { code: 'UNAVAILABLE' } }] });
+      vi.advanceTimersByTime(100);
+    }
+    expect(messages).toEqual([]);
+
+    socket.last.sink.next({ errors: [{ message: 'The host is busy.' }] });
+
+    expect(messages.map((m) => m.type === 'ended' && m.reason)).toEqual(['lost']);
+    expect(socket.subscriptions).toHaveLength(3);
+  });
+
+  it('counts the attempts again from zero once a stream delivers gone or a reload', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 1 });
+
+    drop(socket);
+    socket.push({ reload: true });
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['reconnected']);
+
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['reconnected', 'ended']);
+  });
+
+  it.each([null, Infinity])('subscribes again for as long as the stream is wanted with maxResubscribeAttempts %s', (most) => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: most });
+
+    for (let i = 0; i < 50; i++) drop(socket);
+
+    expect(messages).toEqual([]);
+    expect(socket.subscriptions).toHaveLength(51);
+  });
+
+  it('ends a stream at its first drop with maxResubscribeAttempts 0', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 0 });
+
+    drop(socket);
+
+    expect(messages.map((m) => m.type === 'ended' && m.reason)).toEqual(['lost']);
+    expect(socket.subscriptions).toHaveLength(1);
+  });
+
+  it.each([
+    [4401, 'UNAUTHENTICATED'],
+    [4403, 'FORBIDDEN'],
+  ])('ends a socket the host closed with %s as refused, with no retry', (close, code) => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow();
+
+    socket.last.sink.error({ code: close, reason: '' });
+    vi.advanceTimersByTime(10_000);
+
+    expect(messages).toEqual([
+      { type: 'ended', code, message: `The host refused the socket: ${close}.`, reason: 'refused' },
+    ]);
+    expect(socket.subscriptions).toHaveLength(1);
+  });
+
+  it('ends a stream the host refused with an authorization error, or a code marked terminal, as refused', () => {
+    vi.useFakeTimers();
+    const authorization = follow();
+    authorization.socket.last.sink.error([{ message: 'No.', extensions: { code: 'TRAX_AUTHORIZATION' } }]);
+    const terminal = follow({ terminalStreamErrors: ['CONNECTION_CHANGED'] });
+    terminal.socket.last.sink.error(refusal('CONNECTION_CHANGED', 'Changed.'));
+
+    expect(authorization.messages).toEqual([
+      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the stream: No.', reason: 'refused' },
+    ]);
+    expect(terminal.messages).toEqual([
+      { type: 'ended', code: 'CONNECTION_CHANGED', message: 'Changed.', reason: 'refused' },
+    ]);
+  });
+
+  it('ends a stream the host finished with gone as completed, and one for an outdated client as refused', () => {
+    const gone = follow();
+    gone.socket.push({ gone: true });
+    const missing = follow();
+    missing.socket.push({ problem: { code: 'NOT_FOUND', message: 'No such instance.' } });
+    const outdated = follow();
+    outdated.socket.push({ problem: { code: 'CLIENT_OUTDATED', message: 'Reload.' } });
+
+    expect(gone.messages).toEqual([{ type: 'gone', reason: 'completed' }]);
+    expect(missing.messages).toEqual([{ type: 'gone', notFound: true, reason: 'completed' }]);
+    expect(outdated.messages).toEqual([{ type: 'client-outdated', reason: 'refused' }]);
+  });
+
+  it('ends a stream whose socket throws when it is subscribed again as failed', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow();
+    socket.subscribe = () => {
+      throw new Error('The socket was disposed.');
+    };
+
+    socket.last.sink.error(new Error('socket closed'));
+    vi.advanceTimersByTime(100);
+
+    expect(messages).toEqual([
+      {
+        type: 'ended',
+        code: 'TRANSPORT_ERROR',
+        message: 'The stream could not be subscribed again: the socket\'s subscribe threw: The socket was disposed.',
+        reason: 'failed',
+      },
+    ]);
+  });
+
+  it('stops the controller on a lost stream with its own code, STREAM_LOST, and its message', async () => {
+    vi.useFakeTimers();
+    const socket = new FakeSocket();
+    const { fetch } = http(answer('get', { id: 'i-1', revision: 1, state: 'Locked', context: {}, dueAt: null, problem: null }));
+    const server = createMachineServer('/graphql', {
+      fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [100],
+      maxResubscribeAttempts: 1,
+    });
+    const controller = new ServerMachineController<TurnstileSpec>({ machine: turnstile, server, id: 'i-1' });
+    controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    drop(socket);
+    drop(socket);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(controller.get().status).toBe('stopped');
+    expect(controller.get().error).toEqual({
+      code: 'STREAM_LOST',
+      message: 'The stream was lost: it could not be subscribed again after 1 tries.',
+    });
+    expect(controller.get().error?.code).toBe(ClientProblemCode.StreamLost);
+    controller.dispose();
+  });
+
+  it.each([-1, 1.5, Number.NaN, '5' as unknown as number])('refuses a maxResubscribeAttempts of %s', (most) => {
+    expect(() => follow({ maxResubscribeAttempts: most })).toThrow(/maxResubscribeAttempts/);
   });
 });
 
@@ -623,9 +844,173 @@ describe('retryClosedSocket', () => {
     await vi.waitFor(() => expect(messages).toHaveLength(1));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(messages).toEqual([{ type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Forbidden.' }]);
+    expect(messages).toEqual([{ type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Forbidden.', reason: 'refused' }]);
     expect(opened).toBe(1);
     await socket.dispose();
+  });
+});
+
+// A graphql-ws client built as the generated client builds it (retrying forever, retryClosedSocket), over sockets that
+// each close with `code` as soon as they are made, without opening. graphql-ws retries a close it may retry by itself and
+// never tells the sink, so only the client's events say the stream keeps failing.
+describe('a stream over a graphql-ws client that retries by itself', () => {
+  const closingAt = (code: number) => {
+    const counter = { opened: 0 };
+    class ClosingSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+      readyState = ClosingSocket.CONNECTING;
+      onclose: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      onopen: (() => void) | null = null;
+      onmessage: ((event: unknown) => void) | null = null;
+      constructor() {
+        counter.opened++;
+        setTimeout(() => {
+          this.readyState = ClosingSocket.CLOSED;
+          this.onclose?.({ code, reason: 'Going away', wasClean: false });
+        }, 0);
+      }
+      send() {}
+      close() {}
+    }
+    const socket = createClient({
+      url: 'wss://host/graphql',
+      webSocketImpl: ClosingSocket,
+      lazy: true,
+      retryAttempts: Infinity,
+      retryWait: async () => {},
+      shouldRetry: retryClosedSocket,
+      jsonMessageReplacer: persistedMessageReplacer,
+    });
+    return { socket, counter };
+  };
+
+  const followOver = (socket: PersistedSubscriptionSocket, maxResubscribeAttempts: number) => {
+    const server = createMachineServer('/graphql', {
+      fetch: http().fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [0],
+      maxResubscribeAttempts,
+    });
+    const messages: StreamMessage[] = [];
+    const close = server.subscribe('i-1', (m) => messages.push(m));
+    return { messages, close };
+  };
+
+  const LOST = (tries: number) => ({
+    type: 'ended',
+    code: 'STREAM_LOST',
+    message: `The stream was lost: it could not be subscribed again after ${tries} tries.`,
+    reason: 'lost',
+  });
+
+  it('ends as lost once the socket closed past the most attempts in a row, though graphql-ws never told the sink', async () => {
+    // 1006 is a close graphql-ws retries with retryClosedSocket: the sink hears nothing.
+    const { socket, counter } = closingAt(1006);
+    const { messages } = followOver(socket, 2);
+
+    await vi.waitFor(() => expect(messages).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(messages).toEqual([LOST(2)]);
+    // The first socket, then one per attempt; none after the stream was lost.
+    expect(counter.opened).toBe(3);
+    await socket.dispose();
+  });
+
+  it('counts a close graphql-ws hands the sink once, not once as a close and again as an error', async () => {
+    // 4500 is a close graphql-ws does not retry: it hands the sink the close event, and the stream subscribes again.
+    const { socket, counter } = closingAt(4500);
+    const { messages } = followOver(socket, 2);
+
+    await vi.waitFor(() => expect(messages).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(messages).toEqual([LOST(2)]);
+    expect(counter.opened).toBe(3);
+    await socket.dispose();
+  });
+
+  it('does not count a close the host turned the caller away with: it ends the stream as refused', async () => {
+    const { socket, counter } = closingAt(4403);
+    const { messages } = followOver(socket, 0);
+
+    await vi.waitFor(() => expect(messages).toHaveLength(1));
+
+    expect(messages).toEqual([
+      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Going away.', reason: 'refused' },
+    ]);
+    expect(counter.opened).toBe(1);
+    await socket.dispose();
+  });
+
+  it('counts the closes again from zero once a stream delivers', async () => {
+    const socket = new FakeSocket();
+    const listeners = new Map<string, Set<(value: unknown) => void>>();
+    const emit = (event: string) =>
+      listeners.get(event)?.forEach((l) => l(event === 'closed' ? { code: 1006, reason: '' } : true));
+    const withEvents = Object.assign(socket, {
+      on: (event: 'closed' | 'connecting', listener: (value: unknown) => void) => {
+        const set = listeners.get(event) ?? new Set();
+        set.add(listener);
+        listeners.set(event, set);
+        return () => set.delete(listener);
+      },
+    });
+    const { messages, close } = followOver(withEvents, 1);
+
+    emit('closed');
+    emit('connecting');
+    socket.push({ rowId: 7, revision: 1, state: 'Locked', context: {} });
+    emit('closed');
+    emit('connecting');
+    expect(messages.map((m) => m.type)).toEqual(['snapshot']);
+
+    emit('closed');
+    expect(messages.map((m) => m.type)).toEqual(['snapshot', 'ended']);
+    expect(socket.last.closed).toBe(true);
+
+    close();
+    expect([...listeners.values()].every((set) => set.size === 0)).toBe(true);
+  });
+
+  it('does not count the 1000 close of a socket the stream let go of to subscribe again, but counts any other 1000', async () => {
+    const socket = new FakeSocket();
+    const listeners = new Map<string, Set<(value: unknown) => void>>();
+    const emit = (event: 'closed' | 'connecting', code = 1000) =>
+      listeners.get(event)?.forEach((l) => l(event === 'closed' ? { code, reason: '' } : true));
+    const withEvents = Object.assign(socket, {
+      on: (event: 'closed' | 'connecting', listener: (value: unknown) => void) => {
+        const set = listeners.get(event) ?? new Set();
+        set.add(listener);
+        listeners.set(event, set);
+        return () => set.delete(listener);
+      },
+    });
+    const { messages, close } = followOver(withEvents, 1);
+
+    // The host ends the stream: the stream lets go of its subscription, which is its one try, and subscribes again.
+    socket.last.sink.complete();
+    expect(socket.last.closed).toBe(true);
+    await vi.waitFor(() => expect(socket.subscriptions).toHaveLength(2));
+
+    // graphql-ws closes the socket nothing held with 1000 only now, after the new subscribe went out: the close is the
+    // stream's own, and is not a second try.
+    emit('closed');
+    emit('connecting');
+    expect(messages).toEqual([]);
+
+    // A 1000 close the stream did not cause is a drop like any other: past the one try, the stream is lost.
+    emit('closed');
+    expect(messages).toEqual([LOST(1)]);
+    expect(socket.last.closed).toBe(true);
+
+    close();
   });
 });
 

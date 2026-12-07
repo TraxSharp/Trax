@@ -21,8 +21,9 @@ What a deployment needs comes from two places, and neither can say what the othe
 **The host reports what its code needs.** Before anything is built, trax runs each project once with
 `--trax-export-deploy`, in Production, and reads the [DeployManifest](/docs/sdk-reference/configuration/deploy-manifest)
 it writes: its roles (`api`, `scheduler`, `worker`, `job-runner`), its database provider, whether it connects to
-RabbitMQ, the paths of its GraphQL, health and console endpoints, the authentication schemes it registers, and
-where it reads secrets from. The host runs its own startup checks first, so a host that would refuse to start in
+RabbitMQ, the paths of its GraphQL, health and console endpoints and of each contract schema it serves, the
+authentication schemes it registers, and where it reads secrets from. A host that serves only contract schemas
+reports their paths and the `api` role, and is deployed as a hub like any other. The host runs its own startup checks first, so a host that would refuse to start in
 Production refuses the deploy, before anything is written.
 
 **`trax.deploy.json` holds the choices only you can make.** Which projects are services and what they are called,
@@ -157,7 +158,7 @@ A limit that is silently dropped is worse than none, because you believe it is t
 | Postgres or RabbitMQ in the cluster | `production` profile | One copy with no backups and no failover. Name a database you run. |
 | RabbitMQ | EKS, ECS | trax cannot name an existing broker yet. |
 | `count` over 1 on a held service | compose | Its copies would share the sidecar's network namespace and its ports. |
-| More than one API service, or more than one copy of the API or the scheduler | aws | The ECS stack serves one hub. |
+| More than one API service, or more than one copy of the API or the scheduler | aws | The ECS stack serves one hub. A host that serves only contract schemas is an API service too, so beside the Trax API's host it is refused, naming its contract schemas. |
 
 ## Why not kind
 

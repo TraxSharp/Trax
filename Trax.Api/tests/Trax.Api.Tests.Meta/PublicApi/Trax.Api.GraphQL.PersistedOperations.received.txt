@@ -83,6 +83,7 @@ namespace Trax.Api.GraphQL.PersistedOperations.Configuration
         public bool AllowInsecureTransport { get; set; }
         public System.TimeSpan MaxClockSkew { get; set; }
         public string? Password { get; set; }
+        public System.Collections.Generic.IList<byte[]> PreviousSigningKeys { get; set; }
         public byte[]? SigningKey { get; set; }
         public bool UnsignedMessagesAllowed { get; }
         public string? UserName { get; set; }
@@ -367,10 +368,12 @@ namespace Trax.Api.GraphQL.PersistedOperations.Storage.Validation
     {
         public HotChocolateSchemaValidator(System.IServiceProvider services, string schemaName = "trax") { }
         public System.Threading.Tasks.Task ValidateAsync(string document, System.Threading.CancellationToken ct) { }
+        public System.Threading.Tasks.Task ValidateAsync(string id, string document, System.Threading.CancellationToken ct) { }
     }
     public interface IPersistedOperationValidator
     {
         System.Threading.Tasks.Task ValidateAsync(string document, System.Threading.CancellationToken ct);
+        System.Threading.Tasks.Task ValidateAsync(string id, string document, System.Threading.CancellationToken ct);
     }
     public sealed class NoOpPersistedOperationValidator : Trax.Api.GraphQL.PersistedOperations.Storage.Validation.IPersistedOperationValidator
     {

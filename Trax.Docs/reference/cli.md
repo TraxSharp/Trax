@@ -29,7 +29,7 @@ source:
 |---|---|
 | [`trax generate`](#usage) | Scaffolds a hub project (via `dotnet new trax-hub`: the GraphQL API, the scheduler and the console in one process) and a trains library from a GraphQL SDL file or an OpenAPI spec: one train per operation, with its junctions, input and output records, and wiring. |
 | [`trax machine`](#state-machines-trax-machine) | Scaffolds a state machine, exports its IR, TypeScript twin and corpus, derives machines from features and their lexicon, and records and checks a decider's answers (`eval`). |
-| [`trax client`](#frontend-clients-trax-client) | Generates a frontend's typed client from the client manifest a host exports, or the operations console's client from the operations schema. |
+| [`trax client`](#frontend-clients-trax-client) | Generates a frontend's typed client from the client manifest a host exports, the operations console's client from the operations schema, or a .NET client for any schema the app calls. |
 | [`trax lexicon`](#trax-lexicon-format) | Formats lexicon files. |
 | [`trax deploy`](#deployments-trax-deploy) | Deploys the hosts named in `trax.deploy.json`: a compose stack, an AWS environment, or a Kubernetes namespace. |
 
@@ -76,6 +76,8 @@ dotnet tool run trax client --manifest web/src/trax/manifest.json --out web/src/
 
 ```bash
 trax generate --schema <path> --output <dir> --name <project-name> [--type graphql|openapi] [--force]
+trax generate --schema <file.graphql> --output <dir> --name <project-name> --contract [--path <path>] [--force]
+trax generate --schema <file.graphql> --output <dir> --name <project-name> --check
 ```
 
 ### Options
@@ -87,6 +89,9 @@ trax generate --schema <path> --output <dir> --name <project-name> [--type graph
 | `--name` | Yes | Project name (used for namespace and `.csproj`) |
 | `--type` | No | Force schema type: `graphql` or `openapi`. Auto-detected from file extension if omitted. |
 | `--force` | No | Replace the output directory if it already exists, once generation has succeeded |
+| `--contract` | No | Serve the GraphQL file as a contract schema, as written. See [A contract schema](#a-contract-schema). |
+| `--path` | No | With `--contract`: the path the hub serves the file at, such as `/ollo/graphql`. It starts with `/`. Default `/<file name without extension, in kebab case>/graphql` (`TrackerSchema.graphql` → `/tracker-schema/graphql`). Refused without `--contract`. |
+| `--check` | No | Implies `--contract`. Write nothing: exit 1 when the file changed since the hub in `--output` was generated and a field has no train, or a mapping names a field the file no longer declares. |
 
 `generate` builds the project in a hidden directory beside `--output` and moves it into place only
 when every step has succeeded, so a failed run (most often a missing `trax-hub` template) leaves an
@@ -160,11 +165,79 @@ backslashes and quotes are escaped in the `Description = "..."` string of the tr
 [`trax machine new`](#trax-machine-new-name) holds its arguments to the same rule: the machine name must make a
 PascalCase identifier and `--namespace` must be a dotted one.
 
+### A contract schema
+
+A schema another party owns, written as SDL, is served exactly as written with `--contract`, rather than shaped
+from the trains:
+
+```bash
+trax generate --schema tracker.graphql --output ./Tracker --name Acme.Tracker --contract
+trax generate --schema tracker.graphql --output ./Tracker --name Acme.Tracker --check   # in CI
+trax generate --schema ollo-context.graphql --output ./Ollo --name Acme.Ollo --contract --path /ollo/graphql
+```
+
+The trains library gets a train per field of `Query` and `Mutation`, and two per field of `Subscription`: a topic
+train, which answers the name of the topic a subscriber hears (or throws to refuse them), and an answering train,
+which answers the field's type each time that topic is published. Both take the same input. The hub gets the file
+under `contracts/`, copied to its output, and `TrackerContract.cs`, named after the file, beside `Program.cs`:
+
+```csharp fragment
+public static TraxGraphQLBuilder AddTrackerContract(this TraxGraphQLBuilder graphql) =>
+    graphql.AddContractSchema("tracker", contract =>
+        Subscriptions(Mutations(Queries(contract.FromFile("contracts/tracker.graphql").At("/tracker/graphql")))));
+
+private static ContractSchemaBuilder Queries(ContractSchemaBuilder contract) =>
+    contract.Field("Query.item", f => f.Train<IItemTrain>());
+
+private static ContractSchemaBuilder Mutations(ContractSchemaBuilder contract) =>
+    contract.Field("Mutation.fileWork", f => f.Train<IFileWorkTrain>().Idempotent("input.idempotencyKey"));
+
+private static ContractSchemaBuilder Subscriptions(ContractSchemaBuilder contract) =>
+    contract.Field("Subscription.sessionChanged", f => f.Topic<ISessionChangedTopicTrain>().AnswerWith<ISessionChangedTrain>());
+```
+
+Each root type is mapped in methods of at most eight fields (`Queries`, `Queries2`, ...), so the file keeps to the
+analyzer profile however many fields the schema has; a field with no arguments takes a record with no body.
+`Program.cs` calls it first in `AddTraxGraphQL`. The schema's name is the file's name in kebab case, and so is its
+path, `/<name>/graphql`, unless `--path` names the one the owner's clients call: Ollo's `ollo-context.graphql`, for
+one, is served at `/ollo/graphql`, so it is generated with `--path /ollo/graphql`. `--check` reads only the hash and
+the mappings, so it works the same either way. `trax` is the host's own schema and is refused. Each train is shaped
+as `AddContractSchema` checks it at startup:
+
+- **Input.** A field whose only argument is `input`, an input object, takes that input object's record. Any other
+  field takes `<Field>Input`, a property per argument. Each property keeps its argument's name in camelCase,
+  through `[JsonPropertyName]` where PascalCase would not give it back.
+- **Output.** A record per object type and an enum per enum type, under `Models/`, with lists as `IReadOnlyList<T>`
+  and `String` and `ID` as `string`, `Int` as `int`, `Float` as `double`, `Boolean` as `bool`. An enum's values must
+  be UPPER_SNAKE, since the host writes each member that way. A root field the schema lets answer null gets a
+  train whose output may be null (`Item?`), which the host serves as null.
+- **Authorization.** Each train is `[TraxAuthorize]`, which admits any signed-in caller, with a comment asking you to
+  narrow it with roles or a policy, or to make it `[TraxAllowAnonymous]`.
+- **Idempotency.** A mutation with a non-null `ID` or `String` argument named `idempotencyKey`, at any depth of its
+  input objects, is mapped with `.Idempotent("<path>")`: an argument of its own first, then the first one found
+  through its input objects in order.
+
+The host serves only object, input object and enum types, so a file with an interface, union, custom scalar,
+`extend`, or a field of a non-root type that takes arguments is refused, naming each. So is a field or argument
+whose type is a root type (`Query`, `Mutation`, `Subscription`, or the types `schema { ... }` names), an object type
+read in (as an argument or an input field), or an input type answered (as a field of an object type), and a root
+field whose train would take the name of a subscription's topic train (`sessionTopic` beside the subscription
+`session`, both `SessionTopic`). A description in `"..."` that runs over several lines, which the GraphQL
+specification does not allow, is read as the `"""..."""` block string it means, as the host reads it, and a parse
+error after it still names its line and column in the file; any other file the specification does not accept is
+refused.
+
+`TrackerContract.SchemaSha256` records the file's SHA-256. `--check` compares the file with it: the same file
+passes. A changed file fails when a field it declares has no `.Field(...)` mapping or a mapping names a field it no
+longer declares, since the host would refuse to start, each named (`NO TRAIN Query.people`); otherwise it passes
+with a note to set the new hash once you have checked that each train still fits, which the host checks at startup.
+Generate the new file into another directory and copy its trains across.
+
 ## Schema-to-Train Mapping
 
 ### GraphQL
 
-Each field on the `Query` type becomes a `[TraxQuery]` train. Each field on the `Mutation` type becomes a `[TraxMutation]` train. Subscription fields are skipped.
+Each field on the `Query` type becomes a `[TraxQuery]` train. Each field on the `Mutation` type becomes a `[TraxMutation]` train. Subscription fields are served only from a [contract schema](#a-contract-schema); without `--contract` they are skipped, and named in a warning.
 
 Fields added by `extend type Query`, `extend type Mutation`, or an `extend` of any other object, input or
 enum type are merged into the type they extend, so a modular schema concatenated into one file generates
@@ -622,14 +695,15 @@ dotnet tool restore && dotnet tool run trax client --target react --manifest web
 
 | Option | What it does |
 | --- | --- |
-| `--target` | The framework. `react`, the default, is the only one today. |
+| `--target` | The framework. `react`, the default, or `dotnet` with `--schema`. |
 | `--manifest` | The manifest the host wrote with `--trax-export-client`. Required, unless `--operations` is given. |
 | `--operations` | The operations schema, as SDL, in place of `--manifest`. Generates the client for documents that reach the operations surface, as the operations console's do. See [The operations console's client](#the-operations-consoles-client). |
-| `--lang`, `--namespace` | With `--operations` only: the client's language, `typescript` (the default) or `csharp`, and the C# client's namespace (default `Trax.Operations`), held to the same rule as `trax machine generate`'s and never `Trax.Client` or a namespace inside it, which the client is written against. See [The operations console's client](#the-operations-consoles-client). |
+| `--schema`, `--name` | A schema the app calls but does not host, as SDL, in place of `--manifest`, and the client's name (default: the file's name in PascalCase, `tracker.graphql` is `Tracker`). Writes a .NET client. Needs `--documents`. See [A schema the app does not host](#a-schema-the-app-does-not-host). |
+| `--lang`, `--namespace` | With `--operations` only: the client's language, `typescript` (the default) or `csharp`, and the C# client's namespace (default `Trax.Operations`), held to the same rule as `trax machine generate`'s and never `Trax.Client` or a namespace inside it, which the client is written against. See [The operations console's client](#the-operations-consoles-client). With `--schema`, `--namespace` is the client's namespace (default `<Name>.Client`), held to the same rule. |
 | `--out` | The directory the client is written to, inside the frontend's source. Required. A file `trax client` wrote under it that the manifest (or with `--operations`, the documents) no longer generates is deleted, and a folder that leaves empty. Only files of the language being written are looked at: `*.g.ts`, or `*.g.cs` with `--lang csharp`, so the TypeScript and C# operations clients may share a folder or sit one inside the other. Two clients of the same kind may sit one inside the other as well: a folder below `--out` holding another one's root file (`index.g.ts`, or `Types.g.cs` for C#, with the same header) is not entered. A client whose files would land in another one's folder, or whose `--out` is inside a folder another one writes (`documents/`, `Documents/` in C#, a machine's folder), is refused before anything is written, since the two would take each other's files for stale ones. A client module is its own when its first line is its header. A twin is when it is `<machine>/<machine>.machine.g.ts` or `.contexts.g.ts` with the twin generator's header for that machine, and the previous run served the machine: the `manifest.json` it left in `--out` names it, or `<machine>/<machine>.client.g.ts` is still there. With neither, a twin is kept, so one `trax machine generate` wrote is never deleted. A run without `--documents` also deletes the `trax.documents.json`, `schema.graphql` and `graphql.config.yml` a run with them left at the root of `--out`: the editor's two files when they start with the header `trax client` writes, `trax.documents.json` when it is the object `trax client` writes (`format` 1 and its `documents`, nothing else). Any other file is left alone, a linked folder is not entered, and a file that is not a regular one (a FIFO, a device) is not read. A link at a path it writes, or at a folder on the way there, is refused, and nothing is written. |
 | `--check` | Writes nothing; exits 1 when the client in `--out` is not what the manifest generates, naming each file. A checkout that writes CRLF is not a difference. |
 | `--specifier` | The module the client imports the runtime from (default `@traxsharp/state-machine`). |
-| `--tools-dir`, `--node` | As for `trax machine generate`: the twins are generated by the engine's own generator, under node 22 or later. |
+| `--tools-dir`, `--node` | As for `trax machine generate`: the twins are generated by the engine's own generator, under node 22 or later. `trax client` has no `--engine-src`: given an engine checkout's `tools/`, it generates from the `src/` beside it, so a trax built from source runs with `--tools-dir Trax.StateMachine/ts/tools` once `npm ci` has run in `Trax.StateMachine/ts`. |
 | `--documents` | A glob of `.graphql` documents the frontend wrote (`src/**/*.graphql`), relative to the current directory unless it is absolute; repeatable. `*` matches within a folder, `**/` any folders, `?` one character. A glob that matches nothing is an error, and the `schema.graphql` it writes under `--out` is never read. See [Fetch only what a component needs](/docs/api/fetch-only-what-a-component-needs). |
 
 It writes, under `--out`:
@@ -724,6 +798,43 @@ schema type named like a document's `<Operation>Variables` or `<Operation>Result
 record has (`Equals`, `ToString`), which its record would declare beside its own name. It writes no `console-documents.json`;
 the host registers the documents from the TypeScript client's. A union or interface selection is refused, since the
 C# client does not type one yet; the console selects none.
+### A schema the app does not host
+
+An app that calls a GraphQL schema someone else owns, served by a Trax host as a
+[contract schema](#a-contract-schema) or by anything else, gets a .NET client for the documents
+it wrote against it, over [Trax.Client](/docs/sdk-reference/client-api/dotnet-client):
+
+```bash
+trax client --schema tracker.graphql --documents 'ops/*.graphql' --target dotnet --out Tracker
+trax client --schema tracker.graphql --documents 'ops/*.graphql' --target dotnet --out Tracker --check   # in CI
+```
+
+`--target dotnet` may be left out, since `--schema` writes only that client; `--manifest`, `--operations`, `--lang`,
+`--specifier` and `--tools-dir` are refused beside it. Each document is checked against the schema: one named
+operation per file and no directive, since the typed result reads every field it selects; a query or mutation selects
+any fields of its root type, a subscription exactly one. Every field, argument, variable and fragment is checked as
+above, and every refusal is reported at once. It writes, under `--out`, with `Tracker` for the name:
+
+| File | What it holds |
+| --- | --- |
+| `Types.g.cs` | The enums and inputs the schema declares, as for the operations console's C# client. |
+| `Documents/<Operation>.g.cs` | `<Operation>Variables`, `<Operation>Result` and a record per object it selects, as above, and `TrackerDocuments.<Operation>`, the `TraxDocument<TVariables, TResult>` with its name, kind and text. It has no id: a host that does not know the app registers none of its documents, so each is sent as text. |
+| `TrackerClient.g.cs` | `ITrackerClient`, a method per document, and `TrackerClient`, which implements it over a `TraxClient`. A query or mutation is `Task<TraxAnswer<<Operation>Result>> <Operation>Async(variables, cancellationToken)`, its refusal or transport failure inside the answer. A subscription is `IAsyncEnumerable<TraxStreamEvent<<Operation>Result>> <Operation>Async(variables, cancellationToken)`, read with `await foreach` through `TraxClient.SubscribeAsync`: each `Next`, `Interrupted` and `Resumed` in order, and last the `Ended` whose `Reason` says why, `Refused` and `Lost` being the two after which the app reads again. A document with no variables takes none, and one whose variables may all be left out may be sent without them. |
+
+```csharp fragment
+ITrackerClient tracker = new TrackerClient(new TraxClient(transport));
+await foreach (var change in tracker.SessionChangedAsync(new() { Id = id, Participant = me }, stopping))
+{
+    if (change is TraxStreamEvent<SessionChangedResult>.Ended { Reason: TraxStreamEndReason.Refused or TraxStreamEndReason.Lost })
+        await ReadSessionAgainAsync();
+}
+```
+
+The stream is returned rather than its frames alone so the app sees why it ended. Every type is `internal`, and the
+names are held to the same rules as the operations console's C# client; `TrackerDocuments`, `ITrackerClient` and
+`TrackerClient` are taken too, and a schema type of one of those names is refused. Its files carry their own header,
+so this client and the operations console's may share `--out` without either deleting the other's files.
+
 ## Deployments (`trax deploy`)
 
 `trax deploy` turns the projects named in `trax.deploy.json` into a deployment. What each host needs (its
@@ -812,6 +923,7 @@ lockfile pins.
 | `services` | Each deployed project, relative to the file, under its service name. `port` is the loopback port compose publishes a hub's HTTP on. `count` is how many copies run; a service whose host runs the `api` or `scheduler` role runs one. `memory` is the memory each copy may use, in MiB, at least 128; with none a copy has no memory limit (on aws a Fargate task needs one, so it gets 1024). `cpus` is the CPU each copy may use (`1.5`), from 0.1 to 16; with none, no limit (on aws, half a vCPU). `pids` is how many processes and threads a copy may run, at least 64; 512 when left out. Only compose applies it: Kubernetes and Fargate have no per-container process limit, so an aws or kubernetes environment refuses a file whose services name `pids`. Set `memory` in production: a copy with no limit that leaks can take the memory Postgres and its neighbours need, and on Kubernetes a pod with no request or limit is the first evicted when its node runs short. `init` names a lone project `hub` and several by the last part of their names. |
 | `connectionStrings` | The name under `ConnectionStrings:` the hosts read Postgres from, and the name they read RabbitMQ's settings under. Default `Trax` and `RabbitMq`. |
 | `settings`, `secrets` | Configuration the deployment must supply, as environment names (`__` for `:`). Every one is required. |
+| `services.<name>.secrets` | The secrets, of those listed under `secrets`, this service reads. Without it the service is given every one, as before; with it only those (`[]` for none). On aws each such service, and the migrate task when the migrator names them, gets an ECS execution role of its own allowed only its secrets; on EKS a pod role of its own; on any cluster and under the podman runtime its containers reference only those keys of the Secret. Compose gives every service the whole `.env`. A name not listed under `secrets` is refused. Set it in production, so a compromised worker cannot read the API's keys. |
 | `environments` | Each environment by name (lower-case letters and digits), with its `target` and that target's keys below. |
 | `egressImage` | The egress image to run beside a service that names `egress`, by digest (`ghcr.io/traxsharp/trax-egress@sha256:...`). Without it, the one this trax was released with. A development build of trax has none, and refuses `egress` until the file names one. |
 
@@ -1053,11 +1165,12 @@ needed: the stack is CloudFormation that trax generates, and the images are buil
 
 | Key | Meaning |
 |---|---|
-| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot. `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
+| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects; TLS 1.2 or 1.3 under `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, which adds hybrid post-quantum key exchange for clients that offer it), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot, the load balancer's access logs and the VPC's flow logs (below). `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
 | `domain`, `hostedZoneId` | Production's host name. With the Route 53 zone, the certificate is validated and the name pointed at the load balancer by the stack; without it, CloudFormation waits for the validation record you add. |
 | `network` | `vpcId`, `cidr`, two or more `publicSubnets` and `privateSubnets`: deploy into an existing VPC instead of creating one. |
 | `databaseSecretArn` | A Secrets Manager secret holding a whole Postgres connection string: use an existing database instead of creating one. On RDS, it can verify the server with `SSL Mode=VerifyFull;Root Certificate=/app/trax/rds-global-bundle.pem`, the bundle every image carries. Off RDS, copy the server's CA into the app's publish output (it lands under `/app`) and name that path instead. |
-| `auth` | `{ "kind": "cognito" }` creates a user pool, an app client and an `Operator` group, and sets `Auth__Authority` and `Auth__Audience` (`authorityKey`, `audienceKey` rename them). In `production` the pool and the group have deletion protection and are kept when the foundation is deleted; see `destroy` below. Leave it out to give an existing issuer in `settings`. |
+| `databaseCidr` | With `databaseSecretArn`: the IPv4 range the existing database is in (`10.20.0.0/24`, or `10.20.0.5/32` for one address). The services may then reach port 5432 there alone. Without it they may reach 5432 at any address, since the stack cannot know where the database is: set it. Refused without `databaseSecretArn`, and as `0.0.0.0/0`. |
+| `auth` | `{ "kind": "cognito" }` creates a user pool, an app client and an `Operator` group, and sets `Auth__Authority` and `Auth__Audience` (`authorityKey`, `audienceKey` rename them). In `production` the pool and the group have deletion protection and are kept when the foundation is deleted; see `destroy` below. `"mfa": "required"` requires an authenticator app at sign-in (`MfaConfiguration: ON`); the default, `optional`, lets each user choose. Required changes an existing pool in place, and a user with no authenticator is then sent to set one up at their next sign-in (Cognito's `MFA_SETUP` challenge): trax configures no sign-in page, so turn it on only once the app's sign-in handles that challenge (Amplify's `signIn` does, as `CONTINUE_SIGN_IN_WITH_TOTP_SETUP`), or users who have not set one up cannot sign in. It applies to a pool the stack creates, not to one a destroy kept and the stack only reads. Leave `auth` out to give an existing issuer in `settings`. |
 | `settings` | A value for each name the file lists under `settings`. |
 | `counts` | Copies per service here, over the file's `count`. |
 
@@ -1095,9 +1208,37 @@ certificate against the Amazon RDS CA bundle that `Trax.Effect.Data.Postgres` pu
 `/app/trax/rds-global-bundle.pem`. Secrets reach a task by reference: the database password from the secret the stack
 generates (never rotated, so a running task does not lose it), each app secret from `<app>-<name>/app/<NAME>`.
 
+Production's HTTPS listener sets `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every answer,
+over whatever the app sent: a browser that has reached the domain over HTTPS refuses plain HTTP to it, and to every
+subdomain of it, for a year. Do not deploy production on a domain one of whose subdomains must still serve plain
+HTTP.
+
+Production also keeps two security logs, each for 90 days. The load balancer writes its access logs to an S3 bucket
+the runtime creates: every public access blocked, encrypted with S3-managed keys (the only encryption Elastic Load
+Balancing writes to), reached over TLS alone, writable only by Elastic Load Balancing's log delivery for a load
+balancer of this account and region, under `alb/AWSLogs/<account>/`. The VPC the foundation creates sends its flow
+logs (every accepted and rejected flow) to a CloudWatch Logs group, written with a role only VPC Flow Logs may
+assume, and only for a flow log of this account in this region. A VPC given in `network` is its owner's to log. Both
+outlive the stacks: `destroy` names them and leaves them to expire, so the logs of an environment are still there
+after it is gone; CloudFormation names them, so the next deploy creates new ones rather than colliding. They cost
+by volume (S3 storage, and CloudWatch Logs ingestion and storage), which `plan` does not price. A web application
+firewall is not deployed, for its fixed monthly cost; for a production app open to the internet, attach an AWS WAF
+web ACL with the AWS managed rule groups to the load balancer yourself.
+
 In `try`, CloudFront talks to the load balancer over plain HTTP, since the load balancer has no certificate
 without a domain. That hop is inside AWS's network but not encrypted, and the app sees `http` as the scheme. Use it
-to evaluate, not for data you would not send unencrypted.
+to evaluate, not for data you would not send unencrypted. The load balancer's security group admits CloudFront's
+addresses, which every distribution shares, so the listener also wants a header only this distribution sends:
+CloudFront adds `X-Trax-Origin-Verify` to every request it forwards, with a value Secrets Manager generates in the
+runtime stack, and the listener forwards only a request carrying it and answers anything else with a fixed 403. The
+value is resolved into the distribution and the listener rule, so anyone who may read either sees it, and it
+crosses the unencrypted hop; it proves where a request came from, not who sent it.
+
+The roles AWS services assume carry the confused-deputy conditions each service documents. A task role is
+assumed by ECS only for this account (`aws:SourceAccount`) and a resource of it in this region
+(`aws:SourceArn` `arn:aws:ecs:<region>:<account>:*`; ECS does not support naming one cluster). The execution role
+keeps the trust policy ECS documents for it, with no condition: ECS documents none there, and a role ECS cannot
+assume stops every task at start.
 
 ```bash
 trax deploy plan --env production        # write both stacks' templates to .trax/deploy/aws/, count what each creates and the idle cost
@@ -1110,7 +1251,9 @@ trax deploy destroy --env production     # asks you to type <app>-<name>; --dele
 ```
 
 `destroy` deletes the runtime, then turns a production database's deletion protection off and deletes the
-foundation; the database leaves a final snapshot, which RDS keeps until you delete it. It refuses, deleting
+foundation; the database leaves a final snapshot, which RDS keeps until you delete it. Production's access-log bucket
+and flow-log group are kept too, named in what `destroy` prints, and `--delete-data` leaves them: their entries
+expire after 90 days, and to remove them sooner empty and delete the bucket and delete the log group yourself. It refuses, deleting
 nothing, when the foundation's network holds a network interface trax did not create (an EKS cluster's, say), and
 lists them. A secret `--delete-data` deleted can be recovered for seven days, and
 `secret set` restores it with the new value, so the environment can be deployed again the same day.
@@ -1155,7 +1298,7 @@ kubeconfig context names, with the Kubernetes .NET client: no `kubectl`, no Helm
 | `profile` | `production` (the default) or `try`. Only `try` may run Postgres or RabbitMQ in the cluster. The predicate is the profile, not the kind of cluster: a `try` environment on a managed cloud cluster may, a `production` one on k3s may not. |
 | `runtime` | `cluster` (the default): applied to the current kubeconfig context. `podman`: written for one host to run under systemd, below. |
 | `namespace` | The namespace the app goes in; `<app>-<env>` when left out. trax creates it when it does not exist. |
-| `registry` | Where images are pushed and pulled from (`ghcr.io/acme`), as `<registry>/<app>-<service>:<tag>`, with the login docker or podman holds for it. Without one, images are built into the local container runtime as `<app>-<service>:<tag>` with `imagePullPolicy: IfNotPresent`, for a cluster whose nodes read that runtime. kind is not supported at all: its nodes are containers, so its pods cannot have the user namespace every Trax pod asks for (`hostUsers: false`), and a deploy stops saying so once the node has failed to create a pod three times. |
+| `registry` | Where images are pushed and pulled from (`ghcr.io/acme`), as `<registry>/<app>-<service>:<tag>`, with the login docker or podman holds for it. A deploy runs each image by the digest its push reported (`<registry>/<app>-<service>@sha256:...`), not by its tag, so what runs is what this deploy built even if someone who may push to the registry moves the tag; `plan`, which pushes nothing, shows the tag. Without one, images are built into the local container runtime as `<app>-<service>:<tag>` with `imagePullPolicy: IfNotPresent`, for a cluster whose nodes read that runtime. kind is not supported at all: its nodes are containers, so its pods cannot have the user namespace every Trax pod asks for (`hostUsers: false`), and a deploy stops saying so once the node has failed to create a pod three times. |
 | `database` | Required: every kubernetes environment names its database, and a `production` one names a Secret. `{ "secret": ..., "key": ... }`: an existing Secret in the namespace holding the whole Postgres connection string, read as `ConnectionStrings__<trax name>`. Or `{ "inCluster": true }`: Postgres 17 as a StatefulSet of one with a 1Gi volume and a headless Service, refused under `production`. |
 | `settings` | A value for each name the file lists under `settings`, written into the manifests as plain values. |
 | `counts` | Copies per service here, over the file's `count`. |
@@ -1410,7 +1553,11 @@ What a deploy does, in order, changing nothing until every check passes:
 4. the images are pushed to ECR;
 5. the foundation stack `<app>-<env>-base` is created or updated, with a role the pods assume through EKS Pod Identity
    (the cluster needs the Pod Identity Agent add-on), allowed to read only the database's secret and
-   `<app>-<env>/app/*`, one Pod Identity association per service account, and an interface VPC endpoint for
+   `<app>-<env>/app/*`, and for each service that names its `secrets` a role of its own allowed only the database's
+   secret and those. Each role trusts Pod Identity only for its own service accounts in the environment's namespace
+   on the named cluster (the `eks-cluster-arn`, `kubernetes-namespace` and `kubernetes-service-account` session tags
+   Pod Identity sets), so do not turn session tags off on the associations. Then one Pod Identity association per
+   service account, binding it to its service's role, and an interface VPC endpoint for
    Secrets Manager in the service subnets. The endpoint's policy lets only this account's principals read this
    account's secrets (`secretsmanager:GetSecretValue`), its security group admits 443 from the VPC's range, and its
    private DNS is off, so other workloads in the VPC keep the public endpoint and a second environment in the same

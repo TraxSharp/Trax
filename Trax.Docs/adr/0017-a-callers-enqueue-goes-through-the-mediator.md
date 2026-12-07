@@ -11,8 +11,11 @@ Anything that enqueues a train with a train and input a caller chose goes throug
 `ITrainExecutionService.QueueAsync`, which applies the train's `[TraxAuthorize]` requirements,
 its `OnQueue` hook and its subject key. Only system-initiated enqueues (the ManifestManager, and
 dormant dependents a parent train activates) and admin-surface actions on manifests (trigger,
-dead-letter requeue) may build a work queue row themselves; the admin actions are governed by
-the admin surface's gate as a whole rather than by each train's requirements.
+dead-letter requeue) may build a work queue row themselves. The admin actions still pass the
+admin surface's gate, and on top of it the caller is authorized for the manifest's train as
+`QueueAsync` would authorize it: a single trigger or requeue the caller may not run is refused,
+and a batch skips it with a note. A cron or interval run, a dormant dependent, and host code in a
+trusted scope are not checked.
 
 The operations console is a client of the API's operations namespace. Its queue, re-queue and run
 actions are `queueTrain`, `requeueExecution` and `runTrain`, which go through `QueueAsync` (or the
@@ -30,13 +33,12 @@ the queue dialog and the re-queue button each wrote their own row, and only some
 checked anything. Every new surface was a new chance to forget, and three of them had. Routing
 through one method makes the check impossible to skip by writing a new caller.
 
-**Applying per-train requirements to manifest triggers and dead-letter requeues too.** Rejected
-for now. Those paths let the caller choose which manifest, never the train or the input, and
-they are reachable only through the admin surface. The admin surface is meant to carry admin
-privileges as a whole, and is expected to gain user-provided authorization (Microsoft Entra or
-another provider) rather than a per-train check bolted onto each admin action. Until then its
-posture is `GateOperations`, `GateOperationsToAuthenticatedUsers` or `AllowAnonymousOperations`
-(api/0004).
+**Leaving manifest triggers and dead-letter requeues to the admin gate alone.** What this
+recorded until 2026-12-04. Those paths let the caller choose which manifest, never the train or
+the input, so the gate was taken to be enough. It was not: a support role past `GateOperations`
+could start a run of a train whose `[TraxAuthorize]` it does not satisfy by triggering that
+train's manifest, which `queueTrain` would refuse it. A gate is one role for the whole surface;
+the train's requirements are the only statement of who may run it.
 
 **Exempting the dashboard from per-train requirements.** What this recorded until 2026-10-23: a
 Blazor Server circuit has no HTTP request behind a click, so the enforcer could not read the user,
@@ -44,9 +46,11 @@ and the dashboard enqueued inside a trusted scope instead. The Blazor dashboard 
 console that replaced it sends each action as a GraphQL request, so the exemption has nothing left
 to cover.
 
-**Checking authorization inside `TraxScheduler`.** Rejected because `TraxScheduler` is also
-called from a host's own background code, where there is no user; a check there would refuse
-every such call for a train with requirements.
+**Checking authorization inside `TraxScheduler`, with no way out for host code.** Rejected
+because `TraxScheduler` is also called from a host's own background code, where there is no user;
+a check there would refuse every such call for a train with requirements. The check that is there
+honours a trusted scope, as `QueueAsync` does, and a requeue-all or bulk operation, which outlives
+its request, runs under a `TrainAuthorizationGrant` captured from the caller when it starts.
 
 ## Consequences
 
@@ -60,6 +64,12 @@ hosted app, `AuthorizationRegistrationValidator` refuses to start a host with `[
 trains and no `ITrainAuthorizationService` unless it calls `AllowMissingAuthorizationService()`
 (mediator/0001), so a scheduler-only host needs that opt-out or an enforcer.
 
+A trigger or dead-letter requeue for a train this host does not register is refused outside a
+trusted scope, since the check cannot be made. A host that calls `ITraxScheduler.TriggerAsync` or
+`RequeueDeadLetterAsync` from its own background code for a `[TraxAuthorize]` train must open a
+trusted scope, the same rule as for `QueueAsync`. A `TraxScheduler` built by hand, outside the
+container, checks nothing.
+
 A dormant dependent's input is chosen at runtime by the parent train's code
 (`IDormantDependentContext.ActivateAsync(externalId, input)`), not fixed by a manifest, and its
 entry skips `QueueSubjectKey` and `OnQueue`. It is system-initiated work running inside a train
@@ -71,14 +81,23 @@ that was itself authorized or scheduled, which is why it may build its own row.
 Trax.Scheduler (allow-list: the ManifestManager's scheduled enqueue, dormant dependents, and
 `TraxScheduler`'s manifest trigger and dead-letter requeue), Trax.Api and Trax.Dashboard (no
 allowed sites). `OperationsServiceAuthorizationTests` in Trax.Scheduler pins the refusal itself, running the
-operations service against the real mediator. `QueueTrainAuthorizationTests` in Trax.Api pins
+operations service against the real mediator. `ManifestTriggerAuthorizationTests` in Trax.Scheduler
+pins the trigger and dead-letter requeue checks, the batch skips, the trusted scope and the grant;
+`OperationsTrainAuthorizeE2ETests` in Trax.Api pins them on a JWT host behind `GateOperations`. `QueueTrainAuthorizationTests` in Trax.Api pins
 only the error shape, the `TRAX_AUTHORIZATION` error `queueTrain` returns.
 
 Not covered: the guards find `WorkQueue.Create` by text, so a call through a helper outside `src` would pass.
 `WorkQueue`'s parameterless constructor is protected, so there is no other way to build a row. Nothing checks that the manifest paths stay behind the admin
-gate; that posture is api/0004's.
+gate; that posture is api/0004's. The trigger check finds the train by the manifest's name, so a
+manifest whose name no registration matches is refused rather than checked.
 
 ## Changelog
+
+- **2026-12-04**: Manifest triggers (single, batch, group) and dead-letter requeues (single,
+  batch, requeue-all, bulk) now authorize the caller for the manifest's train on top of the admin
+  gate. A support role past `GateOperations` could otherwise run a train it may not queue. Host
+  code needs a trusted scope for a `[TraxAuthorize]` train; background jobs carry a
+  `TrainAuthorizationGrant`.
 
 - **2026-10-23**: The dashboard's trusted scope is no longer described: the Blazor dashboard that
   opened it is gone, and the operations console's actions go through the API's operations under the

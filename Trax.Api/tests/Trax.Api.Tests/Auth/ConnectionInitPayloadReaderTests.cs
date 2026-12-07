@@ -113,4 +113,21 @@ public class ConnectionInitPayloadReaderTests
             .Should()
             .Be(new Credentials("round", "trip"));
     }
+
+    [TestCase("", null, "Bearer eyJ.from.authorization", "eyJ.from.authorization")]
+    [TestCase("  ", null, "Bearer eyJ.from.authorization", "eyJ.from.authorization")]
+    [TestCase(null, "", "Bearer eyJ.from.authorization", "eyJ.from.authorization")]
+    [TestCase("", "eyJ.from.bearer", null, "eyJ.from.bearer")]
+    [TestCase("eyJ.from.authToken", "eyJ.from.bearer", "Bearer x", "eyJ.from.authToken")]
+    [TestCase("", " ", null, null)]
+    public void JwtOf_TakesTheFirstKeyThatIsNotBlank(
+        string? authToken,
+        string? bearer,
+        string? authorization,
+        string? expected
+    ) =>
+        ConnectionInitPayloadReader
+            .JwtOf(authToken, bearer, authorization)
+            .Should()
+            .Be(expected, "a blank key carries no token, so it does not hide the next one");
 }

@@ -457,7 +457,7 @@ public static class IrExporter
         }
     }
 
-    private static JsonNode WriteRule(Rule rule)
+    internal static JsonNode WriteRule(Rule rule)
     {
         switch (rule)
         {

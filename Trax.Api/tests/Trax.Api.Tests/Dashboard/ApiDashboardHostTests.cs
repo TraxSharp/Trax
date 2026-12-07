@@ -584,6 +584,24 @@ public partial class ApiDashboardHostTests
     // ---- What it needs ----------------------------------------------------------------------
 
     [Test]
+    public async Task At_a_path_a_contract_schema_is_served_at_it_refuses_to_start_naming_it()
+    {
+        var act = () =>
+            StartAsync(e =>
+            {
+                // As UseTraxGraphQL leaves it when it maps a contract at the console's path first.
+                e
+                    .ServiceProvider.GetRequiredService<Trax.Api.GraphQL.Configuration.GraphQLConfiguration>()
+                    .MappedContractPaths["tracker"] = "/Trax/Dashboard/";
+                return Anonymous(e);
+            });
+
+        await act.Should()
+            .ThrowAsync<InvalidOperationException>()
+            .WithMessage("*console*'/trax/dashboard'*contract schema 'tracker'*");
+    }
+
+    [Test]
     public async Task Without_AddTraxGraphQL_it_refuses_to_start_naming_it()
     {
         var act = () => StartAsync(e => Anonymous(e), addGraphQL: false);

@@ -54,6 +54,17 @@ internal static partial class AwsStack
     public const string RdsCaBundle = "/app/trax/rds-global-bundle.pem";
 
     /// <summary>
+    /// The HTTPS listener's security policy: TLS 1.3 and 1.2 with the restricted cipher suites, and hybrid
+    /// post-quantum key exchange (ML-KEM with ECDHE) for clients that offer it. Traffic recorded today cannot be
+    /// decrypted later by a quantum computer that breaks the classical exchange; clients without ML-KEM still
+    /// connect over ECDHE.
+    /// </summary>
+    internal const string HttpsSslPolicy = "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09";
+
+    /// <summary>The Strict-Transport-Security header production's HTTPS listener sets on every answer.</summary>
+    internal const string StrictTransportSecurity = "max-age=31536000; includeSubDomains";
+
+    /// <summary>
     /// The foundation's outputs a runtime takes as parameters of the same name. The deployer passes each one the
     /// runtime template declares.
     /// </summary>
@@ -144,6 +155,9 @@ internal static partial class AwsStack
 
         // ---- Network -------------------------------------------------------------------------------------
         var (vpc, cidr, publicSubnets, serviceSubnets) = Network(resources, stack, env, production);
+        // A VPC given in network is its owner's to log.
+        if (production && env.Network is null)
+            AddFlowLog(resources, outputs, stack);
 
         // ---- The database, and the one group allowed to reach it ---------------------------------------------
         var securityGroups = AddDatabaseAndClients(
@@ -157,8 +171,8 @@ internal static partial class AwsStack
         );
 
         // ---- Sign-in ---------------------------------------------------------------------------------------
-        if (env.Auth is { Kind: DeployAuth.Cognito })
-            AddCognito(resources, outputs, parameters, stack, production);
+        if (env.Auth is { Kind: DeployAuth.Cognito } auth)
+            AddCognito(resources, outputs, parameters, stack, production, auth.Mfa);
 
         outputs["VpcId"] = Output(vpc.DeepClone());
         outputs["VpcCidr"] = Output(cidr.DeepClone());
@@ -200,11 +214,12 @@ internal static partial class AwsStack
                 vpc,
                 ClientsOfTheDatabase,
                 [
+                    // Where the database is, when the file says; anywhere otherwise.
                     Rule(
                         "tcp",
                         5432,
                         5432,
-                        cidr: "0.0.0.0/0",
+                        cidr: env.DatabaseCidr ?? "0.0.0.0/0",
                         description: "The existing Postgres database"
                     ),
                 ]
@@ -301,29 +316,19 @@ internal static partial class AwsStack
         bool production
     )
     {
-        AddClusterAndExecutionRole(resources, file, env, stack);
-        var environment = TaskEnvironment(file, env);
-        var secrets = TaskSecrets(file, env, stack);
         var migrator = Migrator(file, exports);
+        AddClusterAndExecutionRoles(resources, file, env, stack, migrator);
+        var environment = TaskEnvironment(file, env);
         AddMigrateTask(
             resources,
             outputs,
             stack,
             environment,
-            secrets,
+            TaskSecrets(file, env, stack, file.SecretsOf(migrator)),
+            ExecutionRole(file, migrator, MigrateContainer),
             ServiceHardening.Trax(file.Services[migrator])
         );
-        AddServices(
-            resources,
-            outputs,
-            file,
-            stack,
-            api,
-            environment,
-            secrets,
-            network,
-            production
-        );
+        AddServices(resources, outputs, file, env, stack, api, environment, network, production);
         AddClusterOutputs(
             outputs,
             network.Subnets,
@@ -356,6 +361,7 @@ internal static partial class AwsStack
         string stack,
         List<(string Name, JsonNode Value)> environment,
         List<(string Name, JsonNode From)> secrets,
+        string executionRole,
         ServiceHardening hardening
     )
     {
@@ -366,6 +372,7 @@ internal static partial class AwsStack
             Ref(MigrateImageParameter),
             environment,
             secrets,
+            executionRole,
             port: false,
             command: TraxMigrate.Argument,
             hardening
@@ -551,18 +558,48 @@ internal static partial class AwsStack
         );
     }
 
-    private static void AddClusterAndExecutionRole(
+    /// <summary>The execution role every task whose service names no secrets of its own shares.</summary>
+    private const string SharedExecutionRole = "TaskExecutionRole";
+
+    /// <summary>
+    /// The execution role <paramref name="task"/>, run from <paramref name="service"/>'s image, pulls its image and
+    /// reads its secrets with: one of its own, allowed only the secrets its service names, when the service names
+    /// them; else the shared one, allowed every secret the stack holds. A role of its own is
+    /// <c>ExecutionRoleOf&lt;Task&gt;</c>, an id no service name makes <see cref="SharedExecutionRole"/> of (a service
+    /// named <c>task</c> would, as <c>TaskExecutionRole</c>).
+    /// </summary>
+    private static string ExecutionRole(DeployFile file, string service, string task) =>
+        file.Services[service].Secrets is null
+            ? SharedExecutionRole
+            : $"ExecutionRoleOf{LogicalId(task)}";
+
+    private static void AddClusterAndExecutionRoles(
         JsonObject resources,
         DeployFile file,
         DeployEnvironment env,
-        string stack
+        string stack,
+        string migrator
     )
     {
         resources["Cluster"] = Resource(
             "AWS::ECS::Cluster",
             new JsonObject { ["ClusterName"] = stack }
         );
-        resources["TaskExecutionRole"] = Resource(
+        var tasks = file
+            .Services.Keys.Select(s => (Service: s, Task: s))
+            .Append((Service: migrator, Task: MigrateContainer));
+        foreach (var (service, task) in tasks)
+        {
+            var role = ExecutionRole(file, service, task);
+            if (!resources.ContainsKey(role))
+                resources[role] = ExecutionRoleResource(
+                    SecretResources(file, env, stack, file.Services[service].Secrets)
+                );
+        }
+    }
+
+    private static JsonObject ExecutionRoleResource(JsonArray secrets) =>
+        Resource(
             "AWS::IAM::Role",
             new JsonObject
             {
@@ -580,7 +617,7 @@ internal static partial class AwsStack
                                 {
                                     ["Effect"] = "Allow",
                                     ["Action"] = new JsonArray("secretsmanager:GetSecretValue"),
-                                    ["Resource"] = SecretResources(file, env, stack),
+                                    ["Resource"] = secrets,
                                 }
                             ),
                         },
@@ -588,7 +625,6 @@ internal static partial class AwsStack
                 ),
             }
         );
-    }
 
     private static List<(string Name, JsonNode Value)> TaskEnvironment(
         DeployFile file,
@@ -625,10 +661,12 @@ internal static partial class AwsStack
         return environment;
     }
 
+    /// <summary>A task's secrets: the database's, and of the app's, <paramref name="appSecrets"/>.</summary>
     private static List<(string Name, JsonNode From)> TaskSecrets(
         DeployFile file,
         DeployEnvironment env,
-        string stack
+        string stack,
+        IReadOnlyList<string> appSecrets
     )
     {
         var secrets = new List<(string Name, JsonNode From)>();
@@ -636,7 +674,7 @@ internal static partial class AwsStack
             secrets.Add(($"ConnectionStrings__{file.ConnectionStrings.Trax}", byo));
         else
             secrets.Add(("PGPASSWORD", Sub("${DatabaseSecretArn}:password::")));
-        foreach (var name in file.Secrets)
+        foreach (var name in appSecrets)
             secrets.Add((name, AppSecretName(stack, name)));
         return secrets;
     }
@@ -645,10 +683,10 @@ internal static partial class AwsStack
         JsonObject resources,
         JsonObject outputs,
         DeployFile file,
+        DeployEnvironment env,
         string stack,
         string? api,
         List<(string Name, JsonNode Value)> environment,
-        List<(string Name, JsonNode From)> secrets,
         ServiceNetwork network,
         bool production
     )
@@ -662,7 +700,10 @@ internal static partial class AwsStack
                 stack,
                 api,
                 serving,
-                secrets,
+                new TaskAccess(
+                    TaskSecrets(file, env, stack, file.SecretsOf(service)),
+                    ExecutionRole(file, service, service)
+                ),
                 network,
                 production,
                 ServiceHardening.Trax(file.Services[service])
@@ -676,7 +717,7 @@ internal static partial class AwsStack
         string stack,
         string? api,
         List<(string Name, JsonNode Value)> serving,
-        List<(string Name, JsonNode From)> secrets,
+        TaskAccess access,
         ServiceNetwork network,
         bool production,
         ServiceHardening hardening
@@ -689,7 +730,8 @@ internal static partial class AwsStack
             service,
             Ref(ImageParameter(service)),
             serving,
-            secrets,
+            access.Secrets,
+            access.ExecutionRole,
             port: isApi,
             command: null,
             hardening
@@ -708,9 +750,10 @@ internal static partial class AwsStack
                 }
             );
             properties["HealthCheckGracePeriodSeconds"] = 120;
+            // The target group must be behind a listener before a service can register with it.
             resource["DependsOn"] = production
                 ? new JsonArray("HttpsListener", "HttpListener")
-                : new JsonArray("HttpListener");
+                : new JsonArray("HttpListener", "FromCloudFront");
         }
         resources[$"{id}Service"] = resource;
         outputs[ServiceOutput(service)] = Output(GetAtt($"{id}Service", "Name"));
@@ -801,7 +844,9 @@ internal static partial class AwsStack
             exports,
             "an aws environment serves through a public load balancer, where anyone can send those headers."
         );
+        RefuseEqualLogicalIds(file);
         var apis = file.Services.Keys.Where(s => exports[s].Roles.Contains("api")).ToList();
+        RefuseContractHostBesideTraxHost(apis, exports);
         if (apis.Count > 1)
             throw new InvalidOperationException(
                 $"Services {string.Join(" and ", apis)} both serve the Trax API, and a stack routes one load "
@@ -825,6 +870,50 @@ internal static partial class AwsStack
             throw new InvalidOperationException(
                 "auth is cognito, and no service serves the Trax API to sign in to."
             );
+    }
+
+    // Every resource of a service is named after its LogicalId, which drops dashes: order-worker and order--worker
+    // would share one task definition, one service and one execution role.
+    private static void RefuseEqualLogicalIds(DeployFile file)
+    {
+        var clash = file
+            .Services.Keys.GroupBy(LogicalId, StringComparer.Ordinal)
+            .FirstOrDefault(g => g.Skip(1).Any());
+        if (clash is null)
+            return;
+        var names = clash.Order(StringComparer.Ordinal).ToList();
+        throw new InvalidOperationException(
+            $"Services '{names[0]}' and '{names[1]}' make the same stack id, {clash.Key}, because an aws stack "
+                + "names a service's resources without its dashes. Rename one of them."
+        );
+    }
+
+    // A host that serves only contract schemas is an API service of its own, and a stack routes its one load balancer
+    // to one service: beside a host that serves the Trax schema, it would not be reached.
+    private static void RefuseContractHostBesideTraxHost(
+        IReadOnlyList<string> apis,
+        IReadOnlyDictionary<string, DeployManifest> exports
+    )
+    {
+        var trax = apis.FirstOrDefault(s => exports[s].Endpoints.GraphQL is not null);
+        var contractOnly = apis.FirstOrDefault(s =>
+            exports[s].Endpoints is { GraphQL: null, Contracts.Count: > 0 }
+        );
+        if (trax is null || contractOnly is null)
+            return;
+        var contracts = exports[contractOnly].Endpoints.Contracts.NotNull();
+        var named = string.Join(
+            ", ",
+            contracts
+                .OrderBy(c => c.Key, StringComparer.Ordinal)
+                .Select(c => $"{c.Key} ({c.Value})")
+        );
+        throw new InvalidOperationException(
+            $"Service '{contractOnly}' serves the contract schema{(contracts.Count == 1 ? "" : "s")} {named}, and "
+                + $"service '{trax}' serves the Trax API; an aws stack routes its one load balancer to one service, "
+                + $"so '{contractOnly}' would not be reached. Serve the contract schemas from '{trax}' "
+                + "(AddContractSchema in its host), or deploy them as an app of their own."
+        );
     }
 
     // ---- Pieces ------------------------------------------------------------------------------------------
@@ -1002,7 +1091,9 @@ internal static partial class AwsStack
     {
         AddLoadBalancerSecurityGroups(resources, stack, vpc, production, cloudFrontPrefixList);
 
-        AddBalancerAndTargetGroup(resources, stack, api, vpc, publicSubnets);
+        if (production)
+            AddAccessLogBucket(resources, outputs, stack);
+        AddBalancerAndTargetGroup(resources, stack, api, vpc, publicSubnets, production);
 
         var forward = new JsonArray(
             new JsonObject { ["Type"] = "forward", ["TargetGroupArn"] = Ref("TargetGroup") }
@@ -1015,9 +1106,18 @@ internal static partial class AwsStack
         else
             AddCloudFront(resources, outputs, stack, forward);
         outputs["LoadBalancerDnsName"] = Output(GetAtt("LoadBalancer", "DNSName"));
-        outputs["GraphQLPath"] = Output(api.Endpoints.GraphQL ?? "");
+        outputs["GraphQLPath"] = Output(GraphQLPath(api));
         outputs["HealthPath"] = Output(api.Endpoints.Health ?? "");
     }
+
+    // The path GraphQL is served at: the Trax schema's, else the first contract schema's by name, for a host that
+    // serves only contracts.
+    private static string GraphQLPath(DeployManifest api) =>
+        api.Endpoints.GraphQL
+        ?? api.Endpoints.Contracts?.OrderBy(c => c.Key, StringComparer.Ordinal)
+            .Select(c => c.Value)
+            .FirstOrDefault()
+        ?? "";
 
     private static void AddLoadBalancerSecurityGroups(
         JsonObject resources,
@@ -1080,9 +1180,18 @@ internal static partial class AwsStack
         string stack,
         DeployManifest api,
         JsonNode vpc,
-        JsonNode publicSubnets
+        JsonNode publicSubnets,
+        bool production
     )
     {
+        var attributes = new JsonArray(
+            Attribute("routing.http.drop_invalid_header_fields.enabled", "true"),
+            // Subscriptions hold a socket open; the default 60 seconds would cut an idle one.
+            Attribute("idle_timeout.timeout_seconds", "300")
+        );
+        if (production)
+            foreach (var attribute in AccessLogAttributes())
+                attributes.Add(attribute);
         var balancer = Resource(
             "AWS::ElasticLoadBalancingV2::LoadBalancer",
             new JsonObject
@@ -1091,14 +1200,13 @@ internal static partial class AwsStack
                 ["Type"] = "application",
                 ["Subnets"] = publicSubnets.DeepClone(),
                 ["SecurityGroups"] = new JsonArray(Ref("LoadBalancerSecurityGroup")),
-                ["LoadBalancerAttributes"] = new JsonArray(
-                    Attribute("routing.http.drop_invalid_header_fields.enabled", "true"),
-                    // Subscriptions hold a socket open; the default 60 seconds would cut an idle one.
-                    Attribute("idle_timeout.timeout_seconds", "300")
-                ),
+                ["LoadBalancerAttributes"] = attributes,
                 ["Tags"] = NameTag(stack),
             }
         );
+        // Turning access logs on writes a test object, which fails until the bucket admits the load balancer.
+        if (production)
+            balancer["DependsOn"] = "AccessLogBucketPolicy";
         // A VPC the foundation creates has its internet gateway attached before the runtime exists.
         resources["LoadBalancer"] = balancer;
         resources["TargetGroup"] = Resource(
@@ -1151,11 +1259,19 @@ internal static partial class AwsStack
                 ["LoadBalancerArn"] = Ref("LoadBalancer"),
                 ["Port"] = 443,
                 ["Protocol"] = "HTTPS",
-                ["SslPolicy"] = "ELBSecurityPolicy-TLS13-1-2-2021-06",
+                ["SslPolicy"] = HttpsSslPolicy,
                 ["Certificates"] = new JsonArray(
                     new JsonObject { ["CertificateArn"] = Ref("Certificate") }
                 ),
                 ["DefaultActions"] = forward,
+                // The load balancer sets the header on every answer, over whatever the app sent: a browser that has
+                // reached the domain over HTTPS refuses plain HTTP to it, and to its subdomains, for a year.
+                ["ListenerAttributes"] = new JsonArray(
+                    Attribute(
+                        "routing.http.response.strict_transport_security.header_value",
+                        StrictTransportSecurity
+                    )
+                ),
             }
         );
         resources["HttpListener"] = Resource(
@@ -1197,14 +1313,38 @@ internal static partial class AwsStack
         outputs["Url"] = Output($"https://{env.Domain}");
     }
 
-    // Try's listener takes HTTP from CloudFront, which serves the app over HTTPS on its own address.
-    private static void AddCloudFront(
-        JsonObject resources,
-        JsonObject outputs,
-        string stack,
-        JsonArray forward
-    )
+    /// <summary>The header CloudFront proves itself to try's load balancer with.</summary>
+    internal const string OriginHeader = "X-Trax-Origin-Verify";
+
+    /// <summary>The origin secret's value, as CloudFormation resolves it into CloudFront and the listener rule.</summary>
+    private static JsonObject OriginSecretValue() =>
+        Sub("{{resolve:secretsmanager:${OriginSecret}:SecretString:value}}");
+
+    /// <summary>
+    /// Try's listener takes HTTP from CloudFront, which serves the app over HTTPS on its own address. The security
+    /// group admits CloudFront's addresses, which every distribution shares, so the listener also wants a header only
+    /// this one sends: a value Secrets Manager generates, which CloudFront adds to every request to the origin.
+    /// Anything else gets a fixed 403. The hop stays plain HTTP, since the load balancer has no certificate without a
+    /// domain, so the header is a proof of origin, not a secret from anyone on that path.
+    /// </summary>
+    // The secret CloudFront proves itself with, and the listener that forwards only what carries it.
+    private static void AddOriginGate(JsonObject resources, string stack, JsonArray forward)
     {
+        resources["OriginSecret"] = Resource(
+            "AWS::SecretsManager::Secret",
+            new JsonObject
+            {
+                ["Description"] =
+                    $"{stack}: the header CloudFront sends the load balancer, which refuses requests without it.",
+                ["GenerateSecretString"] = new JsonObject
+                {
+                    ["SecretStringTemplate"] = "{}",
+                    ["GenerateStringKey"] = "value",
+                    ["PasswordLength"] = 48,
+                    ["ExcludePunctuation"] = true,
+                },
+            }
+        );
         resources["HttpListener"] = Resource(
             "AWS::ElasticLoadBalancingV2::Listener",
             new JsonObject
@@ -1212,9 +1352,50 @@ internal static partial class AwsStack
                 ["LoadBalancerArn"] = Ref("LoadBalancer"),
                 ["Port"] = 80,
                 ["Protocol"] = "HTTP",
-                ["DefaultActions"] = forward,
+                ["DefaultActions"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Type"] = "fixed-response",
+                        ["FixedResponseConfig"] = new JsonObject
+                        {
+                            ["StatusCode"] = "403",
+                            ["ContentType"] = "text/plain",
+                            ["MessageBody"] = "Forbidden",
+                        },
+                    }
+                ),
             }
         );
+        resources["FromCloudFront"] = Resource(
+            "AWS::ElasticLoadBalancingV2::ListenerRule",
+            new JsonObject
+            {
+                ["ListenerArn"] = Ref("HttpListener"),
+                ["Priority"] = 1,
+                ["Conditions"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Field"] = "http-header",
+                        ["HttpHeaderConfig"] = new JsonObject
+                        {
+                            ["HttpHeaderName"] = OriginHeader,
+                            ["Values"] = new JsonArray(OriginSecretValue()),
+                        },
+                    }
+                ),
+                ["Actions"] = forward,
+            }
+        );
+    }
+
+    private static void AddCloudFront(
+        JsonObject resources,
+        JsonObject outputs,
+        string stack,
+        JsonArray forward
+    )
+    {
+        AddOriginGate(resources, stack, forward);
         resources["Distribution"] = Resource(
             "AWS::CloudFront::Distribution",
             new JsonObject
@@ -1236,6 +1417,13 @@ internal static partial class AwsStack
                                 ["HTTPPort"] = 80,
                                 ["OriginReadTimeout"] = 60,
                             },
+                            ["OriginCustomHeaders"] = new JsonArray(
+                                new JsonObject
+                                {
+                                    ["HeaderName"] = OriginHeader,
+                                    ["HeaderValue"] = OriginSecretValue(),
+                                }
+                            ),
                         }
                     ),
                     ["DefaultCacheBehavior"] = new JsonObject
@@ -1346,7 +1534,8 @@ internal static partial class AwsStack
         JsonObject outputs,
         JsonObject parameters,
         string stack,
-        bool production
+        bool production,
+        string mfa
     )
     {
         if (production)
@@ -1357,7 +1546,7 @@ internal static partial class AwsStack
                 ["Description"] =
                     "The id of a user pool an earlier destroy kept, to sign in against instead of creating one.",
             };
-        var pool = UserPoolResource(stack);
+        var pool = UserPoolResource(stack, mfa);
         resources["UserPool"] = pool;
         resources["UserPoolClient"] = Resource(
             "AWS::Cognito::UserPoolClient",
@@ -1405,6 +1594,7 @@ internal static partial class AwsStack
         JsonNode image,
         IReadOnlyList<(string Name, JsonNode Value)> environment,
         IReadOnlyList<(string Name, JsonNode From)> secrets,
+        string executionRole,
         bool port,
         string? command,
         ServiceHardening hardening
@@ -1419,7 +1609,7 @@ internal static partial class AwsStack
             "AWS::IAM::Role",
             new JsonObject
             {
-                ["AssumeRolePolicyDocument"] = AssumedByTasks(),
+                ["AssumeRolePolicyDocument"] = AssumedByTasks(fromThisAccount: true),
                 ["Description"] = $"The {name} task's own permissions: none until it needs one.",
             }
         );
@@ -1460,7 +1650,7 @@ internal static partial class AwsStack
                     ["CpuArchitecture"] = "X86_64",
                     ["OperatingSystemFamily"] = "LINUX",
                 },
-                ["ExecutionRoleArn"] = GetAtt("TaskExecutionRole", "Arn"),
+                ["ExecutionRoleArn"] = GetAtt(executionRole, "Arn"),
                 ["TaskRoleArn"] = GetAtt($"{id}TaskRole", "Arn"),
                 ["ContainerDefinitions"] = new JsonArray(container),
                 ["Volumes"] = hardening.ReadOnlyRoot
@@ -1473,7 +1663,7 @@ internal static partial class AwsStack
     /// <summary>The task volume a read-only container writes its <c>/tmp</c> to.</summary>
     private const string ScratchVolume = "tmp";
 
-    private static JsonObject UserPoolResource(string stack) =>
+    private static JsonObject UserPoolResource(string stack, string mfa) =>
         Resource(
             "AWS::Cognito::UserPool",
             new JsonObject
@@ -1483,7 +1673,15 @@ internal static partial class AwsStack
                 ["AutoVerifiedAttributes"] = new JsonArray("email"),
                 // Users are invited by an operator, never self-registered.
                 ["AdminCreateUserConfig"] = new JsonObject { ["AllowAdminCreateUserOnly"] = true },
-                ["MfaConfiguration"] = "OPTIONAL",
+                // OPTIONAL unless the file asks for required: a user with no authenticator is then sent to set one up
+                // at the next sign-in (MFA_SETUP), which only a sign-in that handles that challenge gets past.
+                ["MfaConfiguration"] = string.Equals(
+                    mfa,
+                    DeployAuth.MfaRequired,
+                    StringComparison.Ordinal
+                )
+                    ? "ON"
+                    : "OPTIONAL",
                 ["EnabledMfas"] = new JsonArray("SOFTWARE_TOKEN_MFA"),
                 ["Policies"] = new JsonObject
                 {
@@ -1534,20 +1732,43 @@ internal static partial class AwsStack
             },
         };
 
-    private static JsonArray SecretResources(DeployFile file, DeployEnvironment env, string stack)
+    /// <summary>
+    /// The secrets an execution role may read: the database's, and of the app's, <paramref name="only"/>, or every one
+    /// under <c>&lt;stack&gt;/app/</c> when it is null.
+    /// </summary>
+    private static JsonArray SecretResources(
+        DeployFile file,
+        DeployEnvironment env,
+        string stack,
+        IReadOnlyList<string>? only
+    )
     {
         var resources = new JsonArray();
         if (env.DatabaseSecretArn is { } byo)
             resources.Add(byo);
         else
             resources.Add(Ref("DatabaseSecretArn"));
-        if (file.Secrets.Count > 0)
-            resources.Add(
-                Sub(
-                    $"arn:${{AWS::Partition}}:secretsmanager:${{AWS::Region}}:${{AWS::AccountId}}:secret:{stack}/app/*"
-                )
-            );
+        foreach (var arn in AppSecretArns(file, stack, only))
+            resources.Add(arn);
         return resources;
+    }
+
+    /// <summary>
+    /// The ARNs of the app secrets a role may read: each of <paramref name="only"/>'s, or, when it is null and the
+    /// file lists any, every one under <c>&lt;stack&gt;/app/</c>. Secrets Manager ends a secret's ARN with a dash and
+    /// six characters of its own, which <c>-??????</c> matches, so <c>Api</c> does not also match <c>ApiKey</c>.
+    /// </summary>
+    internal static IEnumerable<JsonNode> AppSecretArns(
+        DeployFile file,
+        string stack,
+        IReadOnlyList<string>? only
+    )
+    {
+        const string prefix =
+            "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:";
+        if (only is null)
+            return file.Secrets.Count > 0 ? [Sub($"{prefix}{stack}/app/*")] : [];
+        return only.Select(name => (JsonNode)Sub($"{prefix}{AppSecretName(stack, name)}-??????"));
     }
 
     /// <summary>The Secrets Manager name an app secret is stored under: <c>&lt;stack&gt;/app/&lt;NAME&gt;</c>.</summary>
@@ -1608,19 +1829,37 @@ internal static partial class AwsStack
         return rule;
     }
 
-    private static JsonObject AssumedByTasks() =>
-        new()
+    /// <summary>
+    /// A trust policy for ECS tasks. <paramref name="fromThisAccount"/> adds the confused-deputy conditions ECS
+    /// documents for a task role: ECS may assume it only for this account, and for a resource of this account in this
+    /// region (ECS does not support naming one cluster). The execution role keeps the plain policy ECS documents for
+    /// it: the conditions are not documented there, and a role ECS cannot assume stops every task at start.
+    /// </summary>
+    private static JsonObject AssumedByTasks(bool fromThisAccount = false)
+    {
+        var statement = new JsonObject
+        {
+            ["Effect"] = "Allow",
+            ["Principal"] = new JsonObject { ["Service"] = "ecs-tasks.amazonaws.com" },
+            ["Action"] = "sts:AssumeRole",
+        };
+        if (fromThisAccount)
+            statement["Condition"] = new JsonObject
+            {
+                ["StringEquals"] = new JsonObject { ["aws:SourceAccount"] = Ref("AWS::AccountId") },
+                ["ArnLike"] = new JsonObject
+                {
+                    ["aws:SourceArn"] = Sub(
+                        "arn:${AWS::Partition}:ecs:${AWS::Region}:${AWS::AccountId}:*"
+                    ),
+                },
+            };
+        return new JsonObject
         {
             ["Version"] = "2012-10-17",
-            ["Statement"] = new JsonArray(
-                new JsonObject
-                {
-                    ["Effect"] = "Allow",
-                    ["Principal"] = new JsonObject { ["Service"] = "ecs-tasks.amazonaws.com" },
-                    ["Action"] = "sts:AssumeRole",
-                }
-            ),
+            ["Statement"] = new JsonArray(statement),
         };
+    }
 
     private static JsonObject Attribute(string key, string value) =>
         new() { ["Key"] = key, ["Value"] = value };

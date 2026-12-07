@@ -669,7 +669,8 @@ public sealed class ServerMachineController : IDisposable
             {
                 if (!_disposed && _error is null)
                     OnStream(
-                        new StreamMessage.Refused(
+                        new StreamMessage.Ended(
+                            StreamEndReason.Failed,
                             ClientProblemCodes.TransportError,
                             $"The change stream could not be opened: the server's Subscribe threw: {ex.Message}"
                         )
@@ -734,6 +735,9 @@ public sealed class ServerMachineController : IDisposable
                 return;
             case StreamMessage.Refused refused:
                 Stop(new MachineError(refused.Code, refused.Message));
+                return;
+            case StreamMessage.Ended ended:
+                Stop(new MachineError(ended.Code, ended.Message));
                 return;
             default:
                 // A reload, or a message this version does not know: read the instance again.

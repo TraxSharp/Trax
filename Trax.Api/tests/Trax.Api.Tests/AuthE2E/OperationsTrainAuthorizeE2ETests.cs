@@ -143,6 +143,142 @@ public class OperationsTrainAuthorizeE2ETests(bool withApiKeys)
         (await QueuedWithAsync(sku)).Should().Be(1, "the allowed requeue queues the run's input");
     }
 
+    [Test]
+    public async Task TriggerManifest_ByStaffOutsideTheTrainsRole_IsRefused()
+    {
+        // The operations gate admits Staff; the manifest's train is [TraxAuthorize(Roles =
+        // "Customer")], so a trigger, which starts a run of it, is refused as a queue of it is.
+        var (manifest, externalId) = await SeedManifestAsync();
+
+        using var doc = await PostAsync(TriggerManifest(externalId), _staff.NotNull());
+
+        ErrorCodes(doc).Should().Contain("TRAX_AUTHORIZATION", doc.RootElement.GetRawText());
+        (await EntriesForAsync(manifest)).Should().Be(0, "a refused trigger queues nothing");
+
+        using var batch = await PostAsync(TriggerManifests(manifest), _staff.NotNull());
+        ErrorCodes(batch).Should().BeEmpty(batch.RootElement.GetRawText());
+        batch.RootElement.GetRawText().Should().Contain("may not run");
+        (await EntriesForAsync(manifest)).Should().Be(0, "a batch skips the manifest");
+
+        // A caller in both the gate's role and the train's may.
+        using var allowed = await PostAsync(TriggerManifest(externalId), _staffCustomer.NotNull());
+        Succeeded(allowed, "triggerManifest");
+        (await EntriesForAsync(manifest)).Should().Be(1, "the allowed trigger queues one run");
+    }
+
+    [Test]
+    public async Task RequeueDeadLetter_ByStaffOutsideTheTrainsRole_IsRefused()
+    {
+        var (manifest, _) = await SeedManifestAsync();
+        var deadLetter = await SeedDeadLetterAsync(manifest);
+
+        using var doc = await PostAsync(RequeueDeadLetter(deadLetter), _staff.NotNull());
+
+        ErrorCodes(doc).Should().Contain("TRAX_AUTHORIZATION", doc.RootElement.GetRawText());
+        (await EntriesForAsync(manifest)).Should().Be(0, "a refused requeue queues nothing");
+
+        using var allowed = await PostAsync(
+            RequeueDeadLetter(deadLetter),
+            _staffCustomer.NotNull()
+        );
+        Succeeded(allowed, "deadLetters", "requeueDeadLetter");
+        (await EntriesForAsync(manifest)).Should().Be(1);
+    }
+
+    private static string TriggerManifest(string externalId) =>
+        $$"""mutation { operations { triggerManifest(externalId: "{{externalId}}") { success message } } }""";
+
+    private static string TriggerManifests(long manifest) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""mutation { operations { triggerManifests(ids: [{{manifest}}]) { success message notes { id message } } } }"""
+        );
+
+    private static string RequeueDeadLetter(long deadLetter) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""mutation { operations { deadLetters { requeueDeadLetter(id: {{deadLetter}}) { success message } } } }"""
+        );
+
+    /// <summary>A manifest of the Customer-only train, on no schedule, so only a trigger queues it.</summary>
+    private async Task<(long Id, string ExternalId)> SeedManifestAsync()
+    {
+        var db = await _host
+            .NotNull()
+            .Services.GetRequiredService<IDataContextProviderFactory>()
+            .CreateDbContextAsync(CancellationToken.None)
+            .ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            var group = new Trax.Effect.Models.ManifestGroup.ManifestGroup
+            {
+                Name = $"group-{Guid.NewGuid():N}",
+                IsEnabled = true,
+                CreatedAt = TimeProvider.System.GetUtcNow().UtcDateTime,
+                UpdatedAt = TimeProvider.System.GetUtcNow().UtcDateTime,
+            };
+            await db.Track(group).ConfigureAwait(false);
+            await db.SaveChanges(CancellationToken.None).ConfigureAwait(false);
+
+            var manifest = Manifest.Create(
+                new Trax.Effect.Models.Manifest.DTOs.CreateManifest
+                {
+                    Name = typeof(IPlaceOrderTrain),
+                    IsEnabled = true,
+                    ScheduleType = ScheduleType.None,
+                    Properties = new PlaceOrderInput { Sku = Guid.NewGuid().ToString("N") },
+                }
+            );
+            manifest.ManifestGroupId = group.Id;
+            await db.Track(manifest).ConfigureAwait(false);
+            await db.SaveChanges(CancellationToken.None).ConfigureAwait(false);
+            return (manifest.Id, manifest.ExternalId);
+        }
+    }
+
+    private async Task<long> SeedDeadLetterAsync(long manifestId)
+    {
+        var db = await _host
+            .NotNull()
+            .Services.GetRequiredService<IDataContextProviderFactory>()
+            .CreateDbContextAsync(CancellationToken.None)
+            .ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            var manifest = await db
+                .Manifests.SingleAsync(m => m.Id == manifestId)
+                .ConfigureAwait(false);
+            var deadLetter = Trax.Effect.Models.DeadLetter.DeadLetter.Create(
+                new Trax.Effect.Models.DeadLetter.DTOs.CreateDeadLetter
+                {
+                    Manifest = manifest,
+                    Reason = "failed",
+                    RetryCount = 0,
+                },
+                TimeProvider.System
+            );
+            await db.Track(deadLetter).ConfigureAwait(false);
+            await db.SaveChanges(CancellationToken.None).ConfigureAwait(false);
+            return deadLetter.Id;
+        }
+    }
+
+    /// <summary>The work queue entries of <paramref name="manifest"/>, whatever their status.</summary>
+    private async Task<int> EntriesForAsync(long manifest)
+    {
+        var db = await _host
+            .NotNull()
+            .Services.GetRequiredService<IDataContextProviderFactory>()
+            .CreateDbContextAsync(CancellationToken.None)
+            .ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            return await db
+                .WorkQueues.CountAsync(q => q.ManifestId == manifest)
+                .ConfigureAwait(false);
+        }
+    }
+
     private static string RequeueExecution(long run) =>
         string.Create(
             CultureInfo.InvariantCulture,

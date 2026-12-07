@@ -76,6 +76,20 @@ describe("the client conformance kit", () => {
     expect(failures[0].error).toContain('"code":"INVALID_INPUT"');
   }, 60_000);
 
+  it("fails a client that gives up on a lost stream after fewer tries than the default", async () => {
+    // The same client, built with two resubscribe attempts where the kit's default is five: it stops as STREAM_LOST, as
+    // the transcripts expect, but too soon, leaving refused upgrades the host never answered.
+    const early = {
+      ...client,
+      createMachineServer: (endpoint, options) =>
+        client.createMachineServer(endpoint, { ...options, maxResubscribeAttempts: 2 }),
+    };
+    const lost = list.filter((t) => t.name === "stream-lost-stops");
+    const failures = await runTranscripts(lost, host, askOf(createClientTestee(early)));
+    expect(failures.map((f) => f.name)).toEqual(["stream-lost-stops"]);
+    expect(failures[0].error).toContain('"refusedUpgradesLeft":3');
+  }, 60_000);
+
   it("lets a client lack only what PROTOCOL.md's allowlist grants it", async () => {
     // A few transcripts are enough: the check is on every open.
     const some = list.filter((t) => t.name.startsWith("send-"));

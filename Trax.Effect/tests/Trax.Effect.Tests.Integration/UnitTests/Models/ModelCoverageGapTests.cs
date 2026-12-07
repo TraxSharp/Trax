@@ -56,52 +56,84 @@ public class ModelCoverageGapTests
     #region Metadata.AddException
 
     [Test]
-    public void Metadata_AddException_TrainExceptionMessageDeserializableAsTrainExceptionData_PopulatesFromJson()
+    public void Metadata_AddException_ATrainExceptionWithARecordShapedMessage_KeepsItsOwnTypeAndMessage()
     {
         var meta = NewMetadata();
-        var data = new TrainExceptionData
-        {
-            TrainName = "TName",
-            TrainExternalId = "ext",
-            Type = "InvalidOperationException",
-            Junction = "MyJunction",
-            Message = "boom",
-            StackTrace = "stack",
-        };
-        var json = JsonSerializer.Serialize(data);
+        var json = JsonSerializer.Serialize(
+            new TrainExceptionData
+            {
+                TrainName = "TName",
+                TrainExternalId = "ext",
+                Type = "InvalidOperationException",
+                Junction = "MyJunction",
+                Message = "boom",
+                StackTrace = "stack",
+                FailureClass = FailureClass.Permanent,
+            }
+        );
 
         meta.AddException(new TrainException(json));
+
+        meta.FailureException.Should()
+            .Be(nameof(TrainException), "a message is never read as a failure record");
+        meta.FailureReason.Should().Be(json);
+        meta.FailureJunction.Should().Be("TrainException");
+        meta.StackTrace.Should().NotBe("stack");
+        meta.FailureClass.Should().Be(FailureClass.Unclassified);
+    }
+
+    [Test]
+    public void Metadata_AddException_ARebuiltFailure_IsRecordedFromItsRecord()
+    {
+        var meta = NewMetadata();
+        var failure = RebuiltFailure.Mark(
+            new TrainException("the remote reply"),
+            new TrainExceptionData
+            {
+                TrainName = "TName",
+                TrainExternalId = "ext",
+                Type = "InvalidOperationException",
+                Junction = "MyJunction",
+                Message = "boom",
+                StackTrace = "stack",
+                FailureClass = FailureClass.Permanent,
+            }
+        );
+
+        meta.AddException(failure);
 
         meta.FailureException.Should().Be("InvalidOperationException");
         meta.FailureReason.Should().Be("boom");
         meta.FailureJunction.Should().Be("MyJunction");
         meta.StackTrace.Should().Be("stack");
+        meta.FailureClass.Should().Be(FailureClass.Permanent);
     }
 
     [Test]
-    public void Metadata_AddException_DeserializedNoStackTrace_FallsBackToExceptionStackTrace()
+    public void Metadata_AddException_ARecordWithNoStackTrace_FallsBackToExceptionStackTrace()
     {
         var meta = NewMetadata();
-        // Serialize with StackTrace omitted (null) so the deserialized object has null StackTrace.
-        var data = new TrainExceptionData
-        {
-            TrainName = "TName",
-            TrainExternalId = "ext",
-            Type = "Boom",
-            Junction = "Jx",
-            Message = "msg",
-            StackTrace = null,
-        };
-        var json = JsonSerializer.Serialize(data);
         Exception ex;
         try
         {
-            throw new TrainException(json);
+            throw new TrainException("msg");
         }
         catch (Exception e)
         {
             ex = e;
         }
+        RebuiltFailure.Mark(
+            ex,
+            new TrainExceptionData
+            {
+                TrainName = "TName",
+                TrainExternalId = "ext",
+                Type = "Boom",
+                Junction = "Jx",
+                Message = "msg",
+                StackTrace = null,
+            }
+        );
 
         meta.AddException(ex);
 
@@ -110,24 +142,26 @@ public class ModelCoverageGapTests
     }
 
     [Test]
-    public void Metadata_AddException_TrainExceptionMessageWithUndefinedClass_RecordsUnclassified()
+    public void Metadata_AddException_ARecordWithAnUndefinedClass_RecordsUnclassified()
     {
         var meta = NewMetadata();
+        var failure = RebuiltFailure.Mark(
+            new TrainException("m"),
+            new TrainExceptionData
+            {
+                TrainName = "a",
+                TrainExternalId = "b",
+                Type = "X",
+                Junction = "J",
+                Message = "m",
+                FailureClass = (FailureClass)42,
+            }
+        );
 
-        meta.AddException(new TrainException(RecordJson(42)));
+        meta.AddException(failure);
 
         meta.FailureClass.Should().Be(FailureClass.Unclassified);
         meta.FailureJunction.Should().Be("J");
-    }
-
-    [Test]
-    public void Metadata_AddException_TrainExceptionMessageWithDefinedClass_KeepsIt()
-    {
-        var meta = NewMetadata();
-
-        meta.AddException(new TrainException(RecordJson((int)FailureClass.Permanent)));
-
-        meta.FailureClass.Should().Be(FailureClass.Permanent);
     }
 
     [Test]

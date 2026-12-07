@@ -5,7 +5,7 @@ import { conformanceFile } from './fixtures';
 import { MAX_NESTING } from './nesting';
 import { EXPANSION_LIMIT } from './plan';
 import { MAX_STORED_DEPTH } from './storedText';
-import { DEFAULT_RESUBSCRIBE_DELAYS, REFUSED_CLOSES, jittered } from './client/machineServer';
+import { DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS, DEFAULT_RESUBSCRIBE_DELAYS, REFUSED_CLOSES, jittered } from './client/machineServer';
 import { DEFAULT_MAX_RESPONSE_SIZE, DEFAULT_REQUEST_TIMEOUT, LONGEST_TIMER } from './client/transport';
 import { DEFAULT_RETRY_DELAYS } from './server/serverController';
 
@@ -23,6 +23,7 @@ describe('the client defaults', () => {
     expect(DEFAULT_REQUEST_TIMEOUT).toBe(defaults.requestTimeoutMs);
     expect(DEFAULT_RETRY_DELAYS).toEqual(defaults.retryDelaysMs);
     expect(DEFAULT_RESUBSCRIBE_DELAYS).toEqual(defaults.resubscribeDelaysMs);
+    expect(DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS).toBe(defaults.maxResubscribeAttempts);
     expect(DEFAULT_MAX_RESPONSE_SIZE).toBe(defaults.maxResponseBytes);
     // The TypeScript client owns neither its socket's messages nor its timing.
     expect(defaults.maxSocketMessageBytes.ts).toBeNull();
@@ -95,6 +96,7 @@ describe('the Defaults table of conformance/client/PROTOCOL.md', () => {
     expect(amounts(row('Retry delays'))).toEqual(defaults.retryDelaysMs);
     expect(amounts(row('Resubscribe delays'))).toEqual(defaults.resubscribeDelaysMs);
     expect(amounts(row('Response size'))).toEqual([defaults.maxResponseBytes]);
+    expect(Number(row('Resubscribe attempts'))).toBe(defaults.maxResubscribeAttempts);
   });
 
   it('states the file\'s jitter bounds', () => {

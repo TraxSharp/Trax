@@ -1,0 +1,26 @@
+{
+  "train": "Trax.Samples.ContractSchema.Widgets.Tracker.Items.ItemTrain",
+  "input": "ItemQuery",
+  "output": "ItemAnswer",
+  "nodes": [
+    {
+      "id": "FindItemJunction#0",
+      "kind": "Chain",
+      "junction": "FindItemJunction",
+      "in": "ItemQuery",
+      "out": "ItemAnswer",
+      "opaque": false,
+      "tracks": []
+    },
+    {
+      "id": "Resolve#0",
+      "kind": "Resolve",
+      "junction": null,
+      "in": null,
+      "out": "ItemAnswer",
+      "opaque": false,
+      "tracks": []
+    }
+  ],
+  "refusals": []
+}

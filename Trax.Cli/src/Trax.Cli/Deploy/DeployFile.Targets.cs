@@ -110,6 +110,7 @@ internal sealed partial class DeployFile
                     )
                 );
         }
+        CheckDatabaseCidr(env, problem);
         if (
             env.Auth is { } a
             && !string.Equals(a.Kind, DeployAuth.Cognito, StringComparison.Ordinal)
@@ -118,6 +119,46 @@ internal sealed partial class DeployFile
                 problem(
                     $"auth kind '{a.Kind}' is not one trax creates. Use cognito, or leave auth out and give an "
                         + "existing issuer's address in settings."
+                )
+            );
+        if (env.Auth is { Mfa: not (DeployAuth.MfaOptional or DeployAuth.MfaRequired) } m)
+            throw new InvalidOperationException(
+                problem($"auth mfa '{m.Mfa}' is not optional or required.")
+            );
+    }
+
+    /// <summary>
+    /// <c>databaseCidr</c> narrows the services' route to an existing database, so it needs one, and must be an IPv4
+    /// range that is not the whole internet, which is what leaving it out already gives.
+    /// </summary>
+    private static void CheckDatabaseCidr(DeployEnvironment env, Func<string, string> problem)
+    {
+        if (env.DatabaseCidr is not { } cidr)
+            return;
+        if (env.DatabaseSecretArn is null)
+            throw new InvalidOperationException(
+                problem(
+                    "databaseCidr is where an existing database is, and there is none: give databaseSecretArn "
+                        + "too, or leave databaseCidr out for the stack's own database, which its services reach "
+                        + "by security group."
+                )
+            );
+        if (
+            !System.Net.IPNetwork.TryParse(cidr, out var network)
+            || network.BaseAddress.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork
+            || !cidr.Contains('/', StringComparison.Ordinal)
+        )
+            throw new InvalidOperationException(
+                problem(
+                    $"databaseCidr '{cidr}' is not an IPv4 address range. Give the database's range as "
+                        + "10.20.0.0/24, or its one address as 10.20.0.5/32."
+                )
+            );
+        if (network.PrefixLength == 0)
+            throw new InvalidOperationException(
+                problem(
+                    $"databaseCidr '{cidr}' is every address, which is what leaving it out already allows. Give "
+                        + "the range the database is in."
                 )
             );
     }
@@ -531,7 +572,8 @@ internal sealed partial class DeployFile
             ("region", env.Region),
             ("domain", env.Domain),
             ("hostedZoneId", env.HostedZoneId),
-            ("databaseSecretArn", env.DatabaseSecretArn)
+            ("databaseSecretArn", env.DatabaseSecretArn),
+            ("databaseCidr", env.DatabaseCidr)
         );
         if (env.Network is not null)
             throw new InvalidOperationException(

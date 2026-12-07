@@ -99,6 +99,11 @@ internal static class ComposeTarget
             $"  ConnectionStrings__{file.ConnectionStrings.Trax}: Host=database;Database={file.App};Username={file.App};GSS Encryption Mode=Disable"
         );
         y.AppendLine($"  PGPASSWORD: {Required("POSTGRES_PASSWORD")}");
+        // The database runs beside the app, reached by name on the app's own network without TLS, which
+        // UsePostgres otherwise refuses for a host that is not loopback (Trax.Effect ADR 0024).
+        y.AppendLine(
+            $"  {DeployedDatabase.InsecureTransportVariable}: {DeployedDatabase.AllowValue}"
+        );
         if (rabbit)
         {
             var broker = file.ConnectionStrings.RabbitMq;
@@ -506,8 +511,16 @@ internal static class ComposeTarget
     /// so runs as one copy. A port on a service with several copies would be bound once per copy.
     /// </summary>
     internal static bool Hub(DeployManifest export) =>
-        (export.Endpoints.GraphQL is not null || export.Endpoints.Health is not null)
-        && export.Roles.Intersect(SingleRoles, StringComparer.Ordinal).Any();
+        ServesHttp(export) && export.Roles.Intersect(SingleRoles, StringComparer.Ordinal).Any();
+
+    /// <summary>
+    /// Whether the host maps anything a deployment routes to or probes: the Trax GraphQL endpoint, a contract schema
+    /// (on a host that serves only contracts, the only GraphQL it maps), or a health check.
+    /// </summary>
+    internal static bool ServesHttp(DeployManifest export) =>
+        export.Endpoints.GraphQL is not null
+        || export.Endpoints.Contracts is { Count: > 0 }
+        || export.Endpoints.Health is not null;
 
     /// <summary>Refuses a deployment compose cannot give what the hosts said they need.</summary>
     internal static void Check(DeployFile file, IReadOnlyDictionary<string, DeployManifest> exports)

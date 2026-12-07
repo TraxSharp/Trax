@@ -281,7 +281,9 @@ long as the platform does; an expected failure is what a client has not built ye
 A client built without these options has these values, in every language. A testee sets only the options a transcript
 gives, so a transcript that gives none sees the defaults: `response-size-default` holds the response size. The runner
 gives every transcript short retry and resubscribe delays unless it is marked `"defaults": true`, so
-`retry-delays-default` and `resubscribe-delays-default` hold the first of each. The rest are too long for a
+`retry-delays-default` and `resubscribe-delays-default` hold the first of each, `stream-lost-stops` and
+`stream-dropped-before-a-push-is-lost` hold the resubscribe attempts, and `stream-delivering-starts-the-count-over`
+holds that a change and a reload start their count over. The rest are too long for a
 transcript to wait out, and each client's unit tests hold them by what the client does
 (TypeScript's `machineServer.test.ts`, C#'s `DefaultsParityTests`, Rust's `tests/defaults.rs`). The values are written
 down once, in `defaults.json` beside this file: each client's tests hold its constants to it, and TypeScript's
@@ -292,6 +294,7 @@ down once, in `defaults.json` beside this file: each client's tests hold its con
 | Request timeout | 30 s | One request, from sending it to the last byte of its answer. Past it the request fails as `TRANSPORT_ERROR`. C#'s also yields to a shorter `HttpClient.Timeout`. |
 | Retry delays | 250, 500, 1000, 2000, 4000 ms | The waits before each retry of a `SERVER_OUTDATED` answer and of a read the transport failed: one retry per delay, then the event fails and `retry` resends it. An empty list retries nothing. |
 | Resubscribe delays | 1000, 2000, 5000 ms | The steps of the waits before subscribing again after a stream ended without saying why. The last repeats for as long as the stream is wanted, and the schedule starts over once a stream has delivered its second snapshot (a reload push does not count), since every stream's first is the instance as it is. An empty list is the default. Each wait is jittered, below. |
+| Resubscribe attempts | 5 | How many times in a row a dropped stream is subscribed again without the new stream delivering anything (a change, gone or a reload) before it ends as lost, and the client stops as `STREAM_LOST`; the count starts over each time a stream delivers one. A subscribe going out over an acknowledged socket does not start it over, nor does a stream the host ends (an error, a `next` with only errors, a complete) before it delivers. An app that means to follow a stream for as long as it runs, as the operations console does, sets it to none and subscribes again forever. |
 | Response size | 16 MiB | The largest answer body read; a larger one fails its request as `TRANSPORT_ERROR` and is not read past the limit. C# and Rust hold a socket message to the same limit. |
 
 A client refuses to be built with an option no limit or timer can honour: a request, connect or idle timeout of zero
@@ -318,6 +321,12 @@ WebSocket level every 15 seconds, closing one whose pong does not come within 15
 connection after the same 10 seconds, and an acknowledged socket silent for 60, sending a graphql-transport-ws `ping`
 halfway through the silence.
 
+The TypeScript testee builds its graphql-ws client as the generated client does (`retryAttempts: Infinity`,
+`shouldRetry: retryClosedSocket`), so the transcripts hold the configuration that ships: such a client opens a socket
+the host closed again and subscribes the stream again by itself, never telling the stream, which counts those closes
+through the client's `closed` and `connecting` events (`socket-dropped-before-a-push-is-lost`). Only graphql-ws's own
+wait before it reopens a socket, a second and growing, is shortened, as the runner shortens the resubscribe delays.
+
 ## What the host does
 
 The host answers nothing by itself. A request for an id that is not one of the transcript's documents is answered
@@ -343,6 +352,15 @@ terminal codes (TypeScript's `terminalStreamErrors`, C#'s `TerminalStreamErrors`
 come in a `next` or an `error`, with the code as given. A stream error with any other code, or none, is subscribed
 again after the resubscribe delay, and so is one whose errors cannot be read (a member given twice, a payload that is
 not a list): the client never ends a stream silently.
+
+A stream that is subscribed again is not subscribed again forever. After the [resubscribe attempts](#defaults) in a
+row with no stream delivering anything (a socket whose upgrade the host answered with a status other than 401 or 403,
+one that closed before it was acknowledged, or a subscription the host took and ended before it pushed a change, gone
+or a reload), the stream is lost, and the client stops for good as `STREAM_LOST`, a code of
+its own beside `TRANSPORT_ERROR`, so a page tells "the host turned me away" (`UNAUTHENTICATED`, `FORBIDDEN`) from "the
+connection kept failing" and can read the instance again and follow it later. Each client's stream says why it ended
+in the same four reasons: `completed` (the instance is gone), `refused` (the host turned the caller away, or
+`CLIENT_OUTDATED`), `lost`, and `failed` (nothing left to follow it over, `TRANSPORT_ERROR`).
 
 An answer is wrapped the way a host serves it, `{ "data": { "machines": { "<machine>": { "<operation>": … } } } }`,
 and a push as `{ "data": { "<machine>Changed": … } }`, with the fields a host selects that the step does not give
@@ -386,7 +404,10 @@ the push's field in it, is dropped and the instance read again. Neither stops th
 `retryDelays` and `resubscribeDelays` default to `[10, 10]` and `[10]`, which keep a run fast. `"defaults": true` sends
 neither, so the client's own [defaults](#defaults) are in force; such a transcript may not set them or `open`, and
 keeps to the first few delays so the run stays fast. `refuseUpgrades` lists the HTTP statuses the first socket
-upgrades are answered with instead of switching protocols, one each. `open` adds members to the `open` request, overriding the runner's (`endpoint` and `socket` among them).
+upgrades are answered with instead of switching protocols, one each, and `refuseConnections` how many of the first
+sockets are closed with 4403 before they are acknowledged. Every refusal set up must be used: one left over when the
+transcript ends, or at a `quiet` step, fails it, so a client that gives up sooner than the transcript says does not
+pass it. `open` adds members to the `open` request, overriding the runner's (`endpoint` and `socket` among them).
 `opened` compares the answer to `open`; when it is not `opened: true`, the transcript ends there.
 
 `documents` names each operation the host serves and the variables its document declares; the runner writes the
@@ -410,7 +431,7 @@ documents from it. The steps run in order:
 | `{ "decoy": 0 }` | Checks how many requests reached the second host a redirect points at. |
 | `{ "complete": true }`, `{ "dropSocket": true }` | Completes the last subscription, or closes its socket (with 1011, or with the code given: `{ "dropSocket": 4401 }`). |
 | `{ "view": { ... } }` | Asks for the view until it holds every member given, for up to three seconds. With `"once": true`, asks once: what must stay as it is is checked after a fence, not by waiting. |
-| `{ "quiet": 50 }` | Waits that many milliseconds; nothing may arrive meanwhile. |
+| `{ "quiet": 50 }` | Waits that many milliseconds; nothing may arrive meanwhile, and every refusal the transcript set up must have been used by then. |
 | `{ "wait": 50 }` | Waits that many milliseconds, so the client has taken every request sent before it; what arrives meanwhile waits for a later step. |
 
 A comparison holds when every member the step gives equals the answer's, canonically; members it does not give are
@@ -420,7 +441,8 @@ A step that checks something did not happen (a stale push not applied, a send no
 happen late. It follows a **fence**: something the client sends only once it has taken what came before, such as the
 read a `reload` push makes it send or the subscription it opens after a socket failed. The fence's request is held
 (`hold`), the check made (`"once": true`, `unsettled`), and the request answered (`respond`). After the last step the runner waits briefly, and anything that arrived that no step took fails the
-transcript: a client sends nothing the transcript does not expect.
+transcript, as does a refused upgrade or connection no socket used: a client sends nothing the transcript does not
+expect, and gives up no sooner than it says.
 
 ## The client surface
 
@@ -509,6 +531,7 @@ transcripts compare those by value.
 | A rejected request that ends the controller | `TypedMachineServer.endedBy` | — terminal codes end it through the stream | — terminal codes end it through the stream |
 | Discard the instance | `TypedMachineServer.discard` | `GraphQLMachineServer.DiscardAsync` | `GraphQLMachineServer.discard` |
 | The default resubscribe delays | `DEFAULT_RESUBSCRIBE_DELAYS` | `GraphQLMachineServer.DefaultResubscribeDelays` | `DEFAULT_RESUBSCRIBE_DELAYS` |
+| The default most resubscribe attempts | `DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS` | `GraphQLMachineServer.DefaultMaxResubscribeAttempts` | `DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS` |
 | The default request timeout | `DEFAULT_REQUEST_TIMEOUT` | `GraphQLMachineServer.DefaultRequestTimeout` | `DEFAULT_REQUEST_TIMEOUT` |
 | Leave the empty query out of a socket message | `persistedMessageReplacer` | — `GraphQLSubscriptionSocket` writes its own messages | — the server writes its own socket's messages |
 | Retry every socket close but 4401 and 4403 | `retryClosedSocket` | — `GraphQLSubscriptionSocket` reopens its own socket | — the server reopens its own socket |
@@ -527,6 +550,7 @@ transcripts compare those by value.
 | How long a socket may take to connect | — the page's graphql-ws client given as `socket` decides | `GraphQLSubscriptionSocketOptions.ConnectTimeout` | `GraphQLMachineServerOptions.connect_timeout` |
 | How long a socket may stay silent | — the page's graphql-ws client given as `socket` decides | `GraphQLSubscriptionSocketOptions.KeepAliveTimeout` | `GraphQLMachineServerOptions.idle_timeout` |
 | resubscribeDelays | `MachineServerOptions.resubscribeDelays` | `GraphQLMachineServerOptions.ResubscribeDelays` | `GraphQLMachineServerOptions.resubscribe_delays` |
+| maxResubscribeAttempts | `MachineServerOptions.maxResubscribeAttempts` | `GraphQLMachineServerOptions.MaxResubscribeAttempts` | `GraphQLMachineServerOptions.max_resubscribe_attempts` |
 | terminalStreamErrors | `MachineServerOptions.terminalStreamErrors` | `GraphQLMachineServerOptions.TerminalStreamErrors` | `GraphQLMachineServerOptions.terminal_stream_errors` |
 | The runtime subscriptions run on | — a page has one event loop | — continuations run on the thread pool | `GraphQLMachineServerOptions.runtime` |
 | A predictor from the IR | — the generated twin is the predictor | `MachinePredictor.FromIr` | `Machine.from_ir` |

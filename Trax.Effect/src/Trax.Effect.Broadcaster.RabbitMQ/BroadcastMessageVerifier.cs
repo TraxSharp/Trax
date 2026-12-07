@@ -5,7 +5,7 @@ namespace Trax.Effect.Broadcaster.RabbitMQ;
 /// <summary>
 /// Decides whether a received message is let through, by the posture in
 /// <see cref="RabbitMqBroadcasterOptions"/>: with a signing key, only a message whose signature
-/// matches and is fresh; without one (after <c>AllowUnsignedMessages()</c>), any message. A
+/// matches the current or a previous key, is fresh, and was not accepted before; without one (after <c>AllowUnsignedMessages()</c>), any message. A
 /// dropped message is logged as a warning at most once per <see cref="RefusalWarningInterval"/>,
 /// with the count dropped since; the rest go to Debug, so a flood cannot flood the log.
 /// </summary>
@@ -19,6 +19,7 @@ internal sealed class BroadcastMessageVerifier(
     internal static readonly TimeSpan RefusalWarningInterval = TimeSpan.FromMinutes(1);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly BroadcastReplayCache _replays = new();
     private readonly Lock _refusalLog = new();
     private DateTimeOffset _lastRefusalWarning = DateTimeOffset.MinValue;
     private int _refusalsSinceWarning;
@@ -33,14 +34,30 @@ internal sealed class BroadcastMessageVerifier(
         if (options.SigningKey is not { } key)
             return options.UnsignedMessagesAllowed;
 
+        var now = _time.GetUtcNow();
         var verdict = BroadcastMessageSignature.Verify(
-            key,
+            options.VerificationKeys(key),
             exchange,
             body,
             signature,
-            _time.GetUtcNow(),
-            options.MaxClockSkew
+            now,
+            options.MaxClockSkew,
+            out var messageId,
+            out var timestamp
         );
+
+        // A message is accepted once: its id is remembered until its timestamp leaves the window,
+        // after which the check above refuses it as stale (effect/0023).
+        if (
+            verdict == BroadcastSignatureVerdict.Accepted
+            && !_replays.TryRecord(
+                messageId,
+                timestamp + (long)options.MaxClockSkew.TotalSeconds,
+                now.ToUnixTimeSeconds()
+            )
+        )
+            verdict = BroadcastSignatureVerdict.Replayed;
+
         if (verdict == BroadcastSignatureVerdict.Accepted)
             return true;
 

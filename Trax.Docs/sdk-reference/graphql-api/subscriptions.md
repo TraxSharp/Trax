@@ -396,15 +396,18 @@ Trax authenticates that payload with one HotChocolate `ISocketSessionInterceptor
 | Auth registered | Strategy | Payload keys |
 |---|---|---|
 | `AddTraxApiKeyAuth` | `TraxApiKeySocketInterceptor` | `authToken` or `apiKey` |
-| `AddTraxJwtAuth` (default or named schemes) | each registered scheme in turn; the first that validates the token resolves the principal | `authToken` or `bearer` |
-| `AddTraxJwtDispatcher` | `TraxJwtDispatcherSocketInterceptor`, in place of the single-scheme JWT one | `authToken` or `bearer` |
+| `AddTraxJwtAuth` (default or named schemes) | each registered scheme in turn; the first that validates the token resolves the principal | `authToken`, `bearer`, or `authorization` as `"Bearer …"` |
+| `AddTraxJwtDispatcher` | `TraxJwtDispatcherSocketInterceptor`, in place of the single-scheme JWT one | `authToken`, `bearer`, or `authorization` as `"Bearer …"` |
 | none of these | none: every connection is accepted | |
 
 With one scheme registered, every connection goes to it. With API-key and JWT auth both registered, the payload decides:
 
 - An `authToken` whose header parses as a JWT is validated as a JWT. Any other `authToken` is looked up as an API key.
-- Without an `authToken`, `apiKey` is looked up as an API key and `bearer` is validated as a JWT.
-- A payload with none of the three is rejected.
+- Without an `authToken`, `apiKey` is looked up as an API key, and `bearer`, or an `authorization` in the `Bearer` scheme as a client sends it on HTTP (`{ "authorization": "Bearer eyJ…" }`), is validated as a JWT. An `authorization` in any other scheme is not read.
+- A payload with none of these is rejected.
+
+A key that is present but empty or blank carries no credential: an `"authToken": ""` does not hide an `apiKey`, a
+`bearer` or an `authorization` beside it, with one scheme registered or several.
 
 A credential is checked by one strategy only. A JWT that fails validation is rejected, not retried as an API key.
 

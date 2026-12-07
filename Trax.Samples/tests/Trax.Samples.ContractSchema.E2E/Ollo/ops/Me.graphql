@@ -1,0 +1,1 @@
+query Me { me { login name } }

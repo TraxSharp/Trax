@@ -1,0 +1,1 @@
+query Session($id: ID!) { session(id: $id) { id name people participation participant actions } }

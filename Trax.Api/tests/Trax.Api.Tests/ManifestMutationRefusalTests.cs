@@ -58,6 +58,11 @@ public class ManifestMutationRefusalTests
         services.AddLogging();
         services.AddSingleton<Trax.Effect.Configuration.TraxBuilder.TraxMarker>();
         services.AddSingleton(discovery);
+        // The train authorization service the GraphQL host registers needs it, as AddMediator adds it.
+        services.AddSingleton<
+            Trax.Mediator.Services.TrustedExecution.ITrustedExecutionScope,
+            Trax.Mediator.Services.TrustedExecution.TrustedExecutionScope
+        >();
         services.AddSingleton(Substitute.For<IEffectRegistry>());
         services.AddSingleton<IDataContextProviderFactory>(factory);
         Trax.Api.GraphQL.Extensions.GraphQLServiceExtensions.AddTraxGraphQL(

@@ -52,6 +52,8 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/SnapshotProblem.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/SnapshotMachineRegistry.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/ISnapshotMachineRegistry.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/IMachineAvailableEvents.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/MachineAvailableEvents.cs
 ---
 
 # Persistence ports
@@ -405,6 +407,41 @@ internal: a host neither implements nor calls them, and `AddStateMachines` and `
 
 `ISnapshotEffectRunner.Run(userKey, id, requestId, ct)` is the send: it runs the machine's effect once and fires its
 trigger, acting as a client that holds no role.
+
+## IMachineAvailableEvents
+
+The events a caller may send to an instance now, worked out on the server. `AddStateMachines` registers it as a
+singleton, so host code can ask from anywhere, a background service included; reading an instance by id opens a scope
+of its own for the scoped `ISnapshotMachineRegistry`. Trax.Api serves its answer as `availableEvents` on every
+[machine answer](/docs/sdk-reference/graphql-api/machines#availableevents).
+
+| Member | Returns | Description |
+| --- | --- | --- |
+| `Of(machine, state, context, actor, ct)` | `Task<IReadOnlyList<string>>` | the trigger names, as the machine declares them and in its trigger order, that `actor` may send to an instance in `state` with `context` |
+| `Of(machine, id, actor, ct)` | `Task<IReadOnlyList<string>?>` | the same for the instance `id`, read first as `get` reads it; `null` where `get` answers with no instance |
+
+A trigger is listed when all three hold:
+
+- **An edge leaves the state on it**, and it is a client or effect-bound trigger. Outcome, timer and server-only
+  triggers are never listed.
+- **The context does not rule out its guard.** A declarative guard is evaluated on the context alone; a part that reads
+  the event's input, or a custom rule, cannot be decided before the input is sent, so it does not hide the event. A
+  delegate guard does not hide it either. The send is still checked in full.
+- **The caller's rule for it admits the actor**, the same check a send faces: its `Requires` roles and
+  `RequiresPolicy` policies, evaluated per call through the actor, and on a machine that declares any rule, nothing
+  for an event that declares none.
+
+It is empty for a system-owned machine, an actor that names no user, and a state the machine does not declare. The
+state overload reads nothing from the store, so a caller passes the state and context it already holds, read under the
+machine's `get` rule.
+
+The id overload reads the instance itself, through the machine's draft service
+(`ISnapshotDraftService.Load(actor, id, ct)`), so it is held to the `get` rule as `get` is: only the caller's own
+instance, and only when the rule admits the caller. Where `get` answers with no instance it answers `null`, alike for
+an unknown id, another user's instance, a caller the rule refuses, an actor that names no user, a system-owned machine
+and a machine the host does not serve, so the answer tells a refused caller nothing more than an unknown id would. A
+stored instance this version of the machine cannot read, which `get` answers with a problem, gets an empty list. An
+implementation of the interface that does not override the id overload answers `null` to every caller.
 
 ## IEffectClaimStore
 

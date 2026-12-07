@@ -18,7 +18,7 @@ internal static class EndpointPolicy
     /// The policy <c>RequireAuthorization(...)</c> named, or the combined Trax policy when it named
     /// none.
     /// </summary>
-    public static string Name(GraphQLConfiguration configuration) =>
+    public static string Name(Hardening.ISchemaProtections configuration) =>
         configuration.AuthorizationPolicy ?? TraxAuthClaimTypes.TraxAuthPolicy;
 
     /// <summary>
@@ -27,7 +27,7 @@ internal static class EndpointPolicy
     /// </summary>
     public static async ValueTask<bool> IsSatisfiedAsync(
         IAuthorizationService authorization,
-        GraphQLConfiguration configuration,
+        Hardening.ISchemaProtections configuration,
         ClaimsPrincipal? user
     )
     {

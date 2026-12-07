@@ -33,7 +33,10 @@ public class RemoteErrorRoundTripTests
             Junction = "ValidateInputJunction",
             Message = "Input 'email' was null",
         };
-        var trainException = new TrainException(JsonSerializer.Serialize(originalData));
+        var trainException = RebuiltFailure.Mark(
+            new TrainException(originalData.Message),
+            originalData
+        );
 
         // Step 2: TraxRequestHandler.BuildErrorResponse processes the exception
         var runnerResponse = TraxRequestHandler.BuildErrorResponse(trainException);
@@ -58,8 +61,10 @@ public class RemoteErrorRoundTripTests
             Junction = apiResponse.FailureJunction ?? "Unknown",
             Message = apiResponse.ErrorMessage ?? "Remote train execution failed",
         };
-        var reconstructedJson = JsonSerializer.Serialize(reconstructedData);
-        var reconstructedException = new TrainException(reconstructedJson);
+        var reconstructedException = RebuiltFailure.Mark(
+            new TrainException(reconstructedData.Message),
+            reconstructedData
+        );
 
         // Step 5: Metadata.AddException() on the API side parses it correctly
         var metadata = Metadata.Create(
@@ -105,8 +110,10 @@ public class RemoteErrorRoundTripTests
             Junction = apiResponse.FailureJunction ?? "Unknown",
             Message = apiResponse.ErrorMessage ?? "Remote train execution failed",
         };
-        var reconstructedJson = JsonSerializer.Serialize(reconstructedData);
-        var reconstructedException = new TrainException(reconstructedJson);
+        var reconstructedException = RebuiltFailure.Mark(
+            new TrainException(reconstructedData.Message),
+            reconstructedData
+        );
 
         // Step 5: Metadata.AddException() parses it
         var metadata = Metadata.Create(
@@ -196,7 +203,7 @@ public class RemoteErrorRoundTripTests
             Junction = response.FailureJunction ?? "Unknown",
             Message = response.ErrorMessage ?? "Remote train execution failed",
         };
-        var exception = new TrainException(JsonSerializer.Serialize(data));
+        var exception = RebuiltFailure.Mark(new TrainException(data.Message), data);
 
         // Verify Metadata.AddException() handles it
         var metadata = Metadata.Create(
@@ -287,9 +294,10 @@ public class RemoteErrorRoundTripTests
     }
 
     [Test]
-    public void AddException_WithJsonMessage_FallsBackToDeserialization()
+    public void AddException_WithJsonMessageOnly_RecordsTheMessageAsItIs()
     {
-        // Arrange — JSON in message (remote execution path), no Data dictionary
+        // Arrange: a record-shaped message and no attached data. Nothing in Trax produces this;
+        // a message is the exception's own text, so it is recorded as it is.
         var jsonData = new TrainExceptionData
         {
             TrainName = "RemoteTrain",
@@ -299,7 +307,8 @@ public class RemoteErrorRoundTripTests
             Message = "bad input",
             StackTrace = "at Remote.Junction.Run()",
         };
-        var exception = new TrainException(JsonSerializer.Serialize(jsonData));
+        var message = JsonSerializer.Serialize(jsonData);
+        var exception = new TrainException(message);
 
         var metadata = Metadata.Create(
             new CreateMetadata
@@ -315,10 +324,10 @@ public class RemoteErrorRoundTripTests
         metadata.AddException(exception);
 
         // Assert
-        metadata.FailureException.Should().Be("ArgumentException");
-        metadata.FailureJunction.Should().Be("RemoteJunction");
-        metadata.FailureReason.Should().Be("bad input");
-        metadata.StackTrace.Should().Be("at Remote.Junction.Run()");
+        metadata.FailureException.Should().Be(nameof(TrainException));
+        metadata.FailureJunction.Should().Be("TrainException");
+        metadata.FailureReason.Should().Be(message);
+        metadata.StackTrace.Should().NotBe("at Remote.Junction.Run()");
     }
 
     [Test]

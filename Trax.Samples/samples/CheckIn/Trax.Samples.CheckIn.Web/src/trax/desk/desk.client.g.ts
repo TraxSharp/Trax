@@ -11,18 +11,18 @@ export { desk };
 /** The persisted documents of 'desk', by the ids the host registered. */
 export const deskDocuments: readonly MachineDocument[] = [
   {
-    id: "trax_machine_desk_changed_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55eb67883b55b3df03d",
+    id: "trax_machine_desk_changed_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55efc4136b07292b4ff",
     machine: "desk",
     operation: "changed",
     irHash: "9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e",
-    document: "subscription DeskMachineChanged($id: UUID!) { deskChanged(id: $id) { rowId revision state dueAt dueAtKnown gone reload problem { code message } } }",
+    document: "subscription DeskMachineChanged($id: UUID!) { deskChanged(id: $id) { rowId revision state dueAt dueAtKnown availableEvents gone reload problem { code message } } }",
   },
   {
-    id: "trax_machine_desk_closeGate_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55ea2755e40c2df1720",
+    id: "trax_machine_desk_closeGate_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e75638c229aad202c",
     machine: "desk",
     operation: "closeGate",
     irHash: "9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e",
-    document: "mutation DeskCloseGate($id: UUID!, $requestId: String!, $clientResult: String) { machines { desk { closeGate(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state dueAt dueAtKnown problem { code message } } } } }",
+    document: "mutation DeskCloseGate($id: UUID!, $requestId: String!, $clientResult: String) { machines { desk { closeGate(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
   {
     id: "trax_machine_desk_discard_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e2393c92458cd2c1d",
@@ -32,25 +32,25 @@ export const deskDocuments: readonly MachineDocument[] = [
     document: "mutation DeskDiscard($id: UUID!, $requestId: String!) { machines { desk { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_desk_get_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55ecc70054e46bcf8bf",
+    id: "trax_machine_desk_get_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55ed8a858c6cd2349bd",
     machine: "desk",
     operation: "get",
     irHash: "9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e",
-    document: "query DeskGet($id: UUID!) { machines { desk { get(id: $id) { id revision state dueAt dueAtKnown problem { code message } } } } }",
+    document: "query DeskGet($id: UUID!) { machines { desk { get(id: $id) { id revision state dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_desk_openDesk_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55edf170f82d1f157b0",
+    id: "trax_machine_desk_openDesk_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e308ac4386c735db7",
     machine: "desk",
     operation: "openDesk",
     irHash: "9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e",
-    document: "mutation DeskOpenDesk($id: UUID!, $requestId: String!, $clientResult: String) { machines { desk { openDesk(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state dueAt dueAtKnown problem { code message } } } } }",
+    document: "mutation DeskOpenDesk($id: UUID!, $requestId: String!, $clientResult: String) { machines { desk { openDesk(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_desk_start_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e955302603cc52660",
+    id: "trax_machine_desk_start_9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55efab5396b59b13fe4",
     machine: "desk",
     operation: "start",
     irHash: "9464b4b999c7a330fbc072f882ffd3d067a74bc0ad278ff4c41a25a3ba63c55e",
-    document: "mutation DeskStart($requestId: String!) { machines { desk { start(requestId: $requestId) { id revision state dueAt dueAtKnown problem { code message } } } } }",
+    document: "mutation DeskStart($requestId: String!) { machines { desk { start(requestId: $requestId) { id revision state dueAt dueAtKnown availableEvents problem { code message } } } } }",
   },
 ];
 

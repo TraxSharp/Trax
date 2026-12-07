@@ -139,6 +139,7 @@ public class AuditRefusedRequestTests
         refusal.Metadata.NotNull()["stage"].Should().Be("connection_init");
         // The host's one scheme judges every connection, a credential or none.
         refusal.Metadata["scheme"].Should().Be("ApiKey");
+        refusal.Metadata.Should().NotContainKey("schema", "an entry with no schema key is trax's");
         refusal
             .Metadata["reason"]
             .Should()

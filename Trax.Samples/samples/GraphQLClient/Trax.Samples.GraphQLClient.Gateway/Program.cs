@@ -1,21 +1,17 @@
 using System.Globalization;
-using Trax.Api.GraphQL.Client;
+using Trax.Client;
 using Trax.Samples.GraphQLClient.BillingServer;
 using Trax.Samples.GraphQLClient.BillingServer.Trains;
 using Trax.Samples.GraphQLClient.Gateway;
-using Trax.Samples.GraphQLClient.Gateway.Requests;
+using Trax.Samples.GraphQLClient.Gateway.Documents;
 using Trax.Samples.GraphQLClient.InventoryServer;
 using Trax.Samples.GraphQLClient.InventoryServer.Trains;
 
-// One consumer ("server A") talking to two downstream Trax servers with different schemas,
-// using two keyed clients registered in a SINGLE container. The key names the server; the
-// request's Path names the schema namespace on that server. This sample starts both servers
-// in-process so it runs with a single `dotnet run`.
-//
-// The clients read each server's schema by introspection, which Trax serves in Development only.
-// The launch profile (Properties/launchSettings.json) runs the Gateway, and so both in-process
-// servers, in Development; started any other way the servers refuse introspection and the
-// clients cannot validate their queries.
+// One consumer ("server A") talking to two downstream Trax servers with different schemas, through
+// two Trax.Client clients: the client names the server, the document names the schema namespace on
+// it. This sample starts both servers in-process so it runs with a single `dotnet run`. The clients
+// read no schema at run time; their documents were written against each server's schema, and the
+// server checks each one it is sent.
 
 const string inventoryUrl = "http://localhost:5310";
 const string billingUrl = "http://localhost:5311";
@@ -31,65 +27,64 @@ var billing = BillingServerHost.Build([]);
 billing.Urls.Add(billingUrl);
 await billing.StartAsync().ConfigureAwait(false);
 
-using (var probe = new HttpClient())
-{
-    await WaitForHealthyAsync(probe, $"{inventoryUrl}/trax/health", clock).ConfigureAwait(false);
-    await WaitForHealthyAsync(probe, $"{billingUrl}/trax/health", clock).ConfigureAwait(false);
-}
+// Trax.Client refuses an HttpClient that follows redirects, which could carry a request somewhere
+// the caller never named.
+using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false });
+await WaitForHealthyAsync(http, $"{inventoryUrl}/trax/health", clock).ConfigureAwait(false);
+await WaitForHealthyAsync(http, $"{billingUrl}/trax/health", clock).ConfigureAwait(false);
 
-// The consumer is a host of its own, as "server A" would be in a real app, and resolves the
-// keyed executors from its container.
-var consumer = Host.CreateApplicationBuilder();
-consumer.Services.AddKeyedTraxGraphQLClient("serverB", new Uri($"{inventoryUrl}/trax/graphql"));
-consumer.Services.AddKeyedTraxGraphQLClient("serverC", new Uri($"{billingUrl}/trax/graphql"));
-using var consumerHost = consumer.Build();
-var inventoryClient = consumerHost.Services.GetRequiredKeyedService<IGraphQLClientExecutor>(
-    "serverB"
-);
-var billingClient = consumerHost.Services.GetRequiredKeyedService<IGraphQLClientExecutor>(
-    "serverC"
-);
+var inventoryClient = ClientFor(http, new Uri($"{inventoryUrl}/trax/graphql"));
+var billingClient = ClientFor(http, new Uri($"{billingUrl}/trax/graphql"));
 
 using var outputs = DemoOutput.Create();
 var output = outputs.CreateLogger("demo");
 
+// Every answer is a value: data, the server's errors, or a transport failure. Nothing here throws.
 var product = await inventoryClient
-    .Run(new GetProductRequest { Input = new GetProductInput("SKU-1") })
+    .SendAsync(GatewayDocuments.GetProduct, new ProductVariables(new GetProductInput("SKU-1")))
     .ConfigureAwait(false);
-output.Say(
-    string.Create(
-        CultureInfo.InvariantCulture,
-        $"serverB (inventory) -> {product.Name}, {product.QuantityOnHand} on hand"
-    )
-);
-
 var invoice = await billingClient
-    .Run(new GetInvoiceRequest { Input = new GetInvoiceInput("INV-1") })
+    .SendAsync(GatewayDocuments.GetInvoice, new InvoiceVariables(new GetInvoiceInput("INV-1")))
     .ConfigureAwait(false);
+if (product.Data is not { } productData || invoice.Data is not { } invoiceData)
+{
+    output.Fail($"A server did not answer: {product.Message ?? invoice.Message}");
+    return 1;
+}
+
+var productView = productData.Discover.Inventory.GetProduct;
 output.Say(
     string.Create(
         CultureInfo.InvariantCulture,
-        $"serverC (billing)   -> invoice {invoice.InvoiceId}: {invoice.AmountCents}c ({invoice.Status})"
+        $"serverB (inventory) -> {productView.Name}, {productView.QuantityOnHand} on hand"
+    )
+);
+var invoiceView = invoiceData.Discover.Billing.GetInvoice;
+output.Say(
+    string.Create(
+        CultureInfo.InvariantCulture,
+        $"serverC (billing)   -> invoice {invoiceView.InvoiceId}: {invoiceView.AmountCents}c ({invoiceView.Status})"
     )
 );
 
-// The "serverB" client validates against the inventory schema, which has no getInvoice, so a
-// billing query is rejected before any HTTP call. That is the isolation keyed clients buy.
-try
-{
-    await inventoryClient
-        .Run(new GetInvoiceRequest { Input = new GetInvoiceInput("INV-1") })
-        .ConfigureAwait(false);
-    output.Say("UNEXPECTED: the inventory client accepted a billing query");
-}
-catch (GraphQLValidationException)
-{
-    output.Say("serverB rejected a billing query (schema isolation holds)");
-}
+// The inventory schema has no billing namespace, so the inventory server refuses a billing
+// document with a GraphQL error before it runs anything. The answer says so; it does not throw.
+var crossed = await inventoryClient
+    .SendAsync(GatewayDocuments.GetInvoice, new InvoiceVariables(new GetInvoiceInput("INV-1")))
+    .ConfigureAwait(false);
+output.Say(
+    crossed.Errors.Count > 0
+        ? "serverB refused a billing query (schema isolation holds)"
+        : "UNEXPECTED: the inventory server answered a billing query"
+);
 
 await inventory.StopAsync().ConfigureAwait(false);
 await billing.StopAsync().ConfigureAwait(false);
-return 0;
+return crossed.Errors.Count > 0 ? 0 : 1;
+
+// A client for one downstream server: the server is the endpoint it sends to.
+static TraxClient ClientFor(HttpClient http, Uri endpoint) =>
+    new(new TraxHttpTransport(new TraxHttpTransportOptions { Http = http, Endpoint = endpoint }));
 
 static async Task WaitForHealthyAsync(HttpClient client, string healthUrl, TimeProvider clock)
 {

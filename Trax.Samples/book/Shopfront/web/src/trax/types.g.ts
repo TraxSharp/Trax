@@ -40,6 +40,14 @@ export interface OrderLineInput {
   quantity: number;
 }
 
+export interface OrderReturnDescribeInput {
+  orderId?: string | null;
+  reason?: string | null;
+}
+
+/** The states of 'order-return', named as the machine declares them. */
+export type OrderReturnMachineState = "Accepted" | "Checking" | "Draft" | "Refused" | "Unchecked";
+
 export interface PaymentInput {
   paymentToken: string;
 }

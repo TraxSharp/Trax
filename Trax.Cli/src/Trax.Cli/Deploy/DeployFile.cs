@@ -177,6 +177,15 @@ internal sealed partial class DeployFile
     // An environment may not take this name, or its runtime would be named like another app's foundation.
     private const string FoundationSuffix = "base";
 
+    /// <summary>
+    /// The secrets <paramref name="service"/> is given: those its own <c>secrets</c> names, else every one the file
+    /// lists.
+    /// </summary>
+    public IReadOnlyList<string> SecretsOf(string service) => Services[service].Secrets ?? Secrets;
+
+    /// <summary>Whether any service names the secrets it reads, so each is given only those.</summary>
+    public bool ScopesSecrets => Services.Values.Any(s => s.Secrets is not null);
+
     /// <summary>How many copies of <paramref name="service"/> run in <paramref name="environment"/>.</summary>
     public int Count(DeployEnvironment environment, string service) =>
         environment.Counts.TryGetValue(service, out var count) ? count : Services[service].Count;
@@ -339,7 +348,27 @@ internal sealed partial class DeployFile
                 );
             if (CheckEgress(name, service) is { } egress)
                 throw new InvalidOperationException(Problem(egress));
+            if (CheckServiceSecrets(name, service) is { } secrets)
+                throw new InvalidOperationException(Problem(secrets));
         }
+    }
+
+    /// <summary>
+    /// The first problem with the secrets <paramref name="service"/> names, or null: each must be one the file lists
+    /// under <c>secrets</c>, once.
+    /// </summary>
+    private string? CheckServiceSecrets(string name, DeployService service)
+    {
+        if (service.Secrets is not { } names)
+            return null;
+        foreach (var secret in names)
+            if (!Secrets.Contains(secret, StringComparer.Ordinal))
+                return $"service '{name}' names secret '{secret}', which the file does not list under "
+                    + "\"secrets\". List it there, so a deploy checks it has a value.";
+        var twice = names
+            .GroupBy(n => n, StringComparer.Ordinal)
+            .FirstOrDefault(g => g.Skip(1).Any());
+        return twice is null ? null : $"service '{name}' names secret '{twice.Key}' twice.";
     }
 
     /// <summary>Refuses an <c>egressImage</c> not named by digest.</summary>

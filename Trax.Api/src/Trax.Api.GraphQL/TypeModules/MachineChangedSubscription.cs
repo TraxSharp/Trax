@@ -130,6 +130,7 @@ internal static class MachineChangedSubscription
                         + "here so a push and a get decode with one type."
                 )
                 .Resolve(_ => true);
+            MachineAvailableEventsField.Add<MachineChange>(d, machine, a => (a.State, a.Context));
             d.Field("gone")
                 .Type<NonNullType<BooleanType>>()
                 .Description("The instance was deleted or expired. The last event of the stream.")

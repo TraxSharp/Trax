@@ -101,6 +101,7 @@ internal sealed class InvokesStartupValidator(
                     + "AddJunctionProgress() in AddEffects(...)."
             );
 
+        var unread = AddUnreadDecisions(problems, internals, name, services);
         foreach (var declaration in declarations)
         {
             if (TraxRedaction.ReachesSensitiveMember(declaration.OutputType))
@@ -111,11 +112,46 @@ internal sealed class InvokesStartupValidator(
                     )
                 );
 
-            if (launcher is not null)
+            // A decision that was not read has its own refusal: the decide train it invokes is missing only because
+            // of how the machine was registered.
+            if (launcher is not null && !unread.Contains(declaration.State))
                 problems.AddRange(launcher.Refusals(declaration, services));
         }
 
         return problems;
+    }
+
+    // A decision a C# machine declares is served only when AddStateMachines read it, which it does for a machine
+    // registered before it, as an instance or by a type with a parameterless constructor (statemachine ADR 0006). One
+    // registered after it, from a factory, or by a type whose constructor takes arguments was never read, so its state
+    // would invoke a decide train the host does not serve. Returns the states so refused.
+    private static HashSet<string> AddUnreadDecisions(
+        List<string> problems,
+        IMachineInternals internals,
+        string name,
+        IServiceProvider services
+    )
+    {
+        var catalog = services.GetService<Decisions.DecisionCatalog>();
+        var unread = new HashSet<string>(StringComparer.Ordinal);
+        foreach (
+            var (state, decision) in internals.Decisions.OrderBy(d => d.Key, StringComparer.Ordinal)
+        )
+        {
+            if (catalog?.At(name, state) is not null)
+                continue;
+            unread.Add(state);
+            problems.Add(
+                $"The machine '{name}' decides '{decision.Name}' in {state}, but AddStateMachines did not read it, "
+                    + "so this host does not serve the decision. AddStateMachines reads a C# machine's decisions when "
+                    + "it registers the machines, from an IMachine registered before it as an instance or by a type "
+                    + "with a parameterless constructor; this one was registered after AddStateMachines, from a "
+                    + "factory, or by a type whose constructor takes arguments. Register it before "
+                    + "AddStateMachines(...), as an instance (services.AddSingleton<IMachine>(new ...)) or by a "
+                    + "type with a parameterless constructor."
+            );
+        }
+        return unread;
     }
 
     // A user-owned machine's runs are authorized against its user, so nothing the server does with nobody present

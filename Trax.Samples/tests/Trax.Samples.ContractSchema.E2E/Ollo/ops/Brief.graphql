@@ -1,0 +1,1 @@
+query Brief($repositories: [String!]) { brief(repositories: $repositories) { items { title } errors } }

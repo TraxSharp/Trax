@@ -82,8 +82,8 @@ public sealed class TraxApiKeySocketInterceptor : DefaultSocketSessionIntercepto
     )
     {
         var payload = TryReadPayload(connectionInitMessage);
-        var apiKey = payload?.AuthToken ?? payload?.ApiKey;
-        if (string.IsNullOrWhiteSpace(apiKey))
+        var apiKey = ConnectionInitPayloadReader.ApiKeyOf(payload?.AuthToken, payload?.ApiKey);
+        if (apiKey is null)
             return ConnectionStatus.Reject("Missing auth token in connection_init payload.");
 
         TraxPrincipal? principal;

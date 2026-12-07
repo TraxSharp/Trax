@@ -60,8 +60,11 @@ public class GraphQLSchemaParser : ISchemaParser
         var typeDefinitions = definitions.Types;
         var inputDefinitions = definitions.Inputs;
         var enumDefinitions = definitions.Enums;
-        var queryTypeName = definitions.QueryTypeName;
-        var mutationTypeName = definitions.MutationTypeName;
+        var roots = (
+            Query: definitions.QueryTypeName,
+            Mutation: definitions.MutationTypeName,
+            Subscription: definitions.SubscriptionTypeName
+        );
 
         MergeAllExtensions(definitions);
 
@@ -70,69 +73,40 @@ public class GraphQLSchemaParser : ISchemaParser
                 .WriteLineAsync($"Warning: {kind} definitions are not supported and were skipped.")
                 .ConfigureAwait(false);
 
-        AddSharedTypes(
-            schema,
-            typeDefinitions,
-            inputDefinitions,
-            enumDefinitions,
-            queryTypeName,
-            mutationTypeName
-        );
+        AddSharedTypes(schema, typeDefinitions, inputDefinitions, enumDefinitions, roots);
 
-        AddOperations(
-            schema,
-            typeDefinitions,
-            inputDefinitions,
-            enumDefinitions,
-            queryTypeName,
-            mutationTypeName
-        );
-
-        // Warn about subscriptions
-        if (typeDefinitions.ContainsKey("Subscription"))
-        {
-            await _warnings
-                .WriteLineAsync("Warning: Subscription fields are not supported and were skipped.")
-                .ConfigureAwait(false);
-        }
+        AddOperations(schema, typeDefinitions, inputDefinitions, enumDefinitions, roots);
 
         return schema;
     }
 
+    // The fields of each root type, as operations of its kind: queries, mutations, then subscriptions, which
+    // only a contract schema serves (trax generate --contract); the plain scaffold skips them, saying so.
     private void AddOperations(
         ApiSchema schema,
         Dictionary<string, GraphQLObjectTypeDefinition> typeDefinitions,
         Dictionary<string, GraphQLInputObjectTypeDefinition> inputDefinitions,
         Dictionary<string, GraphQLEnumTypeDefinition> enumDefinitions,
-        string queryTypeName,
-        string mutationTypeName
+        (string Query, string Mutation, string Subscription) roots
     )
     {
-        // Parse query operations
-        if (typeDefinitions.TryGetValue(queryTypeName, out var queryType))
-        {
-            ParseOperations(
-                queryType,
-                OperationKind.Query,
-                schema,
-                typeDefinitions,
-                inputDefinitions,
-                enumDefinitions
-            );
-        }
-
-        // Parse mutation operations
-        if (typeDefinitions.TryGetValue(mutationTypeName, out var mutationType))
-        {
-            ParseOperations(
-                mutationType,
-                OperationKind.Mutation,
-                schema,
-                typeDefinitions,
-                inputDefinitions,
-                enumDefinitions
-            );
-        }
+        foreach (
+            var (typeName, kind) in new[]
+            {
+                (roots.Query, OperationKind.Query),
+                (roots.Mutation, OperationKind.Mutation),
+                (roots.Subscription, OperationKind.Subscription),
+            }
+        )
+            if (typeDefinitions.TryGetValue(typeName, out var rootType))
+                ParseOperations(
+                    rootType,
+                    kind,
+                    schema,
+                    typeDefinitions,
+                    inputDefinitions,
+                    enumDefinitions
+                );
     }
 
     // Collect all type definitions first for reference resolution
@@ -265,8 +239,7 @@ public class GraphQLSchemaParser : ISchemaParser
         Dictionary<string, GraphQLObjectTypeDefinition> typeDefinitions,
         Dictionary<string, GraphQLInputObjectTypeDefinition> inputDefinitions,
         Dictionary<string, GraphQLEnumTypeDefinition> enumDefinitions,
-        string queryTypeName,
-        string mutationTypeName
+        (string Query, string Mutation, string Subscription) roots
     )
     {
         // Parse enums
@@ -286,9 +259,9 @@ public class GraphQLSchemaParser : ISchemaParser
         // Collect shared types (non-Query/Mutation/Subscription object types)
         var reservedTypeNames = new HashSet<string>(StringComparer.Ordinal)
         {
-            queryTypeName,
-            mutationTypeName,
-            "Subscription",
+            roots.Query,
+            roots.Mutation,
+            roots.Subscription,
         };
         foreach (var (name, typeDef) in typeDefinitions)
         {
@@ -317,6 +290,7 @@ public class GraphQLSchemaParser : ISchemaParser
             new(StringComparer.Ordinal);
         public string QueryTypeName { get; private set; } = "Query";
         public string MutationTypeName { get; private set; } = "Mutation";
+        public string SubscriptionTypeName { get; private set; } = "Subscription";
         public List<GraphQLObjectTypeExtension> ObjectExtensions { get; } = [];
         public List<GraphQLInputObjectTypeExtension> InputExtensions { get; } = [];
         public List<GraphQLEnumTypeExtension> EnumExtensions { get; } = [];
@@ -336,6 +310,8 @@ public class GraphQLSchemaParser : ISchemaParser
                     QueryTypeName = typeName;
                 else if (op.Operation == OperationType.Mutation)
                     MutationTypeName = typeName;
+                else if (op.Operation == OperationType.Subscription)
+                    SubscriptionTypeName = typeName;
             }
         }
     }
@@ -384,7 +360,7 @@ public class GraphQLSchemaParser : ISchemaParser
 
         try
         {
-            return Parser.Parse(sdl);
+            return Parser.Parse(WrappedDescriptions.Read(sdl));
         }
         catch (GraphQLParserException ex)
         {
@@ -429,8 +405,7 @@ public class GraphQLSchemaParser : ISchemaParser
             // Disambiguate if the operation name collides with a known type name
             if (knownTypeNames.Contains(operationName))
             {
-                var suffix = kind == OperationKind.Query ? "Query" : "Mutation";
-                operationName = $"{operationName}{suffix}";
+                operationName = $"{operationName}{kind}";
             }
 
             // Build input type from arguments

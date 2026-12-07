@@ -4,7 +4,12 @@ using Trax.Scheduler.Sandbox.Tests.Fakes;
 
 namespace Trax.Scheduler.Sandbox.Tests.UnitTests;
 
-/// <summary>The launcher refuses to start on any configuration that would run a sandbox unsafely: an unpinned image, root, no key.</summary>
+/// <summary>
+/// The launcher refuses to start on any configuration that would run a sandbox unsafely: an unpinned image, root, no key.
+/// <para>Its previous keys are read from configuration as the key is, which enforces the key rotation of
+/// <c>docs/adr/0006-a-runner-requires-an-authorization-posture.md</c>.</para>
+/// </summary>
+[Property("adr", "docs/adr/0006-a-runner-requires-an-authorization-posture.md")]
 [TestFixture]
 public class SandboxLauncherOptionsTests
 {
@@ -182,6 +187,32 @@ public class SandboxLauncherOptionsTests
         options.Profiles["builder"].Command.Should().Equal("dotnet", "/app/Builder.dll");
         options.Caps.MaxConcurrent.Should().Be(2);
         FluentActions.Invoking(options.Validate).Should().NotThrow();
+    }
+
+    [Test]
+    public void Read_PreviousKeys_AreReadAsBase64_AndAShortOneIsRefused()
+    {
+        var previous = Enumerable.Range(7, 32).Select(i => (byte)i).ToArray();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["Trax:SandboxLauncher:SigningKey"] = Convert.ToBase64String(SandboxHosts.Key),
+                    ["Trax:SandboxLauncher:PreviousSigningKeys:0"] = Convert.ToBase64String(
+                        previous
+                    ),
+                }
+            )
+            .Build();
+
+        SandboxLauncherOptions
+            .Read(configuration)
+            .PreviousSigningKeys.Should()
+            .ContainSingle()
+            .Which.Should()
+            .Equal(previous, "docs/adr/0006-a-runner-requires-an-authorization-posture.md");
+
+        Refused(o => o.PreviousSigningKeys = [new byte[16]], "PreviousSigningKeys");
     }
 
     [Test]

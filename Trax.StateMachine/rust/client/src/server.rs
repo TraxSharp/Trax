@@ -92,6 +92,47 @@ pub enum StreamMessage {
     /// and `AUTH_NOT_AUTHENTICATED`, `FORBIDDEN` for the rest; a stream error whose code the caller marked terminal
     /// keeps its code.
     Refused(ServerProblem),
+    /// The stream ended for good for a reason other than the host finishing it or refusing it: it was
+    /// [`StreamEndReason::Lost`] (the socket kept dropping it past
+    /// [`max_resubscribe_attempts`](crate::GraphQLMachineServerOptions::max_resubscribe_attempts) tries in a row) or
+    /// [`StreamEndReason::Failed`] (it could not be followed at all). The code is `STREAM_LOST` for a lost stream and
+    /// `TRANSPORT_ERROR` for a failed one; the controller stops with it.
+    Ended {
+        /// Why it ended: [`StreamEndReason::Lost`] or [`StreamEndReason::Failed`].
+        reason: StreamEndReason,
+        /// The code and message the controller stops with.
+        problem: ServerProblem,
+    },
+}
+
+impl StreamMessage {
+    /// Why the stream ended, when this message ends it; `None` for a message after which it goes on.
+    /// [`Gone`](StreamMessage::Gone) is [`Completed`](StreamEndReason::Completed),
+    /// [`ClientOutdated`](StreamMessage::ClientOutdated) and [`Refused`](StreamMessage::Refused) are
+    /// [`Refused`](StreamEndReason::Refused), and [`Ended`](StreamMessage::Ended) carries its own.
+    pub fn end_reason(&self) -> Option<StreamEndReason> {
+        match self {
+            StreamMessage::Changed(_) | StreamMessage::Reload => None,
+            StreamMessage::Gone { .. } => Some(StreamEndReason::Completed),
+            StreamMessage::ClientOutdated | StreamMessage::Refused(_) => Some(StreamEndReason::Refused),
+            StreamMessage::Ended { reason, .. } => Some(*reason),
+        }
+    }
+}
+
+/// Why a change stream ended for good: the same four reasons in the Rust, TypeScript and C# clients.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StreamEndReason {
+    /// The host finished it: the instance is gone, or the server answered `NOT_FOUND`.
+    Completed,
+    /// The host turned the caller away (4401 or 4403, an upgrade answered 401 or 403, an authorization error, a code
+    /// the caller marked terminal, or `CLIENT_OUTDATED`). It is not subscribed again: the host would answer the same.
+    Refused,
+    /// The socket kept dropping the stream, and it could not be subscribed again within
+    /// [`max_resubscribe_attempts`](crate::GraphQLMachineServerOptions::max_resubscribe_attempts) tries in a row.
+    Lost,
+    /// Anything else that ended it: a stream asked for outside a tokio runtime, or a server whose `subscribe` panicked.
+    Failed,
 }
 
 /// One event, as the controller sends it.

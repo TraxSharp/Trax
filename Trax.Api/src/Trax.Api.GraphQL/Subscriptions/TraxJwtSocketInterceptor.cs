@@ -77,7 +77,11 @@ public sealed class TraxJwtSocketInterceptor : DefaultSocketSessionInterceptor
     )
     {
         var payload = TryReadPayload(connectionInitMessage);
-        var token = payload?.AuthToken ?? payload?.Bearer;
+        var token = ConnectionInitPayloadReader.JwtOf(
+            payload?.AuthToken,
+            payload?.Bearer,
+            payload?.Authorization
+        );
         if (string.IsNullOrWhiteSpace(token))
             return ConnectionStatus.Reject("Missing auth token in connection_init payload.");
 
@@ -212,5 +216,9 @@ public sealed class TraxJwtSocketInterceptor : DefaultSocketSessionInterceptor
     private static ConnectionInitPayload? TryReadPayload(IOperationMessagePayload payload) =>
         ConnectionInitPayloadReader.TryRead<ConnectionInitPayload>(payload);
 
-    internal sealed record ConnectionInitPayload(string? AuthToken, string? Bearer);
+    internal sealed record ConnectionInitPayload(
+        string? AuthToken,
+        string? Bearer,
+        string? Authorization = null
+    );
 }

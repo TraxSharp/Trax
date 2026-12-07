@@ -21,6 +21,8 @@ using Trax.Effect.Models.Manifest.DTOs;
 using Trax.Effect.Models.ManifestGroup;
 using Trax.Effect.Models.Metadata;
 using Trax.Effect.Models.Metadata.DTOs;
+using Trax.Effect.Models.WorkQueue;
+using Trax.Mediator.Services.TrainAuthorization;
 using Trax.Mediator.Services.TrainDiscovery;
 using Trax.Mediator.Services.TrainExecution;
 using Trax.Scheduler.Configuration;
@@ -85,21 +87,24 @@ public class OperationsBatchMutationsTests
     }
 
     /// <summary>The service as a host resolves it: with a provider holding this host's registry.</summary>
-    private IOperationsService Operations
+    private IOperationsService Operations => OperationsWith(authorization: null);
+
+    /// <summary>
+    /// The service with a provider holding this host's registry and, when given,
+    /// <paramref name="authorization"/> as the train authorization service.
+    /// </summary>
+    private IOperationsService OperationsWith(ITrainAuthorizationService? authorization)
     {
-        get
-        {
-            var scope = new ServiceCollection()
-                .AddSingleton(_registry.NotNull())
-                .BuildServiceProvider();
-            return new OperationsService(
-                Substitute.For<ITrainDiscoveryService>(),
-                _factory.NotNull(),
-                new SchedulerConfiguration(),
-                Substitute.For<ITrainExecutionService>(),
-                scope
-            );
-        }
+        var services = new ServiceCollection().AddSingleton(_registry.NotNull());
+        if (authorization is not null)
+            services.AddSingleton(authorization);
+        return new OperationsService(
+            BatchDiscovery(),
+            _factory.NotNull(),
+            new SchedulerConfiguration(),
+            Substitute.For<ITrainExecutionService>(),
+            services.BuildServiceProvider()
+        );
     }
 
     private async Task<long> SeedRun(TrainState state)
@@ -141,12 +146,14 @@ public class OperationsBatchMutationsTests
         }
     }
 
-    private async Task<long> SeedManifest(long groupId, bool enabled)
+    private async Task<long> SeedManifest(long groupId, bool enabled, Type? train = null)
     {
         var db = await _factory.NotNull().CreateDbContextAsync(default).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            var manifest = Manifest.Create(new CreateManifest { Name = typeof(BatchFakeTrain) });
+            var manifest = Manifest.Create(
+                new CreateManifest { Name = train ?? typeof(BatchFakeTrain) }
+            );
             manifest.ManifestGroupId = groupId;
             manifest.IsEnabled = enabled;
             await db.Track(manifest).ConfigureAwait(false);
@@ -522,12 +529,21 @@ public class OperationsBatchMutationsTests
     /// A container holding what a bulk operation's batches resolve, with the API's audit
     /// observer writing into <paramref name="channel"/>.
     /// </summary>
-    private ServiceProvider BulkHost(out TraxAuditChannel channel)
+    private ServiceProvider BulkHost(
+        out TraxAuditChannel channel,
+        ITrainAuthorizationService? authorization = null
+    )
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(_factory.NotNull());
-        services.AddScoped(_ => Operations);
+        services.AddScoped(_ => OperationsWith(authorization));
+        if (authorization is not null)
+        {
+            // What the grant is captured from, on the starting request's flow.
+            services.AddSingleton(authorization);
+            services.AddSingleton(BatchDiscovery());
+        }
         services.AddSingleton(Options.Create(new TraxAuditOptions()));
         services.AddSingleton<TraxAuditChannel>();
         services.AddSingleton<IBulkOperationObserver, TraxBulkOperationAudit>();
@@ -802,6 +818,82 @@ public class OperationsBatchMutationsTests
     }
 
     [Test]
+    public async Task StartBulkOperation_ATriggerOfManifestsOnTwoTrains_RunsOnlyThoseTheStartingCallerMayRun()
+    {
+        var group = await SeedGroup(enabled: true);
+        var allowed = await SeedManifest(group, enabled: true);
+        var guarded = await SeedManifest(group, enabled: true, typeof(GuardedBatchFakeTrain));
+        var authorization = new CallerOnRequest();
+        await using var host = BulkHost(out _, authorization);
+        var jobs = host.GetRequiredService<BulkOperationJobs>();
+        // The starting request has ended by the first batch: asked then, the authorization
+        // service sees no caller, so only the grant captured at the start can let a train run.
+        jobs.BeforeFirstBatch = _ =>
+        {
+            authorization.RequestOpen = false;
+            return Task.CompletedTask;
+        };
+
+        var started = await new OperationsMutations().StartBulkOperation(
+            BulkOperationKind.Trigger,
+            new BulkOperationFilter
+            {
+                Manifests = new BulkManifestFilter { ManifestGroupId = group },
+            },
+            expectedCount: 2,
+            new TraxApplicationServices(host),
+            Operator(),
+            default
+        );
+        started.Success.Should().BeTrue(started.Message);
+        await jobs.Current;
+
+        var operation = jobs.Get(started.Operation.NotNull().Id).NotNull();
+        operation.Done.Should().Be(1, operation.Message);
+        operation
+            .GetFailures()
+            .Should()
+            .BeEquivalentTo([
+                new BulkOperationFailure(guarded, OperationsService.CallerMayNotRunTrainNote),
+            ]);
+        await using var db = await _factory.NotNull().CreateDbContextAsync(default);
+        (
+            await db
+                .WorkQueues.Where(q => q.Status == WorkQueueStatus.Queued)
+                .Select(q => q.ManifestId)
+                .ToListAsync()
+        )
+            .Should()
+            .BeEquivalentTo(
+                new long?[] { allowed },
+                "the batch runs under the grant captured from the starting caller"
+            );
+    }
+
+    /// <summary>
+    /// Lets the caller run every train but <see cref="GuardedBatchFakeTrain"/> while the request is
+    /// open, and none once it has ended, as a host's service with no caller in hand would.
+    /// </summary>
+    private sealed class CallerOnRequest : ITrainAuthorizationService
+    {
+        private volatile bool _requestOpen = true;
+
+        public bool RequestOpen
+        {
+            get => _requestOpen;
+            set => _requestOpen = value;
+        }
+
+        public Task AuthorizeAsync(
+            TrainRegistration registration,
+            CancellationToken ct = default
+        ) =>
+            registration.ServiceType == typeof(GuardedBatchFakeTrain) || !RequestOpen
+                ? throw new UnauthorizedAccessException("The caller may not run this train.")
+                : Task.CompletedTask;
+    }
+
+    [Test]
     public void RequeueBatches_KeepEachManifestsDeadLettersInOneBatch()
     {
         // 300 of manifest 1, 300 of manifest 2, 700 of manifest 3, 1200 of manifest 4, 10 of 5.
@@ -845,4 +937,43 @@ public class OperationsBatchMutationsTests
     }
 
     private static class BatchFakeTrain;
+
+    private static class GuardedBatchFakeTrain;
+
+    /// <summary>
+    /// Registers the manifests' train, with no <c>[TraxAuthorize]</c>: a trigger authorizes its
+    /// caller for the train, and refuses one this host does not register.
+    /// </summary>
+    private static ITrainDiscoveryService BatchDiscovery()
+    {
+        var discovery = Substitute.For<ITrainDiscoveryService>();
+        discovery
+            .DiscoverTrains()
+            .Returns([
+                Registration(typeof(BatchFakeTrain)),
+                Registration(typeof(GuardedBatchFakeTrain)),
+            ]);
+        return discovery;
+    }
+
+    private static TrainRegistration Registration(Type train) =>
+        new()
+        {
+            ServiceType = train,
+            ImplementationType = train,
+            InputType = typeof(object),
+            OutputType = typeof(object),
+            Lifetime = ServiceLifetime.Scoped,
+            ServiceTypeName = train.Name,
+            ImplementationTypeName = train.Name,
+            InputTypeName = nameof(Object),
+            OutputTypeName = nameof(Object),
+            RequiredPolicies = [],
+            RequiredRoles = [],
+            IsQuery = false,
+            IsMutation = false,
+            IsRemote = false,
+            IsBroadcastEnabled = false,
+            GraphQLOperations = default,
+        };
 }

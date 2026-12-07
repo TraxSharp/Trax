@@ -56,7 +56,8 @@ The overload without `configure` registers the execution pipeline with no postur
 
 | Property / method | Type | Default | Description |
 |-------------------|------|---------|-------------|
-| `SigningKey` | `byte[]?` | `null` | The key shared with the scheduler's `SigningKey`, at least 32 bytes. When set, every request must carry a valid `Trax-Signature` |
+| `SigningKey` | `byte[]?` | `null` | The key shared with the scheduler's `SigningKey`, at least 32 bytes. When set, every request must carry a valid `Trax-Signature`, and the runner signs its answers with it |
+| `PreviousSigningKeys` | `IList<byte[]>` | empty | Keys a request may also be signed with while the shared key rotates, each at least 32 bytes, each compared in constant time. Answers are always signed with `SigningKey`. Needs a `SigningKey`. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
 | `AuthorizationPolicy` | `string?` | `null` | An ASP.NET authorization policy applied to `UseTraxJobRunner` and `UseTraxRunEndpoint`. Must admit only the scheduler. Not applicable to SQS or Lambda |
 | `MaxRequestBodyBytes` | `long` | 8 MiB (`DefaultMaxRequestBodyBytes`) | The largest request body the HTTP entry points (`UseTraxJobRunner`, `UseTraxRunEndpoint`, and `TraxLambdaFunction`'s local routes) read; a larger one gets `413`. The default holds a train input at the mediator's default stored-input cap; raise it together with the scheduler's `MaxInputJsonBytes`. Must be positive |
 | `MaxClockSkew` | `TimeSpan` | 5 minutes | How far a signed request's timestamp may be from the runner's clock, and how long a nonce is remembered. Must be positive and at most one hour |
@@ -159,7 +160,7 @@ Public because the runner and scheduler packages ship separately and share them;
 | `INonceStore.TryRecordAsync(nonce, expiresAt, now, cancellationToken)` | Records a nonce unless an unexpired record of it exists; true when this call recorded it |
 | `ExecuteJobResult` | `ITraxRequestHandler.ExecuteJobAsync`'s result: the `MetadataId` of the run |
 | `RemoteRunJson` | The fixed JSON options of the remote-run wire, independent of the host's |
-| `RemoteRunOutput` | Reads a remote run's output into the declared output type on the calling side |
+| `RemoteRunOutput` | Reads a remote run's output into the declared output type on the calling side (`Read`). For an interface or abstract output it reads into the implementation the response names, only from the output's own assembly, the train's assemblies (`TrainAssemblies` finds them for a train name) or a `[JsonDerivedType]` on the output type |
 | `RemoteRunResponse.ToTrainException()` | The `RemoteRunException` the calling side records for an error response, carrying the worker's structured failure fields and `PublicMessage` |
 
 ## Examples

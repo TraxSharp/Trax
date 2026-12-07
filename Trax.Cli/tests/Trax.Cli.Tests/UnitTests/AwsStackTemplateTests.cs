@@ -278,6 +278,18 @@ public class AwsStackTemplateTests
     }
 
     [Test]
+    public void Production_HTTPS_listener_offers_post_quantum_key_exchange()
+    {
+        var template = Build();
+
+        Properties(template, "HttpsListener")["SslPolicy"]
+            .NotNull()
+            .GetValue<string>()
+            .Should()
+            .Be("ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09");
+    }
+
+    [Test]
     public void Production_serves_HTTPS_on_its_domain_and_redirects_HTTP()
     {
         var template = Build();
@@ -600,6 +612,74 @@ public class AwsStackTemplateTests
         var act = () => Build(exports: exports);
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*'hub' maps no health check*");
+    }
+
+    /// <summary>
+    /// A host that serves only contract schemas is the API service as one serving the Trax schema is: the load
+    /// balancer routes to it and probes its health check, and GraphQLPath is its first contract's path.
+    /// </summary>
+    [Test]
+    public void A_host_that_serves_only_a_contract_schema_is_the_api_service()
+    {
+        var exports = Exports();
+        exports["hub"].Endpoints = new DeployEndpoints
+        {
+            Contracts = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["tracker"] = "/tracker/graphql",
+                ["widgets"] = "/widgets/graphql",
+            },
+            Health = "/trax/health",
+        };
+
+        var runtime = Templates(exports: exports).Runtime;
+
+        Properties(runtime, "TargetGroup")["HealthCheckPath"]
+            .NotNull()
+            .GetValue<string>()
+            .Should()
+            .Be("/trax/health");
+        Properties(runtime, "HubService")["LoadBalancers"]
+            .NotNull()[0]
+            .NotNull()["TargetGroupArn"]
+            .NotNull()
+            .ToJsonString()
+            .Should()
+            .Be("""{"Ref":"TargetGroup"}""");
+        OutputOf(runtime, "GraphQLPath").Should().Be("\"/tracker/graphql\"");
+    }
+
+    /// <summary>
+    /// A stack routes its one load balancer to one service, so a host that serves only contract schemas beside one
+    /// that serves the Trax schema is refused, naming the contract host and its schemas.
+    /// </summary>
+    [Test]
+    public void A_contract_host_beside_a_trax_host_is_refused_naming_its_contracts()
+    {
+        var file = File_();
+        file.Services["desk"] = new DeployService { Project = "Desk/Desk.csproj" };
+        var exports = Exports();
+        exports["desk"] = new DeployManifest
+        {
+            Roles = ["api"],
+            Database = new DeployDatabase { Provider = "postgres", MigratesOnStart = true },
+            Endpoints = new DeployEndpoints
+            {
+                Contracts = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["tracker"] = "/tracker/graphql",
+                },
+                Health = "/health",
+            },
+        };
+
+        var act = () => Build(file, exports);
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*'desk' serves the contract schema tracker (/tracker/graphql)*'hub'*")
+            .Which.Message.Should()
+            .NotContain("both serve the Trax API");
     }
 
     [Test]

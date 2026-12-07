@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Trax.Samples.ContractSchema.Widgets": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5296",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

@@ -53,7 +53,9 @@ function Wizard({ id }: { id?: string }) {
 - **Subscribes by id over the socket you pass,** with an empty document: graphql-ws requires one, and a host that
   runs persisted documents refuses one beside an id, so pass `persistedMessageReplacer` as the client's
   `jsonMessageReplacer` and it leaves the empty `query` out. The package does not depend on graphql-ws; any socket
-  with its `subscribe(payload, sink)` shape (`PersistedSubscriptionSocket`) does.
+  with its `subscribe(payload, sink)` shape (`PersistedSubscriptionSocket`) does. A socket that also has graphql-ws's
+  `on(event, listener)` lets the stream count the socket's closes (below); one without it is taken, but its stream
+  counts only the ends its sink is told of.
 - **Maps the stream:** a snapshot with its `rowId` and `revision`; `gone: true` as gone, and the `NOT_FOUND` a missing
   id is answered with as gone with `notFound`; `CLIENT_OUTDATED` as client-outdated; `reload: true` as a read. A socket
   the host closed with 4401 or 4403 refused the caller, and subscribing again would get the same answer: it ends the
@@ -68,7 +70,17 @@ function Wizard({ id }: { id?: string }) {
   there, which a server made before the last `configureTrax` refuses every request and stream with. A stream that ends any
   other way (its host stopped, the socket gave up, `TOO_MANY_SUBSCRIPTIONS`) is subscribed again after
   `resubscribeDelays` (1, 2, then every 5 seconds, each wait drawn between half the delay and all of it); the new
-  stream's first event is the instance as it is then, so nothing is read again.
+  stream's first event is the instance as it is then, so nothing is read again. After `maxResubscribeAttempts` (5 by
+  default) drops in a row with nothing delivered between them (no change, gone or reload: a subscribe going out, or a
+  stream the host ends with errors, does not count as delivered), the stream is lost: it ends as `ended` with
+  `STREAM_LOST` and `reason: 'lost'`, and the controller stops with `STREAM_LOST`: read the instance again and follow it
+  later. Pass `maxResubscribeAttempts: null` to keep trying for as long as the page is open. A
+  graphql-ws client with `retryAttempts: Infinity`, as above and as the generated client builds it, opens a closed
+  socket again and subscribes the stream again by itself, without telling the stream, so the stream listens to the
+  client's `closed` and `connecting` events and counts each close of its socket while it is subscribed as one of those
+  drops (once: a close graphql-ws then hands the sink is not counted again, and neither is the close of a socket the
+  stream let go of itself). Without them the stream would never be lost on such a socket. Every message that ends the
+  stream says why in its `reason`: `completed`, `refused`, `lost` or `failed`.
 - **Adds `discard(id, requestId)`**, for a page that throws an instance away.
 
 ## A page on another origin

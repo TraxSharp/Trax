@@ -26,11 +26,14 @@ namespace Trax.Scheduler.Services.Operations;
 /// replays the decisions of the run it retries anyway. Always zero unless the trigger asked
 /// afresh. Each has a line in <paramref name="Notes"/> naming the run it replays.
 /// </param>
-/// <param name="Skipped">Given ids that named no manifest (or no group). Each has a line in <paramref name="Notes"/>.</param>
+/// <param name="Skipped">
+/// Given ids that named no manifest (or no group), and manifests skipped because the caller may
+/// not run their train. Each has a line in <paramref name="Notes"/>.
+/// </param>
 /// <param name="Message">One line saying what happened, for an operator.</param>
 /// <param name="Notes">
-/// One line per id that did not get what the trigger asked for: skipped as unknown, or still
-/// replaying. Empty when every id was triggered as asked.
+/// One line per id that did not get what the trigger asked for: skipped as unknown, skipped
+/// because the caller may not run its train, or still replaying. Empty when every id was triggered as asked.
 /// </param>
 public record BatchTriggerResult(
     bool Success,

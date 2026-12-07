@@ -118,6 +118,15 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         ) { }
 
     /// <summary>
+    /// The protections of the schema this interceptor serves, whose endpoint policy the handshake
+    /// checks; null for the trax schema's, read from the application's services.
+    /// </summary>
+    internal Hardening.ISchemaProtections? Protections { get; init; }
+
+    /// <summary>The name of the schema this interceptor serves, which a refusal it reports names.</summary>
+    internal string? SchemaName { get; init; }
+
+    /// <summary>
     /// Creates the interceptor with the operations limit, connection lifetime and credential
     /// re-check interval the GraphQL builder set.
     /// </summary>
@@ -171,6 +180,9 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
                         : SocketRefusal.ReasonMissingCredential,
                     Principal: null
                 )
+                {
+                    Schema = SchemaName,
+                }
             );
             return status;
         }
@@ -183,6 +195,9 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
                     SocketRefusal.ReasonEndpointPolicy,
                     session.Connection.HttpContext?.User
                 )
+                {
+                    Schema = SchemaName,
+                }
             );
             return ConnectionStatus.Reject("Not authorized.");
         }
@@ -339,7 +354,8 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         );
         return !string.IsNullOrWhiteSpace(payload?.AuthToken)
             || !string.IsNullOrWhiteSpace(payload?.ApiKey)
-            || !string.IsNullOrWhiteSpace(payload?.Bearer);
+            || !string.IsNullOrWhiteSpace(payload?.Bearer)
+            || ConnectionInitPayloadReader.BearerOf(payload?.Authorization) is not null;
     }
 
     /// <summary>
@@ -374,7 +390,8 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
     private async ValueTask<bool> SatisfiesEndpointPolicyAsync(ISocketSession session)
     {
         var services = _applicationServices.Services;
-        var configuration = services.GetService<GraphQLConfiguration>();
+        Hardening.ISchemaProtections? configuration =
+            Protections ?? services.GetService<GraphQLConfiguration>();
         if (configuration?.AuthorizationRequired != true)
             return true;
 
@@ -411,7 +428,10 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
             return LooksLikeJwt(payload.AuthToken) ? strategies.Jwt : strategies.ApiKey;
         if (!string.IsNullOrWhiteSpace(payload?.ApiKey))
             return strategies.ApiKey;
-        if (!string.IsNullOrWhiteSpace(payload?.Bearer))
+        if (
+            !string.IsNullOrWhiteSpace(payload?.Bearer)
+            || ConnectionInitPayloadReader.BearerOf(payload?.Authorization) is not null
+        )
             return strategies.Jwt;
 
         return null;
@@ -483,5 +503,10 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         DefaultSocketSessionInterceptor? Jwt
     );
 
-    internal sealed record ConnectionInitPayload(string? AuthToken, string? ApiKey, string? Bearer);
+    internal sealed record ConnectionInitPayload(
+        string? AuthToken,
+        string? ApiKey,
+        string? Bearer,
+        string? Authorization = null
+    );
 }

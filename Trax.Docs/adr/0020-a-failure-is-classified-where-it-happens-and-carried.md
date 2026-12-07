@@ -47,7 +47,8 @@ dependency, because retry counts only Failed runs. The cost is that code which t
 cancels the run's token instead.
 
 A failure rebuilt from a serialized record, which is how a remote failure reaches the calling
-side, is never passed to the local classifier. If the worker sent a class it is recorded; if it
+side, is never passed to the local classifier. Trax.Core's `RebuiltFailure` marks it, with a value
+only Trax.Core can create, so neither consumer code nor any text can make a failure look rebuilt. If the worker sent a class it is recorded; if it
 sent none the run stays Unclassified, because re-deriving one from the rebuilt exception is the
 option rejected above. Trax writes the class on the wire as an integer where it controls the
 serializer (the job-runner endpoint, the Lambda runner's local HTTP route); a Lambda
@@ -59,20 +60,23 @@ A failure raised outside any junction has its class attached to the exception to
 classifier answers and the exception carries no `TrainExceptionData`, it is created, so a remote
 worker reports that class instead of none.
 
-A class is carried in an exception's message only on a `TrainException`, the type Trax rebuilds a
-serialized failure as. Any other exception's message is its own text and is never read as a
-record. A carried value outside the vocabulary is carried as Unclassified, the same answer the
-remote wire gives.
+A class is carried only in the `TrainExceptionData` attached to an exception's `Data`, which only
+code puts there. No exception's message is read as a record, whatever its type: a message is often
+a remote system's reply, and reading one let a `TrainException` built from that text choose its own
+class, and so whether a manifest retried it. Nothing in Trax produced such a message any more (a
+junction attaches its record, and a remote reply is rebuilt from the wire's structured fields), so
+an older runner talking to a newer host loses nothing. A carried value outside the vocabulary is
+carried as Unclassified, the same answer the remote wire gives.
 
 ## Exemplars
 
 **Enforced elsewhere:** `FailureClassificationTests` in Trax.Effect (recording, failures outside a
 junction, a carried class winning, a throwing classifier, a rebuilt remote failure with no
-class staying Unclassified, a class in another exception type's message not being recorded, and
-an undefined carried value recording Unclassified), `ModelCoverageGapTests` in Trax.Effect
+class staying Unclassified, a class in any exception's message, a `TrainException`'s included,
+not being recorded, and an undefined carried value recording Unclassified), `ModelCoverageGapTests` in Trax.Effect
 (`Metadata.AddException` on each of those shapes), `JunctionFailureClassTests` in
-Trax.Core (a junction keeps a class the failure carried, reads one from a message only on a
-`TrainException`, and carries an undefined value as Unclassified), `UnrequestedCancellationTests`
+Trax.Core (a junction keeps a class the failure carried and the rebuilt mark, reads none from a
+message, and carries an undefined value as Unclassified), `UnrequestedCancellationTests`
 in Trax.Effect (a cancellation the token or the persisted flag requested stays Cancelled, and one
 nothing requested, including a real `HttpClient` timeout, records Failed and Transient), and
 `RemoteFailureClassificationTests` and `LambdaRunExecutorTests` in Trax.Scheduler (the class crossing HTTP and Lambda, and an older
@@ -82,6 +86,9 @@ Not covered: nothing checks that a host registers its classifier in the worker p
 where remote runs are classified.
 
 ## Changelog
+
+- **2026-12-04**: No message is read as a record, a `TrainException`'s included; a rebuilt failure
+  is marked by `RebuiltFailure` rather than recognised by its message.
 
 - **2026-09-27**: A cancellation nothing asked for, such as an `HttpClient` timeout, is a
   failure classified Transient rather than an unclassified Cancelled run.

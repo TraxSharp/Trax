@@ -11,6 +11,12 @@ namespace Trax.Api.GraphQL.Subscriptions;
 /// <param name="Principal">The connection's principal when its credential was accepted and the endpoint policy refused it; otherwise <see langword="null"/>.</param>
 internal sealed record SocketRefusal(string Scheme, string Reason, ClaimsPrincipal? Principal)
 {
+    /// <summary>
+    /// The name of the schema whose socket refused the connection, such as a contract schema's;
+    /// null when the interceptor was not told, as for one built outside Trax's schema hardening.
+    /// </summary>
+    public string? Schema { get; init; }
+
     /// <summary>No credential either registered scheme reads was in the payload.</summary>
     public const string ReasonMissingCredential = "missing credential";
 

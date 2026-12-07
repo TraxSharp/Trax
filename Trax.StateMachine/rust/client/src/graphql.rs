@@ -2,6 +2,7 @@
 //! client manifest, sent by its id with its values as variables, and the change stream is the machine's
 //! `<machine>Changed` subscription, subscribed by its id over graphql-transport-ws.
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
@@ -22,8 +23,8 @@ use trax_state_machine::{Map, Value};
 
 use crate::controller::{codes, deeper_than_stored, too_deep_message, without_nulls};
 use crate::server::{
-    DueAt, EventRequest, MachineServer, ServerAnswer, ServerProblem, ServerSnapshot, StreamMessage, StreamSink,
-    Subscription, TransportError,
+    DueAt, EventRequest, MachineServer, ServerAnswer, ServerProblem, ServerSnapshot, StreamEndReason, StreamMessage,
+    StreamSink, Subscription, TransportError,
 };
 
 /// One persisted document of the host's client manifest.
@@ -80,6 +81,13 @@ pub struct GraphQLMachineServerOptions {
     /// answered 401 or 403, or a stream error with an authorization code or one of `terminal_stream_errors`) is not
     /// subscribed again: the stream delivers [`StreamMessage::Refused`] and ends. A delay past 2^31 - 1 ms is refused.
     pub resubscribe_delays: Option<Vec<Duration>>,
+    /// How many times in a row a dropped stream is subscribed again without the new stream delivering anything (a
+    /// change, gone or a reload) before the stream ends as [`StreamEndReason::Lost`]: the stream delivers
+    /// [`StreamMessage::Ended`] coded `STREAM_LOST`, and the controller stops on it. The count starts over each time
+    /// a stream delivers; a subscribe that goes out, or a stream the host ends with errors before it delivers, does
+    /// not start it over. [`DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS`] (5) by default; `None` subscribes again for as long
+    /// as the stream is followed, and `Some(0)` ends it at the first drop.
+    pub max_resubscribe_attempts: Option<usize>,
     /// How long a socket may take to connect and be acknowledged before the attempt counts as failed and is tried
     /// again after the resubscribe delays. [`DEFAULT_CONNECT_TIMEOUT`] (10 seconds) by default; zero or past 2^31 - 1
     /// ms is refused.
@@ -126,6 +134,7 @@ impl GraphQLMachineServerOptions {
             headers: None,
             connection_params: None,
             resubscribe_delays: None,
+            max_resubscribe_attempts: Some(DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS),
             connect_timeout: DEFAULT_CONNECT_TIMEOUT,
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
             idle_timeout: DEFAULT_IDLE_TIMEOUT,
@@ -154,6 +163,10 @@ pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 /// The default delays before subscribing again after a stream ended without a reason.
 pub const DEFAULT_RESUBSCRIBE_DELAYS: [Duration; 3] =
     [Duration::from_secs(1), Duration::from_secs(2), Duration::from_secs(5)];
+
+/// How many times in a row a dropped stream is subscribed again before it ends as [`StreamEndReason::Lost`], by
+/// default.
+pub const DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS: usize = 5;
 
 // The longest delay a retry or a resubscribe may wait, and the longest timeout, 2^31 - 1 ms: the longest a timer waits
 // in every client's language.
@@ -198,6 +211,7 @@ struct Inner {
     headers: Option<RequestHeaders>,
     connection_params: Option<ConnectionParams>,
     resubscribe_delays: Vec<Duration>,
+    max_resubscribe_attempts: Option<usize>,
     connect_timeout: Duration,
     request_timeout: Duration,
     idle_timeout: Duration,
@@ -303,6 +317,7 @@ impl GraphQLMachineServer {
                 headers: options.headers,
                 connection_params: options.connection_params,
                 resubscribe_delays: delays,
+                max_resubscribe_attempts: options.max_resubscribe_attempts,
                 connect_timeout: options.connect_timeout,
                 request_timeout: options.request_timeout,
                 idle_timeout: options.idle_timeout,
@@ -701,11 +716,14 @@ impl MachineServer for GraphQLMachineServer {
             .clone()
             .or_else(|| tokio::runtime::Handle::try_current().ok())
         else {
-            sink(StreamMessage::Refused(ServerProblem {
-                code: codes::TRANSPORT_ERROR.to_owned(),
-                message: "The stream was asked for outside a tokio runtime, and the server's options name none."
-                    .to_owned(),
-            }));
+            sink(StreamMessage::Ended {
+                reason: StreamEndReason::Failed,
+                problem: ServerProblem {
+                    code: codes::TRANSPORT_ERROR.to_owned(),
+                    message: "The stream was asked for outside a tokio runtime, and the server's options name none."
+                        .to_owned(),
+                },
+            });
             return Box::new(Stream(None));
         };
         let inner = self.inner.clone();
@@ -759,13 +777,29 @@ impl Inner {
     // has a socket of its own, opened when it starts and closed when it ends.
     async fn stream(&self, id: String, sink: StreamSink) {
         let mut attempt = 0usize;
+        // Resubscribes since a stream last delivered a change, gone or a reload; past the most attempts, the stream is
+        // lost.
+        let mut tries = 0usize;
         loop {
             // A provider that panics (a host callback a binding wraps) ends that subscription as one that ended without
             // saying why, so the stream is subscribed again rather than dying silently.
-            let once = AssertUnwindSafe(self.subscribe_once(&id, &sink, &mut attempt)).catch_unwind();
+            let once = AssertUnwindSafe(self.subscribe_once(&id, &sink, &mut attempt, &mut tries)).catch_unwind();
             match once.await.unwrap_or(Ended::Again) {
                 Ended::ForGood => return,
+                Ended::Again if self.max_resubscribe_attempts.is_some_and(|most| tries >= most) => {
+                    sink(StreamMessage::Ended {
+                        reason: StreamEndReason::Lost,
+                        problem: ServerProblem {
+                            code: codes::STREAM_LOST.to_owned(),
+                            message: format!(
+                                "The stream was lost: it could not be subscribed again after {tries} tries."
+                            ),
+                        },
+                    });
+                    return;
+                }
                 Ended::Again => {
+                    tries += 1;
                     let step = self.resubscribe_delays[attempt.min(self.resubscribe_delays.len() - 1)];
                     let delay = jittered(step, (self.random)());
                     attempt += 1;
@@ -844,7 +878,7 @@ impl Inner {
         Ok(socket)
     }
 
-    async fn subscribe_once(&self, id: &str, sink: &StreamSink, attempt: &mut usize) -> Ended {
+    async fn subscribe_once(&self, id: &str, sink: &StreamSink, attempt: &mut usize, tries: &mut usize) -> Ended {
         // A host that accepts the connection but never acknowledges it is tried again; one that refused it is not.
         let mut socket = match tokio::time::timeout(self.connect_timeout, self.connect()).await {
             Ok(Ok(socket)) => socket,
@@ -914,7 +948,22 @@ impl Inner {
                     let _ = socket.send(Message::text(r#"{"type":"pong"}"#)).await;
                 }
                 Some("next") => {
-                    let ended = self.on_next(message.get("payload"), sink, &mut pushes);
+                    // A change, gone or a reload delivered: the stream held, so the drops in a row are counted again
+                    // from zero. A subscribe going out, or a `next` with only errors, delivers nothing and does not.
+                    let delivered = Cell::new(false);
+                    let deliver = |message: StreamMessage| {
+                        if matches!(
+                            message,
+                            StreamMessage::Changed(_) | StreamMessage::Reload | StreamMessage::Gone { .. }
+                        ) {
+                            delivered.set(true);
+                        }
+                        sink(message);
+                    };
+                    let ended = self.on_next(message.get("payload"), &deliver, &mut pushes);
+                    if delivered.get() {
+                        *tries = 0;
+                    }
                     if pushes >= 2 {
                         *attempt = 0;
                     }
@@ -953,7 +1002,7 @@ impl Inner {
     }
 
     // One event of the stream: a message for the controller, nothing, or the end of this subscription.
-    fn on_next(&self, payload: Option<&Value>, sink: &StreamSink, pushes: &mut usize) -> Option<Ended> {
+    fn on_next(&self, payload: Option<&Value>, sink: &dyn Fn(StreamMessage), pushes: &mut usize) -> Option<Ended> {
         let payload = payload?;
         if let Some(error) = payload.get("errors").and_then(|e| e.as_array()).and_then(|e| e.first()) {
             let code = error
@@ -1262,7 +1311,7 @@ mod tests {
         let mut pushes = 0;
         let ended = server
             .inner
-            .on_next(Some(&Value::parse(payload).unwrap()), &sink, &mut pushes)
+            .on_next(Some(&Value::parse(payload).unwrap()), &*sink, &mut pushes)
             .is_some();
         let delivered = delivered.lock().unwrap().clone();
         (delivered, pushes, ended)
@@ -2010,6 +2059,7 @@ mod tests {
             })
         );
         assert!(again.is_err(), "the refused socket was opened again");
+        assert_eq!(message.end_reason(), Some(StreamEndReason::Refused));
     }
 
     #[tokio::test]
@@ -2029,6 +2079,157 @@ mod tests {
             })
         );
         assert!(again.is_err(), "the refused socket was opened again");
+        assert_eq!(message.end_reason(), Some(StreamEndReason::Refused));
+    }
+
+    // Follows "i-1" on a host that answers each connection as `reply` says, with at most `most` resubscribes in a row.
+    async fn follow_at_most(
+        reply: fn(usize) -> Reply,
+        most: Option<usize>,
+    ) -> (
+        Heard,
+        tokio::sync::mpsc::UnboundedReceiver<StreamMessage>,
+        Box<dyn Subscription>,
+    ) {
+        let (port, heard) = recording_host(reply).await;
+        let mut given = options(
+            &format!("http://127.0.0.1:{port}/graphql"),
+            &format!("ws://127.0.0.1:{port}/graphql"),
+        );
+        given.resubscribe_delays = Some(vec![Duration::from_millis(10)]);
+        given.max_resubscribe_attempts = most;
+        let server = GraphQLMachineServer::new(given).unwrap();
+        let (deliver, delivered) = tokio::sync::mpsc::unbounded_channel();
+        let stream = server.subscribe(
+            "i-1".into(),
+            Arc::new(move |message| {
+                let _ = deliver.send(message);
+            }),
+        );
+        (heard, delivered, stream)
+    }
+
+    fn lost_after(tries: usize) -> StreamMessage {
+        StreamMessage::Ended {
+            reason: StreamEndReason::Lost,
+            problem: ServerProblem {
+                code: "STREAM_LOST".into(),
+                message: format!("The stream was lost: it could not be subscribed again after {tries} tries."),
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn a_socket_that_keeps_dropping_ends_the_stream_as_lost_after_the_most_attempts() {
+        let (mut heard, mut delivered, _stream) =
+            follow_at_most(|_| Reply::Drop, Some(DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS)).await;
+        let wait = Duration::from_secs(10);
+
+        // The first connection, then one per attempt.
+        for _ in 0..=DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS {
+            tokio::time::timeout(wait, heard.recv()).await.unwrap().unwrap();
+        }
+        let message = tokio::time::timeout(wait, delivered.recv()).await.unwrap().unwrap();
+        let again = tokio::time::timeout(Duration::from_millis(200), heard.recv()).await;
+
+        assert_eq!(message, lost_after(DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS));
+        assert_eq!(message.end_reason(), Some(StreamEndReason::Lost));
+        assert!(again.is_err(), "the lost stream was subscribed again");
+    }
+
+    #[tokio::test]
+    async fn a_stream_that_delivers_counts_the_attempts_again_from_zero() {
+        let (mut heard, mut delivered, _stream) =
+            follow_at_most(|n| if n == 1 { Reply::PushThenComplete } else { Reply::Drop }, Some(1)).await;
+        let wait = Duration::from_secs(10);
+
+        // The first connection, dropped; the second, which starts and completes; the third, dropped: the one attempt
+        // since the second started, after which the stream is lost. Without the count starting over, the second would
+        // have been the last.
+        for _ in 0..3 {
+            tokio::time::timeout(wait, heard.recv()).await.unwrap().unwrap();
+        }
+        let mut messages = Vec::new();
+        while let Ok(Some(message)) = tokio::time::timeout(wait, delivered.recv()).await {
+            let end = message.end_reason().is_some();
+            messages.push(message);
+            if end {
+                break;
+            }
+        }
+        let again = tokio::time::timeout(Duration::from_millis(200), heard.recv()).await;
+
+        assert!(matches!(messages[0], StreamMessage::Changed(_)));
+        assert_eq!(messages[1..], [lost_after(1)]);
+        assert!(again.is_err(), "the lost stream was subscribed again");
+    }
+
+    #[tokio::test]
+    async fn a_subscription_that_starts_and_ends_before_it_delivers_does_not_count_the_attempts_again() {
+        // Each connection is acknowledged and its subscribe taken, then the stream ends with errors only: nothing was
+        // delivered, so the count goes on and the second end is past the one attempt.
+        let (mut heard, mut delivered, _stream) = follow_at_most(
+            |n| {
+                if n == 0 {
+                    Reply::NextError("UNAVAILABLE")
+                } else {
+                    Reply::ErrorMessage("UNAVAILABLE")
+                }
+            },
+            Some(1),
+        )
+        .await;
+        let wait = Duration::from_secs(10);
+
+        for _ in 0..2 {
+            tokio::time::timeout(wait, heard.recv()).await.unwrap().unwrap();
+        }
+        let message = tokio::time::timeout(wait, delivered.recv()).await.unwrap().unwrap();
+        let again = tokio::time::timeout(Duration::from_millis(200), heard.recv()).await;
+
+        assert_eq!(message, lost_after(1));
+        assert!(again.is_err(), "the lost stream was subscribed again");
+    }
+
+    #[tokio::test]
+    async fn no_most_attempts_subscribes_again_for_as_long_as_the_stream_is_followed() {
+        let (mut heard, mut delivered, _stream) = follow_at_most(|_| Reply::Drop, None).await;
+        let wait = Duration::from_secs(10);
+
+        for _ in 0..12 {
+            tokio::time::timeout(wait, heard.recv()).await.unwrap().unwrap();
+        }
+
+        assert!(delivered.try_recv().is_err(), "a stream with no most attempts ended");
+    }
+
+    #[test]
+    fn each_message_that_ends_a_stream_says_why() {
+        let problem = ServerProblem {
+            code: "FORBIDDEN".into(),
+            message: "No.".into(),
+        };
+        assert_eq!(StreamMessage::Reload.end_reason(), None);
+        assert_eq!(
+            StreamMessage::Gone { not_found: true }.end_reason(),
+            Some(StreamEndReason::Completed)
+        );
+        assert_eq!(
+            StreamMessage::ClientOutdated.end_reason(),
+            Some(StreamEndReason::Refused)
+        );
+        assert_eq!(
+            StreamMessage::Refused(problem.clone()).end_reason(),
+            Some(StreamEndReason::Refused)
+        );
+        assert_eq!(
+            StreamMessage::Ended {
+                reason: StreamEndReason::Failed,
+                problem
+            }
+            .end_reason(),
+            Some(StreamEndReason::Failed)
+        );
     }
 
     #[tokio::test]
@@ -2448,7 +2649,7 @@ mod tests {
 
         let delivered = delivered.lock().unwrap();
         assert!(
-            matches!(&delivered[..], [StreamMessage::Refused(p)] if p.code == codes::TRANSPORT_ERROR),
+            matches!(&delivered[..], [StreamMessage::Ended { reason: StreamEndReason::Failed, problem: p }] if p.code == codes::TRANSPORT_ERROR),
             "{delivered:?}"
         );
     }

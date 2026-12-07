@@ -19,7 +19,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../Trax.Api.Auth.Jwt.Cognito/Trax.Api.Auth.Jwt.Cognito.csproj" />
-    <ProjectReference Include="../Trax.Api.Auth.Jwt.Testing/Trax.Api.Auth.Jwt.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

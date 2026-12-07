@@ -529,6 +529,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             Start = _start,
             ServerWrites = serverWrites,
             BindsCustomHandlers = _customGuards.Count > 0 || _customReducers.Count > 0,
+            Decisions = new Dictionary<TState, Features.DeclaredDecision>(_decisions),
         };
     }
 
@@ -813,6 +814,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         AddSharedStateProblems(problems);
         foreach (var draft in _invokes)
             AddDraftProblems(problems, draft);
+        foreach (var (state, decision) in _decisions)
+            problems.AddRange(DecisionProblems(state, decision));
 
         // The success outcome's input is the train's output, validated against its type's schema like a trigger's
         // input, so the output type needs one.

@@ -479,6 +479,9 @@ internal sealed partial class ClientGenerator
 
         // The C# operations client: *.g.cs.
         OperationsCSharp,
+
+        // The C# client of a schema the app does not host (trax client --schema): *.g.cs, under its own header.
+        SchemaCSharp,
     }
 
     // The files under outDir this writer wrote and the client no longer holds, by their path under it: only files of
@@ -503,8 +506,15 @@ internal sealed partial class ClientGenerator
             writer == Writer.Manifest
                 ? await ServedAsync(outDir).ConfigureAwait(false)
                 : new HashSet<string>(StringComparer.Ordinal);
-        var header = writer == Writer.Manifest ? ClientHeaderLine : OperationsHeaderLine;
-        var pattern = writer == Writer.OperationsCSharp ? "*.g.cs" : "*.g.ts";
+        var header = writer switch
+        {
+            Writer.Manifest => ClientHeaderLine,
+            Writer.SchemaCSharp => SchemaHeaderLine,
+            _ => OperationsHeaderLine,
+        };
+        var pattern = writer is Writer.OperationsCSharp or Writer.SchemaCSharp
+            ? "*.g.cs"
+            : "*.g.ts";
         var stale = new List<string>();
         var folders = new Stack<string>([outDir]);
         while (folders.TryPop(out var folder))
@@ -624,6 +634,7 @@ internal sealed partial class ClientGenerator
         {
             Writer.Manifest => ("index.g.ts", ClientHeaderLine),
             Writer.OperationsTypeScript => ("index.g.ts", OperationsHeaderLine),
+            Writer.SchemaCSharp => ("Types.g.cs", SchemaHeaderLine),
             _ => ("Types.g.cs", OperationsHeaderLine),
         };
         return string.Equals(
@@ -673,7 +684,7 @@ internal sealed partial class ClientGenerator
             bool Is(string name) => string.Equals(first, name, StringComparison.OrdinalIgnoreCase);
             var writes = writer switch
             {
-                Writer.OperationsCSharp => Is("Documents"),
+                Writer.OperationsCSharp or Writer.SchemaCSharp => Is("Documents"),
                 Writer.OperationsTypeScript => Is("documents"),
                 _ => Is("documents") || (await ServedAsync(parent).ConfigureAwait(false)).Any(Is),
             };
@@ -1460,6 +1471,7 @@ internal sealed partial class ClientGenerator
                     "specifier",
                     "--specifier",
                     spec,
+                    .. EngineSrcArgs(toolsDir),
                 ]
             )
             .ConfigureAwait(false);
@@ -1470,6 +1482,19 @@ internal sealed partial class ClientGenerator
                     $"node generate-twin.mjs failed (exit {result.ExitCode}): {result.StdErr.Trim()}"
                 )
             );
+    }
+
+    // An engine checkout's tools/ (--tools-dir) generate from the checkout's src/ beside them, which they must be
+    // told; the bundled generators, and a copy of them, carry their engine and have no src/ beside them.
+    private static IEnumerable<string> EngineSrcArgs(string? toolsDir)
+    {
+        if (toolsDir is null)
+            return [];
+        var src = Path.Combine(
+            Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(toolsDir)) ?? "",
+            "src"
+        );
+        return File.Exists(Path.Combine(src, "index.ts")) ? ["--engine-src", src] : [];
     }
 
     private static string MachineClient(

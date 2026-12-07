@@ -13,6 +13,13 @@ public static class ClientProblemCodes
     /// <summary>The request never reached the server, or its answer never came back (offline, a 5xx, an auth error).</summary>
     public const string TransportError = "TRANSPORT_ERROR";
 
+    /// <summary>
+    /// The change stream was lost: the socket kept dropping it, and it could not be subscribed again within
+    /// <see cref="GraphQLMachineServerOptions.MaxResubscribeAttempts"/> tries in a row. The controller stops with it;
+    /// read the instance again, and follow it again later.
+    /// </summary>
+    public const string StreamLost = "STREAM_LOST";
+
     /// <summary>A retry was asked for, but nothing has failed since the last one was retried.</summary>
     public const string NothingToRetry = "NOTHING_TO_RETRY";
 

@@ -9,9 +9,10 @@ use trax_state_machine::Map;
 use trax_state_machine::Value;
 use trax_state_machine::{PlanEvent, PlanInvalid};
 use trax_state_machine_client::{
-    ir_hash, without_nulls, DueAt, EventRequest, GraphQLMachineServerOptions, MachineServer, MachineView, SendOutcome,
-    ServerAnswer, ServerMachineController, ServerMachineOptions, ServerProblem, ServerSnapshot, StreamMessage,
-    StreamSink, Subscription, SyncOutcome, TransportError, DEFAULT_MAX_MESSAGE_SIZE, DEFAULT_REQUEST_TIMEOUT,
+    codes, ir_hash, without_nulls, DueAt, EventRequest, GraphQLMachineServerOptions, MachineServer, MachineView,
+    SendOutcome, ServerAnswer, ServerMachineController, ServerMachineOptions, ServerProblem, ServerSnapshot,
+    StreamEndReason, StreamMessage, StreamSink, Subscription, SyncOutcome, TransportError, DEFAULT_MAX_MESSAGE_SIZE,
+    DEFAULT_REQUEST_TIMEOUT,
 };
 
 // The turnstile's IR as the kit commits it, and the hash a host's manifest gives it: the SHA-256 of that text.
@@ -834,6 +835,33 @@ async fn a_stream_whose_drop_panics_still_stops_the_controller_with_the_hosts_co
         matches!(&later, SendOutcome::Stopped(e) if e.code == "FORBIDDEN"),
         "{later:?}"
     );
+}
+
+// A stream the socket kept dropping ends with its own code, STREAM_LOST, and the controller stops with it.
+#[tokio::test]
+async fn a_lost_stream_stops_the_controller_with_stream_lost() {
+    let (ir, hash) = turnstile();
+    let sink = Arc::new(std::sync::Mutex::new(None));
+    let mut options = ServerMachineOptions::new(ir, hash, PanicsOnClose { sink: sink.clone() });
+    options.id = Some("i-1".into());
+    let controller = ServerMachineController::new(options).unwrap();
+    controller.start().await;
+    view_where(&controller, |v| v.revision == Some(1)).await;
+    let message = "The stream was lost: it could not be subscribed again after 5 tries.";
+
+    let push = sink.lock().unwrap().clone().expect("no stream was opened");
+    push(StreamMessage::Ended {
+        reason: StreamEndReason::Lost,
+        problem: ServerProblem {
+            code: codes::STREAM_LOST.into(),
+            message: message.into(),
+        },
+    });
+    let view = view_where(&controller, |v| v.error.is_some()).await;
+
+    assert_eq!(codes::STREAM_LOST, "STREAM_LOST");
+    let error = view.error.as_ref().expect("the controller did not stop");
+    assert_eq!((error.code.as_str(), error.message.as_str()), ("STREAM_LOST", message));
 }
 
 // A machine whose plans search widely: ten states any of them moves to, and three numbers each of them sets to one of

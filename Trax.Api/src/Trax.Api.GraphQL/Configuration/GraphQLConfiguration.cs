@@ -14,7 +14,7 @@ namespace Trax.Api.GraphQL.Configuration;
 /// including discovered query model registrations.
 /// </summary>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-api/add-trax-graphql">SDK reference</seealso>
-public sealed class GraphQLConfiguration
+public sealed class GraphQLConfiguration : Hardening.ISchemaProtections
 {
     /// <summary>
     /// Every entity discovered through <c>AddDbContext&lt;T&gt;()</c> that carries
@@ -47,6 +47,20 @@ public sealed class GraphQLConfiguration
     /// <see langword="null"/> before it is mapped. Trax.Api.Dashboard points its app at it.
     /// </summary>
     internal string? MappedRoutePrefix { get; set; }
+
+    /// <summary>
+    /// Whether <c>AddTraxGraphQL</c> built the trax schema. It is false only on a host whose
+    /// builder has contract schemas and nothing the trax schema would serve; <c>UseTraxGraphQL</c>
+    /// then maps no <c>/trax/graphql</c>.
+    /// </summary>
+    internal bool TraxSchemaServed { get; set; } = true;
+
+    /// <summary>
+    /// The path <c>UseTraxGraphQL</c> mapped each contract schema at, by schema name; empty until it runs. Read by the
+    /// deploy export.
+    /// </summary>
+    internal SortedDictionary<string, string> MappedContractPaths { get; } =
+        new(StringComparer.Ordinal);
 
     /// <summary>
     /// The path <c>UseTraxApiDashboard</c> mapped the operations console at, or null when it is not served. Read by the
@@ -256,6 +270,18 @@ public sealed class GraphQLConfiguration
     /// </summary>
     internal IReadOnlyList<string>? SocketAllowedOrigins { get; init; }
 
+    /// <summary>The schemas Trax builds beside the trax schema, each served at its own path.</summary>
+    internal IReadOnlyList<Hardening.TraxBuiltSchema> BuiltSchemas { get; init; } = [];
+
+    /// <summary>Each built schema's protections, by schema name, as <c>AddTraxGraphQL</c> worked them out.</summary>
+    internal Dictionary<string, Hardening.ISchemaProtections> BuiltSchemaProtections { get; } =
+        new(StringComparer.Ordinal);
+
+    /// <summary>What a feature package adds to every schema Trax builds.</summary>
+    internal IReadOnlyList<
+        Action<IRequestExecutorBuilder>
+    > EverySchemaConfigurations { get; init; } = [];
+
     /// <summary>
     /// The enums <c>ShareEnumWithMachines</c> named: a field outside the machines root may carry them although a served
     /// machine spells them as the server stores them.
@@ -312,4 +338,29 @@ public sealed class GraphQLConfiguration
         FilterModules = filterModules ?? [];
         OperationsAuthorizeAttributes = operationsAuthorizeAttributes ?? [];
     }
+
+    int Hardening.ISchemaProtections.MaxExecutionDepth => MaxExecutionDepth;
+
+    Action<CostOptions>? Hardening.ISchemaProtections.CostOverride => CostOverride;
+
+    Predicate<HttpContext>? Hardening.ISchemaProtections.IntrospectionPredicate =>
+        IntrospectionPredicate;
+
+    int Hardening.ISchemaProtections.MaxOperationsPerRequest => MaxOperationsPerRequest;
+
+    int Hardening.ISchemaProtections.MaxOperationsPerConnection => MaxOperationsPerConnection;
+
+    TimeSpan Hardening.ISchemaProtections.MaxConnectionLifetime => MaxConnectionLifetime;
+
+    TimeSpan Hardening.ISchemaProtections.ConnectionCredentialRecheckInterval =>
+        ConnectionCredentialRecheckInterval;
+
+    bool Hardening.ISchemaProtections.AuthorizationRequired => AuthorizationRequired;
+
+    string? Hardening.ISchemaProtections.AuthorizationPolicy => AuthorizationPolicy;
+
+    bool Hardening.ISchemaProtections.GetRequestsAllowed => GetRequestsAllowed;
+
+    IReadOnlyList<string>? Hardening.ISchemaProtections.SocketAllowedOrigins =>
+        SocketAllowedOrigins;
 }

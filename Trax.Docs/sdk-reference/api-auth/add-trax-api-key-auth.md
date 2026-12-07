@@ -115,7 +115,7 @@ The scheme does not limit how often a caller may try a key. Put the GraphQL endp
 
 ### Policies and default scheme
 
-`AddTraxApiKeyAuth` registers the policy `ApiKeyDefaults.PolicyName`, satisfied only by a caller this scheme authenticated, and adds the scheme to the combined `TraxAuthClaimTypes.TraxAuthPolicy`. It does not set a default authentication scheme. The Trax GraphQL endpoint authenticates each request against every registered scheme in registration order and keeps the first that succeeds, so `[TraxAuthorize]`, `GateOperations(...)` and the builder's `RequireAuthorization()` see an API-key caller. On other routes ASP.NET Core runs only the schemes a policy names, and a plain `RequireAuthorization()` names none: name `ApiKeyDefaults.PolicyName` or `TraxAuthPolicy`.
+`AddTraxApiKeyAuth` registers the policy `ApiKeyDefaults.PolicyName`, satisfied only by a caller this scheme authenticated, and adds the scheme to the combined `TraxAuthClaimTypes.TraxAuthPolicy`. It does not set a default authentication scheme. The Trax GraphQL endpoint authenticates each request against every Trax scheme (the ones `TraxAuthPolicy` names) in registration order and keeps the first that succeeds, so `[TraxAuthorize]`, `GateOperations(...)` and the builder's `RequireAuthorization()` see an API-key caller. On other routes ASP.NET Core runs only the schemes a policy names, and a plain `RequireAuthorization()` names none: name `ApiKeyDefaults.PolicyName` or `TraxAuthPolicy`.
 
 ### Registered services
 

@@ -203,6 +203,11 @@ namespace Trax.StateMachine.Persistence
         string ExportIr();
         System.Collections.Generic.IReadOnlyList<string> SelfCheck();
     }
+    public interface IMachineAvailableEvents
+    {
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>?> Of(Trax.StateMachine.Persistence.IMachine machine, System.Guid id, Trax.StateMachine.Persistence.Actor actor, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<string>> Of(Trax.StateMachine.Persistence.IMachine machine, string state, System.Text.Json.Nodes.JsonObject context, Trax.StateMachine.Persistence.Actor actor, System.Threading.CancellationToken cancellationToken = default);
+    }
     public interface IMachineInstances
     {
         System.Threading.Tasks.Task<Trax.StateMachine.Persistence.AdvanceOutcome> Advance(string machineId, Trax.StateMachine.Persistence.MachineKey key, string trigger, System.Text.Json.Nodes.JsonNode? input = null, System.Threading.CancellationToken cancellationToken = default);

@@ -273,6 +273,7 @@ internal sealed class MachineTypeModule(
                         + "know that state's due time, so dueAt is null and means nothing. Treat dueAt as absent then."
                 )
                 .Resolve(ctx => ctx.Parent<MachineAnswer>().DueAtKnown);
+            MachineAvailableEventsField.Add<MachineAnswer>(d, machine, a => (a.State, a.Context));
             d.Field("problem")
                 .Type<ObjectType<SnapshotProblem>>()
                 .Description("Why the operation was refused, or null when it was not.")

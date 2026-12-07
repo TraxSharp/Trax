@@ -1,0 +1,1 @@
+mutation LeaveSession($input: LeaveInput!) { leaveSession(input: $input) { session { participation actions } problem { code } } }

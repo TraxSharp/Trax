@@ -87,6 +87,7 @@ public partial class DeployComposeTests
         x-trax: &trax
           ConnectionStrings__Trax: Host=database;Database=orders;Username=orders;GSS Encryption Mode=Disable
           PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+          TRAX_POSTGRES_INSECURE_TRANSPORT: allow
           RabbitMq__Host: rabbitmq
           RabbitMq__UserName: orders
           RabbitMq__Password: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
@@ -317,6 +318,12 @@ public partial class DeployComposeTests
             .Select(p => p.Split('=')[0])
             .Should()
             .Equal("Host", "Database", "Username", "GSS Encryption Mode");
+        env["TRAX_POSTGRES_INSECURE_TRANSPORT"]
+            .Should()
+            .Be(
+                "allow",
+                "the database beside the app is reached without TLS (Trax.Effect ADR 0024)"
+            );
         env.Should().NotContainKey("ConnectionStrings__RabbitMq");
         env["RabbitMq__Host"].Should().Be("rabbitmq");
         env["RabbitMq__UserName"].Should().Be("orders");
@@ -440,6 +447,32 @@ public partial class DeployComposeTests
             .Content;
 
         compose.Split("127.0.0.1:").Length.Should().Be(2, "only the hub publishes a port");
+        compose.Should().Contain("\"127.0.0.1:8080:8080\"");
+    }
+
+    [Test]
+    public void A_hub_that_serves_only_a_contract_schema_publishes_its_port()
+    {
+        var hub = Hub();
+        hub.Endpoints = new DeployEndpoints
+        {
+            Contracts = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["tracker"] = "/tracker/graphql",
+            },
+        };
+
+        var compose = ComposeTarget
+            .Render(
+                File_(),
+                new Dictionary<string, DeployManifest>(StringComparer.Ordinal)
+                {
+                    ["hub"] = hub,
+                    ["worker"] = Worker(),
+                }
+            )[0]
+            .Content;
+
         compose.Should().Contain("\"127.0.0.1:8080:8080\"");
     }
 

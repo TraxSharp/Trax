@@ -2,6 +2,7 @@ using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Trax.Core.Extensions;
 using Trax.Effect.Attributes;
 using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
@@ -65,6 +66,43 @@ public class AddStateMachinesBuilderTests
             .Single(x => x.Id == id && x.UserKey == "u1")
             .Machine.Should()
             .Be("turnstile");
+    }
+
+    // Host code may ask for the events from a singleton or a background service, where no request scope is open, so
+    // the service resolves from the root provider even when the host validates scopes, as a Development host does.
+    [Test]
+    public async Task The_available_events_service_resolves_outside_a_request_scope()
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<ISnapshotPrincipal>(_ => new FakePrincipal("u1"));
+        services.AddScoped<IOrderCharge, CountingEffect>();
+        services.AddTrax(trax =>
+            trax.AddEffects(e => e.UsePostgres(PostgresSetup.ConnectionString))
+                .AddStateMachines(typeof(OrderMachine).Assembly)
+        );
+
+        var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = false }
+        );
+        await using var providerDisposal = provider.ConfigureAwait(false);
+
+        var events = provider.GetRequiredService<IMachineAvailableEvents>();
+        var owner = $"user-{Guid.NewGuid():N}";
+        var id = Guid.NewGuid();
+        var scope = provider.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+            (
+                await scope
+                    .ServiceProvider.GetRequiredService<ISnapshotStore>()
+                    .Upsert(owner, id, TestDb.Parse(TestTurnstile.InitialJson))
+            )
+                .Should()
+                .BeTrue();
+
+        (await events.Of(new TurnstileMachine(), id, DeskRoles.Client(owner)))
+            .NotNull()
+            .Should()
+            .NotBeEmpty("the id overload reads the instance through a scope of its own");
     }
 
     [Test]

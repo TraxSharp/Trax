@@ -26,9 +26,11 @@ internal static class IntrospectionAllowanceMiddleware
     public static HcRequestDelegate Create(
         RequestMiddlewareFactoryContext factory,
         HcRequestDelegate next
-    )
+    ) => Create(factory.Services.GetRequiredService<IntrospectionPolicy>(), next);
+
+    /// <summary>The middleware under one schema's <paramref name="policy"/>.</summary>
+    public static HcRequestDelegate Create(IntrospectionPolicy policy, HcRequestDelegate next)
     {
-        var policy = factory.Services.GetRequiredService<IntrospectionPolicy>();
         return context =>
         {
             if (policy.Allows(context.Features.Get<HttpContext>()))

@@ -119,6 +119,7 @@ public sealed class InvokeCluster : IAsyncDisposable
     /// <paramref name="scheduler"/> registers the scheduler, whose dispatcher hands runs to this host's
     /// <see cref="ClusterHost.RunJob"/> instead of a worker, configured further by <paramref name="scheduling"/>.
     /// <paramref name="data"/> adds effects over the data provider, such as junction events or decision recording.
+    /// <paramref name="before"/> registers services ahead of <c>AddTrax</c>, such as a machine the host registers itself.
     /// </summary>
     public ClusterHost Host(
         bool machines,
@@ -126,11 +127,13 @@ public sealed class InvokeCluster : IAsyncDisposable
         Action<IServiceCollection>? configure = null,
         Action<StateMachineOptions>? options = null,
         Action<SchedulerConfigurationBuilder>? scheduling = null,
-        Func<TraxEffectBuilderWithData, TraxEffectBuilderWithData>? data = null
+        Func<TraxEffectBuilderWithData, TraxEffectBuilderWithData>? data = null,
+        Action<IServiceCollection>? before = null
     )
     {
         var held = new HeldJobs();
         var services = new ServiceCollection();
+        before?.Invoke(services);
         services.AddLogging(x => x.AddConsole().SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton(held);
         services.AddTrax(trax =>

@@ -380,7 +380,7 @@ together. A host that serves both the scheduler and the API needs one factory an
 
 `WebApplicationFactory` serves WebSockets through its test server. Open a socket with
 `Factory.Server.CreateWebSocketClient()`, ask for the `graphql-transport-ws` subprotocol, send
-`connection_init` with the credential in its payload (`apiKey`, `authToken` or `bearer`, not the
+`connection_init` with the credential in its payload (`apiKey`, `authToken`, `bearer`, or `authorization` as `"Bearer …"`, not the
 HTTP header's name), wait for `connection_ack`, then send `subscribe` and read `next` messages:
 
 ```csharp fragment

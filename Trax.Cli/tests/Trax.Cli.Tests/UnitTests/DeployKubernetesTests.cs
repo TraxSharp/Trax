@@ -404,6 +404,23 @@ public partial class DeployKubernetesTests
         connection.ValueFrom.SecretKeyRef.Name.Should().Be("orders-db");
         connection.ValueFrom.SecretKeyRef.Key.Should().Be("connection");
         env.Should().NotContain(e => e.Name == "PGPASSWORD");
+        env.Should()
+            .NotContain(
+                e => e.Name == "TRAX_POSTGRES_INSECURE_TRANSPORT",
+                "a database the app names itself keeps UsePostgres's TLS rule"
+            );
+    }
+
+    [Test]
+    public void A_database_in_the_cluster_is_reached_with_the_insecure_transport_opt_out()
+    {
+        var env = Deployments(Render())["hub"].Spec.Template.Spec.Containers.Single().Env;
+
+        env.Single(e =>
+                string.Equals(e.Name, "TRAX_POSTGRES_INSECURE_TRANSPORT", StringComparison.Ordinal)
+            )
+            .Value.Should()
+            .Be("allow");
     }
 
     [Test]
@@ -452,6 +469,28 @@ public partial class DeployKubernetesTests
         act.Should()
             .Throw<InvalidOperationException>()
             .WithMessage("*'hub'*api and scheduler*count 2*");
+    }
+
+    [Test]
+    public void A_hub_that_serves_only_a_contract_schema_is_reached_through_a_Service()
+    {
+        var exports = Exports();
+        exports["hub"].Endpoints = new DeployEndpoints
+        {
+            Contracts = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["tracker"] = "/tracker/graphql",
+            },
+        };
+
+        var m = Render(exports: exports);
+
+        m.Services.OfType<V1Service>().Single().Metadata.Name.Should().Be("hub");
+        Deployments(m)["hub"]
+            .Spec.Template.Spec.Containers.Single()
+            .Ports.Single()
+            .ContainerPort.Should()
+            .Be(8080);
     }
 
     [Test]

@@ -23,6 +23,7 @@ using Trax.Api.GraphQL.Configuration;
 using Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder;
 using Trax.Api.GraphQL.Errors;
 using Trax.Api.GraphQL.Filtering.ListElements;
+using Trax.Api.GraphQL.Hardening;
 using Trax.Api.GraphQL.Hooks;
 using Trax.Api.GraphQL.Introspection;
 using Trax.Api.GraphQL.Mutations;
@@ -55,7 +56,7 @@ namespace Trax.Api.GraphQL.Extensions;
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/graphql-api/add-trax-graphql">SDK reference</seealso>
 public static class GraphQLServiceExtensions
 {
-    private const string SchemaName = "trax";
+    private const string SchemaName = TraxSchemaHardening.TraxSchemaName;
 
     /// <summary>
     /// Cached open-generic <c>SchemaRequestExecutorBuilderExtensions.AddTypeModule&lt;T&gt;</c>
@@ -97,6 +98,13 @@ public static class GraphQLServiceExtensions
     /// <see cref="UseTraxGraphQL(WebApplication, string, Action{IEndpointConventionBuilder}?)"/> on the
     /// built app, which maps the endpoint (at <c>/trax/graphql</c> by default). It also calls
     /// <see cref="Trax.Api.Extensions.ApiServiceExtensions.AddTraxApi"/>, so do not call that separately.
+    /// <para>
+    /// A host whose builder has contract schemas (<c>AddContractSchema</c>) and nothing the trax
+    /// schema would serve (no <c>[TraxQuery]</c>, <c>[TraxMutation]</c> or <c>[TraxBroadcast]</c>
+    /// train, machine, view, query model, operations namespace or type module) builds no trax
+    /// schema, and <c>UseTraxGraphQL</c> maps only the contracts. A host with no query but
+    /// something else for the trax schema is refused at startup.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code>
@@ -136,9 +144,17 @@ public static class GraphQLServiceExtensions
         AddApiServices(services);
         AddOperationsServices(services, config);
 
-        var hasMutationRoot = RequireRootTypes(config, surfaces);
+        config.TraxSchemaServed = ServesTraxSchema(config, surfaces);
+        if (!config.TraxSchemaServed)
+        {
+            // Only contract schemas: no trax schema, so none of its startup checks, but every
+            // train a contract runs still names only policies that exist.
+            services.AddHostedService<TrainAuthorizationPolicyValidator>();
+            AddBuiltSchemas(services, traxSchema: null, config);
+            return services;
+        }
 
-        var graphqlBuilder = AddSchemaTypes(services, hasMutationRoot);
+        var graphqlBuilder = AddSchemaTypes(services, HasMutationRoot(config, surfaces));
         AddViewsAndMachinesRoots(
             services,
             graphqlBuilder,
@@ -152,8 +168,36 @@ public static class GraphQLServiceExtensions
         AddQueryModels(services, graphqlBuilder, config);
         AddConsumerSchemaExtensions(services, graphqlBuilder, config);
         AddSchemaCensusAndEventHandlers(services, graphqlBuilder, config, surfaces.NameCensus);
+        AddBuiltSchemas(services, graphqlBuilder, config);
 
         return services;
+    }
+
+    /// <summary>
+    /// Adds every schema Trax builds beside the trax schema, each under the trax schema's
+    /// protections as its own builder changed them, and runs what a feature package adds to every
+    /// schema on all of them.
+    /// </summary>
+    private static void AddBuiltSchemas(
+        IServiceCollection services,
+        IRequestExecutorBuilder? traxSchema,
+        GraphQLConfiguration config
+    )
+    {
+        if (traxSchema is not null)
+            foreach (var configure in config.EverySchemaConfigurations)
+                configure(traxSchema);
+
+        foreach (var built in config.BuiltSchemas)
+        {
+            var schema = services.AddGraphQLServer(built.Name);
+            built.Describe(services, schema);
+            var protections = built.Protect(SchemaProtections.From(config));
+            config.BuiltSchemaProtections[built.Name] = protections;
+            TraxSchemaHardening.Apply(services, schema, protections);
+            foreach (var configure in config.EverySchemaConfigurations)
+                configure(schema);
+        }
     }
 
     /// <summary>
@@ -234,38 +278,57 @@ public static class GraphQLServiceExtensions
     }
 
     /// <summary>
-    /// Refuses a schema whose root Query type would be empty, and answers whether it has a root
-    /// Mutation type.
+    /// Whether the host builds the trax schema: yes when its root Query type has a field; no when
+    /// the builder has contract schemas and nothing at all for the trax schema; otherwise the host
+    /// is refused, as its root Query type would be empty.
     /// </summary>
-    private static bool RequireRootTypes(GraphQLConfiguration config, DiscoveredSurfaces surfaces)
+    private static bool ServesTraxSchema(GraphQLConfiguration config, DiscoveredSurfaces surfaces)
     {
-        var hasTrainQueries = surfaces.HasTrainQueries;
-        var hasTrainMutations = surfaces.HasTrainMutations;
-        var machinesExposed = surfaces.MachinesExposed;
         var hasQueryRoot =
             config.OperationQueriesExposed
-            || hasTrainQueries
+            || surfaces.HasTrainQueries
             || config.ModelRegistrations.Count > 0
-            || machinesExposed
+            || surfaces.MachinesExposed
             || config.FeatureRootFieldsAdded;
-        var hasMutationRoot =
-            config.OperationMutationsExposed
-            || hasTrainMutations
-            || machinesExposed
-            || config.FeatureRootFieldsAdded;
+        if (hasQueryRoot)
+            return true;
 
-        if (!hasQueryRoot)
-            throw new InvalidOperationException(
-                "AddTraxGraphQL() found no GraphQL queries to expose. The root Query type "
-                    + "would be empty and HotChocolate would fail to build the schema. "
-                    + "Either register at least one [TraxQuery] train, register a "
-                    + "DbContext via AddDbContext<T>() with [TraxQueryModel] entities, or "
-                    + "call ExposeOperationQueries() on the builder to expose the "
-                    + "predefined operations namespace."
-            );
+        if (config.BuiltSchemas.Count > 0 && !HasAnythingForTraxSchema(config, surfaces))
+            return false;
 
-        return hasMutationRoot;
+        throw new InvalidOperationException(
+            "AddTraxGraphQL() found no GraphQL queries to expose. The root Query type "
+                + "would be empty and HotChocolate would fail to build the schema. "
+                + "Either register at least one [TraxQuery] train, register a "
+                + "DbContext via AddDbContext<T>() with [TraxQueryModel] entities, or "
+                + "call ExposeOperationQueries() on the builder to expose the "
+                + "predefined operations namespace."
+        );
     }
+
+    /// <summary>
+    /// Whether anything but a query would be served on the trax schema: a mutation, a view, a
+    /// <c>[TraxBroadcast]</c> train's stream, or a type module, extension or <c>ConfigureSchema</c>
+    /// callback of the host's. A host with one of them and no query is refused rather than have it
+    /// silently not applied.
+    /// </summary>
+    private static bool HasAnythingForTraxSchema(
+        GraphQLConfiguration config,
+        DiscoveredSurfaces surfaces
+    ) =>
+        HasMutationRoot(config, surfaces)
+        || surfaces.ViewsExposed
+        || surfaces.TrainRegistrations.Any(r => r.IsBroadcastEnabled)
+        || config.AdditionalTypeModules.Count > 0
+        || config.AdditionalTypeExtensions.Count > 0
+        || config.SchemaConfigurations.Count > 0;
+
+    /// <summary>Whether the trax schema has a root Mutation type.</summary>
+    private static bool HasMutationRoot(GraphQLConfiguration config, DiscoveredSurfaces surfaces) =>
+        config.OperationMutationsExposed
+        || surfaces.HasTrainMutations
+        || surfaces.MachinesExposed
+        || config.FeatureRootFieldsAdded;
 
     /// <summary>
     /// Registers the startup filter that puts the WebSocket middleware first, and what the host
@@ -443,11 +506,6 @@ public static class GraphQLServiceExtensions
             .AddTypeModule<TrainTypeModule>()
             // runProgress, on a host where a train lets its starter follow it; it adds nothing otherwise.
             .AddTypeModule<RunProgressTypeModule>()
-            // The schema container does not forward to the application one, so the filter's
-            // logger comes from the root provider HotChocolate exposes for exactly this.
-            .AddErrorFilter(sp => new TraxErrorFilter(
-                sp.GetRootServiceProvider().GetService<ILogger<TraxErrorFilter>>()
-            ))
             .AddInMemorySubscriptions();
         return graphqlBuilder;
     }
@@ -591,31 +649,18 @@ public static class GraphQLServiceExtensions
         GraphQLConfiguration config
     )
     {
-        // Wire HotChocolate's @authorize directive handler on every host. The directive runs
-        // against ASP.NET Core's IAuthorizationService, so RequireRole and policy definitions
-        // registered via services.AddAuthorization(...) apply. A host that never called
-        // AddAuthentication() still serves a gated or [TraxAllowAnonymous] field: the HTTP
-        // interceptor looks IAuthenticationSchemeProvider up optionally and treats its absence as
-        // an anonymous caller.
-        //
-        // This used to be wired only when Trax could see an @authorize coming from its
-        // configuration. A [TraxAuthorize] on a member of any object type in the schema becomes
-        // one (TypeExtensionExposureInterceptor emits it), and which object types reach the schema
-        // is known only once HotChocolate builds it, so the wiring cannot depend on that list.
-        // Both service calls are additive and idempotent (they TryAdd), so a host that configured
-        // its own policies keeps them.
-        services.AddLogging();
-        services.AddAuthorization();
-        graphqlBuilder.AddAuthorization();
+        // Every protection the trax schema has comes from the one hardening step every schema
+        // Trax builds goes through: the @authorize handler, the limits, the introspection gate,
+        // the error filter, the endpoint policy, the transport rules and the socket interceptor.
+        TraxSchemaHardening.Apply(services, graphqlBuilder, config);
 
-        ApplyHardeningDefaults(services, graphqlBuilder, config);
+        // At most one machine write per operation: the fields under a namespace resolve in
+        // parallel, so two events in one operation would race on the instance.
+        graphqlBuilder.AddValidationRule((_, _) => new MachineEventCountValidatorRule());
 
-        // One HTTP interceptor establishes the caller for both @authorize and the endpoint policy.
-        // HotChocolate keeps a single IHttpRequestInterceptor, so two would replace each other.
-        // It resolves the ASP.NET Core services it needs from the request, and only its
-        // configuration from the schema container.
+        // The machines root and the operations fields read the configuration from the schema's
+        // services.
         graphqlBuilder.BridgeApplicationService<GraphQLConfiguration>();
-        graphqlBuilder.AddHttpRequestInterceptor<TraxHttpAuthenticationInterceptor>();
     }
 
     /// <summary>
@@ -886,6 +931,8 @@ public static class GraphQLServiceExtensions
     /// on this endpoint follow the same per-request decision as introspection: allowed in
     /// Development, refused with 404 elsewhere, unless <c>AllowIntrospection(predicate)</c> says
     /// otherwise.
+    /// Every contract schema the builder added is mapped at its own path with the same gates. On a
+    /// host that serves only contract schemas, nothing is mapped at <paramref name="routePrefix"/>.
     /// A WebSocket upgrade to this endpoint that carries an <c>Origin</c> header is accepted only
     /// when the origin is on the endpoint's own host or is allowed, and is refused with
     /// <c>403</c> otherwise. The allowed origins are set with
@@ -918,48 +965,79 @@ public static class GraphQLServiceExtensions
                     + "builder.Build()."
             );
 
+        RefuseSharedContractPaths(graphQLConfiguration, routePrefix);
+
         // The WebSocket upgrade middleware is wired at the front of the pipeline
         // by WebSocketsStartupFilter (registered in AddTraxGraphQL), so it always
         // runs before endpoint execution regardless of host middleware ordering.
-        var endpoint = app.MapGraphQL(routePrefix, SchemaName);
-        // The schema download and the IDE follow the same per-request decision as introspection.
-        SchemaDocumentGate.Apply(
-            endpoint,
-            new PathString(routePrefix.TrimEnd('/')),
-            app.Services.GetRequiredService<IntrospectionPolicy>()
-        );
-
-        // A browser socket is accepted only from origins the host serves: the endpoint's own
-        // host, or the allowed origins. The check wraps the endpoint's handler, so it runs
-        // before HotChocolate accepts the upgrade. See
-        // docs/adr/0007-a-browser-socket-is-accepted-only-from-origins-the-host-serves.md.
-        var allowedOrigins = graphQLConfiguration.SocketAllowedOrigins;
-        endpoint.Add(endpointBuilder =>
+        // The schema download gate and the socket-origin check are the ones every Trax-built
+        // schema is mapped with.
+        // A host that serves only contract schemas has no trax schema to map.
+        if (graphQLConfiguration.TraxSchemaServed)
         {
-            var handler =
-                endpointBuilder.RequestDelegate
-                ?? throw new InvalidOperationException(
-                    "The Trax GraphQL endpoint has no request handler to guard."
-                );
-            endpointBuilder.RequestDelegate = context =>
-            {
-                if (
-                    context.WebSockets.IsWebSocketRequest
-                    && !SocketOriginPolicy.IsAllowed(context, allowedOrigins)
-                )
-                {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    return Task.CompletedTask;
-                }
+            var endpoint = TraxSchemaHardening.Map(
+                app,
+                routePrefix,
+                SchemaName,
+                graphQLConfiguration
+            );
+            configure?.Invoke(endpoint);
+            graphQLConfiguration.MappedRoutePrefix = routePrefix;
+        }
 
-                return handler(context);
-            };
-        });
+        // Every schema Trax builds beside it, at its own path, with the same gates.
+        foreach (var built in graphQLConfiguration.BuiltSchemas)
+        {
+            var builtEndpoint = TraxSchemaHardening.Map(
+                app,
+                built.Path,
+                built.Name,
+                graphQLConfiguration.BuiltSchemaProtections[built.Name]
+            );
+            configure?.Invoke(builtEndpoint);
+            graphQLConfiguration.MappedContractPaths[built.Name] = built.Path;
+        }
 
-        configure?.Invoke(endpoint);
-        graphQLConfiguration.MappedRoutePrefix = routePrefix;
         return app;
     }
+
+    /// <summary>
+    /// Refuses a contract schema whose path is the trax schema's <paramref name="routePrefix"/> or
+    /// the operations console's, which routing would otherwise find ambiguous on the first request.
+    /// </summary>
+    private static void RefuseSharedContractPaths(
+        GraphQLConfiguration configuration,
+        string routePrefix
+    )
+    {
+        foreach (var built in configuration.BuiltSchemas)
+        {
+            if (configuration.TraxSchemaServed && SamePath(built.Path, routePrefix))
+                throw new InvalidOperationException(
+                    $"The contract schema '{built.Name}' is at '{built.Path}', where UseTraxGraphQL "
+                        + "maps the trax schema. Give the contract a path of its own with At(...), or "
+                        + "pass UseTraxGraphQL another routePrefix."
+                );
+            if (configuration.MappedConsolePath is { } console && SamePath(built.Path, console))
+                throw new InvalidOperationException(
+                    $"The contract schema '{built.Name}' is at '{built.Path}', where "
+                        + "UseTraxApiDashboard maps the operations console. Give the contract a "
+                        + "path of its own with At(...)."
+                );
+        }
+    }
+
+    /// <summary>Whether two route paths name one route: trimmed, without a trailing slash, any case.</summary>
+    internal static bool SamePath(string first, string second) =>
+        string.Equals(
+            "/" + first.Trim().Trim('/'),
+            "/" + second.Trim().Trim('/'),
+            StringComparison.OrdinalIgnoreCase
+        );
+
+    /// <summary>The trains registered in <paramref name="services"/> so far.</summary>
+    internal static IReadOnlyList<TrainRegistration> DiscoverTrains(IServiceCollection services) =>
+        ResolveTrainDiscoveryService(services).DiscoverTrains();
 
     /// <summary>
     /// Returns a <see cref="ITrainDiscoveryService"/> that reflects the current
@@ -976,182 +1054,6 @@ public static class GraphQLServiceExtensions
             return instance;
 
         return new TrainDiscoveryService(services);
-    }
-
-    /// <summary>
-    /// Applies the Trax GraphQL hardening defaults — max depth, cost analysis,
-    /// introspection gating, and per-request operation cap — plus any overrides
-    /// the consumer supplied via <c>TraxGraphQLBuilder</c>.
-    /// </summary>
-    private static void ApplyHardeningDefaults(
-        IServiceCollection services,
-        IRequestExecutorBuilder graphqlBuilder,
-        GraphQLConfiguration config
-    )
-    {
-        // G1 — Max execution depth. Defaults to 15 unless the consumer overrides.
-        graphqlBuilder.AddMaxExecutionDepthRule(
-            config.MaxExecutionDepth,
-            skipIntrospectionFields: true
-        );
-
-        // G2 — Cost analyzer. Apply a modest default, then let the consumer tune.
-        graphqlBuilder.ModifyCostOptions(opts =>
-        {
-            opts.MaxFieldCost = 1000;
-            opts.DefaultResolverCost = 10;
-            config.CostOverride?.Invoke(opts);
-        });
-
-        ApplyIntrospectionGate(services, graphqlBuilder, config);
-        ApplyTransportDefaults(services, graphqlBuilder, config);
-
-        // G7 — endpoint authorization. Wired when the builder opted in via
-        // RequireAuthorization(). The HTTP interceptor authenticates with the policy's schemes;
-        // the request middleware below is the only place the policy refuses an operation, so a refused request
-        // runs inside execution and the diagnostic listeners (the audit trail) see it.
-        if (config.AuthorizationRequired)
-        {
-            services.AddAuthorization();
-            services.AddHostedService<TraxGraphQLAuthPolicyValidator>();
-
-            // The same policy for every operation on every transport. HotChocolate's request
-            // pipeline is the one place an HTTP request and each operation a socket carries both
-            // pass through. See docs/adr/0009-the-endpoint-policy-applies-to-every-transport.md.
-            graphqlBuilder.UseRequest(
-                EndpointPolicyRequestMiddleware.Create,
-                key: EndpointPolicyRequestMiddleware.Key,
-                before: "DocumentCacheMiddleware"
-            );
-        }
-
-        // G6 — Per-request operation cap. Registered through HotChocolate's validation
-        // builder so the rejection happens during validation, before any resolver runs. (A rule
-        // added to the schema services is never picked up by the document validator.)
-        var maxOperations = config.MaxOperationsPerRequest;
-        graphqlBuilder.AddValidationRule((_, _) => new OperationCountValidatorRule(maxOperations));
-
-        // At most one machine write per operation: the fields under a namespace resolve in
-        // parallel, so two events in one operation would race on the instance.
-        graphqlBuilder.AddValidationRule((_, _) => new MachineEventCountValidatorRule());
-    }
-
-    /// <summary>
-    /// G3: introspection, the schema download and the IDE, decided per request.
-    /// </summary>
-    private static void ApplyIntrospectionGate(
-        IServiceCollection services,
-        IRequestExecutorBuilder graphqlBuilder,
-        GraphQLConfiguration config
-    )
-    {
-        // G3 — Introspection, decided per request. HotChocolate reads the DisableIntrospection
-        // option once, when the executor is built and no request exists, so the schema-level
-        // switch is always on and a request is let through only by the allowance middleware,
-        // which runs before validation on every transport. See
-        // docs/adr/0012-introspection-is-decided-per-request.md.
-        services.TryAddSingleton(sp => new IntrospectionPolicy(
-            config.IntrospectionPredicate,
-            sp.GetService<IHostEnvironment>()
-        ));
-        graphqlBuilder.DisableIntrospection(disable: true);
-        // With no predicate the answer outside Development is always no, so the schema download
-        // and the IDE are switched off in the schema's own server options too. That covers a host
-        // that maps the endpoint itself instead of calling UseTraxGraphQL, whose per-request gate
-        // it would otherwise skip.
-        services
-            .AddOptions<HotChocolate.AspNetCore.GraphQLServerOptions>(SchemaName)
-            .Configure<IServiceProvider>(
-                (options, sp) =>
-                {
-                    // The IDE is served from the assets bundled in the ChilliCream.Nitro.App
-                    // package, so opening it makes no request beyond the host and the IDE a
-                    // host serves is the one it was built and tested with.
-                    options.Tool.ServeMode = ServeMode.Embedded;
-
-                    if (
-                        config.IntrospectionPredicate is null
-                        && sp.GetService<IHostEnvironment>()?.IsDevelopment() != true
-                    )
-                    {
-                        options.EnableSchemaRequests = false;
-                        options.Tool.Enable = false;
-                    }
-                }
-            );
-        graphqlBuilder.UseRequest(
-            IntrospectionAllowanceMiddleware.Create,
-            key: IntrospectionAllowanceMiddleware.Key,
-            before: WellKnownRequestMiddleware.DocumentValidationMiddleware
-        );
-    }
-
-    /// <summary>
-    /// G8 and G4 to G5: HTTP GET, socket origins, subscription auth and the per-connection
-    /// operation limit.
-    /// </summary>
-    private static void ApplyTransportDefaults(
-        IServiceCollection services,
-        IRequestExecutorBuilder graphqlBuilder,
-        GraphQLConfiguration config
-    )
-    {
-        // G8 — HTTP GET. Off unless the host opts in: a cross-site top-level navigation carries a
-        // SameSite=Lax cookie, so a GET-executable query could be run as the signed-in user from
-        // another site. An opted-in GET still needs the GraphQL-preflight header (a navigation
-        // cannot add one) and runs queries only. Set on the schema, so it holds however the host
-        // maps the endpoint. The IDE page and the SDL download are separate options.
-        // See docs/adr/0024-graphql-get-is-off-unless-the-host-opts-in.md.
-        graphqlBuilder.ModifyServerOptions(options =>
-        {
-            options.EnableGetRequests = config.GetRequestsAllowed;
-            options.EnforceGetRequestsPreflightHeader = true;
-            options.AllowedGetOperations = AllowedGetOperations.Query;
-        });
-
-        // G4 — Socket origins. A WebSocket upgrade is accepted only from origins the host
-        // serves. The listener is on the Trax schema, so it sees every socket that schema serves
-        // however the host mapped it, and no socket for another schema. UseTraxGraphQL() also
-        // refuses before HotChocolate runs. See
-        // docs/adr/0007-a-browser-socket-is-accepted-only-from-origins-the-host-serves.md.
-        graphqlBuilder.AddDiagnosticEventListener<SocketOriginListener>();
-
-        // G5 — Subscription auth. Browsers cannot attach headers to WebSocket upgrades, so the
-        // API-key and JWT schemes read their credential from the connection_init payload.
-        // HotChocolate runs one socket interceptor per schema, so one composite serves every
-        // token scheme, and it is registered for every host: which schemes are active is read
-        // from the completed container on the first connection, never from this collection, so
-        // registration order cannot change it. See
-        // docs/adr/0006-one-socket-interceptor-composes-every-token-scheme.md.
-        //
-        // Cookie-based auth (Trax.Api.Auth.Oidc) needs nothing here: the browser attaches
-        // cookies to the upgrade request and the cookie scheme authenticates it like any HTTP
-        // request. With no token scheme registered the composite accepts every connection.
-        services.TryAddSingleton(sp => new TraxApplicationServices(sp));
-        graphqlBuilder.BridgeApplicationService<TraxApplicationServices>();
-        graphqlBuilder.AddSocketSessionInterceptor(sp => new TraxCompositeSocketInterceptor(
-            sp.GetRequiredService<TraxApplicationServices>(),
-            config.MaxOperationsPerConnection,
-            config.MaxConnectionLifetime,
-            config.ConnectionCredentialRecheckInterval
-        ));
-
-        // A connection runs a bounded number of operations at once. The composite marks an
-        // operation past the limit and this middleware refuses it with a coded error. See
-        // docs/adr/0015-a-socket-runs-a-bounded-number-of-operations.md.
-        graphqlBuilder.UseRequest(
-            SocketOperationLimitRequestMiddleware.Create,
-            key: SocketOperationLimitRequestMiddleware.Key,
-            before: "DocumentCacheMiddleware"
-        );
-
-        // A backstop, not an ordering check: it fails the host if a token scheme is registered
-        // and HotChocolate's accept-everything default is what would answer connection_init.
-        services.AddHostedService(sp => new TraxSubscriptionAuthWiringValidator(
-            sp.GetRequiredService<IServiceProviderIsService>(),
-            sp.GetRequiredService<IRequestExecutorProvider>(),
-            SchemaName
-        ));
     }
 
     /// <summary>

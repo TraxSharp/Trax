@@ -32,7 +32,10 @@ public sealed record TraxAuditEntry(
     bool Success,
     string? ErrorText,
     IReadOnlyDictionary<string, string>? Metadata = null
-);
+)
+{
+    public const string SchemaKey = "schema";
+}
 ```
 
 ## Properties
@@ -48,7 +51,7 @@ public sealed record TraxAuditEntry(
 | `Timestamp` | UTC when the request started, NOT when the entry was persisted. |
 | `Success` | False on exception, GraphQL errors in the result, or a refusal by the endpoint policy or a subscription's authorization. |
 | `ErrorText` | By default each error's code and path, `CODE at path`, joined with `; `: `<masked>` for an error with no code, the exception's full type name for an exception the pipeline raised (a `GraphQLException` is recorded as the errors it carries), `TRAX_AUTHORIZATION` for a request the endpoint policy refused. With `TraxAuditOptions.RecordErrorMessages` the messages as written instead. Cut at `MaxErrorTextLength`. |
-| `Metadata` | Bag for host-provided extras (request IP, tenant ID, correlation ID). `null` on a request's entry; set on the two entries below, which a sink that stores only the other fields can still tell apart by `ErrorText`. |
+| `Metadata` | Bag for host-provided extras (request IP, tenant ID, correlation ID). `null` on a request to the `trax` schema; on a request to any other schema Trax builds, such as a [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema), `SchemaKey` (`schema`) = the schema's name (`tracker`). Also set on the two entries below, which a sink that stores only the other fields can still tell apart by `ErrorText`. |
 
 ## Behavior
 
@@ -57,7 +60,7 @@ public sealed record TraxAuditEntry(
 | Entry | `ErrorText` | `Metadata` | Other fields |
 |---|---|---|---|
 | A socket refused at `connection_init` | `TRAX_SOCKET_REFUSED at connection_init (reason)` | `transport` = `websocket`, `stage` = `connection_init`, `scheme` = `ApiKey`, `Jwt` or `None`, `reason` = `missing credential`, `credential rejected` or `endpoint policy` | `Document` is empty and `OperationName` `null`: no operation was sent. `PrincipalId` is `DefaultPrincipalId`, or the connection's principal when its credential was accepted and the endpoint policy refused it. The credential is never recorded. |
-| An error in an event of an accepted subscription | As for a request: `CODE at path` for each error the event raised, joined with `; `, or the exception's type when the event failed outside a resolver. Cut at `MaxErrorTextLength` | `subscriptionEvent` = `error`, `subscriptionEventErrors` = how many errors the event raised | One entry per failing event, however many of its fields failed, recorded whatever `SkipSubscriptions` says. `Document` and `OperationName` are the subscription's, `PrincipalId` the subscriber's, `DurationMs` 0 and `Timestamp` when the event failed. |
+| An error in an event of an accepted subscription | As for a request: `CODE at path` for each error the event raised, joined with `; `, or the exception's type when the event failed outside a resolver. Cut at `MaxErrorTextLength` | `subscriptionEvent` = `error`, `subscriptionEventErrors` = how many errors the event raised, and `schema` on a schema other than `trax` | One entry per failing event, however many of its fields failed, recorded whatever `SkipSubscriptions` says. `Document` and `OperationName` are the subscription's, `PrincipalId` the subscriber's, `DurationMs` 0 and `Timestamp` when the event failed. |
 
 A host that replaces Trax's socket interceptor through `ConfigureSchema` gets no entry for the connections its interceptor refuses.
 

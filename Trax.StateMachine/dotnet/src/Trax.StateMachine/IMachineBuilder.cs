@@ -114,6 +114,70 @@ public interface IMachineBuilder<TState, TTrigger>
     ) => throw new NotSupportedException($"{GetType().Name} does not support Start.");
 
     /// <summary>
+    /// Make <paramref name="state"/> decide <typeparamref name="TDecision"/>: entering it queues the library train
+    /// that asks a decision (<c>Trax.StateMachine.Persistence.Decisions.IDecideTrain</c>) with the decision's key and
+    /// the value of the one context field it judges, and nothing else of the context. The decider registered under
+    /// the decision's key answers; the answer takes the outcome <paramref name="outcomes"/> declares for it, an answer
+    /// below the bar takes <c>Unsure</c>, and a decision that fails (a decider that keeps throwing past its retries, an
+    /// answer that is not an option, a guess the decision refuses) takes <c>Failed</c>. It is the same train, budget,
+    /// retries and record as a decision a lexicon declares, and the state invokes nothing else.
+    ///
+    /// <para>The decision is an enum carrying <c>[Asks("...")]</c>, whose question key
+    /// (<c>[Asks(Key = "...")]</c>, or the enum's name) is the decision's name; each member is an answer, with a
+    /// <c>[Description]</c> the decider judges by. Only a machine derived from <c>Machine&lt;TState, TTrigger&gt;</c>
+    /// declares one, and a host serves its decision when it registers the machine through the assembly scan of
+    /// <c>AddStateMachines</c>, or as an <c>IMachine</c> it constructs itself before that call.</para>
+    /// </summary>
+    /// <typeparam name="TDecision">The decision: an enum with <c>[Asks]</c>, each member an answer with a <c>[Description]</c>.</typeparam>
+    /// <param name="state">The state that decides.</param>
+    /// <param name="outcomes">Declares the judged field and where each answer, an unsure answer, a failure and a cancel go.</param>
+    /// <exception cref="ArgumentException">
+    /// The decision has no <c>[Asks]</c>, a member has no <c>[Description]</c>, an answer has no outcome, or the judged
+    /// field, <c>Failed</c>, <c>Cancelled</c> or (unless it refuses to guess) <c>Unsure</c> is missing or repeated; an
+    /// outcome's <c>when</c> reads anything but the context; or a costly answer is taken on the decider's word alone.
+    /// </exception>
+    IMachineBuilder<TState, TTrigger> Decides<TDecision>(
+        TState state,
+        Action<IDecidesBuilder<TState, TDecision>> outcomes
+    )
+        where TDecision : struct, Enum =>
+        throw new NotSupportedException($"{GetType().Name} does not support Decides.");
+
+    /// <summary>
+    /// Make <paramref name="state"/> decide a yes or no question, as <see cref="Decides{TDecision}"/> does a choice:
+    /// the decider answers how likely yes is, and the answer is <see cref="YesNo.Yes"/> or <see cref="YesNo.No"/>, each
+    /// with its outcome. The question is the <c>[Asks("...")]</c> on <typeparamref name="TQuestion"/>, whose
+    /// <c>Yes</c> and <c>No</c> say what each answer means, and whose question key is the decision's name. The same
+    /// decision a lexicon's <c>Decision: ... yes or no</c> declares.
+    /// </summary>
+    /// <typeparam name="TQuestion">A marker type carrying <c>[Asks]</c>, as for a train's <c>YesNo&lt;TQuestion&gt;</c>.</typeparam>
+    /// <param name="state">The state that decides.</param>
+    /// <param name="outcomes">Declares the judged field and where each answer, an unsure answer, a failure and a cancel go.</param>
+    /// <exception cref="ArgumentException">As for <see cref="Decides{TDecision}"/>.</exception>
+    IMachineBuilder<TState, TTrigger> DecidesYesNo<TQuestion>(
+        TState state,
+        Action<IDecidesBuilder<TState, YesNo>> outcomes
+    ) => throw new NotSupportedException($"{GetType().Name} does not support DecidesYesNo.");
+
+    /// <summary>
+    /// Make <paramref name="state"/> score on the levels of <typeparamref name="TLevel"/>, as
+    /// <see cref="Decides{TDecision}"/> does a choice: the decider places the judged value on the levels, lowest value
+    /// first, and the level it rounds to takes its outcome. The levels are the enum's members, each with a
+    /// <c>[Description]</c>; <c>[Asks("...")]</c> on the enum is the question. The same decision a lexicon's
+    /// <c>Decision: ... on a scale</c> declares with its <c>Level:</c> lines.
+    /// </summary>
+    /// <typeparam name="TLevel">The levels: an enum with <c>[Asks]</c>, each member a level with a <c>[Description]</c>.</typeparam>
+    /// <param name="state">The state that decides.</param>
+    /// <param name="outcomes">Declares the judged field and where each level, an unsure answer, a failure and a cancel go.</param>
+    /// <exception cref="ArgumentException">As for <see cref="Decides{TDecision}"/>.</exception>
+    IMachineBuilder<TState, TTrigger> DecidesScore<TLevel>(
+        TState state,
+        Action<IDecidesBuilder<TState, TLevel>> outcomes
+    )
+        where TLevel : struct, Enum =>
+        throw new NotSupportedException($"{GetType().Name} does not support DecidesScore.");
+
+    /// <summary>
     /// Declare who may read an instance through <c>get</c>. A machine a client can reach must declare it, owner-only
     /// being the floor: <c>AnyAuthenticated()</c> or <c>Anonymous()</c> refuses startup, and <c>Requires</c> or
     /// <c>RequiresPolicy</c> narrow the owner's read further.

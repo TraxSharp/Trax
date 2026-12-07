@@ -197,7 +197,8 @@ exception details in the response to read it.
   trains in `AddTrax(...)` first. Auth calls may come before or after; see
   [Registration order](https://traxsharp.net/docs/sdk-reference/graphql-api/add-trax-graphql#registration-order).
 - **Only mutations.** `AddTraxGraphQL() found no GraphQL queries to expose.` A schema needs a query:
-  a `[TraxQuery]` train, a query model, or the gated `operations` queries.
+  a `[TraxQuery]` train, a query model, or the gated `operations` queries. A host with only contract
+  schemas (`AddContractSchema`) and nothing for `/trax/graphql` is the exception: it builds no `trax` schema.
 - **Gating the whole endpoint on the route.** A convention passed to `UseTraxGraphQL(configure: ...)`
   is enforced, but the startup checks do not see it. Use the builder's `RequireAuthorization()`.
 - **Exposing `operations`.** `ExposeOperationQueries()` and `ExposeOperationMutations()` need a gate

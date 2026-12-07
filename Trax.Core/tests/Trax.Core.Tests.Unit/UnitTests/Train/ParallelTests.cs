@@ -965,18 +965,17 @@ public class ParallelTests : TestSetup
         public override Task<Functional.Unit> Run(string input)
         {
             var e = new InvalidOperationException($"failed as {failureClass}");
-            throw new TrainException(
-                System.Text.Json.JsonSerializer.Serialize(
-                    new TrainExceptionData
-                    {
-                        TrainName = "t",
-                        TrainExternalId = "x",
-                        Type = e.GetType().Name,
-                        Junction = nameof(FailsClassified),
-                        Message = e.Message,
-                        FailureClass = failureClass,
-                    }
-                )
+            throw RebuiltFailure.Mark(
+                new TrainException("recorded failure"),
+                new TrainExceptionData
+                {
+                    TrainName = "t",
+                    TrainExternalId = "x",
+                    Type = e.GetType().Name,
+                    Junction = nameof(FailsClassified),
+                    Message = e.Message,
+                    FailureClass = failureClass,
+                }
             );
         }
     }
@@ -1131,18 +1130,17 @@ public class ParallelTests : TestSetup
         public override async Task<Functional.Unit> Run(string input)
         {
             await waiter.Entered.Task.ConfigureAwait(false);
-            throw new TrainException(
-                System.Text.Json.JsonSerializer.Serialize(
-                    new TrainExceptionData
-                    {
-                        TrainName = "t",
-                        TrainExternalId = "x",
-                        Type = nameof(InvalidOperationException),
-                        Junction = nameof(FailsTransientOnceEntered),
-                        Message = "transient",
-                        FailureClass = FailureClass.Transient,
-                    }
-                )
+            throw RebuiltFailure.Mark(
+                new TrainException("recorded failure"),
+                new TrainExceptionData
+                {
+                    TrainName = "t",
+                    TrainExternalId = "x",
+                    Type = nameof(InvalidOperationException),
+                    Junction = nameof(FailsTransientOnceEntered),
+                    Message = "transient",
+                    FailureClass = FailureClass.Transient,
+                }
             );
         }
     }

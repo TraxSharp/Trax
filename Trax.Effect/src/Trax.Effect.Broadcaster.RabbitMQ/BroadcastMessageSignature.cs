@@ -50,8 +50,48 @@ internal static class BroadcastMessageSignature
     }
 
     /// <summary>
-    /// Checks <paramref name="signature"/> against the message. The MAC is compared in constant
-    /// time, and the timestamp is judged only once the MAC matches.
+    /// Checks <paramref name="signature"/> against the message under each of
+    /// <paramref name="keys"/>, the current key and any previous one kept while the key is
+    /// rotated. Every key is tried, each MAC compared in constant time, and the timestamp is judged
+    /// only once one matches. An accepted message's id and timestamp come back for the replay check.
+    /// </summary>
+    public static BroadcastSignatureVerdict Verify(
+        IReadOnlyList<byte[]> keys,
+        string exchange,
+        ReadOnlySpan<byte> body,
+        string? signature,
+        DateTimeOffset now,
+        TimeSpan maxClockSkew,
+        out string messageId,
+        out long timestamp
+    )
+    {
+        messageId = "";
+        timestamp = 0;
+        if (string.IsNullOrEmpty(signature))
+            return BroadcastSignatureVerdict.Missing;
+
+        if (!TryParse(signature, out timestamp, out messageId, out var mac))
+            return BroadcastSignatureVerdict.Invalid;
+
+        var matched = false;
+        foreach (var key in keys)
+            matched |= CryptographicOperations.FixedTimeEquals(
+                ComputeMac(key, exchange, body, timestamp, messageId),
+                mac
+            );
+        if (!matched)
+            return BroadcastSignatureVerdict.Invalid;
+
+        var age = now.ToUnixTimeSeconds() - timestamp;
+        return Math.Abs(age) > (long)maxClockSkew.TotalSeconds
+            ? BroadcastSignatureVerdict.Stale
+            : BroadcastSignatureVerdict.Accepted;
+    }
+
+    /// <summary>
+    /// <see cref="Verify(IReadOnlyList{byte[]}, string, ReadOnlySpan{byte}, string?, DateTimeOffset, TimeSpan, out string, out long)"/>
+    /// under one key.
     /// </summary>
     public static BroadcastSignatureVerdict Verify(
         byte[] key,
@@ -60,23 +100,7 @@ internal static class BroadcastMessageSignature
         string? signature,
         DateTimeOffset now,
         TimeSpan maxClockSkew
-    )
-    {
-        if (string.IsNullOrEmpty(signature))
-            return BroadcastSignatureVerdict.Missing;
-
-        if (!TryParse(signature, out var timestamp, out var messageId, out var mac))
-            return BroadcastSignatureVerdict.Invalid;
-
-        var expected = ComputeMac(key, exchange, body, timestamp, messageId);
-        if (!CryptographicOperations.FixedTimeEquals(expected, mac))
-            return BroadcastSignatureVerdict.Invalid;
-
-        var age = now.ToUnixTimeSeconds() - timestamp;
-        return Math.Abs(age) > (long)maxClockSkew.TotalSeconds
-            ? BroadcastSignatureVerdict.Stale
-            : BroadcastSignatureVerdict.Accepted;
-    }
+    ) => Verify([key], exchange, body, signature, now, maxClockSkew, out _, out _);
 
     /// <summary>Reads the signature header, which the client library hands over as UTF-8 bytes.</summary>
     public static string? Read(IDictionary<string, object?>? headers) =>

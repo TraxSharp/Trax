@@ -7,7 +7,6 @@ using HotChocolate.Types;
 using Microsoft.Extensions.DependencyInjection;
 using Trax.Api.GraphQL.Mutations;
 using Trax.Api.GraphQL.TypeModules;
-using Trax.Api.Tests.GraphQLClient.Fixtures;
 using Trax.Core.Functional;
 using Trax.Core.Junction;
 using Trax.Effect.Attributes;

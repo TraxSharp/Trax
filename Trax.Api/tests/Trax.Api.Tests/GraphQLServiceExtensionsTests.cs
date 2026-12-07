@@ -119,15 +119,12 @@ public class GraphQLServiceExtensionsTests
                 .GateOperations(policy: "AdminPolicy")
         );
 
-        services
-            .Should()
-            .Contain(sd =>
-                sd.ImplementationType == typeof(TraxGraphQLAuthPolicyValidator)
-                && sd.ServiceType == typeof(IHostedService)
-            );
-
         // Build to make sure the schema constructs with the request interceptor wired.
         await using var sp = services.BuildServiceProvider();
+        sp.GetServices<IHostedService>()
+            .OfType<TraxGraphQLAuthPolicyValidator>()
+            .Should()
+            .ContainSingle("the endpoint policy is checked at startup");
         var executor = await sp.GetRequiredService<IRequestExecutorProvider>()
             .GetExecutorAsync("trax");
         executor.Should().NotBeNull();

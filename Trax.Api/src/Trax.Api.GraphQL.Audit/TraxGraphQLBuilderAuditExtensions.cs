@@ -26,7 +26,9 @@ public static class TraxGraphQLBuilderAuditExtensions
     /// <summary>
     /// Wires the Trax GraphQL audit pipeline: registers the singleton channel,
     /// the hosted background writer, the sink <typeparamref name="TSink"/>, and
-    /// the diagnostic listener that captures each request.
+    /// the diagnostic listener that captures each request, on every schema Trax builds: the trax
+    /// schema and each contract schema (<c>AddContractSchema</c>). An entry for a schema other than
+    /// the trax schema names it under <see cref="TraxAuditEntry.SchemaKey"/> in its metadata.
     /// </summary>
     /// <typeparam name="TSink">Consumer-provided sink implementation.</typeparam>
     /// <param name="builder">The Trax GraphQL builder.</param>
@@ -71,7 +73,8 @@ public static class TraxGraphQLBuilderAuditExtensions
 
         EnsureDisclaimerLog(services);
 
-        builder.ConfigureSchema(schema =>
+        // Every schema Trax builds, the trax schema and each contract schema beside it, is audited alike.
+        builder.ConfigureEverySchema(schema =>
         {
             // HotChocolate 16 activates diagnostic listeners out of the schema container,
             // which no longer forwards to the application container. Bridge the services

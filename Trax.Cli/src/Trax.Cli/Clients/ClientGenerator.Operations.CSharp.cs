@@ -33,6 +33,38 @@ internal sealed partial class ClientGenerator
         string @namespace
     )
     {
+        RefuseNamespace(@namespace);
+        var sdl = ParseOperationsSchema(options.Schema);
+        var types = new SdlTypes(sdl);
+        var roots = OperationsRoots.Of(sdl);
+        var documents = ClientDocumentSet.ReadOperations(options.Documents, types, roots);
+        var fragments = documents.Fragments.ToDictionary(
+            f => f.Key,
+            f => f.Value.Definition,
+            StringComparer.Ordinal
+        );
+
+        var names = new Names(rename: Rename);
+        foreach (var name in CSharpRuntimeNames)
+            names.Claim(name, "the client's runtime");
+        var declared = DeclareCSharpTypes(types, names);
+        var paths = new Names(StringComparer.OrdinalIgnoreCase, Rename);
+
+        var writer = new CSharpWriter(types, declared, fragments, names, OperationsHeader);
+        var files = new List<ClientFile> { new("Types.g.cs", writer.Types(@namespace)) };
+        foreach (var operation in documents.Operations)
+        {
+            var owner = $"the console document {operation.Name} ({operation.Source})";
+            var name = CSharp.TypeName(operation.Name);
+            var path = paths.Claim($"Documents/{name}.g.cs", owner);
+            files.Add(new(path, writer.Document(@namespace, operation, name, roots, owner)));
+        }
+        return files.OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
+    }
+
+    // Refuses a --namespace that is not a C# namespace, or that is Trax.Client's own.
+    private static void RefuseNamespace(string @namespace)
+    {
         if (!IsNamespace(@namespace))
             throw new InvalidOperationException(
                 $"--namespace '{@namespace}' is not a C# namespace (dotted identifiers, such as My.App.Operations)."
@@ -47,19 +79,11 @@ internal sealed partial class ClientGenerator
                 $"--namespace '{@namespace}' is Trax.Client's own namespace, which the client is written against. "
                     + "Name another, such as My.App.Operations."
             );
-        var sdl = ParseOperationsSchema(options.Schema);
-        var types = new SdlTypes(sdl);
-        var roots = OperationsRoots.Of(sdl);
-        var documents = ClientDocumentSet.ReadOperations(options.Documents, types, roots);
-        var fragments = documents.Fragments.ToDictionary(
-            f => f.Key,
-            f => f.Value.Definition,
-            StringComparer.Ordinal
-        );
+    }
 
-        var names = new Names(rename: Rename);
-        foreach (var name in CSharpRuntimeNames)
-            names.Claim(name, "the client's runtime");
+    // The C# name of every enum and input the schema declares, each claimed in `names`.
+    private static Dictionary<string, string> DeclareCSharpTypes(SdlTypes types, Names names)
+    {
         var declared = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var type in types.Declared)
         {
@@ -75,18 +99,7 @@ internal sealed partial class ClientGenerator
                 );
             declared[type] = names.Claim(name, $"the GraphQL type {type}");
         }
-        var paths = new Names(StringComparer.OrdinalIgnoreCase, Rename);
-
-        var writer = new CSharpWriter(types, declared, fragments, names);
-        var files = new List<ClientFile> { new("Types.g.cs", writer.Types(@namespace)) };
-        foreach (var operation in documents.Operations)
-        {
-            var owner = $"the console document {operation.Name} ({operation.Source})";
-            var name = CSharp.TypeName(operation.Name);
-            var path = paths.Claim($"Documents/{name}.g.cs", owner);
-            files.Add(new(path, writer.Document(@namespace, operation, name, roots, owner)));
-        }
-        return files.OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
+        return declared;
     }
 
     /// <summary>Writes the C# operations client under <paramref name="outDir"/>.</summary>
@@ -122,11 +135,17 @@ internal sealed partial class ClientGenerator
             );
 
     // Writes the C# text of the types and the documents.
-    private sealed class CSharpWriter(
+    // With a client name, the documents are fields of `documentsClass` and each is a method of the interface
+    // I<clientName> and the class <clientName> over TraxClient (trax client --schema); without one, they are fields of
+    // TraxOperations and extension methods on TraxClient (the operations client).
+    private sealed partial class CSharpWriter(
         SdlTypes types,
         IReadOnlyDictionary<string, string> declared,
         IReadOnlyDictionary<string, GraphQLFragmentDefinition> fragments,
-        Names names
+        Names names,
+        string header,
+        string documentsClass = "TraxOperations",
+        string? clientName = null
     )
     {
         private const string Indent = "    ";
@@ -138,9 +157,16 @@ internal sealed partial class ClientGenerator
         // The members of TraxOperations and of TraxOperationsClient, so no document's field or method takes the name
         // of its class or of another document's. A document's field would hide one of object's members of its name
         // (CS0108), so those are taken too; its method takes parameters none of them has, and hides nothing.
-        private readonly Names _fields = Seeded("TraxOperations", ObjectMembers);
+        private readonly Names _fields = Seeded(documentsClass, ObjectMembers);
 
-        private readonly Names _methods = Seeded("TraxOperationsClient", []);
+        private readonly Names _methods = Seeded(clientName ?? "TraxOperationsClient", []);
+
+        private readonly string _documentsClass = documentsClass;
+
+        private readonly string? _clientName = clientName;
+
+        // The client's methods, in the order their documents were written, when the writer has a client name.
+        private readonly List<ClientMethod> _clientMethods = [];
 
         // What a static class inherits from object that a field of the same name hides. Finalize is left out: a field
         // of that name hides nothing.
@@ -290,8 +316,26 @@ internal sealed partial class ClientGenerator
             );
             var idText = operation.Id.Length == 0 ? "null" : Literal(operation.Id);
             _fields.Claim(name, owner);
-            var method = _methods.Claim(subscription ? name : $"{name}Async", owner);
+            var method = _clientName is null
+                ? _methods.Claim(subscription ? name : $"{name}Async", owner)
+                : "";
             AppendDescriptor(sb, operation, kind, name, variablesType, resultType, idText);
+            if (_clientName is not null)
+            {
+                _clientMethods.Add(
+                    new ClientMethod(
+                        operation,
+                        $"global::{@namespace}.{_documentsClass}.{name}",
+                        _methods.Claim($"{name}Async", owner),
+                        variables.Count > 0,
+                        variablesType,
+                        resultType,
+                        subscription,
+                        required
+                    )
+                );
+                return sb.ToString();
+            }
             AppendClientMethod(
                 sb,
                 operation,
@@ -357,8 +401,8 @@ internal sealed partial class ClientGenerator
             }
         }
 
-        // The document's descriptor, on TraxOperations.
-        private static void AppendDescriptor(
+        // The document's descriptor, on TraxOperations (or the schema client's documents class).
+        private void AppendDescriptor(
             StringBuilder sb,
             ClientOperation operation,
             string kind,
@@ -369,11 +413,13 @@ internal sealed partial class ClientGenerator
         )
         {
             sb.Append('\n');
-            sb.Append("internal static partial class TraxOperations\n{\n");
+            sb.Append($"internal static partial class {_documentsClass}\n{{\n");
             sb.Append(
-                operation.Id.Length == 0
+                _clientName is not null
+                    ? $"{Indent}/// <summary>The {kind.ToLowerInvariant()} {Doc(operation.Name)} ({Doc(operation.Source)}), sent as text: it has no persisted id.</summary>\n"
+                : operation.Id.Length == 0
                     ? $"{Indent}/// <summary>The {kind.ToLowerInvariant()} {Doc(operation.Name)} ({Doc(operation.Source)}). A host runs it as text, behind its own gate, and never registers it.</summary>\n"
-                    : $"{Indent}/// <summary>The {kind.ToLowerInvariant()} {Doc(operation.Name)} ({Doc(operation.Source)}), and the id a host that serves the console registers it under.</summary>\n"
+                : $"{Indent}/// <summary>The {kind.ToLowerInvariant()} {Doc(operation.Name)} ({Doc(operation.Source)}), and the id a host that serves the console registers it under.</summary>\n"
             );
             sb.Append(
                 $"{Indent}public static readonly {Client}TraxDocument<{variablesType}, {resultType}> {name} = new(\n"
@@ -605,8 +651,8 @@ internal sealed partial class ClientGenerator
                 _ => "",
             };
 
-        private static StringBuilder Header(string @namespace) =>
-            new StringBuilder(OperationsHeader)
+        private StringBuilder Header(string @namespace) =>
+            new StringBuilder(header)
                 .Append("// <auto-generated/>\n")
                 .Append("#nullable enable\n\n")
                 .Append($"namespace {@namespace};\n");

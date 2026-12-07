@@ -102,6 +102,22 @@
         "resolved": "16.7.5",
         "contentHash": "PsfVvYyHE8gxxAIXP+Et5dP83xr37eEFFOomGmo5l7M4gMba1yE+CW5qyvBYq30ohnouGBghG6Rf1KP2T1epTg=="
       },
+      "HotChocolate": {
+        "type": "Transitive",
+        "resolved": "16.7.5",
+        "contentHash": "8U2lkjt5SzDB45ex+abX7AWcN10pSFjo2cb0eUC7EHS3pg1j/f05ahHSXkBjHfnv/CuKeH09zE0JtfzQWSVisA==",
+        "dependencies": {
+          "HotChocolate.Authorization": "16.7.5",
+          "HotChocolate.CostAnalysis": "16.7.5",
+          "HotChocolate.Execution.Projections": "16.7.5",
+          "HotChocolate.Types": "16.7.5",
+          "HotChocolate.Types.CursorPagination": "16.7.5",
+          "HotChocolate.Types.CursorPagination.Extensions": "16.7.5",
+          "HotChocolate.Types.Mutations": "16.7.5",
+          "HotChocolate.Types.Queries": "16.7.5",
+          "HotChocolate.Validation": "16.7.5"
+        }
+      },
       "HotChocolate.Abstractions": {
         "type": "Transitive",
         "resolved": "16.7.5",
@@ -637,23 +653,6 @@
         "requested": "[0.13.0, )",
         "resolved": "0.13.0",
         "contentHash": "Nkve+Yi0+ol3ntSBRHeW0ka9cJQ8vndSUvvkXqF9LVqwpoqWueyxu/HS275r98RDOmF7/mzRnZW5XXUBXob+TA=="
-      },
-      "HotChocolate": {
-        "type": "CentralTransitive",
-        "requested": "[16.7.5, )",
-        "resolved": "16.7.5",
-        "contentHash": "8U2lkjt5SzDB45ex+abX7AWcN10pSFjo2cb0eUC7EHS3pg1j/f05ahHSXkBjHfnv/CuKeH09zE0JtfzQWSVisA==",
-        "dependencies": {
-          "HotChocolate.Authorization": "16.7.5",
-          "HotChocolate.CostAnalysis": "16.7.5",
-          "HotChocolate.Execution.Projections": "16.7.5",
-          "HotChocolate.Types": "16.7.5",
-          "HotChocolate.Types.CursorPagination": "16.7.5",
-          "HotChocolate.Types.CursorPagination.Extensions": "16.7.5",
-          "HotChocolate.Types.Mutations": "16.7.5",
-          "HotChocolate.Types.Queries": "16.7.5",
-          "HotChocolate.Validation": "16.7.5"
-        }
       },
       "HotChocolate.AspNetCore.Authorization": {
         "type": "CentralTransitive",

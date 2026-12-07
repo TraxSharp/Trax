@@ -9,6 +9,7 @@ pub type ConnectionParams = Arc<dyn Fn() -> Provided<Option<Value>> + Send + Syn
 pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const DEFAULT_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const DEFAULT_MAX_MESSAGE_SIZE: usize = 16 * 1024 * 1024;
+pub const DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS: usize = 5;
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 pub const DEFAULT_RESUBSCRIBE_DELAYS: [Duration; 3] = [
     Duration::from_secs(1),
@@ -56,6 +57,7 @@ pub struct GraphQLMachineServerOptions {
     pub headers: Option<RequestHeaders>,
     pub connection_params: Option<ConnectionParams>,
     pub resubscribe_delays: Option<Vec<Duration>>,
+    pub max_resubscribe_attempts: Option<usize>,
     pub connect_timeout: Duration,
     pub request_timeout: Duration,
     pub idle_timeout: Duration,
@@ -199,6 +201,13 @@ pub struct ServerSnapshot {
     pub context: Map,
     pub due_at: DueAt,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum StreamEndReason {
+    Completed,
+    Refused,
+    Lost,
+    Failed,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub enum StreamMessage {
     Changed(ServerSnapshot),
@@ -206,6 +215,10 @@ pub enum StreamMessage {
     Reload,
     ClientOutdated,
     Refused(ServerProblem),
+    Ended { reason: StreamEndReason, problem: ServerProblem },
+}
+impl StreamMessage {
+    pub fn end_reason(&self) -> Option<StreamEndReason> {}
 }
 pub type StreamSink = std::sync::Arc<dyn Fn(StreamMessage) + Send + Sync>;
 pub trait Subscription: Send {}
@@ -227,6 +240,7 @@ impl std::error::Error for TransportError {}
 pub mod codes {
     pub const GONE: &str = "GONE";
     pub const TRANSPORT_ERROR: &str = "TRANSPORT_ERROR";
+    pub const STREAM_LOST: &str = "STREAM_LOST";
     pub const NOTHING_TO_RETRY: &str = "NOTHING_TO_RETRY";
     pub const DISPOSED: &str = "DISPOSED";
     pub const NOT_READY: &str = "NOT_READY";

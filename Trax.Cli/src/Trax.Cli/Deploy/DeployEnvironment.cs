@@ -92,6 +92,13 @@ internal sealed class DeployEnvironment
     /// </summary>
     public string? DatabaseSecretArn { get; set; }
 
+    /// <summary>
+    /// With <see cref="DatabaseSecretArn"/>: the address range the existing database is in (<c>10.20.0.0/24</c>, or
+    /// one address as <c>10.20.0.5/32</c>), the only place the services may reach on port 5432. Without it they may
+    /// reach 5432 anywhere, since the stack cannot know where the database is.
+    /// </summary>
+    public string? DatabaseCidr { get; set; }
+
     /// <summary>The sign-in the stack creates: <c>cognito</c>, or none when the hosts trust an existing issuer.</summary>
     public DeployAuth? Auth { get; set; }
 

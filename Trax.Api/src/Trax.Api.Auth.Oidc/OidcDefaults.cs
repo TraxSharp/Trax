@@ -30,6 +30,19 @@ public static class OidcDefaults
     public const string PolicyName = "OidcPolicy";
 
     /// <summary>
+    /// Name of the session cookie. The <c>__Host-</c> prefix makes a browser refuse the cookie
+    /// unless it is <c>Secure</c>, has <c>Path=/</c> and names no <c>Domain</c>, so a sibling
+    /// subdomain cannot set or overwrite it.
+    /// </summary>
+    public const string CookieName = "__Host-trax.oidc";
+
+    /// <summary>
+    /// The longest a session lasts after the sign-in that started it, however active the user
+    /// stays: 12 hours. <c>OidcBuilder.WithMaxSessionLifetime</c> changes it.
+    /// </summary>
+    public static readonly TimeSpan MaxSessionLifetime = TimeSpan.FromHours(12);
+
+    /// <summary>
     /// Default callback path mounted by the OIDC handler.
     /// </summary>
     public const string CallbackPath = "/signin-oidc";

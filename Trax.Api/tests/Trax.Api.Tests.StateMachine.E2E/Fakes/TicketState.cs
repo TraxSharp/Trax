@@ -9,4 +9,6 @@ public enum TicketState
 {
     Open,
     Triaged,
+    Cancelled,
+    Closed,
 }
