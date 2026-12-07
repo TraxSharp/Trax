@@ -257,8 +257,8 @@ internal sealed class ContractSchemaPlan
     }
 
     /// <summary>
-    /// Checks a subscription's topic train answers a topic name, and its answering train, when it
-    /// has one, fits the field; returns the answering train.
+    /// Checks a subscription's topic train answers a topic name, and that it has an answering
+    /// train that fits the field; returns the answering train.
     /// </summary>
     private static TrainRegistration? PlanSubscription(
         ContractSchemaBuilder builder,

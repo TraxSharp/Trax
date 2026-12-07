@@ -69,8 +69,9 @@ public sealed class ContractFieldBuilder
     /// <summary>
     /// Answers each event on a subscription's topic by running <typeparamref name="TTrain"/> for
     /// the subscriber, with the field's arguments as its input, so every subscriber receives the
-    /// answer worked out for them (their own <c>actions</c>, say). Without it, the message sent on
-    /// the topic is the answer.
+    /// answer worked out for them (their own <c>actions</c>, say). A subscription field needs it:
+    /// an event on the topic carries no data, so the answer comes from this train, and startup
+    /// refuses a subscription field without one.
     /// </summary>
     /// <typeparam name="TTrain">The answering train's interface.</typeparam>
     public ContractFieldBuilder AnswerWith<TTrain>()
