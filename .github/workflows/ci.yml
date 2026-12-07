@@ -1261,14 +1261,20 @@ jobs:
   # Not kind: its nodes are containers and cannot run pods with hostUsers: false, which every Trax pod has.
   # On a pull request it runs when the deploy code, the drain it proves or the fixture changes
   # (its paths in packages.json); a release or a dispatch always runs it.
+  # The three runtimes share nothing on the runner, so each has a runner of its own: one after the other they
+  # took over 20 minutes, of which k3s was about 16.
   deploy-cluster:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.suite-names), 'deploy-cluster')
-    name: deploy-cluster
+    name: deploy-cluster (${{ matrix.runtime }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [k3s, podman, compose]
     steps:
       - name: Harden runner
         # The suite job's .NET list; the k3s installer and binary from GitHub; the registries the images come
@@ -1310,16 +1316,19 @@ jobs:
         with:
           global-json-file: global.json
       - name: Deploy to k3s
+        if: matrix.runtime == 'k3s'
         env:
           K8S: k3s
         run: .github/ci/deploy/cluster.sh
       - name: Deploy with the podman runtime
+        if: matrix.runtime == 'podman'
         # The runner's user has a systemd user manager; lingering keeps it up between steps.
         run: |
           set -euo pipefail
           sudo loginctl enable-linger "$USER"
           .github/ci/deploy/podman.sh
       - name: Deploy with compose
+        if: matrix.runtime == 'compose'
         run: .github/ci/deploy/compose.sh
 
   # The egress image, Trax.Egress (packages.json suite egress): the Go program, its Dockerfile, the
