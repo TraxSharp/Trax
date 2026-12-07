@@ -86,7 +86,9 @@ The host is refused before it serves anything, with every problem named at once,
 - a train's output does not fit its field: each field of the schema's type needs a member of the same name, whose value
   cannot be null where the field is non-null, recursively through objects and lists;
 - an enum's values and the C# enum's members differ (`PullRequest` is served as `PULL_REQUEST`);
-- an idempotency key is not a non-null `ID` or `String` argument of a mutation.
+- an idempotency key is not a non-null `ID` or `String` argument of a mutation;
+- an idempotent field's train is `[TraxAllowAnonymous]`: an answer is kept per caller's principal id, which a caller
+  who is not signed in does not have.
 
 A field whose only argument is `input`, an input object, takes that object as the train's input; any other field takes
 a record with one property per argument.
@@ -114,7 +116,7 @@ naming the contract under `schema` in its metadata.
 | Method | Does |
 |---|---|
 | `Train<TTrain>()` | The train that answers a query or mutation field. Its run goes through the mediator, so its rules apply and the run is recorded with its caller. |
-| `Idempotent(string argumentPath)` | Makes a mutation idempotent on the argument at the path, such as `input.idempotencyKey`. The first call with a key runs the train; a repeat by the same caller with the same key answers the first answer and runs nothing. A failed run is not kept. |
+| `Idempotent(string argumentPath)` | Makes a mutation idempotent on the argument at the path, such as `input.idempotencyKey`. The first call with a key runs the train; a repeat by the same caller with the same key answers the first answer and runs nothing. A failed run is not kept. The caller is their principal id: the train may not be `[TraxAllowAnonymous]`, and a call from a caller with no principal id runs the train with no answer kept or read. |
 | `Topic<TTopicTrain>()` | A subscription's topic train. It takes the field's arguments and answers the topic name, a `string`. It runs as the caller on subscribe, so its rules decide who may follow, and again at every connection re-check. |
 | `AnswerWith<TTrain>()` | A subscription's answering train, run for each subscriber on each event. It takes the arguments it names and answers the field's type. |
 

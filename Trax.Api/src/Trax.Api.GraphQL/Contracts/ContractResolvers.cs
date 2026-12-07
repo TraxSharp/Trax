@@ -74,9 +74,13 @@ internal static class ContractResolvers
     )
     {
         var input = InputJson(ctx, field.Field, field.Unwrap);
-        var answer = field.IdempotencyPath is { } path
-            ? await AnswerOnceAsync(ctx, plan, field, path, input).ConfigureAwait(false)
-            : await RunAsync(ctx, field.Train, input, ctx.RequestAborted).ConfigureAwait(false);
+        // An answer is kept per caller. A caller with no principal id has none to keep it under,
+        // so each of their calls runs.
+        var answer =
+            field.IdempotencyPath is { } path
+            && ctx.Service<ICurrentPrincipalProvider>().GetCurrentPrincipalId() is { } caller
+                ? await AnswerOnceAsync(ctx, plan, field, path, input, caller).ConfigureAwait(false)
+                : await RunAsync(ctx, field.Train, input, ctx.RequestAborted).ConfigureAwait(false);
         return ContractJson.Read(answer, field.Field.Type, plan.Document);
     }
 
@@ -90,14 +94,15 @@ internal static class ContractResolvers
         ContractSchemaPlan plan,
         ContractFieldPlan field,
         IReadOnlyList<string> path,
-        string input
+        string input,
+        string caller
     )
     {
         var user = ctx.GetGlobalStateOrDefault<ClaimsPrincipal>(PrincipalKey);
         var authenticated = user?.Identity?.IsAuthenticated == true;
         var scopes = ctx.Service<IServiceScopeFactory>();
         var train = field.Train;
-        var key = IdempotencyKey(ctx, plan, field, path, input);
+        var key = IdempotencyKey(caller, plan, field, path, input);
         try
         {
             return await ctx.Service<IContractIdempotencyStore>()
@@ -190,7 +195,7 @@ internal static class ContractResolvers
     /// caller sent, so one caller's key never answers another's.
     /// </summary>
     private static string IdempotencyKey(
-        IResolverContext ctx,
+        string caller,
         ContractSchemaPlan plan,
         ContractFieldPlan field,
         IReadOnlyList<string> path,
@@ -210,8 +215,6 @@ internal static class ContractResolvers
         for (var i = start; i < path.Count; i++)
             value = ContractJson.Member(value, path[i]);
         var key = value.ValueKind == JsonValueKind.String ? value.GetString() : value.GetRawText();
-        var caller =
-            ctx.Service<ICurrentPrincipalProvider>().GetCurrentPrincipalId() ?? "(anonymous)";
         return string.Join('\u001f', caller, plan.Name, field.Coordinate, key);
     }
 }

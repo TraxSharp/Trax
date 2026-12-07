@@ -100,7 +100,9 @@ answer can leave null, an argument the train never reads, or a train with no `[T
 [AddContractSchema](/docs/sdk-reference/graphql-api/add-contract-schema#startup-checks).
 
 `Idempotent("input.idempotencyKey")` runs the train once per caller and key: a client that retries a mutation after a
-dropped response gets the first answer, and nothing is filed twice.
+dropped response gets the first answer, and nothing is filed twice. The caller is their principal id, so the train
+must require sign-in: one marked `[TraxAllowAnonymous]` refuses the host, and a signed-in caller with no principal id
+has each call run, with no answer kept.
 
 ## 4. Push changes to subscribers
 

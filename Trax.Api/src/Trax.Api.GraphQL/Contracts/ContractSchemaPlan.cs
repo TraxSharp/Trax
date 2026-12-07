@@ -162,11 +162,19 @@ internal sealed class ContractSchemaPlan
         string coordinate,
         FieldDefinitionNode field,
         ContractField mapped,
+        TrainRegistration train,
         List<string> problems
     )
     {
         if (mapped.IdempotencyPath is null)
             return null;
+        if (train.HasAllowAnonymousAttribute)
+            problems.Add(
+                $"{coordinate} is idempotent, but its train {train.ServiceType.FullName} is "
+                    + "[TraxAllowAnonymous]: an answer is kept per caller's principal id, which a "
+                    + "caller who is not signed in does not have. Mark the train [TraxAuthorize], "
+                    + "or drop .Idempotent(...)."
+            );
         if (
             !string.Equals(
                 DeclaringType(coordinate),
@@ -229,7 +237,7 @@ internal sealed class ContractSchemaPlan
         if (!isSubscription)
             fit.Output(coordinate, field.Type, train.OutputType, nullability: null);
 
-        var idempotency = Idempotency(document, coordinate, field, mapped, problems);
+        var idempotency = Idempotency(document, coordinate, field, mapped, train, problems);
 
         return new ContractFieldPlan(
             coordinate,

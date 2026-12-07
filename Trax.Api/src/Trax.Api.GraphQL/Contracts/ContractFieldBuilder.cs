@@ -39,6 +39,9 @@ public sealed class ContractFieldBuilder
     /// (<c>input.idempotencyKey</c>, or <c>key</c> for a top-level argument): a second call by the
     /// same caller with the same key answers the first call's answer and runs nothing. Keys are
     /// kept 24 hours unless the host registers its own <see cref="IContractIdempotencyStore"/>.
+    /// The caller is their principal id: the host is refused when the train is
+    /// <c>[TraxAllowAnonymous]</c>, and a call by a caller with no principal id runs the train with
+    /// no answer kept or read.
     /// </summary>
     /// <param name="argumentPath">The dotted path of the key among the field's arguments.</param>
     public ContractFieldBuilder Idempotent(string argumentPath)
