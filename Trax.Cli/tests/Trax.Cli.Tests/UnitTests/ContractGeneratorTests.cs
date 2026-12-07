@@ -411,6 +411,41 @@ public class ContractGeneratorTests
         }
     }
 
+    /// <summary>
+    /// <c>--check</c> reads the recorded hash of a registration CSharpier wrapped, with the string on the line after
+    /// <c>SchemaSha256 =</c>, as it reads it on one line: the unchanged file is the file it was generated from.
+    /// </summary>
+    [Test]
+    public async Task Check_reads_the_hash_of_a_registration_whose_line_was_wrapped()
+    {
+        var dir = Directory.CreateTempSubdirectory("trax-contract-check-wrapped-");
+        try
+        {
+            var original = await TrackerAsync().ConfigureAwait(false);
+            var registration = Path.Combine(dir.FullName, "Registration.cs");
+            await File.WriteAllTextAsync(
+                    registration,
+                    new ContractWriter(original, Project)
+                        .Registration("Acme")
+                        .Replace(
+                            "SchemaSha256 = \"",
+                            "SchemaSha256 =\n        \"",
+                            StringComparison.Ordinal
+                        )
+                )
+                .ConfigureAwait(false);
+
+            var (code, output) = await CheckAsync(original, registration).ConfigureAwait(false);
+
+            code.Should().Be(0);
+            output.Should().Contain("is the file").And.NotContain("changed since");
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
     private static async Task<(int Code, string Output)> CheckAsync(
         ContractSchema contract,
         string registration
