@@ -69,6 +69,21 @@ public class TraxApiKeySocketInterceptorTests
         result.Accepted.Should().BeFalse();
     }
 
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task A_blank_authToken_does_not_hide_the_apiKey(string blank)
+    {
+        var interceptor = NewInterceptor(ResolverReturning(new TraxPrincipal("kim", "Kim", [])));
+        var (session, _) = NewSession();
+
+        var payload = Payload(
+            new TraxApiKeySocketInterceptor.ConnectionInitPayload(blank, ApiKey: "player-key")
+        );
+        var result = await interceptor.OnConnectAsync(session, payload, CancellationToken.None);
+
+        result.Accepted.Should().BeTrue("a blank authToken carries no key, so apiKey is read");
+    }
+
     [Test]
     public async Task ResolverReturnsNull_Rejects()
     {

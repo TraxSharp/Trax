@@ -42,9 +42,22 @@ internal static class ConnectionInitPayloadReader
         return token.Length == 0 ? null : token;
     }
 
-    /// <summary>The JWT a payload carries: <c>authToken</c>, else <c>bearer</c>, else a Bearer <c>authorization</c>.</summary>
+    /// <summary>
+    /// The JWT a payload carries: <c>authToken</c>, else <c>bearer</c>, else a Bearer
+    /// <c>authorization</c>. A key that is empty or blank carries no token, so the next is read.
+    /// </summary>
     public static string? JwtOf(string? authToken, string? bearer, string? authorization) =>
-        authToken ?? bearer ?? BearerOf(authorization);
+        NotBlank(authToken) ?? NotBlank(bearer) ?? BearerOf(authorization);
+
+    /// <summary>
+    /// The API key a payload carries: <c>authToken</c>, else <c>apiKey</c>. A key that is empty or
+    /// blank carries no key, so the next is read.
+    /// </summary>
+    public static string? ApiKeyOf(string? authToken, string? apiKey) =>
+        NotBlank(authToken) ?? NotBlank(apiKey);
+
+    private static string? NotBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
 
     /// <summary>
     /// Reads the payload as <typeparamref name="T"/>, or returns <see langword="null"/> when the
