@@ -57,7 +57,7 @@ public static IEndpointConventionBuilder UseTraxApiDashboard(
 | Parameter | Description |
 |-----------|-------------|
 | `configure` | Chooses the authorization posture, and optionally the GraphQL path. Required. |
-| `path` | Where the app is served. Leading and trailing slashes are normalized; `/` and a path with route parameters are refused, because everything under the path belongs to the app. |
+| `path` | Where the app is served. Leading and trailing slashes are normalized; `/` and a path with route parameters are refused, because everything under the path belongs to the app, and so is a path a [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema) is served at (in any case, with or without a trailing slash). |
 
 It returns the endpoint's convention builder, so the host can add conventions of its own
 (`RequireHost`, rate limiting, a further `RequireAuthorization`). They add to the posture; they

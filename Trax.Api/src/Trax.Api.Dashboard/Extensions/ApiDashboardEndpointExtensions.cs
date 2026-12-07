@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Trax.Api.Dashboard.Configuration;
 using Trax.Api.Dashboard.Serving;
 using Trax.Api.GraphQL.Configuration;
+using Trax.Api.GraphQL.Extensions;
 
 namespace Trax.Api.Dashboard.Extensions;
 
@@ -163,14 +164,10 @@ public static class ApiDashboardEndpointExtensions
         var options = new TraxApiDashboardOptions();
         configure(options);
         var routePrefix = NormalizePath(path);
-        if (options.GraphQLPath is not null && !IsLocalPath(options.GraphQLPath))
-            throw new ArgumentException(
-                $"GraphQLPath '{options.GraphQLPath}' is not a path on this host. Give the path "
-                    + "the Trax GraphQL endpoint is mapped at, such as /trax/graphql.",
-                nameof(configure)
-            );
+        RefuseAGraphQLPathOffThisHost(options, nameof(configure));
 
         var graphQL = OperationsGraphQL(services, nameof(UseTraxApiDashboard), "dashboard");
+        RefuseAContractsPath(graphQL, routePrefix);
 
         // Mapping is synchronous and happens once, at startup, so the embedded app is waited on here.
         var assets =
@@ -215,6 +212,33 @@ public static class ApiDashboardEndpointExtensions
 
         RequirePosture(builder, options);
         return builder;
+    }
+
+    // Refuses a console path a contract schema is already mapped at, which routing would otherwise find ambiguous on
+    // the first request. UseTraxGraphQL makes the same check when the console is mapped first.
+    private static void RefuseAContractsPath(GraphQLConfiguration graphQL, string routePrefix)
+    {
+        foreach (var (name, path) in graphQL.MappedContractPaths)
+            if (GraphQLServiceExtensions.SamePath(path, routePrefix))
+                throw new InvalidOperationException(
+                    $"UseTraxApiDashboard maps the operations console at '{routePrefix}', where the "
+                        + $"contract schema '{name}' is served. Give the console another path, or the "
+                        + "contract one of its own with At(...)."
+                );
+    }
+
+    // Refuses a GraphQLPath that is not a path on this host.
+    private static void RefuseAGraphQLPathOffThisHost(
+        TraxApiDashboardOptions options,
+        string parameter
+    )
+    {
+        if (options.GraphQLPath is not null && !IsLocalPath(options.GraphQLPath))
+            throw new ArgumentException(
+                $"GraphQLPath '{options.GraphQLPath}' is not a path on this host. Give the path "
+                    + "the Trax GraphQL endpoint is mapped at, such as /trax/graphql.",
+                parameter
+            );
     }
 
     // Refuses a build that carries no app, and renders the index once so a template that cannot be filled fails at

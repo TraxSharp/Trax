@@ -51,7 +51,7 @@ public static WebApplication UseTraxGraphQL(
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | `app` | `WebApplication` | Yes | N/A | The built application |
-| `routePrefix` | `string` | No | `"/trax/graphql"` | The URL path where the GraphQL endpoint is mapped |
+| `routePrefix` | `string` | No | `"/trax/graphql"` | The URL path where the GraphQL endpoint is mapped. A [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema) at this path, or at the operations console's, throws `InvalidOperationException` naming it. |
 | `configure` | `Action<IEndpointConventionBuilder>?` | No | `null` | Applies endpoint conventions (authorization, rate limiting, CORS) to the GraphQL endpoint. |
 
 ### Builder methods

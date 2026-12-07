@@ -236,10 +236,11 @@ public partial class AddContractSchemaTests
         Func<ContractSchemaBuilder, ContractSchemaBuilder> contract,
         Func<TrainRegistration, bool>? trains = null,
         Func<TraxGraphQLBuilder, TraxGraphQLBuilder>? graphql = null,
-        Action<IServiceCollection>? more = null
+        Action<IServiceCollection>? more = null,
+        Action<WebApplication>? beforeGraphQL = null
     )
     {
-        var app = Build(contract, trains, graphql, more);
+        var app = Build(contract, trains, graphql, more, beforeGraphQL);
         try
         {
             await app.StartAsync(CancellationToken.None).ConfigureAwait(false);
@@ -254,13 +255,15 @@ public partial class AddContractSchemaTests
 
     /// <summary>
     /// A Widgets host serving the Tracker contract, built but not started. <paramref name="trains"/>
-    /// keeps the trains <c>AddTraxGraphQL</c> sees; <paramref name="graphql"/> adds to its builder.
+    /// keeps the trains <c>AddTraxGraphQL</c> sees; <paramref name="graphql"/> adds to its builder;
+    /// <paramref name="beforeGraphQL"/> runs on the app before <c>UseTraxGraphQL</c>.
     /// </summary>
     private static WebApplication Build(
         Func<ContractSchemaBuilder, ContractSchemaBuilder> contract,
         Func<TrainRegistration, bool>? trains = null,
         Func<TraxGraphQLBuilder, TraxGraphQLBuilder>? graphql = null,
-        Action<IServiceCollection>? more = null
+        Action<IServiceCollection>? more = null,
+        Action<WebApplication>? beforeGraphQL = null
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -294,6 +297,7 @@ public partial class AddContractSchemaTests
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
+        beforeGraphQL?.Invoke(app);
         app.UseTraxGraphQL();
         return app;
     }

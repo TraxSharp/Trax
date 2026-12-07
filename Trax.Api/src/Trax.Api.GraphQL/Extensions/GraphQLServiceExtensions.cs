@@ -963,6 +963,8 @@ public static class GraphQLServiceExtensions
                     + "builder.Build()."
             );
 
+        RefuseSharedContractPaths(graphQLConfiguration, routePrefix);
+
         // The WebSocket upgrade middleware is wired at the front of the pipeline
         // by WebSocketsStartupFilter (registered in AddTraxGraphQL), so it always
         // runs before endpoint execution regardless of host middleware ordering.
@@ -996,6 +998,40 @@ public static class GraphQLServiceExtensions
 
         return app;
     }
+
+    /// <summary>
+    /// Refuses a contract schema whose path is the trax schema's <paramref name="routePrefix"/> or
+    /// the operations console's, which routing would otherwise find ambiguous on the first request.
+    /// </summary>
+    private static void RefuseSharedContractPaths(
+        GraphQLConfiguration configuration,
+        string routePrefix
+    )
+    {
+        foreach (var built in configuration.BuiltSchemas)
+        {
+            if (configuration.TraxSchemaServed && SamePath(built.Path, routePrefix))
+                throw new InvalidOperationException(
+                    $"The contract schema '{built.Name}' is at '{built.Path}', where UseTraxGraphQL "
+                        + "maps the trax schema. Give the contract a path of its own with At(...), or "
+                        + "pass UseTraxGraphQL another routePrefix."
+                );
+            if (configuration.MappedConsolePath is { } console && SamePath(built.Path, console))
+                throw new InvalidOperationException(
+                    $"The contract schema '{built.Name}' is at '{built.Path}', where "
+                        + "UseTraxApiDashboard maps the operations console. Give the contract a "
+                        + "path of its own with At(...)."
+                );
+        }
+    }
+
+    /// <summary>Whether two route paths name one route: trimmed, without a trailing slash, any case.</summary>
+    internal static bool SamePath(string first, string second) =>
+        string.Equals(
+            "/" + first.Trim().Trim('/'),
+            "/" + second.Trim().Trim('/'),
+            StringComparison.OrdinalIgnoreCase
+        );
 
     /// <summary>
     /// Returns a <see cref="ITrainDiscoveryService"/> that reflects the current

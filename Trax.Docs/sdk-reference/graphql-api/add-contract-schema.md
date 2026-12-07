@@ -91,6 +91,10 @@ The host is refused before it serves anything, with every problem named at once,
 - an idempotent field's train is `[TraxAllowAnonymous]`: an answer is kept per caller's principal id, which a caller
   who is not signed in does not have.
 
+`UseTraxGraphQL` refuses a contract whose `At` path is the trax schema's route prefix or the operations console's
+path, compared trimmed, without a trailing slash and in any case, rather than leave routing to find the two ambiguous
+on the first request. `UseTraxApiDashboard` makes the same check when it maps the console after the contracts.
+
 A field whose only argument is `input`, an input object, takes that object as the train's input; any other field takes
 a record with one property per argument.
 
