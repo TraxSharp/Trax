@@ -361,7 +361,10 @@ internal sealed class ContractSchema
     private List<ContractRootField> RootFields()
     {
         var fields = new List<ContractRootField>();
-        var operations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Each train name, by the coordinate it was made from, in any case: each is a folder and a ManifestNames
+        // constant. A subscription's topic train takes its name with Topic after it.
+        var operations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var topics = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (
             var (typeName, kind) in new[]
             {
@@ -371,7 +374,7 @@ internal sealed class ContractSchema
             }
         )
         foreach (var field in _objects.GetValueOrDefault(typeName)?.Fields?.Items ?? [])
-            if (RootField(typeName, kind, field, operations) is { } root)
+            if (RootField(typeName, kind, field, operations, topics) is { } root)
                 fields.Add(root);
         return fields;
     }
@@ -380,19 +383,32 @@ internal sealed class ContractSchema
         string typeName,
         OperationKind kind,
         GraphQLFieldDefinition field,
-        HashSet<string> operations
+        Dictionary<string, string> operations,
+        Dictionary<string, string> topics
     )
     {
         var wire = field.Name.StringValue;
         var coordinate = $"{typeName}.{wire}";
         var operation = NamingConventions.ToPascalCase(wire);
+        if (TopicClash(coordinate, operation, topics))
+            return null;
         // A query and a subscription of one name (session and session) are told apart by their kind.
-        if (operations.Contains(operation))
+        if (operations.ContainsKey(operation))
             operation += kind;
-        if (!SchemaNames.IsIdentifier(operation) || !operations.Add(operation))
+        if (!SchemaNames.IsIdentifier(operation) || !operations.TryAdd(operation, coordinate))
         {
             _problems.Add($"{coordinate} does not make a train name of its own ({operation}).");
             return null;
+        }
+        if (kind == OperationKind.Subscription)
+        {
+            var topic = operation + "Topic";
+            if (operations.TryGetValue(topic, out var other))
+            {
+                AddTopicClash(other, coordinate, topic);
+                return null;
+            }
+            topics[topic] = coordinate;
         }
         CheckMembers(coordinate, field.Arguments?.Items.Select(a => a.Name));
         return new ContractRootField(
@@ -407,6 +423,21 @@ internal sealed class ContractSchema
                 : null
         );
     }
+
+    // A root field whose train name is the topic train name of a subscription: both would be ManifestNames.<Name>.
+    private bool TopicClash(string coordinate, string operation, Dictionary<string, string> topics)
+    {
+        if (!topics.TryGetValue(operation, out var subscription))
+            return false;
+        AddTopicClash(coordinate, subscription, operation);
+        return true;
+    }
+
+    private void AddTopicClash(string coordinate, string subscription, string name) =>
+        _problems.Add(
+            $"{coordinate} and the topic train of {subscription} both make {name}, the name of a train and "
+                + "its ManifestNames constant: rename one of the fields."
+        );
 
     // The type of the field's only argument, when it is named `input` and is an input object, as the host unwraps it.
     private GraphQLType? Unwrapped(GraphQLFieldDefinition field) =>

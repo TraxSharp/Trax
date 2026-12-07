@@ -257,6 +257,14 @@ public class ContractGeneratorTests
         "type Mutation { act: Filter }\ninput Filter { a: String }",
         "Mutation.act is the input type Filter*output*"
     )]
+    [TestCase(
+        "type Mutation { sessionTopic: String }\ntype Subscription { session: String }",
+        "*Mutation.sessionTopic and the topic train of Subscription.session both make SessionTopic*"
+    )]
+    [TestCase(
+        "type Subscription { session: String\n  sessionTopic: String }",
+        "*Subscription.sessionTopic and the topic train of Subscription.session both make SessionTopic*"
+    )]
     public void What_a_contract_schema_cannot_serve_is_refused_naming_it(string sdl, string named)
     {
         var act = () =>
