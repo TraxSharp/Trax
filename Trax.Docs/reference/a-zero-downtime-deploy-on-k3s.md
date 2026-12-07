@@ -343,8 +343,9 @@ trax deploy --env staging
 ```
 
 The migration and the drain run as before, since neither starts the web server. The new hub does, and fails. With
-`maxUnavailable: 0` the old hub keeps serving the whole time. After five minutes with no progress the cluster marks
-the rollout failed, and trax puts the hub back:
+`maxUnavailable: 0` the old hub keeps serving the whole time. Once the new hub has crashed three times, a minute and
+a half or so in, trax stops waiting for it and puts the hub back. A hub that never gets ready but does not crash is
+given five minutes with no progress, until the cluster marks the rollout failed.
 
 ```text
 Asking hub what it needs (Orders.csproj)...
@@ -358,7 +359,7 @@ Rolling the services onto 20261124-153310-8b06e5d41c7a-dirty...
 Waiting for hub...
 Rolling the services back to the version before this deploy...
 Ending the drain (job orders-resume-20261124-153310-8b06e5d41c7a-dirty)...
-Deployment hub did not roll out: past its progress deadline (ReplicaSet "hub-6f9d8c7b54" has timed out progressing.). See 'kubectl describe deployment hub -n orders-staging'. Every service was rolled back to the version it ran before this deploy; the migration stays.
+Deployment hub did not roll out: its pod cannot start (CrashLoopBackOff: container hub exited 3 times, last with exit code 134 (Error)). See 'kubectl describe pods -l app.kubernetes.io/name=hub -n orders-staging'. Every service was rolled back to the version it ran before this deploy; the migration stays.
 ```
 
 The command exits 1. The hub is the one step 8 deployed:

@@ -166,7 +166,7 @@ Rolling the services onto 20261125-163632...
 Waiting for hub...
 Rolling the services back to the version before this deploy...
 Ending the drain (job shopfront-resume-20261125-163632)...
-Deployment hub did not roll out: past its progress deadline (ReplicaSet "hub-89979c4bb" has timed out progressing.). See 'kubectl describe deployment hub -n shopfront-cluster'. Every service was rolled back to the version it ran before this deploy; the migration stays.
+Deployment hub did not roll out: its pod cannot start (CrashLoopBackOff: container hub exited 3 times, last with exit code 134 (Error)). See 'kubectl describe pods -l app.kubernetes.io/name=hub -n shopfront-cluster'. Every service was rolled back to the version it ran before this deploy; the migration stays.
 ```
 
 The old hub served throughout, and the workers, which had rolled onto the new image, are back on the
@@ -180,8 +180,8 @@ shopfront-cluster in context default:
   database        1/1 ready  docker.io/library/postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
 ```
 
-The deploy waits five minutes for a Deployment that makes no progress before it gives up. Take the
-endpoint out again.
+The deploy gives up on a hub that has crashed three times, a minute and a half or so in, and on one
+that makes no progress without crashing after five minutes. Take the endpoint out again.
 
 ### Staff only, on a tailnet
 

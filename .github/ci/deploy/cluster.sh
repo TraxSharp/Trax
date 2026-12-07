@@ -4,7 +4,8 @@
 # did. Needs kubectl, docker and the .NET SDK. Run from the repository root.
 #
 #   K8S=k3s       installs k3s on this machine (root, through sudo) with a registry on 127.0.0.1:5001 that it pulls
-#                 from, and uninstalls both at the end. For a throwaway machine: the deploy-cluster CI job.
+#                 from, and uninstalls both at the end (not on a GitHub runner, which is thrown away). For a throwaway
+#                 machine: the deploy-cluster CI job.
 #   K8S=existing  (default) uses the current kubeconfig context and the registry in TRAX_CI_REGISTRY, such as k3s in
 #                 a VM; it creates and deletes only its namespace (TRAX_CI_NAMESPACE, energyhub-cluster by default) and
 #                 the egress admission policy and binding named after it.
@@ -47,11 +48,16 @@ cleanup() {
   [ -n "${forward:-}" ] && kill "$forward" 2>/dev/null || true
   [ -n "${watcher:-}" ] && kill "$watcher" 2>/dev/null || true
   [ -n "${deploy:-}" ] && kill "$deploy" 2>/dev/null || true
+  rm -f "$DIR/trax.deploy.ci.json" "$DIR/trax.deploy.broken.json" "$DIR/trax.deploy.egress.json"
+  # A GitHub runner is thrown away with everything on it, and deleting the namespace and uninstalling k3s there
+  # took about three minutes of the job.
+  if [ "$K8S" = k3s ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+    exit "$status"
+  fi
   kubectl delete namespace "$NS" --ignore-not-found --timeout=180s >/dev/null 2>&1 || true
   # Cluster-wide, so deleting the namespace leaves them.
   kubectl delete validatingadmissionpolicybinding,validatingadmissionpolicy "trax-egress-$NS" --ignore-not-found \
     >/dev/null 2>&1 || true
-  rm -f "$DIR/trax.deploy.ci.json" "$DIR/trax.deploy.broken.json" "$DIR/trax.deploy.egress.json"
   if [ "$K8S" = k3s ]; then
     sudo /usr/local/bin/k3s-uninstall.sh >/dev/null 2>&1 || true
     docker rm -f "$REGISTRY_NAME" >/dev/null 2>&1 || true

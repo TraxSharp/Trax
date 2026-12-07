@@ -1,8 +1,8 @@
 # Deploy proof
 
 `trax deploy` run for real, not against a fake: `cluster.sh` on a Kubernetes cluster, `podman.sh` with the
-podman runtime under systemd and `compose.sh` as a compose stack. All three are the `deploy-cluster` CI job, which installs k3s on the runner
-(`K8S=k3s`). Elsewhere `cluster.sh` uses the current kubeconfig context and the registry in `TRAX_CI_REGISTRY`,
+podman runtime under systemd and `compose.sh` as a compose stack. All three are the `deploy-cluster` CI job, each
+on a runner of its own; the k3s one installs k3s on the runner (`K8S=k3s`). Elsewhere `cluster.sh` uses the current kubeconfig context and the registry in `TRAX_CI_REGISTRY`,
 which is how the same checks run against k3s in a VM.
 
 The app is the DistributedWorkers sample, `Trax.Samples/samples/DistributedWorkers`: the EnergyHub hub (GraphQL and
