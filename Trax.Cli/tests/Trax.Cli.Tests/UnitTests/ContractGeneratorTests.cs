@@ -289,6 +289,12 @@ public class ContractGeneratorTests
         "type Mutation { item(itemInput: String, itemInputValue: String): String }",
         "*Mutation.item(itemInput) and Mutation.item(itemInputValue) both make the C# member ItemInputValue*"
     )]
+    [TestCase("type Item { a: Int }\ntype Item { b: Int }", "*the type Item is declared twice*")]
+    [TestCase("type Item { a: Int }\ninput Item { b: Int }", "*the type Item is declared twice*")]
+    [TestCase("enum Level { LOW }\ntype Level { a: Int }", "*the type Level is declared twice*")]
+    [TestCase("type ID { a: Int }", "*the type ID is a built-in scalar*")]
+    [TestCase("enum String { A }", "*the type String is a built-in scalar*")]
+    [TestCase("enum Level { LOW HIGH LOW }", "*the enum value Level.LOW is declared twice*")]
     public void What_a_contract_schema_cannot_serve_is_refused_naming_it(string sdl, string named)
     {
         var act = () =>

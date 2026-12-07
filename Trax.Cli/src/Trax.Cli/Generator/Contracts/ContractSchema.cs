@@ -200,13 +200,16 @@ internal sealed class ContractSchema
                     SetRoot(root.Operation, root.Type?.Name.StringValue);
                 break;
             case GraphQLObjectTypeDefinition objectType:
-                _objects[objectType.Name.StringValue] = objectType;
+                if (Declares(objectType.Name.StringValue))
+                    _objects[objectType.Name.StringValue] = objectType;
                 break;
             case GraphQLInputObjectTypeDefinition inputType:
-                _inputs[inputType.Name.StringValue] = inputType;
+                if (Declares(inputType.Name.StringValue))
+                    _inputs[inputType.Name.StringValue] = inputType;
                 break;
             case GraphQLEnumTypeDefinition enumType:
-                _enums[enumType.Name.StringValue] = enumType;
+                if (Declares(enumType.Name.StringValue))
+                    _enums[enumType.Name.StringValue] = enumType;
                 break;
             case GraphQLDirectiveDefinition:
                 break;
@@ -218,6 +221,25 @@ internal sealed class ContractSchema
                 );
                 break;
         }
+    }
+
+    // A type is declared once, and never under a built-in scalar's name: the host reads the file with one entry per
+    // type name and refuses a second at startup, so the generator refuses it first rather than keep the last.
+    private bool Declares(string name)
+    {
+        if (Scalars.Contains(name))
+            _problems.Add(
+                $"the type {name} is a built-in scalar, which a contract schema cannot redeclare."
+            );
+        else if (
+            _objects.ContainsKey(name)
+            || _inputs.ContainsKey(name)
+            || _enums.ContainsKey(name)
+        )
+            _problems.Add($"the type {name} is declared twice.");
+        else
+            return true;
+        return false;
     }
 
     private void SetRoot(OperationType operation, string? typeName)
@@ -252,8 +274,17 @@ internal sealed class ContractSchema
                 types[pascal] = name;
         }
         foreach (var enumType in _enums.Values)
-        foreach (var value in enumType.Values?.Items ?? [])
-            CheckEnumValue(enumType.Name.StringValue, value.Name.StringValue);
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var value in enumType.Values?.Items ?? [])
+            {
+                if (!seen.Add(value.Name.StringValue))
+                    _problems.Add(
+                        $"the enum value {enumType.Name.StringValue}.{value.Name.StringValue} is declared twice."
+                    );
+                CheckEnumValue(enumType.Name.StringValue, value.Name.StringValue);
+            }
+        }
     }
 
     // The host writes an enum member in UPPER_SNAKE: a value it cannot spell that way cannot be answered.
