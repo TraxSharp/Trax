@@ -3,6 +3,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Trax.Core.Decisions;
+using Trax.Core.Extensions;
 using Trax.StateMachine.Features;
 
 namespace Trax.StateMachine;
@@ -17,6 +18,13 @@ namespace Trax.StateMachine;
 public sealed partial class MachineBuilder<TState, TTrigger>
 {
     private readonly Dictionary<TState, DeclaredDecision> _decisions = [];
+
+    // The context fields each deciding state's outcome rules read, by the On that reads each: checked against the
+    // state's context when the machine is built, since the context may be declared after Decides.
+    private readonly Dictionary<
+        TState,
+        IReadOnlyList<(string Label, string Field)>
+    > _decisionReads = [];
 
     /// <summary>
     /// Puts the library decide train on a state for <see cref="Decides{TDecision}"/>. A machine derived from
@@ -93,7 +101,30 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         );
         builder.Route(invoke);
         _decisions[state] = decision;
+        _decisionReads[state] = builder.ContextReads();
         return this;
+    }
+
+    // A state that decides judges a field its context has, and its outcomes' rules read only fields it has: the
+    // checks a lexicon's Decides: is held to. A state that declares no context leaves nothing to check against.
+    private IEnumerable<string> DecisionProblems(TState state, DeclaredDecision decision)
+    {
+        if (!_contextSchemas.ContainsKey(state))
+            yield break;
+        var declared = _contextTypes.GetValueOrDefault(state);
+        var fields = (declared?.GetProperties(BindingFlags.Public | BindingFlags.Instance) ?? [])
+            .Select(MemberPath.JsonNameOf)
+            .ToHashSet(StringComparer.Ordinal);
+        var context = declared?.Name ?? "an empty context";
+        if (!fields.Contains(decision.About))
+            yield return $"the state {state} decides '{decision.Name}', and '{decision.Name}' judges "
+                + $"'{decision.About}', which is not a context field of {state} ({context}). Name a field the "
+                + "state's context declares in About(...).";
+        foreach (var (label, field) in _decisionReads.GetValueOrDefault(state) ?? [])
+            if (!fields.Contains(field.Split('.')[0]))
+                yield return $"the state {state} decides '{decision.Name}', and the when of {label} reads "
+                    + $"'{field}', which is not a context field of {state} ({context}). Read a field the state's "
+                    + "context declares.";
     }
 
     // Collects one decision, and checks it as the lexicon checks a state that decides. TAnswer is the choice's enum, the
@@ -118,6 +149,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         private string _decider = DeclaredDecision.DefaultDecider;
         private double? _atLeast;
         private double? _evalAtLeast;
+        private int _evalAtLeasts;
         private bool _refusesToGuess;
 
         private static string Answers => typeof(TAnswer).Name;
@@ -199,6 +231,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         public IDecidesBuilder<TState, TAnswer> EvalAtLeast(double accuracy)
         {
             _evalAtLeast = Bar(accuracy, nameof(accuracy));
+            _evalAtLeasts++;
             return this;
         }
 
@@ -234,6 +267,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             var name = QuestionKey.For(asked);
             if (asks is null)
                 problems.Add($"{asked.Name} has no [Asks(\"...\")] saying what is asked.");
+            else if (string.IsNullOrWhiteSpace(asks.Question))
+                problems.Add(
+                    $"the question of {asked.Name} is blank. A model sees only the question and its answers, so "
+                        + "say what is being judged."
+                );
             else if (DeclaredDecision.HasUrl(asks.Question))
                 problems.Add($"the question of {asked.Name} holds a URL.");
             if (!QuestionKey.IsValid(name))
@@ -243,6 +281,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 );
 
             var options = OptionsOf(asks, problems);
+            if (_evalAtLeasts > 1)
+                problems.Add("EvalAtLeast(...) is already given, and is given once.");
             OutcomeProblems(problems);
             WhenProblems(problems);
 
@@ -309,6 +349,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 }
                 else if (DeclaredDecision.HasUrl(description))
                     problems.Add($"the description of {Answers}.{member} holds a URL.");
+                if (!QuestionKey.IsValid(member.ToString()))
+                    problems.Add(
+                        $"{Answers}.{member} is not 1 to {QuestionKey.MaxLength} ASCII letters, digits, '_', '-' or "
+                            + "'.': an answer's name is the option the decider is offered."
+                    );
                 if (!_answers.Exists(a => a.Answers.Contains(member)))
                     problems.Add($"there is no On({Answers}.{member}, ...). Every answer has one.");
                 options.Add(
@@ -434,6 +479,35 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         }
 
         private static JsonObject Json(Rule rule) => IrExporter.WriteRule(rule).AsObject();
+
+        // The context field each On's own rule reads, by the On: custom rules read nothing the builder can name.
+        public IReadOnlyList<(string Label, string Field)> ContextReads() =>
+            [
+                .. _answers
+                    .Where(a => a.When is not null)
+                    .SelectMany(a =>
+                        FieldsOf(Json(a.When.NotNull())).Select(field => (Label(a.Answers), field))
+                    ),
+            ];
+
+        private static IEnumerable<string> FieldsOf(JsonObject rule)
+        {
+            if (CostlyAnswers.IsKind(rule, "all") || CostlyAnswers.IsKind(rule, "any"))
+                return rule["rules"]
+                    .NotNull()
+                    .AsArray()
+                    .SelectMany(r => FieldsOf(r.NotNull().AsObject()));
+            if (
+                CostlyAnswers.IsKind(rule, "custom")
+                || !string.Equals(
+                    rule["source"]?.GetValue<string>(),
+                    "context",
+                    StringComparison.Ordinal
+                )
+            )
+                return [];
+            return rule["field"]?.GetValue<string>() is { } field ? [field] : [];
+        }
 
         // Each answer done on its option (and its own rule), unsure done on no answer, as a lexicon's outcomes are
         // composed.

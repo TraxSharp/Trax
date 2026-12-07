@@ -72,9 +72,12 @@ internal static class DecideTrainRegistration
     /// arguments, cannot be read here, so a decision it declares is not served and the invoke check refuses the host.
     /// A machine whose declaration does not build is left to the startup checks, which report it as they always have.
     /// </summary>
-    private static IEnumerable<(string Machine, string State, DeclaredDecision Decision)> Declared(
-        IServiceCollection services
-    )
+    private static IEnumerable<(
+        string Machine,
+        string State,
+        DeclaredDecision Decision,
+        DecisionSource Source
+    )> Declared(IServiceCollection services)
     {
         foreach (var descriptor in services.Where(d => d.ServiceType == typeof(IMachine)).ToList())
         {
@@ -95,7 +98,7 @@ internal static class DecideTrainRegistration
                 continue;
             }
             foreach (var (state, decision) in decisions.OrderBy(d => d.Key, StringComparer.Ordinal))
-                yield return (name, state, decision);
+                yield return (name, state, decision, DecisionSource.Code);
         }
     }
 
