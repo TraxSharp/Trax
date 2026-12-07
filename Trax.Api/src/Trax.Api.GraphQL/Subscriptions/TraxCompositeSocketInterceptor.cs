@@ -118,10 +118,6 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         ) { }
 
     /// <summary>
-    /// Creates the interceptor with the operations limit, connection lifetime and credential
-    /// re-check interval the GraphQL builder set.
-    /// </summary>
-    /// <summary>
     /// The protections of the schema this interceptor serves, whose endpoint policy the handshake
     /// checks; null for the trax schema's, read from the application's services.
     /// </summary>
@@ -130,6 +126,10 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
     /// <summary>The name of the schema this interceptor serves, which a refusal it reports names.</summary>
     internal string? SchemaName { get; init; }
 
+    /// <summary>
+    /// Creates the interceptor with the operations limit, connection lifetime and credential
+    /// re-check interval the GraphQL builder set.
+    /// </summary>
     internal TraxCompositeSocketInterceptor(
         TraxApplicationServices applicationServices,
         int maxOperationsPerConnection,

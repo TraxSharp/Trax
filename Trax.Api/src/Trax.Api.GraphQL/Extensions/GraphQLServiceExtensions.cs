@@ -1035,16 +1035,16 @@ public static class GraphQLServiceExtensions
             StringComparison.OrdinalIgnoreCase
         );
 
+    /// <summary>The trains registered in <paramref name="services"/> so far.</summary>
+    internal static IReadOnlyList<TrainRegistration> DiscoverTrains(IServiceCollection services) =>
+        ResolveTrainDiscoveryService(services).DiscoverTrains();
+
     /// <summary>
     /// Returns a <see cref="ITrainDiscoveryService"/> that reflects the current
     /// <see cref="IServiceCollection"/> contents. Prefers an instance/factory
     /// registered by the consumer (used by tests that substitute a mock), and
     /// falls back to scanning the live collection when none is registered.
     /// </summary>
-    /// <summary>The trains registered in <paramref name="services"/> so far.</summary>
-    internal static IReadOnlyList<TrainRegistration> DiscoverTrains(IServiceCollection services) =>
-        ResolveTrainDiscoveryService(services).DiscoverTrains();
-
     private static ITrainDiscoveryService ResolveTrainDiscoveryService(IServiceCollection services)
     {
         var descriptor = services.LastOrDefault(sd =>
