@@ -161,7 +161,13 @@ public class AddTraxOidcAuthTests
             .GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>>()
             .Get(OidcDefaults.CookieSchemeName);
 
-        cookieOptions.Cookie.Name.Should().Be("trax.oidc");
+        cookieOptions.Cookie.Name.Should().Be(OidcDefaults.CookieName);
+        cookieOptions.Cookie.Name.Should().StartWith("__Host-");
+        cookieOptions.Cookie.Path.Should().Be("/");
+        cookieOptions.Cookie.Domain.Should().BeNull();
+        cookieOptions
+            .Cookie.SecurePolicy.Should()
+            .Be(Microsoft.AspNetCore.Http.CookieSecurePolicy.Always);
         cookieOptions.Cookie.HttpOnly.Should().BeTrue();
         cookieOptions.SlidingExpiration.Should().BeTrue();
         cookieOptions.Events.OnRedirectToLogin.Should().NotBeNull();
@@ -192,6 +198,24 @@ public class AddTraxOidcAuthTests
         oidcOptions.RequireHttpsMetadata.Should().BeFalse();
         oidcOptions.Scope.Should().Contain("email");
         oidcOptions.Events.OnTokenValidated.Should().NotBeNull();
+        oidcOptions.SaveTokens.Should().BeFalse("nothing in Trax reads the provider's tokens");
+    }
+
+    [Test]
+    public void SaveTokensInSession_FlowsToOptions()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddTraxOidcAuth(oidc =>
+            oidc.UseAuthority("https://login.example.com", "client-id").SaveTokensInSession()
+        );
+        using var provider = services.BuildServiceProvider();
+
+        provider
+            .GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectOptions>>()
+            .Get(OidcDefaults.SchemeName)
+            .SaveTokens.Should()
+            .BeTrue();
     }
 
     private sealed class CustomResolver : ITraxPrincipalResolver<OidcTokenInput>

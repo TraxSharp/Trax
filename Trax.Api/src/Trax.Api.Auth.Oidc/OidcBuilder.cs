@@ -28,11 +28,12 @@ public sealed class OidcBuilder
     internal string? ClientSecret { get; private set; }
     internal string ResponseType { get; private set; } = "code";
     internal bool UsePkce { get; private set; } = true;
-    internal bool SaveTokens { get; private set; } = true;
+    internal bool SaveTokens { get; private set; }
     internal string CallbackPath { get; private set; } = OidcDefaults.CallbackPath;
     internal string SignedOutCallbackPath { get; private set; } =
         OidcDefaults.SignedOutCallbackPath;
     internal bool RequireHttpsMetadata { get; private set; } = true;
+    internal TimeSpan MaxSessionLifetime { get; private set; } = OidcDefaults.MaxSessionLifetime;
     internal List<string> Scopes { get; } = ["openid", "profile"];
     internal Action<OpenIdConnectOptions>? OidcOptionsCustomizer { get; private set; }
     internal Action<CookieAuthenticationOptions>? CookieOptionsCustomizer { get; private set; }
@@ -105,13 +106,41 @@ public sealed class OidcBuilder
     }
 
     /// <summary>
-    /// Disables storing the access and id tokens on the session cookie. By
-    /// default they are saved so downstream code can call the provider's
-    /// userinfo endpoint or forward tokens.
+    /// Stores the provider's id, access and refresh tokens in the session cookie, so host code
+    /// can read them with <c>HttpContext.GetTokenAsync</c> to call the provider's userinfo
+    /// endpoint or forward a token downstream. Off by default: nothing in Trax reads them, and a
+    /// stolen session cookie would carry them along.
+    /// </summary>
+    public OidcBuilder SaveTokensInSession()
+    {
+        SaveTokens = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Does not store the provider's tokens in the session cookie, which is the default. Undoes
+    /// <see cref="SaveTokensInSession"/>.
     /// </summary>
     public OidcBuilder DoNotSaveTokens()
     {
         SaveTokens = false;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets how long a session lasts after the sign-in that started it, however active the user
+    /// stays (default <see cref="OidcDefaults.MaxSessionLifetime"/>). The cookie's 8-hour sliding
+    /// expiration still ends an idle session sooner. After it, the user signs in again.
+    /// </summary>
+    /// <param name="lifetime">The longest a session lasts. Must be positive.</param>
+    public OidcBuilder WithMaxSessionLifetime(TimeSpan lifetime)
+    {
+        if (lifetime <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(
+                nameof(lifetime),
+                "The session lifetime must be positive."
+            );
+        MaxSessionLifetime = lifetime;
         return this;
     }
 
@@ -128,7 +157,10 @@ public sealed class OidcBuilder
     }
 
     /// <summary>
-    /// Hook for the session cookie options (expiration, SameSite, domain, etc.).
+    /// Hook for the session cookie options (expiration, SameSite, etc.). The cookie is named with
+    /// the <c>__Host-</c> prefix, which a browser accepts only without a <c>Domain</c>, with
+    /// <c>Path=/</c> and <c>Secure</c>; a host that sets a domain or a path renames the cookie too.
+    /// Replacing <c>Events</c> wholesale removes the session's absolute lifetime.
     /// </summary>
     public OidcBuilder CustomizeCookieOptions(Action<CookieAuthenticationOptions> configure)
     {
