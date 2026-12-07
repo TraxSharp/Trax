@@ -5,6 +5,7 @@ using Trax.Core.Exceptions;
 using Trax.Core.Extensions;
 using Trax.Effect.Utils;
 using Trax.Mediator.Services.RunExecutor;
+using Trax.Mediator.Services.TrainDiscovery;
 using Trax.Mediator.Services.TrainExecution;
 using Trax.Scheduler.Configuration;
 using Trax.Scheduler.Services.Http;
@@ -30,7 +31,8 @@ internal sealed class HttpRunExecutor(
     HttpClient httpClient,
     RemoteRunOptions options,
     ILogger<HttpRunExecutor> logger,
-    TimeProvider timeProvider
+    TimeProvider timeProvider,
+    ITrainDiscoveryService? discovery = null
 ) : IRunExecutor
 {
     private const int MaxErrorBodyLength = 2000;
@@ -116,8 +118,14 @@ internal sealed class HttpRunExecutor(
             throw BuildExceptionFromErrorResponse(response);
 
         // Read into the output type the caller expects, or, when that is an interface or abstract
-        // type, into the loaded implementation of it the response names; never a type loaded by name.
-        var output = RemoteRunOutput.Read(response.OutputJson, outputType, response.OutputType);
+        // type, into the loaded implementation of it the response names, from the output's or the
+        // train's assembly or a [JsonDerivedType] it lists; never a type loaded by name.
+        var output = RemoteRunOutput.Read(
+            response.OutputJson,
+            outputType,
+            response.OutputType,
+            RemoteRunOutput.TrainAssemblies(discovery, trainName)
+        );
 
         return new RunTrainResult(response.MetadataId, response.ExternalId ?? "", output);
     }

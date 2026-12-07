@@ -160,7 +160,7 @@ Public because the runner and scheduler packages ship separately and share them;
 | `INonceStore.TryRecordAsync(nonce, expiresAt, now, cancellationToken)` | Records a nonce unless an unexpired record of it exists; true when this call recorded it |
 | `ExecuteJobResult` | `ITraxRequestHandler.ExecuteJobAsync`'s result: the `MetadataId` of the run |
 | `RemoteRunJson` | The fixed JSON options of the remote-run wire, independent of the host's |
-| `RemoteRunOutput` | Reads a remote run's output into the declared output type on the calling side |
+| `RemoteRunOutput` | Reads a remote run's output into the declared output type on the calling side (`Read`). For an interface or abstract output it reads into the implementation the response names, only from the output's own assembly, the train's assemblies (`TrainAssemblies` finds them for a train name) or a `[JsonDerivedType]` on the output type |
 | `RemoteRunResponse.ToTrainException()` | The `RemoteRunException` the calling side records for an error response, carrying the worker's structured failure fields and `PublicMessage` |
 
 ## Examples

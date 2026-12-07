@@ -130,8 +130,13 @@ since two trains may take the same input type. On the scheduler side, a remote r
 output is read into the output type the caller expects, not a type the response names. When that
 type is an interface or abstract, and so cannot be read into, the response's type name picks an
 implementation of the expected type: only a concrete type already loaded in the scheduler's process
-that implements it, matched by name. Nothing is loaded by the name a response gives, and a name that
-matches no such implementation is refused.
+that implements it, matched by name, and only one the train's author put in reach: a type in the
+expected type's own assembly, in the train's assembly (its interface's or its class's), or named by
+a `[JsonDerivedType]` on the expected type. Nothing is loaded by the name a response gives, and a
+name that matches no such implementation is refused. Any loaded implementation was the rule until
+2026-12-04; it let a response pick a framework or library type that happened to implement the
+expected one (a `Stream`, an `IDisposable`), whose constructor and setters then ran on the
+response's JSON.
 
 Registered does not include the scheduler's own trains (`AdminTrains`: the ManifestManager, the
 JobDispatcher, the JobRunner and the two cleanup trains). They are registered on any host that
@@ -219,7 +224,8 @@ request as stale.
   that no train takes and asserts nothing is constructed from it; `RegisteredInputTypesTests`
   covers the name matching itself.
 - `RemoteRunOutputTests` pins which type a remote run's output is read into: the expected type when
-  it is concrete, otherwise only a loaded implementation of it that the response names. Both run
+  it is concrete, otherwise only a loaded implementation of it that the response names, from the
+  expected type's assembly, the train's or a `[JsonDerivedType]`, and refuses one from elsewhere. Both run
   executors read through it, and `HttpRunExecutorTests.cs` and `LambdaRunExecutorTests.cs` cover the
   same cases end to end.
 - `SqsJobRunnerHandlerTests` and `TraxLambdaFunctionTests` cover the same posture on the SQS and
@@ -236,6 +242,9 @@ of its own. Sharing nonces across runner instances is
 
 ## Changelog
 
+- **2026-12-04**: An interface or abstract output is read only into an implementation from the
+  expected type's assembly, the train's, or a `[JsonDerivedType]` on the expected type, not any
+  loaded one.
 - **2026-12-04**: The runner, the remote run's answer and the sandbox channel verify against
   `PreviousSigningKeys` as well as the current key, so a key rotates in three deployments without
   failed dispatches.

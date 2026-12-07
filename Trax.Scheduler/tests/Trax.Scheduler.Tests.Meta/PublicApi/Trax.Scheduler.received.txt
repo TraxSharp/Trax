@@ -1519,6 +1519,8 @@ namespace Trax.Scheduler.Services.RunExecutor
     public static class RemoteRunOutput
     {
         public static object? Read(string? outputJson, System.Type declaredOutput, string? namedType) { }
+        public static object? Read(string? outputJson, System.Type declaredOutput, string? namedType, System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly> trainAssemblies) { }
+        public static System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly> TrainAssemblies(Trax.Mediator.Services.TrainDiscovery.ITrainDiscoveryService? discovery, string trainName) { }
     }
     public class RemoteRunRequest : System.IEquatable<Trax.Scheduler.Services.RunExecutor.RemoteRunRequest>
     {

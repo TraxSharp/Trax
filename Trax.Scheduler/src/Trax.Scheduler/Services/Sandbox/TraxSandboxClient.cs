@@ -68,7 +68,11 @@ internal sealed class TraxSandboxClient(
             throw result.ToTrainException();
 
         var files = await ReadFilesAsync(request, response.Archive, ct).ConfigureAwait(false);
-        var output = ReadOutput<TOutput>(request, result);
+        var output = ReadOutput<TOutput>(
+            request,
+            result,
+            RemoteRunOutput.TrainAssemblies(discovery, request.TrainName)
+        );
         return new SandboxRun<TOutput>(output is TOutput typed ? typed : default, files);
     }
 
@@ -76,11 +80,20 @@ internal sealed class TraxSandboxClient(
     /// Reads the output the sandbox wrote into <typeparamref name="TOutput"/>. The sandbox chose
     /// it, so one that does not fit is a bad answer like any other, not a crash of the hub's run.
     /// </summary>
-    private static object? ReadOutput<TOutput>(SandboxRunRequest request, RemoteRunResponse result)
+    private static object? ReadOutput<TOutput>(
+        SandboxRunRequest request,
+        RemoteRunResponse result,
+        IReadOnlyCollection<System.Reflection.Assembly> trainAssemblies
+    )
     {
         try
         {
-            return RemoteRunOutput.Read(result.OutputJson, typeof(TOutput), result.OutputType);
+            return RemoteRunOutput.Read(
+                result.OutputJson,
+                typeof(TOutput),
+                result.OutputType,
+                trainAssemblies
+            );
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
