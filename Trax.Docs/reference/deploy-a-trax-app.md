@@ -68,6 +68,12 @@ runs anywhere else or broadcasts through RabbitMQ (`UseRabbitMq`). It also refus
 one API service, an API with no health check, and more than one copy of the API or the scheduler. Deploy those with
 `--target compose`, or to Kubernetes, whose `try` profile runs RabbitMQ in the cluster.
 
+The stack's one load balancer routes to one API service. A host that serves only
+[contract schemas](/docs/sdk-reference/graphql-api/add-contract-schema) is that service as a host serving the Trax
+API is: the load balancer forwards to it and probes its health check, and the stack's `GraphQLPath` output is its
+first contract schema's path, by name. Beside a host that serves the Trax API, a contract-only host is refused,
+naming it and its contract schemas: serve them from the Trax API's host, or deploy them as an app of their own.
+
 Sign in to the account the usual way (`aws sso login`, a profile, or a role in CI); [Deploy permissions](/docs/reference/deploy-permissions) lists what that identity must be allowed to do. Then:
 
 ```bash

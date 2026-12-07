@@ -78,5 +78,12 @@ Under CI (`CI` set) both fail instead of skipping, since CI installs node and th
 `Trax.StateMachine/conformance/operations/`, and skips or fails the same way; it also fails when the operations
 clients committed for that kit are not what `trax client --operations` generates today, so a change to either
 emitter regenerates them (the kit's `PROTOCOL.md` has the commands).
+`OlloGeneratedFilesTests` fails when the Ollo files `Trax.Samples.ContractSchema.E2E` commits under `Ollo/` are
+not what the generators write today: the client under `Client/` and, but for the junctions and each train class's
+authorization, the trains, models and `OlloContextContract.cs`. A change to either generator regenerates them, from
+`Ollo/`: `trax client --schema ollo-context.graphql --documents 'ops/*.graphql' --name Ollo --namespace
+Trax.Samples.ContractSchema.E2E.Ollo.Client --out Client`, and `trax generate --contract --path /ollo/graphql` into a
+scratch directory with `--name Trax.Samples.ContractSchema.E2E.Ollo`, copying its files across and formatting them
+with CSharpier.
 Packing (`dotnet pack`, and CI's pack step) needs both, and fails saying so. `NodeRunnerTests` does
 spawn a real process, using `dotnet` as a stand-in executable.

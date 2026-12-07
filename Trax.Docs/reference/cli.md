@@ -90,7 +90,7 @@ trax generate --schema <file.graphql> --output <dir> --name <project-name> --che
 | `--type` | No | Force schema type: `graphql` or `openapi`. Auto-detected from file extension if omitted. |
 | `--force` | No | Replace the output directory if it already exists, once generation has succeeded |
 | `--contract` | No | Serve the GraphQL file as a contract schema, as written. See [A contract schema](#a-contract-schema). |
-| `--path` | No | With `--contract`: the path the hub serves the file at, such as `/ollo/graphql`. It starts with `/`. Default `/<file name>/graphql`. Refused without `--contract`. |
+| `--path` | No | With `--contract`: the path the hub serves the file at, such as `/ollo/graphql`. It starts with `/`. Default `/<file name without extension, in kebab case>/graphql` (`TrackerSchema.graphql` → `/tracker-schema/graphql`). Refused without `--contract`. |
 | `--check` | No | Implies `--contract`. Write nothing: exit 1 when the file changed since the hub in `--output` was generated and a field has no train, or a mapping names a field the file no longer declares. |
 
 `generate` builds the project in a hidden directory beside `--output` and moves it into place only
@@ -218,9 +218,14 @@ as `AddContractSchema` checks it at startup:
   through its input objects in order.
 
 The host serves only object, input object and enum types, so a file with an interface, union, custom scalar,
-`extend`, or a field of a non-root type that takes arguments is refused, naming each. A description in `"..."` that runs over several lines, which the GraphQL
-specification does not allow, is read as the `"""..."""` block string it means, as the host reads it; any other
-file the specification does not accept is refused.
+`extend`, or a field of a non-root type that takes arguments is refused, naming each. So is a field or argument
+whose type is a root type (`Query`, `Mutation`, `Subscription`, or the types `schema { ... }` names), an object type
+read in (as an argument or an input field), or an input type answered (as a field of an object type), and a root
+field whose train would take the name of a subscription's topic train (`sessionTopic` beside the subscription
+`session`, both `SessionTopic`). A description in `"..."` that runs over several lines, which the GraphQL
+specification does not allow, is read as the `"""..."""` block string it means, as the host reads it, and a parse
+error after it still names its line and column in the file; any other file the specification does not accept is
+refused.
 
 `TrackerContract.SchemaSha256` records the file's SHA-256. `--check` compares the file with it: the same file
 passes. A changed file fails when a field it declares has no `.Field(...)` mapping or a mapping names a field it no
@@ -698,7 +703,7 @@ dotnet tool restore && dotnet tool run trax client --target react --manifest web
 | `--out` | The directory the client is written to, inside the frontend's source. Required. A file `trax client` wrote under it that the manifest (or with `--operations`, the documents) no longer generates is deleted, and a folder that leaves empty. Only files of the language being written are looked at: `*.g.ts`, or `*.g.cs` with `--lang csharp`, so the TypeScript and C# operations clients may share a folder or sit one inside the other. Two clients of the same kind may sit one inside the other as well: a folder below `--out` holding another one's root file (`index.g.ts`, or `Types.g.cs` for C#, with the same header) is not entered. A client whose files would land in another one's folder, or whose `--out` is inside a folder another one writes (`documents/`, `Documents/` in C#, a machine's folder), is refused before anything is written, since the two would take each other's files for stale ones. A client module is its own when its first line is its header. A twin is when it is `<machine>/<machine>.machine.g.ts` or `.contexts.g.ts` with the twin generator's header for that machine, and the previous run served the machine: the `manifest.json` it left in `--out` names it, or `<machine>/<machine>.client.g.ts` is still there. With neither, a twin is kept, so one `trax machine generate` wrote is never deleted. A run without `--documents` also deletes the `trax.documents.json`, `schema.graphql` and `graphql.config.yml` a run with them left at the root of `--out`: the editor's two files when they start with the header `trax client` writes, `trax.documents.json` when it is the object `trax client` writes (`format` 1 and its `documents`, nothing else). Any other file is left alone, a linked folder is not entered, and a file that is not a regular one (a FIFO, a device) is not read. A link at a path it writes, or at a folder on the way there, is refused, and nothing is written. |
 | `--check` | Writes nothing; exits 1 when the client in `--out` is not what the manifest generates, naming each file. A checkout that writes CRLF is not a difference. |
 | `--specifier` | The module the client imports the runtime from (default `@traxsharp/state-machine`). |
-| `--tools-dir`, `--node` | As for `trax machine generate`: the twins are generated by the engine's own generator, under node 22 or later. |
+| `--tools-dir`, `--node` | As for `trax machine generate`: the twins are generated by the engine's own generator, under node 22 or later. `trax client` has no `--engine-src`: given an engine checkout's `tools/`, it generates from the `src/` beside it, so a trax built from source runs with `--tools-dir Trax.StateMachine/ts/tools` once `npm ci` has run in `Trax.StateMachine/ts`. |
 | `--documents` | A glob of `.graphql` documents the frontend wrote (`src/**/*.graphql`), relative to the current directory unless it is absolute; repeatable. `*` matches within a folder, `**/` any folders, `?` one character. A glob that matches nothing is an error, and the `schema.graphql` it writes under `--out` is never read. See [Fetch only what a component needs](/docs/api/fetch-only-what-a-component-needs). |
 
 It writes, under `--out`:

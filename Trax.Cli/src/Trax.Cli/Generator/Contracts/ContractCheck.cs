@@ -98,7 +98,7 @@ internal static partial class ContractCheck
     }
 
     [GeneratedRegex(
-        "SchemaSha256 = \"(?<hash>[0-9a-f]{64})\"",
+        "SchemaSha256\\s*=\\s*\"(?<hash>[0-9a-f]{64})\"",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000
     )]

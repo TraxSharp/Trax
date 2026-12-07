@@ -38,7 +38,7 @@ public static class TraxDeployExport
 
 public sealed class DeployManifest
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public const string SecretSourcesSection = "Trax:Deploy:SecretSources";
     public int Version { get; set; }
     public IList<string> Roles { get; set; }
@@ -66,7 +66,7 @@ public sealed class DeployEndpoints
 
 | Property | What it holds |
 |---|---|
-| `Version` | The format version, `1`. `Read` refuses a newer one. |
+| `Version` | The format version, `2`. Version 2 added `Endpoints.Contracts`, so a `trax` that reads up to version 1 refuses the manifest of a host built with these packages and says to update the tool, rather than deploy a host without routing to its contract schemas. `Read` refuses a newer one. |
 | `Roles` | Sorted: `api` when the host maps the Trax GraphQL endpoint or a contract schema with `UseTraxGraphQL`, `job-runner` when it maps a runner endpoint with `UseTraxJobRunner` or `UseTraxRunEndpoint`, `scheduler` for `AddScheduler`, `worker` for `AddTraxWorker`. |
 | `Database` | `DeployDatabase`: `Provider` is `postgres`, `sqlite` or `in-memory`; `MigratesOnStart` is false when the code calls `SkipMigrations()`. Null with no data provider. |
 | `Transports` | Sorted: `rabbitmq` when the host broadcasts through RabbitMQ (`UseRabbitMq`) or its persisted operations invalidate their caches through it (`UseRabbitMqInvalidation`). |
@@ -93,7 +93,7 @@ dotnet Orders.dll --trax-export-deploy deploy.json
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "roles": ["api", "scheduler"],
   "database": { "provider": "postgres", "migratesOnStart": true },
   "transports": [],
