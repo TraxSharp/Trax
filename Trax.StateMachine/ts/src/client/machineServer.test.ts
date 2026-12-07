@@ -850,6 +850,136 @@ describe('retryClosedSocket', () => {
   });
 });
 
+// A graphql-ws client built as the generated client builds it (retrying forever, retryClosedSocket), over sockets that
+// each close with `code` as soon as they are made, without opening. graphql-ws retries a close it may retry by itself and
+// never tells the sink, so only the client's events say the stream keeps failing.
+describe('a stream over a graphql-ws client that retries by itself', () => {
+  const closingAt = (code: number) => {
+    const counter = { opened: 0 };
+    class ClosingSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static readonly CLOSING = 2;
+      static readonly CLOSED = 3;
+      readyState = ClosingSocket.CONNECTING;
+      onclose: ((event: unknown) => void) | null = null;
+      onerror: ((event: unknown) => void) | null = null;
+      onopen: (() => void) | null = null;
+      onmessage: ((event: unknown) => void) | null = null;
+      constructor() {
+        counter.opened++;
+        setTimeout(() => {
+          this.readyState = ClosingSocket.CLOSED;
+          this.onclose?.({ code, reason: 'Going away', wasClean: false });
+        }, 0);
+      }
+      send() {}
+      close() {}
+    }
+    const socket = createClient({
+      url: 'wss://host/graphql',
+      webSocketImpl: ClosingSocket,
+      lazy: true,
+      retryAttempts: Infinity,
+      retryWait: async () => {},
+      shouldRetry: retryClosedSocket,
+      jsonMessageReplacer: persistedMessageReplacer,
+    });
+    return { socket, counter };
+  };
+
+  const followOver = (socket: PersistedSubscriptionSocket, maxResubscribeAttempts: number) => {
+    const server = createMachineServer('/graphql', {
+      fetch: http().fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [0],
+      maxResubscribeAttempts,
+    });
+    const messages: StreamMessage[] = [];
+    const close = server.subscribe('i-1', (m) => messages.push(m));
+    return { messages, close };
+  };
+
+  const LOST = (tries: number) => ({
+    type: 'ended',
+    code: 'STREAM_LOST',
+    message: `The stream was lost: it could not be subscribed again after ${tries} tries.`,
+    reason: 'lost',
+  });
+
+  it('ends as lost once the socket closed past the most attempts in a row, though graphql-ws never told the sink', async () => {
+    // 1006 is a close graphql-ws retries with retryClosedSocket: the sink hears nothing.
+    const { socket, counter } = closingAt(1006);
+    const { messages } = followOver(socket, 2);
+
+    await vi.waitFor(() => expect(messages).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(messages).toEqual([LOST(2)]);
+    // The first socket, then one per attempt; none after the stream was lost.
+    expect(counter.opened).toBe(3);
+    await socket.dispose();
+  });
+
+  it('counts a close graphql-ws hands the sink once, not once as a close and again as an error', async () => {
+    // 4500 is a close graphql-ws does not retry: it hands the sink the close event, and the stream subscribes again.
+    const { socket, counter } = closingAt(4500);
+    const { messages } = followOver(socket, 2);
+
+    await vi.waitFor(() => expect(messages).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(messages).toEqual([LOST(2)]);
+    expect(counter.opened).toBe(3);
+    await socket.dispose();
+  });
+
+  it('does not count a close the host turned the caller away with: it ends the stream as refused', async () => {
+    const { socket, counter } = closingAt(4403);
+    const { messages } = followOver(socket, 0);
+
+    await vi.waitFor(() => expect(messages).toHaveLength(1));
+
+    expect(messages).toEqual([
+      { type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Going away.', reason: 'refused' },
+    ]);
+    expect(counter.opened).toBe(1);
+    await socket.dispose();
+  });
+
+  it('counts the closes again from zero once a stream delivers', async () => {
+    const socket = new FakeSocket();
+    const listeners = new Map<string, Set<(value: unknown) => void>>();
+    const emit = (event: string) =>
+      listeners.get(event)?.forEach((l) => l(event === 'closed' ? { code: 1006, reason: '' } : true));
+    const withEvents = Object.assign(socket, {
+      on: (event: 'closed' | 'connecting', listener: (value: unknown) => void) => {
+        const set = listeners.get(event) ?? new Set();
+        set.add(listener);
+        listeners.set(event, set);
+        return () => set.delete(listener);
+      },
+    });
+    const { messages, close } = followOver(withEvents, 1);
+
+    emit('closed');
+    emit('connecting');
+    socket.push({ rowId: 7, revision: 1, state: 'Locked', context: {} });
+    emit('closed');
+    emit('connecting');
+    expect(messages.map((m) => m.type)).toEqual(['snapshot']);
+
+    emit('closed');
+    expect(messages.map((m) => m.type)).toEqual(['snapshot', 'ended']);
+    expect(socket.last.closed).toBe(true);
+
+    close();
+    expect([...listeners.values()].every((set) => set.size === 0)).toBe(true);
+  });
+});
+
 describe('ServerMachineController over createMachineServer', () => {
   it('starts, follows a push and confirms an event, all by persisted id', async () => {
     const { sent, fetch } = http(

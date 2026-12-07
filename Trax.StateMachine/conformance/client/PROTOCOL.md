@@ -320,6 +320,12 @@ WebSocket level every 15 seconds, closing one whose pong does not come within 15
 connection after the same 10 seconds, and an acknowledged socket silent for 60, sending a graphql-transport-ws `ping`
 halfway through the silence.
 
+The TypeScript testee builds its graphql-ws client as the generated client does (`retryAttempts: Infinity`,
+`shouldRetry: retryClosedSocket`), so the transcripts hold the configuration that ships: such a client opens a socket
+the host closed again and subscribes the stream again by itself, never telling the stream, which counts those closes
+through the client's `closed` and `connecting` events (`socket-dropped-before-a-push-is-lost`). Only graphql-ws's own
+wait before it reopens a socket, a second and growing, is shortened, as the runner shortens the resubscribe delays.
+
 ## What the host does
 
 The host answers nothing by itself. A request for an id that is not one of the transcript's documents is answered

@@ -31,10 +31,19 @@ export interface SubscriptionSink {
 
 /**
  * The part of a graphql-ws `Client` this needs: `subscribe(payload, sink)`, returning the function that completes the
- * subscription. A graphql-ws client is one; create it with `jsonMessageReplacer: persistedMessageReplacer`.
+ * subscription, and `on(event, listener)`. A graphql-ws client is one; create it with
+ * `jsonMessageReplacer: persistedMessageReplacer`.
  */
 export interface PersistedSubscriptionSocket {
   subscribe(payload: { query: string; id: string; variables: Record<string, unknown> }, sink: SubscriptionSink): () => void;
+  /**
+   * Listens to the socket's `closed` and `connecting` events, returning the function that stops listening: a graphql-ws
+   * client's `on`. A graphql-ws client that retries a closed socket by itself (`retryAttempts` above 0, as the
+   * generated client's `Infinity`) subscribes the stream again without telling its sink, so the stream counts those
+   * closes toward {@link MachineServerOptions.maxResubscribeAttempts} through these events. A socket without `on` is
+   * taken: its stream counts only the ends its sink is told of, and one whose socket retries by itself is never lost.
+   */
+  on?(event: 'closed' | 'connecting', listener: (value: unknown) => void): () => void;
 }
 
 export interface MachineServerOptions extends HttpExecutorOptions {
@@ -350,6 +359,30 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
     let tries = 0;
     let unsubscribe: (() => void) | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // A close of the socket the stream is subscribed over, counted as a try: the socket opens again by itself and
+    // subscribes the stream again without telling its sink. Set until the socket starts connecting again, so an end the
+    // same close hands the sink is not counted a second time.
+    let closeCounted = false;
+    // Set while the stream lets go of its subscription to subscribe again: graphql-ws closes a socket nothing holds with
+    // 1000, and that close is the stream's own, not a drop. A socket another stream still holds stays open, so it is
+    // cleared when a socket next closes or starts connecting.
+    let releasing = false;
+    // What a close of the socket does to the stream that is subscribed now; nothing between streams.
+    let onClosed: (() => void) | null = null;
+    const listening = [
+      socket.on?.('closed', (event) => {
+        const code = (event as { code?: unknown } | null)?.code;
+        const own = releasing && code === 1000;
+        releasing = false;
+        // A close with 4401 or 4403 is the host turning the caller away: the sink is handed it and ends the stream as
+        // refused, so it is not a try.
+        if (!own && !(typeof code === 'number' && REFUSED_CLOSES.has(code))) onClosed?.();
+      }),
+      socket.on?.('connecting', () => {
+        closeCounted = false;
+        releasing = false;
+      }),
+    ];
 
     const open = () => {
       timer = null;
@@ -374,22 +407,34 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
         }
         onMessage(message);
       };
+      const lost = () =>
+        deliver({
+          type: 'ended',
+          code: ClientProblemCode.StreamLost,
+          message: `The stream was lost: it could not be subscribed again after ${tries} tries.`,
+          reason: 'lost',
+        });
+      // The socket closed under the stream: the socket subscribes it again by itself, which is a try; or, past the most,
+      // the stream is lost.
+      onClosed = () => {
+        if (!wanted || ended) return;
+        if (tries >= most) return lost();
+        tries++;
+        closeCounted = true;
+      };
       const again = () => {
         if (!wanted || ended) return;
-        if (tries >= most)
-          return deliver({
-            type: 'ended',
-            code: ClientProblemCode.StreamLost,
-            message: `The stream was lost: it could not be subscribed again after ${tries} tries.`,
-            reason: 'lost',
-          });
+        // The close that ended this stream was counted when the socket closed; this is the try it counted.
+        if (closeCounted) closeCounted = false;
+        else if (tries >= most) return lost();
+        else tries++;
         ended = true;
         const close = unsubscribe;
         unsubscribe = null;
+        releasing = close !== null;
         close?.();
         const step = delays[Math.min(attempt, delays.length - 1)];
         attempt++;
-        tries++;
         timer = setTimeout(reopen, jittered(step));
       };
       const endOf = (end: { code: string; message: string }, reason: StreamEndReason = 'refused') =>
@@ -480,6 +525,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
     open();
     return () => {
       wanted = false;
+      for (const stop of listening) stop?.();
       if (timer !== null) clearTimeout(timer);
       unsubscribe?.();
     };
