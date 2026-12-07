@@ -1471,6 +1471,7 @@ internal sealed partial class ClientGenerator
                     "specifier",
                     "--specifier",
                     spec,
+                    .. EngineSrcArgs(toolsDir),
                 ]
             )
             .ConfigureAwait(false);
@@ -1481,6 +1482,19 @@ internal sealed partial class ClientGenerator
                     $"node generate-twin.mjs failed (exit {result.ExitCode}): {result.StdErr.Trim()}"
                 )
             );
+    }
+
+    // An engine checkout's tools/ (--tools-dir) generate from the checkout's src/ beside them, which they must be
+    // told; the bundled generators, and a copy of them, carry their engine and have no src/ beside them.
+    private static IEnumerable<string> EngineSrcArgs(string? toolsDir)
+    {
+        if (toolsDir is null)
+            return [];
+        var src = Path.Combine(
+            Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(toolsDir)) ?? "",
+            "src"
+        );
+        return File.Exists(Path.Combine(src, "index.ts")) ? ["--engine-src", src] : [];
     }
 
     private static string MachineClient(

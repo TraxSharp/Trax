@@ -1186,6 +1186,42 @@ public partial class ClientGeneratorTests
             );
     }
 
+    /// <summary>
+    /// <c>--tools-dir</c> naming an engine checkout's <c>tools/</c>, as a source-built trax says to pass, generates
+    /// each twin from that checkout's <c>src/</c>, which its generators need named; the bundled generators carry
+    /// their engine and are given none.
+    /// </summary>
+    [Test]
+    public async Task A_tools_dir_in_an_engine_checkout_generates_twins_from_its_src()
+    {
+        var engine = Path.Combine(_tools, "engine");
+        var tools = Path.Combine(engine, "tools");
+        Directory.CreateDirectory(tools);
+        Directory.CreateDirectory(Path.Combine(engine, "src"));
+        await File.WriteAllTextAsync(Path.Combine(tools, "generate-twin.mjs"), "")
+            .ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(engine, "src", "index.ts"), "")
+            .ConfigureAwait(false);
+        var checkout = new FakeNodeRunner();
+        var bundled = new FakeNodeRunner();
+
+        await new ClientGenerator(checkout)
+            .RenderAsync(new ClientGenerateOptions(ClientManifests.Sample(), ToolsDir: tools))
+            .ConfigureAwait(false);
+        await new ClientGenerator(bundled, bundledToolsDir: _tools)
+            .RenderAsync(new ClientGenerateOptions(ClientManifests.Sample()))
+            .ConfigureAwait(false);
+
+        checkout.Calls.Should().NotBeEmpty();
+        foreach (var (_, args) in checkout.Calls)
+            args.SkipWhile(a => !string.Equals(a, "--engine-src", StringComparison.Ordinal))
+                .Take(2)
+                .Should()
+                .Equal("--engine-src", Path.Combine(engine, "src"));
+        bundled.Calls.Should().NotBeEmpty();
+        bundled.Calls.SelectMany(c => c.Args).Should().NotContain("--engine-src");
+    }
+
     private static string FirstImport(string text) =>
         text.Split('\n').First(l => l.StartsWith("import ", StringComparison.Ordinal));
 
