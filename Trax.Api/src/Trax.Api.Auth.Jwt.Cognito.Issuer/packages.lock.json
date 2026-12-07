@@ -162,12 +162,6 @@
           "Trax.Api.Auth.Jwt": "[1.99.99, )"
         }
       },
-      "trax.api.auth.jwt.testing": {
-        "type": "Project",
-        "dependencies": {
-          "Trax.Api.Auth.Jwt": "[1.99.99, )"
-        }
-      },
       "trax.core": {
         "type": "Project",
         "dependencies": {

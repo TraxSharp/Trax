@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Trax.Api.Auth.Jwt/Trax.Api.Auth.Jwt.csproj" />
+    <!-- CreateCognitoIssuer pairs the test server with the issuer; the issuer never depends on this package. -->
+    <ProjectReference Include="../Trax.Api.Auth.Jwt.Cognito.Issuer/Trax.Api.Auth.Jwt.Cognito.Issuer.csproj" />
   </ItemGroup>
 
   <ItemGroup>

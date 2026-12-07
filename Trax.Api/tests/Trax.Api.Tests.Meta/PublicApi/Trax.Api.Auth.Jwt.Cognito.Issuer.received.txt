@@ -77,8 +77,4 @@ namespace Trax.Api.Auth.Jwt.Cognito.Issuer
         public System.DateTimeOffset ExpiresAt { get; init; }
         public string Token { get; init; }
     }
-    public static class TestJwksServerCognitoExtensions
-    {
-        public static Trax.Api.Auth.Jwt.Cognito.Issuer.CognitoTokenIssuer CreateCognitoIssuer(this Trax.Api.Auth.Jwt.Testing.TestJwksServer server, System.TimeProvider? clock = null) { }
-    }
 }

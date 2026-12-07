@@ -11,6 +11,7 @@ namespace: Trax.Api.Auth.Jwt.Testing
 source:
   - Trax.Api/src/Trax.Api.Auth.Jwt.Testing/TestJwksServer.cs
   - Trax.Api/src/Trax.Api.Auth.Jwt.Testing/TestJwksServerOptions.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt.Testing/TestJwksServerCognitoExtensions.cs
 redirect_from:
   - /docs/sdk-reference/api-auth/jwt-testing
 ---
@@ -49,6 +50,12 @@ public sealed record TestJwksServerOptions
     public string? IssuerOverride { get; init; }
     public string PathPrefix { get; init; }
 }
+
+// In the Trax.Api.Auth.Jwt.Cognito.Issuer namespace.
+public static class TestJwksServerCognitoExtensions
+{
+    public static CognitoTokenIssuer CreateCognitoIssuer(this TestJwksServer server, TimeProvider? clock = null);
+}
 ```
 
 ## Members
@@ -75,6 +82,10 @@ public sealed record TestJwksServerOptions
 | `ListenUrl` | `http://127.0.0.1:0` | The Kestrel bind URL; port 0 picks a free one. |
 | `IssuerOverride` | `null` | The `iss` to advertise instead of the bound address, for a reverse proxy or a production-shaped issuer URL. |
 | `PathPrefix` | `""` | Serves discovery and the JWKS under this path, such as `/local_us-east-1_xxx`. Non-empty, it must start with `/` and must not end with `/`, or `StartAsync` throws `ArgumentException`. |
+
+### Cognito-shaped tokens
+
+`CreateCognitoIssuer(clock)` returns a [CognitoTokenIssuer](/docs/sdk-reference/api-auth/cognito-token-issuer) that signs with the server's current key under its issuer URL, so its tokens validate against the server's JWKS. It is declared in the `Trax.Api.Auth.Jwt.Cognito.Issuer` namespace, and this package brings `Trax.Api.Auth.Jwt.Cognito.Issuer` with it; the issuer package does not depend on this one.
 
 ## Behavior
 
