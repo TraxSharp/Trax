@@ -223,8 +223,9 @@ whose type is a root type (`Query`, `Mutation`, `Subscription`, or the types `sc
 read in (as an argument or an input field), or an input type answered (as a field of an object type), and a root
 field whose train would take the name of a subscription's topic train (`sessionTopic` beside the subscription
 `session`, both `SessionTopic`). A description in `"..."` that runs over several lines, which the GraphQL
-specification does not allow, is read as the `"""..."""` block string it means, as the host reads it; any other
-file the specification does not accept is refused.
+specification does not allow, is read as the `"""..."""` block string it means, as the host reads it, and a parse
+error after it still names its line and column in the file; any other file the specification does not accept is
+refused.
 
 `TrackerContract.SchemaSha256` records the file's SHA-256. `--check` compares the file with it: the same file
 passes. A changed file fails when a field it declares has no `.Field(...)` mapping or a mapping names a field it no

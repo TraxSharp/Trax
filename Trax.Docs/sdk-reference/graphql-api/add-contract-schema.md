@@ -66,8 +66,9 @@ descriptions and a `schema { query mutation subscription }` definition. An inter
 extension is refused at startup. A field with arguments is allowed on a root type only: the train reads them.
 
 A description in `"..."` that runs over several lines, which the GraphQL specification does not allow, is read as the
-`"""..."""` block string it means: its lines keep their text, and the indentation they share is dropped. A document
-the specification allows is read unchanged.
+`"""..."""` block string it means: its lines keep their text, and the indentation they share is dropped. Reading it
+moves nothing after it, so a parse error further down names its line and column in the file. A document the
+specification allows is read unchanged.
 
 The served schema has the file's types, fields, arguments, nullability and descriptions and no type the file lacks. The
 one addition is the cost analyzer's `@cost` annotation, which enforces the cost limit and changes no field.
