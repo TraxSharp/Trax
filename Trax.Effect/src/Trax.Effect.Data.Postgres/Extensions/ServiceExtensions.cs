@@ -215,26 +215,26 @@ public static class ServiceExtensions
     // AddSingleton(instance) is never disposed by the container, and a shared one would be closed
     // under every other provider built from the same collection when the first of them is
     // disposed. Everything else resolves it from the provider rather than capturing it.
+    // The opt-out warning is logged by a hosted service, never here: a logger provider that writes
+    // to the database is built from this data source, so asking for the logger factory here waits
+    // on itself.
     private static void AddDataSource(
         IServiceCollection services,
         string connectionString,
         Action<NpgsqlDataSourceBuilder>? configureDataSource,
         IReadOnlyList<string> insecure
-    ) =>
-        services.AddSingleton(sp =>
-        {
-            if (insecure.Count > 0)
-                sp.GetService<ILoggerFactory>()
-                    ?.CreateLogger(typeof(PostgresTransport))
-                    .LogWarning(
-                        "Postgres server {Hosts} is reached without a verified TLS connection "
-                            + "(AllowInsecurePostgresTransport or {Variable}): its password and "
-                            + "every run's data cross the network unprotected.",
-                        string.Join(", ", insecure),
-                        PostgresTransport.Variable
-                    );
-            return ModelBuilderExtensions.BuildDataSource(connectionString, configureDataSource);
-        });
+    )
+    {
+        if (insecure.Count > 0)
+            services.AddHostedService(sp => new InsecurePostgresTransportWarning(
+                sp.GetRequiredService<ILogger<InsecurePostgresTransportWarning>>(),
+                insecure
+            ));
+
+        services.AddSingleton(_ =>
+            ModelBuilderExtensions.BuildDataSource(connectionString, configureDataSource)
+        );
+    }
 
     // Refuses a connection below VerifyCA to a server that is not on this machine, unless the host
     // opted out; returns the hosts an opt-out let through, for the warning.

@@ -1,5 +1,10 @@
+using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Npgsql;
+using Trax.Effect.Data.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Postgres.Utils;
 using Trax.Effect.Extensions;
@@ -105,6 +110,57 @@ public class PostgresTransportTests
     }
 
     [Test]
+    public async Task The_opt_out_warning_does_not_wait_on_a_logger_that_writes_to_the_database()
+    {
+        // AddDataContextLogging's provider is built from the data source, so resolving the logger
+        // factory builds the data source. The warning must not ask for the logger factory there.
+        var services = new ServiceCollection().AddLogging();
+        services.AddTrax(trax =>
+            trax.AddEffects(effects =>
+                effects
+                    .SkipMigrations()
+                    .AllowInsecurePostgresTransport()
+                    .UsePostgres(Remote)
+                    .AddDataContextLogging()
+            )
+        );
+        await using var provider = services.BuildServiceProvider();
+
+        var resolve = Task.Run(() =>
+        {
+            provider.GetRequiredService<ILoggerFactory>();
+            return provider.GetRequiredService<NpgsqlDataSource>();
+        });
+
+        var wait = () => resolve.WaitAsync(TimeSpan.FromSeconds(20), TimeProvider.System);
+        await wait.Should().NotThrowAsync(Adr);
+    }
+
+    [Test]
+    public async Task The_opt_out_is_logged_as_a_warning_when_the_host_starts()
+    {
+        var logged = new CapturingLoggerProvider();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logged));
+        services.AddTrax(trax =>
+            trax.AddEffects(effects =>
+                effects.SkipMigrations().AllowInsecurePostgresTransport().UsePostgres(Remote)
+            )
+        );
+        await using var provider = services.BuildServiceProvider();
+
+        foreach (
+            var hosted in provider
+                .GetServices<IHostedService>()
+                .OfType<InsecurePostgresTransportWarning>()
+        )
+            await hosted.StartAsync(CancellationToken.None);
+
+        logged
+            .Lines.Should()
+            .ContainSingle(m => m.Contains("192.0.2.1", StringComparison.Ordinal), Adr);
+    }
+
+    [Test]
     public void UsePostgres_accepts_a_remote_server_over_VerifyFull()
     {
         var act = () =>
@@ -131,4 +187,29 @@ public class PostgresTransportTests
             )
             .Should()
             .Be(allowed, Adr);
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        public ConcurrentQueue<string> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new Capturing(Lines);
+
+        public void Dispose() { }
+
+        private sealed class Capturing(ConcurrentQueue<string> lines) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter
+            ) => lines.Enqueue(formatter(state, exception));
+        }
+    }
 }
