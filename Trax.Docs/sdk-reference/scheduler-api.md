@@ -51,6 +51,7 @@ created at runtime through `ITraxScheduler`. How the scheduler works is on
 | [IEffectSettingsService](/docs/sdk-reference/scheduler-api/i-effect-settings-service) | This process's effects and their settings |
 | [ILogLevelService](/docs/sdk-reference/scheduler-api/i-log-level-service) | This process's log levels |
 | [IDeadLetterRequeueJobs](/docs/sdk-reference/scheduler-api/i-dead-letter-requeue-jobs) | Requeue-all as a background job on this node |
+| [TrainAuthorizationGrant](/docs/sdk-reference/scheduler-api/train-authorization-grant) | The trains a caller may run, carried into background triggers and requeues |
 
 ## Trax.Scheduler.Sandbox.Launcher
 

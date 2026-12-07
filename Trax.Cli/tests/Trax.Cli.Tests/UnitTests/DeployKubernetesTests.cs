@@ -404,6 +404,23 @@ public partial class DeployKubernetesTests
         connection.ValueFrom.SecretKeyRef.Name.Should().Be("orders-db");
         connection.ValueFrom.SecretKeyRef.Key.Should().Be("connection");
         env.Should().NotContain(e => e.Name == "PGPASSWORD");
+        env.Should()
+            .NotContain(
+                e => e.Name == "TRAX_POSTGRES_INSECURE_TRANSPORT",
+                "a database the app names itself keeps UsePostgres's TLS rule"
+            );
+    }
+
+    [Test]
+    public void A_database_in_the_cluster_is_reached_with_the_insecure_transport_opt_out()
+    {
+        var env = Deployments(Render())["hub"].Spec.Template.Spec.Containers.Single().Env;
+
+        env.Single(e =>
+                string.Equals(e.Name, "TRAX_POSTGRES_INSECURE_TRANSPORT", StringComparison.Ordinal)
+            )
+            .Value.Should()
+            .Be("allow");
     }
 
     [Test]

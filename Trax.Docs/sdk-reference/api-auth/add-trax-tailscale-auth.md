@@ -181,7 +181,7 @@ from a tagged device is anonymous. Map logins, or use another scheme (an API key
 
 `AddTraxTailscaleAuth` registers the policy `TailscalePolicy`, satisfied only by a caller this scheme authenticated,
 and adds the scheme to the combined `TraxAuthClaimTypes.TraxAuthPolicy`. It sets no default scheme. The Trax GraphQL
-endpoint authenticates each HTTP request against every registered scheme, so `[TraxAuthorize]` and the builder's
+endpoint authenticates each HTTP request against every Trax scheme (the ones `TraxAuthPolicy` names), so `[TraxAuthorize]` and the builder's
 `RequireAuthorization()` see a tailnet caller. A subscription socket is authenticated by the token schemes through
 `connection_init`, and this scheme has no token: a host whose subscriptions need the tailnet caller makes it the
 default scheme with `services.AddAuthentication(TailscaleDefaults.SchemeName)`, so the upgrade request is

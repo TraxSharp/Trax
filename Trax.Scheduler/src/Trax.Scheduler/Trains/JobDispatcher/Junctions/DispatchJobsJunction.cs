@@ -14,6 +14,7 @@ using Trax.Effect.Models.Metadata.DTOs;
 using Trax.Effect.Models.WorkQueue;
 using Trax.Effect.Services.ChangeSignal;
 using Trax.Effect.Services.EffectJunction;
+using Trax.Effect.Services.FailureRedactor;
 using Trax.Effect.Utils;
 using Trax.Mediator.Services.TrainRegistry;
 using Trax.Scheduler.Configuration;
@@ -938,7 +939,7 @@ internal sealed class DispatchJobsJunction(
         );
 
     /// <summary>
-    /// The failure fields <see cref="Trax.Effect.Models.Metadata.Metadata.AddException"/> would
+    /// The failure fields <see cref="Trax.Effect.Models.Metadata.Metadata.AddException(Exception)"/> would
     /// record for <paramref name="exception"/>, for a write that sets them without loading the row.
     /// </summary>
     private Trax.Effect.Models.Metadata.Metadata DescribeFailure(Exception exception)
@@ -952,7 +953,7 @@ internal sealed class DispatchJobsJunction(
             },
             Clock
         );
-        description.AddException(exception);
+        description.AddException(exception, serviceProvider.GetService<IFailureRedactor>());
         return description;
     }
 

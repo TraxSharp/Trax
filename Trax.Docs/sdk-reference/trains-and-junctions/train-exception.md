@@ -9,6 +9,7 @@ source:
   - Trax.Core/src/Trax.Core/Exceptions/TrainException.cs
   - Trax.Core/src/Trax.Core/Exceptions/TrainExceptionData.cs
   - Trax.Core/src/Trax.Core/Exceptions/FailureClass.cs
+  - Trax.Core/src/Trax.Core/Exceptions/RebuiltFailure.cs
 parent: Trains and Junctions
 grand_parent: SDK Reference
 nav_order: 7
@@ -16,7 +17,7 @@ nav_order: 7
 
 # TrainException
 
-`TrainException` is the exception Trax uses for a failure it raises itself, and the type a recorded failure is rebuilt as. `TrainExceptionData` is the structured record of a junction failure: which train, which run, which junction, what was thrown. It is attached to the exception, stored on the run's metadata, and sent between processes as JSON. `FailureClass` is how the failure was classified.
+`TrainException` is the exception Trax uses for a failure it raises itself, and the base of the type a recorded failure is rebuilt as. `TrainExceptionData` is the structured record of a junction failure: which train, which run, which junction, what was thrown. It is attached to the exception, stored on the run's metadata, and sent between processes as JSON. `FailureClass` is how the failure was classified.
 
 ## Signatures
 
@@ -37,6 +38,14 @@ public class TrainExceptionData
     public required string Message { get; set; }          // "message"
     public string? StackTrace { get; set; }               // "stackTrace"
     public FailureClass? FailureClass { get; set; }       // "failureClass"
+}
+
+[EditorBrowsable(EditorBrowsableState.Never)]
+public static class RebuiltFailure
+{
+    public static TException Mark<TException>(TException exception, TrainExceptionData record)
+        where TException : Exception;
+    public static bool Is(Exception exception);
 }
 
 public enum FailureClass
@@ -62,6 +71,11 @@ The comments are the JSON property names.
 | `StackTrace` | Where it was thrown; nullable so older serialized records still read |
 | `FailureClass` | How the failure was classified where it happened, or `null`. Carried so a remote run's classification survives the trip home. See [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier). |
 
+| `RebuiltFailure` member | Description |
+|--------------------------|-------------|
+| `Mark(exception, record)` | Attaches `record` as `exception.Data["TrainExceptionData"]` and marks the exception as rebuilt from it. Trax calls it when it rebuilds a remote runner's reply; it is hidden from IntelliSense |
+| `Is(exception)` | Whether `Mark` marked the exception. The mark's value is a type only Trax.Core can create, so neither code that sets `Data` itself nor any text can produce it |
+
 | `FailureClass` | Meaning |
 |----------------|---------|
 | `Unclassified` | No classifier was registered, or it did not recognise the failure. The default. |
@@ -73,7 +87,8 @@ The comments are the JSON property names.
 
 - **On a caught exception.** When a junction throws, its exception is returned unchanged, with the record in `exception.Data["TrainExceptionData"]`. The message is not rewritten, so code outside Trax sees the original exception.
 - **On a failed run's metadata.** The failure fields on `Metadata` (`FailureJunction`, `FailureException`, `FailureReason`, `StackTrace`, `FailureClass`) come from this record.
-- **From a remote run.** A failure that crossed a process boundary is rebuilt as a `TrainException` whose message is the record's JSON. Only an exception whose type is exactly `TrainException` is read this way; a subclass's message is treated as its own text.
+- **From a remote run.** A failure that crossed a process boundary is rebuilt as a `RemoteRunException`, a `TrainException`, with the runner's record attached and marked by `RebuiltFailure`; its message is the record's JSON, for a person reading it. The calling side's classifier is not asked about a rebuilt failure.
+- **A message is never a record.** Trax reads a failure's type, junction, class and stack trace only from the attached record, never from an exception's message, whatever its type and whatever the message looks like. A message is often a remote system's reply, and reading it as a record would let that text choose the failure's class, and so whether it is retried. Up to 1.72.0, an exception whose type was exactly `TrainException` and whose message was JSON shaped like a record was read as one.
 - **Its message reaches callers.** The GraphQL error filter returns an exact `TrainException`'s message as written, with the code `TRAX_TRAIN_ERROR`; a subclass of it reads as `The train failed.`. The scheduler's runner endpoints return the message of any `TrainException`, subclasses included. Other exception types are not passed through by either.
 
 ## Example

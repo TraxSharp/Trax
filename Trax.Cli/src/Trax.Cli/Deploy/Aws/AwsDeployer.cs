@@ -619,11 +619,37 @@ internal sealed class AwsDeployer(
                 "The database left a final snapshot, which RDS keeps until you delete it (RDS console, "
                     + "Snapshots)."
             );
+        SayKeptLogs(runtime, foundation);
         if (pool is not null)
             await SettleUserPoolAsync(pool, record, deleteData, environment, ct)
                 .ConfigureAwait(false);
         if (deleteData)
             await DeleteDataAsync(file, stack, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Names the security logs production keeps when its stacks are deleted (the load balancer's access-log bucket and
+    /// the VPC flow-log group), which expire on their own and which <c>--delete-data</c> does not touch.
+    /// </summary>
+    private void SayKeptLogs(AwsStackState? runtime, AwsStackState? foundation)
+    {
+        var kept = new List<string>();
+        if (
+            runtime?.Outputs.GetValueOrDefault(AwsStack.AccessLogBucketOutput) is
+            { Length: > 0 } bucket
+        )
+            kept.Add($"the S3 bucket {bucket} (the load balancer's access logs)");
+        if (
+            foundation?.Outputs.GetValueOrDefault(AwsStack.FlowLogGroupOutput) is
+            { Length: > 0 } group
+        )
+            kept.Add($"the log group {group} (the VPC's flow logs)");
+        if (kept.Count > 0)
+            say(
+                $"Kept {string.Join(" and ", kept)}, for an investigation after the environment is gone. Each "
+                    + $"entry expires after {AwsStack.SecurityLogDays.ToString(CultureInfo.InvariantCulture)} days; "
+                    + "delete them yourself to remove them sooner (empty the bucket first)."
+            );
     }
 
     private async Task DeleteDataAsync(DeployFile file, string stack, CancellationToken ct)

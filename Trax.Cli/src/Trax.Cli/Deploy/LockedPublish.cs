@@ -40,9 +40,10 @@ internal static class LockedPublish
 
     /// <summary>
     /// Runs <paramref name="restore"/> and then <paramref name="publish"/>, stopping at the first that fails with what
-    /// it wrote and, for a lockfile or runtime the project is missing, what to change.
+    /// it wrote and, for a lockfile or runtime the project is missing, what to change. Returns what the publish wrote
+    /// to standard output.
     /// </summary>
-    internal static async Task RunAsync(
+    internal static async Task<string> RunAsync(
         ProcessStartInfo restore,
         ProcessStartInfo publish,
         string what,
@@ -51,6 +52,7 @@ internal static class LockedPublish
     {
         run ??= ChildProcess.RunAsync;
         var project = restore.ArgumentList[1];
+        var output = "";
         foreach (var step in new[] { restore, publish })
         {
             var (exit, stdout, stderr) = await run(step).ConfigureAwait(false);
@@ -58,7 +60,9 @@ internal static class LockedPublish
                 throw new InvalidOperationException(
                     Failure(what, project, step == restore, exit, stdout + stderr)
                 );
+            output = stdout;
         }
+        return output;
     }
 
     internal static string Failure(

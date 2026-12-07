@@ -65,6 +65,7 @@ See each member above.
 - Presenting a token that rotation already consumed is reuse. `RotateAsync` revokes the whole chain and returns `null`, so the token the earlier rotation issued stops working too: the store cannot tell the client from someone replaying a copy, so the session ends for both. An implementation of the interface must do the same.
 - Concurrent rotations of one token: one caller wins, every other gets `null`. The losers presented a spent token, so they count as reuse and the chain, the winner's new token included, is revoked.
 - `InMemoryRefreshTokenStore` issues 256-bit random tokens, holds them in process memory, and loses them on restart.
+- `InMemoryRefreshTokenStore` prunes itself when it issues or rotates a token, at most once a minute by its clock: an expired token goes, and so does every token of a revoked chain. A token spent by rotation stays until its chain expires, so replaying it still revokes the chain, and a revoked chain's record stays until it would have expired.
 
 ## Example
 

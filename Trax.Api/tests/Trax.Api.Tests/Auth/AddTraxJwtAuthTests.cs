@@ -190,6 +190,65 @@ public class AddTraxJwtAuthTests
     }
 
     [Test]
+    public void SymmetricKey_AcceptsOnlyHmacAlgorithms()
+    {
+        var services = NewServices();
+
+        services.AddTraxJwtAuth(b => b.UseSymmetricKey("iss", "aud", TestKey));
+        using var sp = services.BuildServiceProvider();
+
+        var options = sp.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtDefaults.SchemeName);
+
+        options
+            .TokenValidationParameters.ValidAlgorithms.Should()
+            .BeEquivalentTo("HS256", "HS384", "HS512");
+    }
+
+    [Test]
+    public void Authority_AcceptsOnlyAsymmetricAlgorithms()
+    {
+        var services = NewServices();
+
+        services.AddTraxJwtAuth(b => b.UseAuthority("https://id.example.com", "my-aud"));
+        using var sp = services.BuildServiceProvider();
+
+        var options = sp.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtDefaults.SchemeName);
+
+        options
+            .TokenValidationParameters.ValidAlgorithms.Should()
+            .BeEquivalentTo(
+                "RS256",
+                "RS384",
+                "RS512",
+                "PS256",
+                "PS384",
+                "PS512",
+                "ES256",
+                "ES384",
+                "ES512"
+            );
+    }
+
+    [Test]
+    public void CustomizeTokenValidation_CanReplaceValidAlgorithms()
+    {
+        var services = NewServices();
+
+        services.AddTraxJwtAuth(b =>
+            b.UseAuthority("https://id.example.com", "my-aud")
+                .CustomizeTokenValidation(tvp => tvp.ValidAlgorithms = ["RS256"])
+        );
+        using var sp = services.BuildServiceProvider();
+
+        var options = sp.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(JwtDefaults.SchemeName);
+
+        options.TokenValidationParameters.ValidAlgorithms.Should().Equal("RS256");
+    }
+
+    [Test]
     public void Authority_FlowsToOptions()
     {
         var services = NewServices();

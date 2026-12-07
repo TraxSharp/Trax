@@ -242,17 +242,7 @@ internal static class BulkOperationTargets
             }
             case BulkOperationKind.Trigger:
             {
-                var result = await services
-                    .GetRequiredService<IOperationsService>()
-                    .TriggerManifestsAsync(batch, run.AskAfresh, ct)
-                    .ConfigureAwait(false);
-                if (!result.Success)
-                    return ([], result.Message);
-                return (
-                    await ManifestFailuresAsync(factory, batch, enabled: null, ct)
-                        .ConfigureAwait(false),
-                    null
-                );
+                return await TriggerAsync(run, batch, services, factory, ct).ConfigureAwait(false);
             }
             case BulkOperationKind.Enable:
             case BulkOperationKind.Disable:
@@ -263,6 +253,41 @@ internal static class BulkOperationTargets
             default:
                 throw new ArgumentOutOfRangeException(nameof(run), run.Kind, message: null);
         }
+    }
+
+    private static async Task<(
+        IReadOnlyList<BulkOperationFailure> Failures,
+        string? Refusal
+    )> TriggerAsync(
+        BulkOperationRun run,
+        long[] batch,
+        IServiceProvider services,
+        IDataContextProviderFactory factory,
+        CancellationToken ct
+    )
+    {
+        var result = await services
+            .GetRequiredService<IOperationsService>()
+            .TriggerManifestsAsync(batch, run.AskAfresh, ct)
+            .ConfigureAwait(false);
+        if (!result.Success)
+            return ([], result.Message);
+        var failures = (
+            await ManifestFailuresAsync(factory, batch, enabled: null, ct).ConfigureAwait(false)
+        ).ToList();
+        // A manifest whose train the caller may not run was skipped (Trax.Docs/adr/0017).
+        failures.AddRange(
+            result
+                .Notes.Where(n =>
+                    string.Equals(
+                        n.Message,
+                        OperationsService.CallerMayNotRunTrainNote,
+                        StringComparison.Ordinal
+                    ) && failures.TrueForAll(f => f.Id != n.Id)
+                )
+                .Select(n => new BulkOperationFailure(n.Id, n.Message))
+        );
+        return (failures, null);
     }
 
     private static async Task<(
@@ -398,7 +423,7 @@ internal static class BulkOperationTargets
                         (wanted, status) switch
                         {
                             (DeadLetterStatus.Retried, DeadLetterStatus.AwaitingIntervention) =>
-                                "Its manifest already had a queued run, so it was left awaiting intervention.",
+                                "Its manifest already had a queued run, or the caller may not run its train, so it was left awaiting intervention.",
                             (DeadLetterStatus.Retried, _) =>
                                 "It had been acknowledged, so it was not requeued.",
                             (_, DeadLetterStatus.Retried) =>

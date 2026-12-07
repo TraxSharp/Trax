@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using RabbitMQ.Client;
+using Trax.Core.Extensions;
 using Trax.Effect.Broadcaster.RabbitMQ;
 using Trax.Effect.Broadcaster.RabbitMQ.Extensions;
 using Trax.Effect.Configuration.TraxBuilder;
@@ -206,9 +207,156 @@ public class RabbitMqMessageSigningTests
             .BeTrue();
     }
 
+    [Test]
+    public void The_verifier_accepts_a_message_signed_with_a_previous_key()
+    {
+        var options = Signed();
+        options.PreviousSigningKeys = [OtherKey];
+        var verifier = new BroadcastMessageVerifier(
+            options,
+            logger: null,
+            new FakeTimeProvider(Now)
+        );
+
+        verifier
+            .Accept("ex", Body, BroadcastMessageSignature.Create(OtherKey, "ex", Body, Now))
+            .Should()
+            .BeTrue("a key kept while the shared key rotates still verifies");
+        verifier
+            .Accept(
+                "ex",
+                Body,
+                BroadcastMessageSignature.Create(TestBroadcastKey.Value, "ex", Body, Now)
+            )
+            .Should()
+            .BeTrue("the current key verifies beside it");
+    }
+
+    [Test]
+    public void The_verifier_refuses_a_message_signed_with_a_key_it_does_not_hold()
+    {
+        var options = Signed();
+        options.PreviousSigningKeys = [OtherKey];
+        var unknown = Enumerable.Range(200, 32).Select(i => (byte)i).ToArray();
+        var verifier = new BroadcastMessageVerifier(
+            options,
+            logger: null,
+            new FakeTimeProvider(Now)
+        );
+
+        verifier
+            .Accept("ex", Body, BroadcastMessageSignature.Create(unknown, "ex", Body, Now))
+            .Should()
+            .BeFalse();
+        verifier.Refused.Should().Be(1);
+    }
+
+    [Test]
+    public void The_broadcaster_signs_with_the_current_key_only()
+    {
+        // What the broadcaster puts on a message verifies under the current key alone, and not
+        // under the previous key alone.
+        var options = Signed();
+        options.PreviousSigningKeys = [OtherKey];
+        var signature = BroadcastMessageSignature.Create(
+            options.SigningKey.NotNull(),
+            "ex",
+            Body,
+            Now
+        );
+
+        Verify(signature).Should().Be(BroadcastSignatureVerdict.Accepted);
+        BroadcastMessageSignature
+            .Verify(OtherKey, "ex", Body, signature, Now, TimeSpan.FromMinutes(5))
+            .Should()
+            .Be(BroadcastSignatureVerdict.Invalid);
+    }
+
+    [Test]
+    public void The_verifier_drops_a_replay_of_a_message_it_accepted_until_the_window_closes()
+    {
+        var time = new FakeTimeProvider(Now);
+        var verifier = new BroadcastMessageVerifier(Signed(), logger: null, time);
+        var signature = BroadcastMessageSignature.Create(TestBroadcastKey.Value, "ex", Body, Now);
+
+        verifier.Accept("ex", Body, signature).Should().BeTrue();
+        verifier.Accept("ex", Body, signature).Should().BeFalse("the same message, replayed");
+        time.Advance(TimeSpan.FromMinutes(4));
+        verifier.Accept("ex", Body, signature).Should().BeFalse("still within the window");
+        time.Advance(TimeSpan.FromMinutes(2));
+        verifier
+            .Accept("ex", Body, signature)
+            .Should()
+            .BeFalse("past the window the signature is stale, so it is still refused");
+        verifier.Refused.Should().Be(3);
+
+        verifier
+            .Accept(
+                "ex",
+                Body,
+                BroadcastMessageSignature.Create(
+                    TestBroadcastKey.Value,
+                    "ex",
+                    Body,
+                    time.GetUtcNow()
+                )
+            )
+            .Should()
+            .BeTrue("a new message with the same body carries a new id");
+    }
+
+    [Test]
+    public void The_replay_cache_forgets_expired_ids_and_stays_within_its_bound()
+    {
+        var cache = new BroadcastReplayCache(capacity: 2);
+
+        cache.TryRecord("a", expiresAt: 100, now: 0).Should().BeTrue();
+        cache.TryRecord("a", expiresAt: 100, now: 50).Should().BeFalse();
+        cache.TryRecord("b", expiresAt: 200, now: 50).Should().BeTrue();
+        cache.TryRecord("c", expiresAt: 300, now: 50).Should().BeTrue("the oldest makes room");
+        cache.Count.Should().Be(2);
+        cache.TryRecord("b", expiresAt: 200, now: 60).Should().BeFalse();
+
+        cache.TryRecord("d", expiresAt: 400, now: 250).Should().BeTrue();
+        cache.Count.Should().Be(2, "b expired at 200 and was forgotten");
+        cache.TryRecord("b", expiresAt: 450, now: 250).Should().BeTrue();
+    }
+
     #endregion
 
     #region Posture
+
+    [Test]
+    public void UseRabbitMq_with_a_short_previous_key_is_refused()
+    {
+        var act = () =>
+            Register(
+                "amqp://localhost",
+                o =>
+                {
+                    o.SigningKey = TestBroadcastKey.Value;
+                    o.PreviousSigningKeys = [new byte[16]];
+                }
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*PreviousSigningKeys*at least 32*");
+    }
+
+    [Test]
+    public void UseRabbitMq_with_previous_keys_and_no_current_key_is_refused()
+    {
+        var act = () =>
+            Register(
+                "amqp://localhost",
+                o =>
+                {
+                    o.AllowUnsignedMessages();
+                    o.PreviousSigningKeys = [OtherKey];
+                }
+            );
+
+        act.Should().Throw<ArgumentException>().WithMessage("*PreviousSigningKeys*SigningKey*");
+    }
 
     [Test]
     public void UseRabbitMq_without_a_key_or_AllowUnsignedMessages_is_refused()

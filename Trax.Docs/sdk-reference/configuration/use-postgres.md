@@ -7,10 +7,13 @@ parent: Configuration
 grand_parent: SDK Reference
 nav_order: 10
 package: Trax.Effect.Data.Postgres
-namespace: Trax.Effect.Data.Postgres.Extensions
+namespace:
+  - Trax.Effect.Data.Postgres.Extensions
+  - Trax.Effect.Data.Postgres.Utils
 source:
   - Trax.Effect/src/Trax.Effect.Data.Postgres/Extensions/ServiceExtensions.cs
   - Trax.Effect/src/Trax.Effect.Data.Postgres/Extensions/ModelBuilderExtensions.cs
+  - Trax.Effect/src/Trax.Effect.Data.Postgres/Utils/PostgresTransport.cs
 redirect_from:
   - /docs/sdk-reference/configuration/add-postgres-effect
 ---
@@ -32,6 +35,10 @@ public static TraxEffectBuilderWithData UsePostgres(
     this TraxEffectBuilder configurationBuilder,
     string connectionString,
     Action<NpgsqlDataSourceBuilder>? configureDataSource
+)
+
+public static TraxEffectBuilder AllowInsecurePostgresTransport(
+    this TraxEffectBuilder builder
 )
 ```
 
@@ -73,6 +80,42 @@ service that refuses to start the host if it serves anyway (see
   time, failure type, junction and class. An input refused on the run's first write is replaced the same way. The
   original error is logged, and it propagates only when the second write fails too. Lifecycle hooks still receive
   the real output and failure message. Any other failure propagates without a second write.
+
+### Transport security
+
+`UsePostgres` throws `InvalidOperationException` before it migrates or opens anything when the connection string
+reaches a server that is not on this machine with an SSL mode below `VerifyCA`. Below it, the password and every
+run's input, output and failure can be read or changed on the way: `Disable` sends them in cleartext, `Allow` and
+`Prefer` (Npgsql's default, used when the connection string names no mode) fall back to cleartext when the server
+offers no TLS, and `Require` encrypts without checking who answered. Up to 1.72.0 any mode was accepted.
+
+| Connection string | Result |
+|---|---|
+| `Host=localhost`, `127.0.0.0/8`, `::1`, a Unix socket (`Host=/var/run/postgresql`), any mode | Accepted |
+| Another host with `SSL Mode=VerifyFull` or `VerifyCA` | Accepted |
+| Another host with no mode, or `Disable`, `Allow`, `Prefer` or `Require` | Refused, unless the host opts out |
+| Several hosts (`Host=a,b`) | Each is checked; one remote host below `VerifyCA` refuses the string |
+| No host (`PGHOST` names it) | `PGHOST` is checked |
+
+`VerifyFull` checks the server's certificate against the system's trusted CAs, or the file `Root Certificate`
+names, and that it was issued for the host. For RDS, see [The RDS CA bundle](#the-rds-ca-bundle).
+
+The host opts out by name, in either of two ways:
+
+- `effects.AllowInsecurePostgresTransport()`, called before `UsePostgres`, like
+  [SkipMigrations](/docs/sdk-reference/configuration/skip-migrations).
+- The environment variable `TRAX_POSTGRES_INSECURE_TRANSPORT` set to `allow` (`PostgresTransport.Variable` and
+  `PostgresTransport.AllowValue`). Any other value leaves the connection refused. `trax deploy` sets it on compose,
+  podman and Kubernetes for the database it runs beside the app, which the app reaches by name on its own network.
+
+Opt out only when the network to the server is trusted. While an opt-out lets a connection through, the data
+source logs a warning naming the hosts when it is built. A process started only to export its client manifest or
+its deployment needs opens no database and is not checked. Only the connection string is read: a mode set in
+`configureDataSource` is not seen, because the migration runs on the connection string, and `PGSSLMODE` is not read.
+`DatabaseMigrator.Migrate` and `BuildDataSource`, called directly, check nothing.
+
+`PostgresTransport.UnverifiedRemoteHosts(connectionString)` returns the hosts the rule would refuse, for a check of
+your own.
 
 ### The data source
 

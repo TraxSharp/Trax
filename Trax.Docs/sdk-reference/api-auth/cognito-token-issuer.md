@@ -13,7 +13,6 @@ source:
   - Trax.Api/src/Trax.Api.Auth.Jwt.Cognito.Issuer/CognitoAccessTokenRequest.cs
   - Trax.Api/src/Trax.Api.Auth.Jwt.Cognito.Issuer/CognitoIdTokenRequest.cs
   - Trax.Api/src/Trax.Api.Auth.Jwt.Cognito.Issuer/FederatedIdentity.cs
-  - Trax.Api/src/Trax.Api.Auth.Jwt.Cognito.Issuer/TestJwksServerCognitoExtensions.cs
 redirect_from:
   - /docs/sdk-reference/api-auth/cognito-issuer
 ---
@@ -41,11 +40,6 @@ public sealed record FederatedIdentity(
     string ProviderType,
     bool Primary,
     DateTimeOffset DateCreated);
-
-public static class TestJwksServerCognitoExtensions
-{
-    public static CognitoTokenIssuer CreateCognitoIssuer(this TestJwksServer server, TimeProvider? clock = null);
-}
 ```
 
 ## Parameters
@@ -62,7 +56,7 @@ public static class TestJwksServerCognitoExtensions
 |---|---|
 | `MintAccessToken(request)` | An access token from a [CognitoAccessTokenRequest](#cognitoaccesstokenrequest). |
 | `MintIdToken(request)` | An ID token from a [CognitoIdTokenRequest](#cognitoidtokenrequest). |
-| `TestJwksServer.CreateCognitoIssuer(clock)` | An issuer that signs with a [TestJwksServer](/docs/sdk-reference/api-auth/test-jwks-server)'s current key under its issuer URL, so its tokens validate against that server's JWKS. It ships in this package so that `Trax.Api.Auth.Jwt.Testing` does not depend on Cognito issuance. |
+| `TestJwksServer.CreateCognitoIssuer(clock)` | An issuer that signs with a [TestJwksServer](/docs/sdk-reference/api-auth/test-jwks-server#cognito-shaped-tokens)'s current key under its issuer URL, so its tokens validate against that server's JWKS. It ships in `Trax.Api.Auth.Jwt.Testing`, in this package's namespace, so that a Cognito stand-in referencing this package does not ship the test server with it. |
 
 ### CognitoAccessTokenRequest
 

@@ -16,13 +16,14 @@ namespace Trax.Effect.Utils;
 /// which uniquely identify a type across different assemblies and can be used to
 /// recreate the Type object during deserialization.
 ///
-/// This converter is particularly useful in the Trax.Effect system because:
-/// 1. Type information is often needed for reflection-based operations
-/// 2. Types need to be persisted for later use or analysis
-/// 3. Type information is used for dynamic method invocation and object creation
-///
 /// The converter is registered in the TraxJsonSerializationOptions.Default
 /// options, making it available throughout the system.
+///
+/// It reads any type a loaded assembly defines, the framework's included, because a Type member
+/// round-trips the framework's types (string, DateTime, List&lt;int&gt;) as well as the app's.
+/// A train input's Type is therefore chosen by whoever may run the train: Trax never creates or
+/// invokes it, and a train that does must check it against the types it expects first. See
+/// https://traxsharp.net/docs/sdk-reference/configuration/save-train-parameters#a-type-member.
 /// </remarks>
 internal sealed class SystemTypeConverter : JsonConverter<Type>
 {

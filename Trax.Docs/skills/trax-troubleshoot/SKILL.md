@@ -50,10 +50,17 @@ that page is the one to follow. Find the page, read the entry, then change code.
 | A browser WebSocket upgrade answered `403`, while a Node client works | [Allowed origins](https://traxsharp.net/docs/sdk-reference/graphql-api/subscriptions#allowed-origins) |
 | A run shows `Failed` though the train looked fine | [Troubleshooting](https://traxsharp.net/docs/cross-cutting/troubleshooting#train-completes-but-metadata-shows-failed) |
 | Scheduled jobs never run, with no error | [Troubleshooting](https://traxsharp.net/docs/cross-cutting/troubleshooting#scheduled-jobs-dont-execute-no-errors) |
+| `RabbitMqBroadcasterOptions requires a SigningKey of at least ...`, `The RabbitMQ broker ... is not reached over TLS` | [UseRabbitMq](https://traxsharp.net/docs/sdk-reference/configuration/use-rabbit-mq). Configure the same key in every process; set `AllowInsecureTransport` only for a broker on a trusted network. `trax-broadcast-events` |
+| `Persisted operations need to know how a change reaches every node.`, `SingleNode() and UseRabbitMqInvalidation(...) contradict each other.` | [One node or many](https://traxsharp.net/docs/api/persisted-operations#one-node-or-many). `trax-broadcast-events` |
+| A subscription, the console or a SignalR client sees runs on the hub but nothing a worker ran, with no error | Every process needs `UseBroadcaster(b => b.UseRabbitMq(...))`, with the same exchange and signing key; `UseSignalRHub()` alone carries nothing between processes. Check each host logged `RabbitMQ receiver started on exchange ...`: [Check every host connected](https://traxsharp.net/docs/effect/broadcast-events-between-processes#3-check-every-host-connected). `trax-broadcast-events` |
+| `... did not report what it needs from its deployment`, or a host that serves when it should migrate or export | The host ends with `app.Run()` or `RunAsync()`; end it with `await app.RunTraxAsync(args)`. [Deploy a Trax app](https://traxsharp.net/docs/reference/deploy-a-trax-app). `trax-deploy` |
+| `trax deploy` refuses a service whose `count` is above 1 | It runs the API or the scheduler: scale the workers instead. Or, under `compose`, it is held to an `egress` list, and a held service runs one copy: give it `count` 1, or deploy it with the kubernetes target. `trax-deploy` |
+| `42P01: relation "..." does not exist` on the app's own tables, after `EnsureCreated()` on a database Trax already created its tables in | [Move the application context](https://traxsharp.net/docs/reference/switch-a-template-to-postgres#move-the-application-context). `trax-own-your-data` |
+| `42P07: relation "..." already exists` at the first `MigrateAsync` of a context its tables were bootstrapped for | [Move a domain data context to EF migrations](https://traxsharp.net/docs/effect/move-a-domain-data-context-to-ef-migrations). `trax-own-your-data` |
 
 An error from a skill's own area (a train, a machine, the API) usually has a known trap in that
 skill too: `trax-write-a-train`, `trax-design-a-machine`, `trax-write-machines-as-features`, `trax-expose-over-api`,
-`trax-schedule-work`.
+`trax-schedule-work`, `trax-broadcast-events`, `trax-own-your-data`, `trax-add-effects`, `trax-deploy`.
 
 ## Provider and database problems
 
@@ -73,7 +80,8 @@ before anything else.
 
 ## Read a run's record
 
-Every run of a `ServiceTrain` writes a row to `trax.metadata`; it is the whole record of the run.
+On a host with a data provider, every run of a `ServiceTrain` writes a row to `trax.metadata`; it is the whole
+record of the run. Its `input` and `output` columns are empty unless the host calls `SaveTrainParameters()`.
 The tables are listed on [Trax data model](https://traxsharp.net/docs/effect/data-model#tables).
 
 1. **Find the run.** Its `external_id` is what a mutation answers and what crosses process

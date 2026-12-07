@@ -23,6 +23,9 @@ const isDev = process.env.NODE_ENV === "development";
  * from, so the dashboard's frame of /dashboard/demo/ must be allowed there too.
  * Being framed stays refused everywhere (frame-ancestors 'none', X-Frame-Options
  * DENY) except the demo, which may be framed only by this site.
+ *
+ * Strict-Transport-Security is set here rather than left to the host's default so
+ * it covers subdomains too: every traxsharp.net name is served over HTTPS.
  */
 function contentSecurityPolicy(frameSrc: string, frameAncestors: string) {
   return [
@@ -43,6 +46,7 @@ function contentSecurityPolicy(frameSrc: string, frameAncestors: string) {
 function securityHeaders(frameSrc = "'self'", frameAncestors = "'none'") {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy(frameSrc, frameAncestors) },
+    { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     { key: "X-Frame-Options", value: frameAncestors === "'self'" ? "SAMEORIGIN" : "DENY" },

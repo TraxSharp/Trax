@@ -36,6 +36,7 @@ using Trax.Api.Auth.ApiKey;
 using Trax.Api.Auth.Jwt;
 using Trax.Api.GraphQL.Audit;
 using Trax.Api.GraphQL.Extensions;
+using Trax.Api.GraphQL.PersistedOperations.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Extensions;
 using Trax.Effect.Provider.Json.Extensions;
@@ -89,7 +90,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseTraxGraphQL();
-app.Run();
+await app.RunTraxAsync(args);
 ```
 
 What each part does, and where it can differ:
@@ -105,7 +106,7 @@ What each part does, and where it can differ:
   [AddTraxJwtDispatcher](/docs/sdk-reference/api-auth/add-trax-jwt-dispatcher); for interactive
   browser sign-in, [AddTraxOidcAuth](/docs/sdk-reference/api-auth/add-trax-oidc-auth). Every
   `AddTrax*Auth` call adds its scheme to one combined policy and none becomes the default scheme;
-  Trax tries each registered scheme on a GraphQL request
+  Trax tries each of those schemes on a GraphQL request
   ([how](/docs/security/authorization-rules#which-scheme-authenticates-a-graphql-request)).
 - **`AddAuthentication()` and `AddTraxPrincipalAccessor()`.** Needed only because the auth calls are
   conditional. With neither branch configured, the host still starts and every gated surface

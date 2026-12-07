@@ -28,9 +28,16 @@ stamps `token_use` on an access token, so a token without it is not one, and the
 alone vouches for nothing. That rule is scoped to tokens carrying `client_id`, so an internal
 issuer's tokens on the same host, which carry neither claim, are unaffected.
 
-Which shape to accept is the host's choice: both, when different clients send different tokens;
-access only, when the clients send access tokens and nothing reads profile claims; ID only, when
-the host needs the user's attributes.
+`UseCognito` accepts access tokens unless the host says otherwise. An ID token is issued to a
+client to tell it who signed in, not to authorize calls to an API: it carries no scopes, so it
+cannot say what the client was granted. A host whose clients send ID tokens, or that needs the
+user's attributes from them, passes `CognitoTokenUse.IdAndAccess` or `CognitoTokenUse.Id`.
+
+Some of those attributes are the user's to change. `email` and any `custom:*` attribute the app
+client lets them write can be updated by the signed-in user, so a rule that reads them is one
+the user can satisfy. Authorize on `cognito:groups`, which `CognitoJwtPrincipalResolver` turns
+into roles and only an administrator changes; `ForwardOnlyCognitoClaims` keeps every other claim
+out of the principal unless it is named.
 
 ## Federation
 

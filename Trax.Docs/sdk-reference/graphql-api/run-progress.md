@@ -171,7 +171,8 @@ that does not carry `[TraxBroadcast]` itself.
 ## Checking the starter from a train
 
 A train that reports on a run, such as a decision journal, answers only the caller who started it with
-`IRunStarters` (`Trax.Mediator.Services.RunStarters`), which `AddMediator()` registers:
+`IRunStarters` (`Trax.Mediator.Services.RunStarters`), which `AddMediator()` registers when the effects have a data
+provider ([registered services](/docs/sdk-reference/configuration/add-mediator#registered-services)):
 
 ```csharp fragment
 public interface IRunStarters

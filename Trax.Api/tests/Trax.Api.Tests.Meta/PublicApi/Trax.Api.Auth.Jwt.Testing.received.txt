@@ -1,3 +1,10 @@
+namespace Trax.Api.Auth.Jwt.Cognito.Issuer
+{
+    public static class TestJwksServerCognitoExtensions
+    {
+        public static Trax.Api.Auth.Jwt.Cognito.Issuer.CognitoTokenIssuer CreateCognitoIssuer(this Trax.Api.Auth.Jwt.Testing.TestJwksServer server, System.TimeProvider? clock = null) { }
+    }
+}
 namespace Trax.Api.Auth.Jwt.Testing
 {
     public sealed class TestJwksServer : System.IAsyncDisposable

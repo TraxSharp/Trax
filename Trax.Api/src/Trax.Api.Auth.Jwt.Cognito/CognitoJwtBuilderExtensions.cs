@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace Trax.Api.Auth.Jwt.Cognito;
@@ -17,10 +19,9 @@ public static class CognitoJwtBuilderExtensions
     /// Configures the JWT builder for an Amazon Cognito user pool. Sets the
     /// authority to <c>https://cognito-idp.{region}.amazonaws.com/{userPoolId}</c>,
     /// the audience to <paramref name="clientId"/>, and an
-    /// <c>AudienceValidator</c> that accepts both ID tokens (<c>aud</c> claim)
-    /// and access tokens (<c>client_id</c> claim) depending on
-    /// <paramref name="tokenUse"/>, and validates the <c>token_use</c> claim
-    /// itself.
+    /// <c>AudienceValidator</c> that accepts access tokens (<c>client_id</c> claim),
+    /// ID tokens (<c>aud</c> claim) or both, depending on <paramref name="tokenUse"/>,
+    /// and validates the <c>token_use</c> claim itself.
     /// </summary>
     /// <remarks>
     /// Where <paramref name="tokenUse"/> admits access tokens, a token carrying
@@ -33,13 +34,18 @@ public static class CognitoJwtBuilderExtensions
     /// <param name="region">AWS region of the user pool, e.g. <c>us-east-1</c>.</param>
     /// <param name="userPoolId">User pool identifier, e.g. <c>us-east-1_AbCdEfGhI</c>.</param>
     /// <param name="clientId">App client id registered on the pool.</param>
-    /// <param name="tokenUse">Which token shapes to accept. Defaults to both.</param>
+    /// <param name="tokenUse">
+    /// Which token shapes to accept. Defaults to <see cref="CognitoTokenUse.Access"/>: an ID
+    /// token proves who signed in to the client it was issued to, and is not meant as an API
+    /// credential. Pass <see cref="CognitoTokenUse.IdAndAccess"/> or <see cref="CognitoTokenUse.Id"/>
+    /// to accept ID tokens as well.
+    /// </param>
     public static JwtBuilder UseCognito(
         this JwtBuilder builder,
         string region,
         string userPoolId,
         string clientId,
-        CognitoTokenUse tokenUse = CognitoTokenUse.IdAndAccess
+        CognitoTokenUse tokenUse = CognitoTokenUse.Access
     ) => builder.UseCognito(region, userPoolId, clientId, tokenUse, TimeProvider.System);
 
     /// <summary>
@@ -104,6 +110,81 @@ public static class CognitoJwtBuilderExtensions
 
         return builder;
     }
+
+    /// <summary>
+    /// Restricts the claims a validated token carries into the principal resolver to the ones
+    /// <see cref="CognitoJwtPrincipalResolver"/> reads an identity, a display name, roles and the
+    /// identity provider from, plus <paramref name="claimTypes"/>. Every other claim is dropped
+    /// before the resolver runs, so it never reaches <see cref="TraxPrincipal.Claims"/>.
+    /// </summary>
+    /// <remarks>
+    /// Without this call every claim the token carries is forwarded, including <c>email</c> and the
+    /// <c>custom:*</c> attributes a user can often write themselves. A name matches the claim's
+    /// type as the token spells it (<c>email</c>) and as the bearer handler maps it
+    /// (<see cref="ClaimTypes.Email"/>). Calling it again adds to the list. It applies to whichever
+    /// resolver the scheme uses.
+    /// </remarks>
+    /// <param name="builder">The JWT builder.</param>
+    /// <param name="claimTypes">The claim types to forward, such as <c>email_verified</c> or <c>custom:tenant</c>.</param>
+    public static JwtBuilder ForwardOnlyCognitoClaims(
+        this JwtBuilder builder,
+        params string[] claimTypes
+    )
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(claimTypes);
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var claimType in claimTypes)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(claimType, nameof(claimTypes));
+            allowed.Add(claimType);
+        }
+
+        builder.CustomizeBearerOptions(options =>
+        {
+            options.Events ??= new JwtBearerEvents();
+            var next = options.Events.OnTokenValidated;
+            options.Events.OnTokenValidated = context =>
+            {
+                if (context.Principal is { } principal)
+                    context.Principal = KeepClaims(principal, allowed);
+                return next(context);
+            };
+        });
+
+        return builder;
+    }
+
+    // The principal with only the claims the resolver reads for itself and the ones the host allowed.
+    private static ClaimsPrincipal KeepClaims(ClaimsPrincipal principal, HashSet<string> allowed)
+    {
+        var identities = principal.Identities.Select(identity => new ClaimsIdentity(
+            identity.Claims.Where(claim => Keeps(claim, allowed)),
+            identity.AuthenticationType,
+            identity.NameClaimType,
+            identity.RoleClaimType
+        ));
+        return new ClaimsPrincipal(identities);
+    }
+
+    private static bool Keeps(Claim claim, HashSet<string> allowed)
+    {
+        if (
+            CognitoJwtPrincipalResolver.ReservedClaimTypes.Contains(claim.Type)
+            || allowed.Contains(claim.Type)
+        )
+            return true;
+
+        // A claim the bearer handler renamed (email to ClaimTypes.Email) remembers its name in the token.
+        return claim.Properties.TryGetValue(ShortClaimTypeProperty, out var shortName)
+            && (
+                CognitoJwtPrincipalResolver.ReservedClaimTypes.Contains(shortName)
+                || allowed.Contains(shortName)
+            );
+    }
+
+    private const string ShortClaimTypeProperty =
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claimproperties/ShortTypeName";
 
     // The id shape names the client in aud, the access shape in client_id; each is accepted when tokenUse admits it.
     private static bool AcceptsAudience(

@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Trax.Api.GraphQL.PersistedOperations.Broadcasting;
 
-/// <summary>What <see cref="InvalidationMessageSignature.Verify"/> found.</summary>
+/// <summary>What a received invalidation's signature check found.</summary>
 internal enum InvalidationSignatureVerdict
 {
     /// <summary>The signature matches and its timestamp is within the allowed skew.</summary>
@@ -19,4 +19,10 @@ internal enum InvalidationSignatureVerdict
 
     /// <summary>The signature matches, but its timestamp is further from this clock than allowed.</summary>
     Stale,
+
+    /// <summary>
+    /// The signature matches and is fresh, but this node already accepted a message with its id:
+    /// a replay within the clock-skew window.
+    /// </summary>
+    Replayed,
 }

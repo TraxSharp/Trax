@@ -79,7 +79,7 @@ created Trax's by the time it runs, so the host starts without error and the fir
    ```csharp fragment
    builder.Services.AddDbContextFactory<AppDbContext>(options =>
        options.UseNpgsql(
-           builder.Configuration.GetConnectionString("TraxDatabase"),
+           builder.Configuration.GetConnectionString("Trax"),
            npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", AppSchema.Name)
        )
    );
@@ -91,11 +91,16 @@ created Trax's by the time it runs, so the host starts without error and the fir
 3. Replace `db.Database.EnsureCreated();` with `db.Database.Migrate();`.
 
 4. Create the first migration. `dotnet ef` runs `Program.cs` in the Development environment, so
-   it reads `ConnectionStrings:TraxDatabase` from `appsettings.Development.json`:
+   it reads `ConnectionStrings:Trax` from `appsettings.Development.json`, and the database must be
+   running: `UsePostgres` migrates Trax's own schema while services are registered, before
+   `dotnet ef` reads the model:
 
    ```bash
    dotnet ef migrations add InitialApp --context AppDbContext
    ```
+
+   To build the model without starting the host or reaching a database, add a design-time factory:
+   [Add a design-time factory](/docs/effect/move-a-domain-data-context-to-ef-migrations#3-add-a-design-time-factory).
 
 The host creates the `app` schema and its tables at startup, and applies each migration you add
 after a model change.

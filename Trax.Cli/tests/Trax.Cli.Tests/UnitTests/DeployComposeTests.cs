@@ -87,6 +87,7 @@ public partial class DeployComposeTests
         x-trax: &trax
           ConnectionStrings__Trax: Host=database;Database=orders;Username=orders;GSS Encryption Mode=Disable
           PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+          TRAX_POSTGRES_INSECURE_TRANSPORT: allow
           RabbitMq__Host: rabbitmq
           RabbitMq__UserName: orders
           RabbitMq__Password: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
@@ -317,6 +318,12 @@ public partial class DeployComposeTests
             .Select(p => p.Split('=')[0])
             .Should()
             .Equal("Host", "Database", "Username", "GSS Encryption Mode");
+        env["TRAX_POSTGRES_INSECURE_TRANSPORT"]
+            .Should()
+            .Be(
+                "allow",
+                "the database beside the app is reached without TLS (Trax.Effect ADR 0024)"
+            );
         env.Should().NotContainKey("ConnectionStrings__RabbitMq");
         env["RabbitMq__Host"].Should().Be("rabbitmq");
         env["RabbitMq__UserName"].Should().Be("orders");

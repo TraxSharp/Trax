@@ -47,7 +47,9 @@ public class OperationsServiceBatchTriggerTests : TestSetup
         await base.TestSetUp().ConfigureAwait(false);
         _signal = new RecordingChangeSignal();
         _operations = new OperationsService(
-            Substitute.For<ITrainDiscoveryService>(),
+            // The host's own discovery: a trigger authorizes the caller for the manifest's train,
+            // which must be one this host registers (Trax.Docs/adr/0017).
+            Scope.ServiceProvider.GetRequiredService<ITrainDiscoveryService>(),
             Scope.ServiceProvider.GetRequiredService<IDataContextProviderFactory>(),
             new SchedulerConfiguration(),
             Substitute.For<ITrainExecutionService>(),
@@ -252,7 +254,7 @@ public class OperationsServiceBatchTriggerTests : TestSetup
             ids.Add((await SeedManifest(group, enabled: true)).Id);
         var trackedAtSave = new List<int>();
         var operations = new OperationsService(
-            Substitute.For<ITrainDiscoveryService>(),
+            Scope.ServiceProvider.GetRequiredService<ITrainDiscoveryService>(),
             new SaveObservingFactory(
                 Scope.ServiceProvider.GetRequiredService<IDataContextProviderFactory>(),
                 context => trackedAtSave.Add(context.ChangeTracker.Entries().Count())

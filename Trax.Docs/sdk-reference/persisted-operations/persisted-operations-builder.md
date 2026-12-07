@@ -65,6 +65,7 @@ public sealed class RabbitMqInvalidationOptions
 {
     public const int MinimumSigningKeyLength = 32;
     public byte[]? SigningKey { get; set; }
+    public IList<byte[]> PreviousSigningKeys { get; set; }
     public TimeSpan MaxClockSkew { get; set; }
     public bool AllowInsecureTransport { get; set; }
     public string? UserName { get; set; }
@@ -111,13 +112,15 @@ header has the format [UseRabbitMq](/docs/sdk-reference/configuration/use-rabbit
 uses for train events, but the MAC is tagged for invalidations, so a train event never verifies as
 an invalidation even when both use the same key. A node drops a message delivered from any exchange
 but the one it subscribed to, then checks the signature before it reads the body and drops a
-message that is unsigned, signed with another key, or further than `MaxClockSkew` from its clock,
+message that is unsigned, signed with a key it does not hold, further than `MaxClockSkew` from its
+clock, or a repeat of one it already accepted within that window (it remembers up to 100,000 ids),
 logging a warning at most once a minute.
 
 | `RabbitMqInvalidationOptions` | Default | Purpose |
 |---|---|---|
 | `SigningKey` | `null` | The shared key, at least `MinimumSigningKeyLength` (32) bytes. Required unless `AllowUnsignedMessages()` is called. |
-| `MaxClockSkew` | 5 minutes | How far a message's timestamp may be from the receiving node's clock, either way. Must be positive and at most one hour. |
+| `PreviousSigningKeys` | empty | Keys a message may also be signed with while the shared key rotates, each at least 32 bytes. Messages are always published with `SigningKey`. Needs a `SigningKey`. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
+| `MaxClockSkew` | 5 minutes | How far a message's timestamp may be from the receiving node's clock, either way, and how long an accepted message id is remembered. Must be positive and at most one hour. |
 | `AllowUnsignedMessages()` | off | Publish unsigned and accept messages without a signature when no key is set. The receiver logs a warning when it starts. Only for a broker no one else can publish to. Read back from `UnsignedMessagesAllowed`. |
 | `UserName` | `null` | The broker user, in place of the one in the connection string. |
 | `Password` | `null` | The broker password, in place of the one in the connection string. Taken as it is: a `/`, `@`, `:` or `;` in it needs no encoding. |

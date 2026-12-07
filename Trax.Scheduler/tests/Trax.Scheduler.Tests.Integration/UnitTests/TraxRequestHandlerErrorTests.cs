@@ -24,7 +24,7 @@ public class TraxRequestHandlerErrorTests
     }
 
     [Test]
-    public void BuildErrorResponse_StructuredJsonMessage_ExtractsTrainExceptionFields()
+    public void BuildErrorResponse_RecordShapedTrainExceptionMessage_IsNotReadAsARecord()
     {
         var data = new TrainExceptionData
         {
@@ -34,14 +34,17 @@ public class TraxRequestHandlerErrorTests
             Junction = "MyJunction",
             Message = "the inner reason",
         };
-        var ex = new TrainException(JsonSerializer.Serialize(data));
+        var message = JsonSerializer.Serialize(data);
+        var ex = new TrainException(message);
 
         var resp = TraxRequestHandler.BuildErrorResponse(ex);
 
         resp.IsError.Should().BeTrue();
-        resp.ErrorMessage.Should().Be("the inner reason");
-        resp.ExceptionType.Should().Be("ApplicationException");
-        resp.FailureJunction.Should().Be("MyJunction");
+        resp.ExceptionType.Should()
+            .Be(nameof(TrainException), "a message is never read as a failure record");
+        resp.ErrorMessage.Should().Be(message);
+        resp.FailureJunction.Should().BeNull();
+        resp.PublicMessage.Should().BeNull("a record-shaped message is not an author's message");
     }
 
     [Test]
@@ -84,8 +87,7 @@ public class TraxRequestHandlerErrorTests
 
         var resp = TraxRequestHandler.BuildErrorResponse(ex);
 
-        resp.FailureClass.Should()
-            .BeNull("only a TrainException's message is read as a failure record");
+        resp.FailureClass.Should().BeNull("no exception's message is read as a failure record");
         resp.ExceptionType.Should().Be(nameof(InvalidOperationException));
         resp.ErrorMessage.Should()
             .Be(
@@ -114,8 +116,7 @@ public class TraxRequestHandlerErrorTests
 
         var resp = TraxRequestHandler.BuildErrorResponse(ex);
 
-        resp.FailureClass.Should()
-            .BeNull("only the exact TrainException type is rebuilt from a recorded failure");
+        resp.FailureClass.Should().BeNull("no exception's message is read as a failure record");
         resp.ExceptionType.Should().Be(nameof(DerivedTrainException));
         resp.FailureJunction.Should().BeNull();
         resp.PublicMessage.Should().BeNull("a derived type's message is not an author's message");
@@ -124,7 +125,29 @@ public class TraxRequestHandlerErrorTests
     private sealed class DerivedTrainException(string message) : TrainException(message);
 
     [Test]
-    public void BuildErrorResponse_TrainExceptionMessage_StillCarriesItsClass()
+    public void BuildErrorResponse_ARebuiltFailure_CarriesItsClass()
+    {
+        var ex = RebuiltFailure.Mark(
+            new TrainException("timed out"),
+            new TrainExceptionData
+            {
+                TrainName = "Trax.X.MyTrain",
+                TrainExternalId = "ext",
+                Type = "HttpRequestException",
+                Junction = "CallJunction",
+                Message = "timed out",
+                FailureClass = FailureClass.Transient,
+            }
+        );
+
+        var resp = TraxRequestHandler.BuildErrorResponse(ex);
+
+        resp.FailureClass.Should().Be(FailureClass.Transient);
+        resp.FailureJunction.Should().Be("CallJunction");
+    }
+
+    [Test]
+    public void BuildErrorResponse_AClassInATrainExceptionsMessage_IsNotCarried()
     {
         var ex = new TrainException(
             JsonSerializer.Serialize(
@@ -142,29 +165,8 @@ public class TraxRequestHandlerErrorTests
 
         var resp = TraxRequestHandler.BuildErrorResponse(ex);
 
-        resp.FailureClass.Should().Be(FailureClass.Transient);
-    }
-
-    [Test]
-    public void BuildErrorResponse_UndefinedClassInAMessage_IsCarriedAsUnclassified()
-    {
-        var ex = new TrainException(
-            JsonSerializer.Serialize(
-                new TrainExceptionData
-                {
-                    TrainName = "Trax.X.MyTrain",
-                    TrainExternalId = "ext",
-                    Type = "Exception",
-                    Junction = "J",
-                    Message = "m",
-                    FailureClass = (FailureClass)99,
-                }
-            )
-        );
-
-        var resp = TraxRequestHandler.BuildErrorResponse(ex);
-
-        resp.FailureClass.Should().Be(FailureClass.Unclassified);
+        resp.FailureClass.Should()
+            .BeNull("a message cannot choose the class the calling side records");
     }
 
     [Test]

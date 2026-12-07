@@ -55,7 +55,8 @@ public class RemoteRunPublicMessageTests
     [Test]
     public void A_carried_TrainException_offers_its_message()
     {
-        var carried = JsonSerializer.Serialize(
+        var carried = RebuiltFailure.Mark(
+            new TrainException("a reply from another runner"),
             new TrainExceptionData
             {
                 TrainName = "Orders.ICloseOrderTrain",
@@ -66,7 +67,7 @@ public class RemoteRunPublicMessageTests
             }
         );
 
-        var response = TraxRequestHandler.BuildErrorResponse(new TrainException(carried));
+        var response = TraxRequestHandler.BuildErrorResponse(carried);
 
         response.PublicMessage.Should().Be("Order 42 is already closed.", Because);
     }
@@ -91,19 +92,33 @@ public class RemoteRunPublicMessageTests
         );
 
         yield return new TestCaseData(
+            RebuiltFailure.Mark(
+                new TrainException("a reply from another runner"),
+                new TrainExceptionData
+                {
+                    TrainName = "Orders.ICloseOrderTrain",
+                    TrainExternalId = "abc",
+                    Type = "NpgsqlException",
+                    Junction = "CloseOrder",
+                    Message = "Connection to 10.0.0.5:5432 refused",
+                }
+            )
+        ).SetArgDisplayNames("a carried exception of another type");
+
+        yield return new TestCaseData(
             new TrainException(
                 JsonSerializer.Serialize(
                     new TrainExceptionData
                     {
                         TrainName = "Orders.ICloseOrderTrain",
                         TrainExternalId = "abc",
-                        Type = "NpgsqlException",
+                        Type = nameof(TrainException),
                         Junction = "CloseOrder",
-                        Message = "Connection to 10.0.0.5:5432 refused",
+                        Message = "Order 42 is already closed.",
                     }
                 )
             )
-        ).SetArgDisplayNames("a carried exception of another type");
+        ).SetArgDisplayNames("a TrainException whose message looks like a record");
 
         yield return new TestCaseData(
             new DerivedTrainException("SELECT * FROM orders failed")

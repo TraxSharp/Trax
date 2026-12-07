@@ -41,7 +41,7 @@ builder.Services.AddTraxGraphQL();
 builder.Build().Run();
 ```
 
-`AddTraxGraphQL()` sees the receiver `UseBroadcaster` registered and forwards what arrives to subscriptions.
+`AddTraxGraphQL()` forwards what the receiver delivers to subscriptions, whether `UseBroadcaster` is called before it or after.
 
 The signing key is at least 32 random bytes, base64-encoded in configuration, and every process on the exchange has
 the same one. Each message is signed with it, and a receiver drops any message that is unsigned, signed with another

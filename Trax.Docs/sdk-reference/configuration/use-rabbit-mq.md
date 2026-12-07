@@ -58,7 +58,8 @@ public static BroadcasterBuilder UseRabbitMq(
 | `JunctionExchangeName` | `string?` | `ExchangeName` + `".junctions"` | Fanout exchange [junction events](/docs/effect/junction-events) are published to. Must differ from `ExchangeName`, or `UseRabbitMq` throws `ArgumentException`. |
 | `PrefetchCount` | `ushort` | `64` | How many received events the receiver may hold unacknowledged at once. The broker holds the rest until the handlers acknowledge one, so a slow handler leaves events queued on the broker rather than in the receiving process. `0` (no limit) is refused: `UseRabbitMq` throws `ArgumentException`, and a directly constructed receiver throws `InvalidOperationException` from `StartAsync`. |
 | `SigningKey` | `byte[]?` | `null` | The key every process on the exchange shares, at least `MinimumSigningKeyLength` (32) bytes. Required unless `AllowUnsignedMessages()` is called. See [Signing and transport](#signing-and-transport). |
-| `MaxClockSkew` | `TimeSpan` | 5 minutes | How far a signed message's timestamp may be from the receiver's clock, either way, before it is dropped. Must be positive and at most one hour. |
+| `PreviousSigningKeys` | `IList<byte[]>` | empty | Keys a message may also be signed with while the shared key rotates, each at least 32 bytes. Messages are always published with `SigningKey`. Needs a `SigningKey`. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
+| `MaxClockSkew` | `TimeSpan` | 5 minutes | How far a signed message's timestamp may be from the receiver's clock, either way, before it is dropped, and how long a receiver remembers an accepted message id. Must be positive and at most one hour. |
 | `AllowInsecureTransport` | `bool` | `false` | Accepts plain `amqp://` to a broker that is not on this machine. Set it only when the network to the broker is trusted. |
 | `UnsignedMessagesAllowed` | `bool` | `false` | Whether `AllowUnsignedMessages()` was called. Read-only. |
 
@@ -134,8 +135,15 @@ Every process on the exchange needs the same key, so a hub and its workers are c
 opts.SigningKey = Convert.FromBase64String(configuration["Trax:BroadcastSigningKey"]!);
 ```
 
-A message signed in a window of `MaxClockSkew` can be delivered again within it by someone who can publish to the
-exchange; receivers already tolerate a duplicate, which the publisher's own resends produce.
+A receiver remembers the message id of each message it accepted until the message's timestamp is more than
+`MaxClockSkew` old, and drops one it has already accepted, so a signed message copied and sent again within the window
+is dropped as a replay. The memory is per process and holds at most 100,000 ids; when it is full, the id that would
+expire soonest is forgotten first. A restarted receiver has forgotten what it accepted before. A resend by the
+publisher is signed afresh, with a new id, so it is not a replay.
+
+The receiver verifies against `SigningKey` and every key in `PreviousSigningKeys`, and the publisher signs with
+`SigningKey` only, so a key rotates without dropping events: add the new key to `PreviousSigningKeys` on every
+process, then make it `SigningKey` everywhere with the old key in `PreviousSigningKeys`, then remove the old key.
 
 `AllowUnsignedMessages()` is the opt-out, for a broker no one else can publish to. With it and no key, nothing is
 signed or checked, and the receiver logs a warning when it starts. Hosts move to a key together: a receiver with a

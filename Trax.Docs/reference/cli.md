@@ -923,6 +923,7 @@ lockfile pins.
 | `services` | Each deployed project, relative to the file, under its service name. `port` is the loopback port compose publishes a hub's HTTP on. `count` is how many copies run; a service whose host runs the `api` or `scheduler` role runs one. `memory` is the memory each copy may use, in MiB, at least 128; with none a copy has no memory limit (on aws a Fargate task needs one, so it gets 1024). `cpus` is the CPU each copy may use (`1.5`), from 0.1 to 16; with none, no limit (on aws, half a vCPU). `pids` is how many processes and threads a copy may run, at least 64; 512 when left out. Only compose applies it: Kubernetes and Fargate have no per-container process limit, so an aws or kubernetes environment refuses a file whose services name `pids`. Set `memory` in production: a copy with no limit that leaks can take the memory Postgres and its neighbours need, and on Kubernetes a pod with no request or limit is the first evicted when its node runs short. `init` names a lone project `hub` and several by the last part of their names. |
 | `connectionStrings` | The name under `ConnectionStrings:` the hosts read Postgres from, and the name they read RabbitMQ's settings under. Default `Trax` and `RabbitMq`. |
 | `settings`, `secrets` | Configuration the deployment must supply, as environment names (`__` for `:`). Every one is required. |
+| `services.<name>.secrets` | The secrets, of those listed under `secrets`, this service reads. Without it the service is given every one, as before; with it only those (`[]` for none). On aws each such service, and the migrate task when the migrator names them, gets an ECS execution role of its own allowed only its secrets; on EKS a pod role of its own; on any cluster and under the podman runtime its containers reference only those keys of the Secret. Compose gives every service the whole `.env`. A name not listed under `secrets` is refused. Set it in production, so a compromised worker cannot read the API's keys. |
 | `environments` | Each environment by name (lower-case letters and digits), with its `target` and that target's keys below. |
 | `egressImage` | The egress image to run beside a service that names `egress`, by digest (`ghcr.io/traxsharp/trax-egress@sha256:...`). Without it, the one this trax was released with. A development build of trax has none, and refuses `egress` until the file names one. |
 
@@ -1164,11 +1165,12 @@ needed: the stack is CloudFormation that trax generates, and the images are buil
 
 | Key | Meaning |
 |---|---|
-| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot. `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
+| `profile` | `production`: a VPC with private subnets behind one NAT gateway, HTTPS on `domain` with an ACM certificate (HTTP redirects; TLS 1.2 or 1.3 under `ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09`, which adds hybrid post-quantum key exchange for clients that offer it), Postgres 17 `db.t4g.small` Multi-AZ with deletion protection and a final snapshot, the load balancer's access logs and the VPC's flow logs (below). `try`: public subnets locked by security groups, no NAT, a `db.t4g.micro` deleted with the foundation, served on a CloudFront address with no domain. |
 | `domain`, `hostedZoneId` | Production's host name. With the Route 53 zone, the certificate is validated and the name pointed at the load balancer by the stack; without it, CloudFormation waits for the validation record you add. |
 | `network` | `vpcId`, `cidr`, two or more `publicSubnets` and `privateSubnets`: deploy into an existing VPC instead of creating one. |
 | `databaseSecretArn` | A Secrets Manager secret holding a whole Postgres connection string: use an existing database instead of creating one. On RDS, it can verify the server with `SSL Mode=VerifyFull;Root Certificate=/app/trax/rds-global-bundle.pem`, the bundle every image carries. Off RDS, copy the server's CA into the app's publish output (it lands under `/app`) and name that path instead. |
-| `auth` | `{ "kind": "cognito" }` creates a user pool, an app client and an `Operator` group, and sets `Auth__Authority` and `Auth__Audience` (`authorityKey`, `audienceKey` rename them). In `production` the pool and the group have deletion protection and are kept when the foundation is deleted; see `destroy` below. Leave it out to give an existing issuer in `settings`. |
+| `databaseCidr` | With `databaseSecretArn`: the IPv4 range the existing database is in (`10.20.0.0/24`, or `10.20.0.5/32` for one address). The services may then reach port 5432 there alone. Without it they may reach 5432 at any address, since the stack cannot know where the database is: set it. Refused without `databaseSecretArn`, and as `0.0.0.0/0`. |
+| `auth` | `{ "kind": "cognito" }` creates a user pool, an app client and an `Operator` group, and sets `Auth__Authority` and `Auth__Audience` (`authorityKey`, `audienceKey` rename them). In `production` the pool and the group have deletion protection and are kept when the foundation is deleted; see `destroy` below. `"mfa": "required"` requires an authenticator app at sign-in (`MfaConfiguration: ON`); the default, `optional`, lets each user choose. Required changes an existing pool in place, and a user with no authenticator is then sent to set one up at their next sign-in (Cognito's `MFA_SETUP` challenge): trax configures no sign-in page, so turn it on only once the app's sign-in handles that challenge (Amplify's `signIn` does, as `CONTINUE_SIGN_IN_WITH_TOTP_SETUP`), or users who have not set one up cannot sign in. It applies to a pool the stack creates, not to one a destroy kept and the stack only reads. Leave `auth` out to give an existing issuer in `settings`. |
 | `settings` | A value for each name the file lists under `settings`. |
 | `counts` | Copies per service here, over the file's `count`. |
 
@@ -1206,9 +1208,37 @@ certificate against the Amazon RDS CA bundle that `Trax.Effect.Data.Postgres` pu
 `/app/trax/rds-global-bundle.pem`. Secrets reach a task by reference: the database password from the secret the stack
 generates (never rotated, so a running task does not lose it), each app secret from `<app>-<name>/app/<NAME>`.
 
+Production's HTTPS listener sets `Strict-Transport-Security: max-age=31536000; includeSubDomains` on every answer,
+over whatever the app sent: a browser that has reached the domain over HTTPS refuses plain HTTP to it, and to every
+subdomain of it, for a year. Do not deploy production on a domain one of whose subdomains must still serve plain
+HTTP.
+
+Production also keeps two security logs, each for 90 days. The load balancer writes its access logs to an S3 bucket
+the runtime creates: every public access blocked, encrypted with S3-managed keys (the only encryption Elastic Load
+Balancing writes to), reached over TLS alone, writable only by Elastic Load Balancing's log delivery for a load
+balancer of this account and region, under `alb/AWSLogs/<account>/`. The VPC the foundation creates sends its flow
+logs (every accepted and rejected flow) to a CloudWatch Logs group, written with a role only VPC Flow Logs may
+assume, and only for a flow log of this account in this region. A VPC given in `network` is its owner's to log. Both
+outlive the stacks: `destroy` names them and leaves them to expire, so the logs of an environment are still there
+after it is gone; CloudFormation names them, so the next deploy creates new ones rather than colliding. They cost
+by volume (S3 storage, and CloudWatch Logs ingestion and storage), which `plan` does not price. A web application
+firewall is not deployed, for its fixed monthly cost; for a production app open to the internet, attach an AWS WAF
+web ACL with the AWS managed rule groups to the load balancer yourself.
+
 In `try`, CloudFront talks to the load balancer over plain HTTP, since the load balancer has no certificate
 without a domain. That hop is inside AWS's network but not encrypted, and the app sees `http` as the scheme. Use it
-to evaluate, not for data you would not send unencrypted.
+to evaluate, not for data you would not send unencrypted. The load balancer's security group admits CloudFront's
+addresses, which every distribution shares, so the listener also wants a header only this distribution sends:
+CloudFront adds `X-Trax-Origin-Verify` to every request it forwards, with a value Secrets Manager generates in the
+runtime stack, and the listener forwards only a request carrying it and answers anything else with a fixed 403. The
+value is resolved into the distribution and the listener rule, so anyone who may read either sees it, and it
+crosses the unencrypted hop; it proves where a request came from, not who sent it.
+
+The roles AWS services assume carry the confused-deputy conditions each service documents. A task role is
+assumed by ECS only for this account (`aws:SourceAccount`) and a resource of it in this region
+(`aws:SourceArn` `arn:aws:ecs:<region>:<account>:*`; ECS does not support naming one cluster). The execution role
+keeps the trust policy ECS documents for it, with no condition: ECS documents none there, and a role ECS cannot
+assume stops every task at start.
 
 ```bash
 trax deploy plan --env production        # write both stacks' templates to .trax/deploy/aws/, count what each creates and the idle cost
@@ -1221,7 +1251,9 @@ trax deploy destroy --env production     # asks you to type <app>-<name>; --dele
 ```
 
 `destroy` deletes the runtime, then turns a production database's deletion protection off and deletes the
-foundation; the database leaves a final snapshot, which RDS keeps until you delete it. It refuses, deleting
+foundation; the database leaves a final snapshot, which RDS keeps until you delete it. Production's access-log bucket
+and flow-log group are kept too, named in what `destroy` prints, and `--delete-data` leaves them: their entries
+expire after 90 days, and to remove them sooner empty and delete the bucket and delete the log group yourself. It refuses, deleting
 nothing, when the foundation's network holds a network interface trax did not create (an EKS cluster's, say), and
 lists them. A secret `--delete-data` deleted can be recovered for seven days, and
 `secret set` restores it with the new value, so the environment can be deployed again the same day.
@@ -1266,7 +1298,7 @@ kubeconfig context names, with the Kubernetes .NET client: no `kubectl`, no Helm
 | `profile` | `production` (the default) or `try`. Only `try` may run Postgres or RabbitMQ in the cluster. The predicate is the profile, not the kind of cluster: a `try` environment on a managed cloud cluster may, a `production` one on k3s may not. |
 | `runtime` | `cluster` (the default): applied to the current kubeconfig context. `podman`: written for one host to run under systemd, below. |
 | `namespace` | The namespace the app goes in; `<app>-<env>` when left out. trax creates it when it does not exist. |
-| `registry` | Where images are pushed and pulled from (`ghcr.io/acme`), as `<registry>/<app>-<service>:<tag>`, with the login docker or podman holds for it. Without one, images are built into the local container runtime as `<app>-<service>:<tag>` with `imagePullPolicy: IfNotPresent`, for a cluster whose nodes read that runtime. kind is not supported at all: its nodes are containers, so its pods cannot have the user namespace every Trax pod asks for (`hostUsers: false`), and a deploy stops saying so once the node has failed to create a pod three times. |
+| `registry` | Where images are pushed and pulled from (`ghcr.io/acme`), as `<registry>/<app>-<service>:<tag>`, with the login docker or podman holds for it. A deploy runs each image by the digest its push reported (`<registry>/<app>-<service>@sha256:...`), not by its tag, so what runs is what this deploy built even if someone who may push to the registry moves the tag; `plan`, which pushes nothing, shows the tag. Without one, images are built into the local container runtime as `<app>-<service>:<tag>` with `imagePullPolicy: IfNotPresent`, for a cluster whose nodes read that runtime. kind is not supported at all: its nodes are containers, so its pods cannot have the user namespace every Trax pod asks for (`hostUsers: false`), and a deploy stops saying so once the node has failed to create a pod three times. |
 | `database` | Required: every kubernetes environment names its database, and a `production` one names a Secret. `{ "secret": ..., "key": ... }`: an existing Secret in the namespace holding the whole Postgres connection string, read as `ConnectionStrings__<trax name>`. Or `{ "inCluster": true }`: Postgres 17 as a StatefulSet of one with a 1Gi volume and a headless Service, refused under `production`. |
 | `settings` | A value for each name the file lists under `settings`, written into the manifests as plain values. |
 | `counts` | Copies per service here, over the file's `count`. |
@@ -1521,7 +1553,11 @@ What a deploy does, in order, changing nothing until every check passes:
 4. the images are pushed to ECR;
 5. the foundation stack `<app>-<env>-base` is created or updated, with a role the pods assume through EKS Pod Identity
    (the cluster needs the Pod Identity Agent add-on), allowed to read only the database's secret and
-   `<app>-<env>/app/*`, one Pod Identity association per service account, and an interface VPC endpoint for
+   `<app>-<env>/app/*`, and for each service that names its `secrets` a role of its own allowed only the database's
+   secret and those. Each role trusts Pod Identity only for its own service accounts in the environment's namespace
+   on the named cluster (the `eks-cluster-arn`, `kubernetes-namespace` and `kubernetes-service-account` session tags
+   Pod Identity sets), so do not turn session tags off on the associations. Then one Pod Identity association per
+   service account, binding it to its service's role, and an interface VPC endpoint for
    Secrets Manager in the service subnets. The endpoint's policy lets only this account's principals read this
    account's secrets (`secretsmanager:GetSecretValue`), its security group admits 443 from the VPC's range, and its
    private DNS is off, so other workloads in the VPC keep the public endpoint and a second environment in the same

@@ -334,7 +334,7 @@ public sealed class RunnerRequestVerifier
 
         if (
             !RunnerRequestSignature.TryVerifyMac(
-                key,
+                RunnerRequestSignature.VerificationKeys(key, _options.PreviousSigningKeys),
                 purpose,
                 body.Span,
                 signature,

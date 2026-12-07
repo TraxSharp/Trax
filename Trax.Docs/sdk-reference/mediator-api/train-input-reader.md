@@ -96,6 +96,10 @@ train mutations wrote their input with the host's options directly, so from Trax
 which stopped honouring reference metadata in a caller's input, any run, queue or prepare whose
 input held a list or an array failed before the train ran.
 
+A `System.Type` member of the input is read as any type a loaded assembly defines. See
+[A `Type` member](/docs/sdk-reference/configuration/save-train-parameters#a-type-member) before a train creates or
+invokes one.
+
 ## ResolveSavedInput
 
 Turns a run's saved input (the `Input` column

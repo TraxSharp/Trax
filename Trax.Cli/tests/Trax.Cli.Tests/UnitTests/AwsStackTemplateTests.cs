@@ -278,6 +278,18 @@ public class AwsStackTemplateTests
     }
 
     [Test]
+    public void Production_HTTPS_listener_offers_post_quantum_key_exchange()
+    {
+        var template = Build();
+
+        Properties(template, "HttpsListener")["SslPolicy"]
+            .NotNull()
+            .GetValue<string>()
+            .Should()
+            .Be("ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09");
+    }
+
+    [Test]
     public void Production_serves_HTTPS_on_its_domain_and_redirects_HTTP()
     {
         var template = Build();

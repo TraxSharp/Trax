@@ -23,8 +23,11 @@ other run. [Scheduling](https://traxsharp.net/docs/scheduler) explains the parts
    | `UseSqlite()` | The full scheduler, in **one process**. Writes take the file's lock, so the local worker pool starts one worker unless you set `WorkerCount`. Nothing coordinates a second process on the same file. |
    | `UseInMemory()` | Tests and prototypes only. No job dispatcher and no work queue reader: the in-memory ManifestManager runs due manifests inline. Retry delays, decision replay and the stale-run reapers do not run, a GraphQL `mode: QUEUE` is refused with `TRAX_QUEUE_UNAVAILABLE`, and a machine cannot invoke a train. |
 
-   More than one Trax process against the same data (a hub and workers, two replicas) needs
-   Postgres. [SQLite and Postgres](https://traxsharp.net/docs/effect/sqlite-and-postgres) has the
+   More than one Trax process against the same data (a hub and several workers) needs
+   Postgres. Scale the workers, not the hub: `trax deploy` refuses a second copy of a service
+   that serves the API or runs the scheduler, because a second hub that restarted with no drain
+   before it would fail the runs live on the first. A deploy drains before it rolls a hub
+   (`trax-deploy`). [SQLite and Postgres](https://traxsharp.net/docs/effect/sqlite-and-postgres) has the
    comparison. The `trax-scheduler` and `trax-hub` templates use Postgres when
    `ConnectionStrings:Trax` is set and `UseInMemory()` otherwise, which they allow only in Development;
    set it ([Switch a template to Postgres](https://traxsharp.net/docs/reference/switch-a-template-to-postgres))
@@ -37,7 +40,7 @@ other run. [Scheduling](https://traxsharp.net/docs/scheduler) explains the parts
    | Shape | Registration |
    |---|---|
    | One host schedules and runs | `AddScheduler()` on a database provider. Local workers start by default. |
-   | A hub that only schedules, workers that only run | Hub: `OverrideSubmitter(s => s.AddScoped<IJobSubmitter, PostgresJobSubmitter>())`, which starts no local workers. Workers: `services.AddTraxWorker()` with `AddTrax`, `UsePostgres` and `AddMediator`. |
+   | A hub that only schedules, workers that only run | Hub: `OverrideSubmitter(s => s.AddScoped<IJobSubmitter, PostgresJobSubmitter>())`, which starts no local workers. Workers: `services.AddTraxWorker()` with `AddTrax`, `UsePostgres` and `AddMediator`. Every process also calls `UseBroadcaster(b => b.UseRabbitMq(...))`, or the hub's subscriptions and console never hear of a run a worker executed (`trax-broadcast-events`). |
    | Some trains elsewhere | `UseRemoteWorkers`, `UseSqsWorkers` (`Trax.Scheduler.Sqs`) or `UseLambdaWorkers` (`Trax.Scheduler.Lambda`), routed per train with `ForTrain<T>()` or `[TraxRemote]`. Untouched trains stay local. |
    | No scheduler at all | Trains run inline in the request. Nothing here applies. |
 

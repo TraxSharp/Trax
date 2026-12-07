@@ -38,6 +38,10 @@ public static class ServiceExtensions
     /// FOR UPDATE SKIP LOCKED). Use Postgres for multi-server deployments.
     ///
     /// WAL mode is enabled automatically for better read/write concurrency.
+    ///
+    /// On Linux and macOS a database file that does not exist yet is created with mode 0600
+    /// (owner read and write only) before SQLite opens it, so its <c>-wal</c> and <c>-shm</c>
+    /// files get the same mode. A file that already exists keeps its mode.
     /// </remarks>
     public static TraxEffectBuilderWithData UseSqlite(
         this TraxEffectBuilder configurationBuilder,
@@ -57,14 +61,8 @@ public static class ServiceExtensions
             configurationBuilder.MigrationsDisabled ? "false" : "true"
         );
 
-        // Run migrations unless SkipMigrations() or TRAX_MIGRATIONS=skip says not to; a process started with
-        // --trax-migrate always does (TraxMigrate).
-        if (!export && TraxMigrate.ShouldMigrate(configurationBuilder))
-            DatabaseMigrator.Migrate(connectionString).Wait();
-
-        // Enable WAL mode for better concurrent read/write performance
         if (!export)
-            EnableWalMode(connectionString);
+            PrepareDatabaseAsync(configurationBuilder, connectionString).Wait();
 
         AddSqliteContext(configurationBuilder.ServiceCollection, connectionString);
 
@@ -129,12 +127,33 @@ public static class ServiceExtensions
         );
     }
 
-    private static void EnableWalMode(string connectionString)
+    // Creates a missing file owner-only, migrates it, and switches it to WAL mode, before anything
+    // is registered.
+    private static async Task PrepareDatabaseAsync(
+        TraxEffectBuilder configurationBuilder,
+        string connectionString
+    )
     {
-        using var connection = new SqliteConnection(connectionString);
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA journal_mode=WAL;";
-        command.ExecuteNonQuery();
+        // SQLite would create the file with the process's umask, and its -wal and -shm files with
+        // the same mode.
+        await SqliteDatabaseFile.CreateOwnerOnlyAsync(connectionString).ConfigureAwait(false);
+
+        // Run migrations unless SkipMigrations() or TRAX_MIGRATIONS=skip says not to; a process
+        // started with --trax-migrate always does (TraxMigrate).
+        if (TraxMigrate.ShouldMigrate(configurationBuilder))
+            await DatabaseMigrator.Migrate(connectionString).ConfigureAwait(false);
+
+        // Enable WAL mode for better concurrent read/write performance
+        var connection = new SqliteConnection(connectionString);
+        await using (connection.ConfigureAwait(false))
+        {
+            await connection.OpenAsync().ConfigureAwait(false);
+            var command = connection.CreateCommand();
+            await using (command.ConfigureAwait(false))
+            {
+                command.CommandText = "PRAGMA journal_mode=WAL;";
+                await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+            }
+        }
     }
 }
