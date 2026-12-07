@@ -158,7 +158,7 @@ A limit that is silently dropped is worse than none, because you believe it is t
 | Postgres or RabbitMQ in the cluster | `production` profile | One copy with no backups and no failover. Name a database you run. |
 | RabbitMQ | EKS, ECS | trax cannot name an existing broker yet. |
 | `count` over 1 on a held service | compose | Its copies would share the sidecar's network namespace and its ports. |
-| More than one API service, or more than one copy of the API or the scheduler | aws | The ECS stack serves one hub. |
+| More than one API service, or more than one copy of the API or the scheduler | aws | The ECS stack serves one hub. A host that serves only contract schemas is an API service too, so beside the Trax API's host it is refused, naming its contract schemas. |
 
 ## Why not kind
 

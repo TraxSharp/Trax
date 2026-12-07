@@ -802,6 +802,7 @@ internal static partial class AwsStack
             "an aws environment serves through a public load balancer, where anyone can send those headers."
         );
         var apis = file.Services.Keys.Where(s => exports[s].Roles.Contains("api")).ToList();
+        RefuseContractHostBesideTraxHost(apis, exports);
         if (apis.Count > 1)
             throw new InvalidOperationException(
                 $"Services {string.Join(" and ", apis)} both serve the Trax API, and a stack routes one load "
@@ -825,6 +826,34 @@ internal static partial class AwsStack
             throw new InvalidOperationException(
                 "auth is cognito, and no service serves the Trax API to sign in to."
             );
+    }
+
+    // A host that serves only contract schemas is an API service of its own, and a stack routes its one load balancer
+    // to one service: beside a host that serves the Trax schema, it would not be reached.
+    private static void RefuseContractHostBesideTraxHost(
+        IReadOnlyList<string> apis,
+        IReadOnlyDictionary<string, DeployManifest> exports
+    )
+    {
+        var trax = apis.FirstOrDefault(s => exports[s].Endpoints.GraphQL is not null);
+        var contractOnly = apis.FirstOrDefault(s =>
+            exports[s].Endpoints is { GraphQL: null, Contracts.Count: > 0 }
+        );
+        if (trax is null || contractOnly is null)
+            return;
+        var contracts = exports[contractOnly].Endpoints.Contracts.NotNull();
+        var named = string.Join(
+            ", ",
+            contracts
+                .OrderBy(c => c.Key, StringComparer.Ordinal)
+                .Select(c => $"{c.Key} ({c.Value})")
+        );
+        throw new InvalidOperationException(
+            $"Service '{contractOnly}' serves the contract schema{(contracts.Count == 1 ? "" : "s")} {named}, and "
+                + $"service '{trax}' serves the Trax API; an aws stack routes its one load balancer to one service, "
+                + $"so '{contractOnly}' would not be reached. Serve the contract schemas from '{trax}' "
+                + "(AddContractSchema in its host), or deploy them as an app of their own."
+        );
     }
 
     // ---- Pieces ------------------------------------------------------------------------------------------
@@ -1015,9 +1044,18 @@ internal static partial class AwsStack
         else
             AddCloudFront(resources, outputs, stack, forward);
         outputs["LoadBalancerDnsName"] = Output(GetAtt("LoadBalancer", "DNSName"));
-        outputs["GraphQLPath"] = Output(api.Endpoints.GraphQL ?? "");
+        outputs["GraphQLPath"] = Output(GraphQLPath(api));
         outputs["HealthPath"] = Output(api.Endpoints.Health ?? "");
     }
+
+    // The path GraphQL is served at: the Trax schema's, else the first contract schema's by name, for a host that
+    // serves only contracts.
+    private static string GraphQLPath(DeployManifest api) =>
+        api.Endpoints.GraphQL
+        ?? api.Endpoints.Contracts?.OrderBy(c => c.Key, StringComparer.Ordinal)
+            .Select(c => c.Value)
+            .FirstOrDefault()
+        ?? "";
 
     private static void AddLoadBalancerSecurityGroups(
         JsonObject resources,
