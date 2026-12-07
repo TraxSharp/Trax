@@ -978,6 +978,40 @@ describe('a stream over a graphql-ws client that retries by itself', () => {
     close();
     expect([...listeners.values()].every((set) => set.size === 0)).toBe(true);
   });
+
+  it('does not count the 1000 close of a socket the stream let go of to subscribe again, but counts any other 1000', async () => {
+    const socket = new FakeSocket();
+    const listeners = new Map<string, Set<(value: unknown) => void>>();
+    const emit = (event: 'closed' | 'connecting', code = 1000) =>
+      listeners.get(event)?.forEach((l) => l(event === 'closed' ? { code, reason: '' } : true));
+    const withEvents = Object.assign(socket, {
+      on: (event: 'closed' | 'connecting', listener: (value: unknown) => void) => {
+        const set = listeners.get(event) ?? new Set();
+        set.add(listener);
+        listeners.set(event, set);
+        return () => set.delete(listener);
+      },
+    });
+    const { messages, close } = followOver(withEvents, 1);
+
+    // The host ends the stream: the stream lets go of its subscription, which is its one try, and subscribes again.
+    socket.last.sink.complete();
+    expect(socket.last.closed).toBe(true);
+    await vi.waitFor(() => expect(socket.subscriptions).toHaveLength(2));
+
+    // graphql-ws closes the socket nothing held with 1000 only now, after the new subscribe went out: the close is the
+    // stream's own, and is not a second try.
+    emit('closed');
+    emit('connecting');
+    expect(messages).toEqual([]);
+
+    // A 1000 close the stream did not cause is a drop like any other: past the one try, the stream is lost.
+    emit('closed');
+    expect(messages).toEqual([LOST(1)]);
+    expect(socket.last.closed).toBe(true);
+
+    close();
+  });
 });
 
 describe('ServerMachineController over createMachineServer', () => {
