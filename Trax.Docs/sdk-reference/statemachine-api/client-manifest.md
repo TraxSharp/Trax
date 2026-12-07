@@ -60,6 +60,9 @@ Three namespaces: `ClientManifest` and its records are in `Trax.StateMachine`; `
 - **Started to export, never serves.** A host started with `--trax-export-client` refuses to start if it serves
   anyway, because it calls `app.Run()` rather than `RunTraxAsync`, whatever its data provider, including none: an
   exporting process skips its migration. The refusal names `RunTraxAsync`.
+- **Only a host with a trax schema.** The manifest describes `/trax/graphql`. A host that serves only
+  [contract schemas](/docs/sdk-reference/graphql-api/add-contract-schema) has none, and its export is refused with
+  an `InvalidOperationException` that says so; a contract's clients are written from its schema file.
 - **Only what a client sends.** The manifest lists the documents the host generates (each exposed machine's, and
   `runProgress`'s), never one under `operations`, and each exposed train's and query model's field and arguments.
   `Types` holds the SDL of the types those documents reach, and every type an exposed train's or query model's

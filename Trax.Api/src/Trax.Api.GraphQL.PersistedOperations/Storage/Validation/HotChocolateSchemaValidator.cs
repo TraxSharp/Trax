@@ -79,6 +79,7 @@ public sealed class HotChocolateSchemaValidator : IPersistedOperationValidator
     {
         ArgumentException.ThrowIfNullOrEmpty(document);
         ct.ThrowIfCancellationRequested();
+        RefuseAnUnservedTraxSchema(schemaName);
 
         DocumentNode parsed;
         try
@@ -133,6 +134,28 @@ public sealed class HotChocolateSchemaValidator : IPersistedOperationValidator
             throw new PersistedOperationValidationException(failures);
         }
     }
+
+    /// <summary>
+    /// Refuses a document for the trax schema on a host that serves only contract schemas, so an id
+    /// with no contract's prefix is told why rather than that a schema does not exist.
+    /// </summary>
+    private void RefuseAnUnservedTraxSchema(string schemaName)
+    {
+        if (
+            !string.Equals(schemaName, TraxSchemaName, StringComparison.Ordinal)
+            || _services.GetService<Trax.Api.GraphQL.Configuration.GraphQLConfiguration>()
+                is not { TraxSchemaServed: false }
+        )
+            return;
+        throw new PersistedOperationValidationException([
+            ValidationFailure.FromMessage(
+                "This host serves no trax schema, only contract schemas: store a contract's "
+                    + "document under its schema's prefix, such as 'tracker:Q'."
+            ),
+        ]);
+    }
+
+    private const string TraxSchemaName = "trax";
 
     private async ValueTask<ExecutorCacheEntry> GetExecutorAsync(
         string schemaName,

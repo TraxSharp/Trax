@@ -29,6 +29,7 @@ internal static class ClientManifestExport
     /// <summary>
     /// Runs every <see cref="ITraxStartupCheck"/> the host registers, then writes its manifest to
     /// <paramref name="path"/>. Starts no other hosted service, so nothing listens, sweeps or opens a database.
+    /// A host that serves only contract schemas has no trax schema to describe, and is refused.
     /// </summary>
     public static async Task WriteAsync(
         IServiceProvider services,
@@ -36,6 +37,13 @@ internal static class ClientManifestExport
         CancellationToken cancellationToken
     )
     {
+        if (services.GetService<GraphQLConfiguration>() is { TraxSchemaServed: false })
+            throw new InvalidOperationException(
+                "The client manifest describes /trax/graphql, but this host serves no trax schema: "
+                    + "AddTraxGraphQL has nothing for it but contract schemas. A contract's clients "
+                    + "are written from its schema file."
+            );
+
         foreach (var check in services.GetServices<IHostedService>().OfType<ITraxStartupCheck>())
         {
             if (check is IHostedLifecycleService lifecycle)

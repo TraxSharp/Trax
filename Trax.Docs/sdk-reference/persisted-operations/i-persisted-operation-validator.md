@@ -45,8 +45,9 @@ Implementations throw one of the [PersistedOperationException](/docs/sdk-referen
 The store calls the overload that takes the document's `id`. `HotChocolateSchemaValidator` reads the schema from it:
 an id stored as `{schema}:{id}`, where `{schema}` is a schema the host serves beside the trax schema (a
 [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema)), is validated against that schema; any other
-id against the trax schema. An implementation that serves one schema keeps the default, which calls the overload
-without the id.
+id against the trax schema. On a host that serves only contract schemas there is no trax schema, so any other id is
+refused with a `PersistedOperationValidationException` that says so. An implementation that serves one schema keeps
+the default, which calls the overload without the id.
 
 ## Members
 
