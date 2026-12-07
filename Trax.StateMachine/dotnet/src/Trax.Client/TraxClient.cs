@@ -54,7 +54,7 @@ public sealed class TraxClient
     /// <exception cref="ArgumentOutOfRangeException">
     /// One of <see cref="TraxClientOptions.ResubscribeDelays"/> is below zero or longer than <see cref="int.MaxValue"/>
     /// milliseconds, <see cref="TraxClientOptions.MaxResubscribeAttempts"/> is below zero, or
-    /// <see cref="TraxClientOptions.SubscriptionBufferSize"/> is below one.
+    /// <see cref="TraxClientOptions.SubscriptionBufferSize"/> is below one or is <see cref="int.MaxValue"/>.
     /// </exception>
     public TraxClient(ITraxTransport transport, TraxClientOptions? options = null)
     {
@@ -71,11 +71,11 @@ public sealed class TraxClient
                 options.MaxResubscribeAttempts,
                 "The most resubscribe attempts must not be below zero."
             );
-        if (options.SubscriptionBufferSize < 1)
+        if (options.SubscriptionBufferSize is < 1 or int.MaxValue)
             throw new ArgumentOutOfRangeException(
                 nameof(options),
                 options.SubscriptionBufferSize,
-                "The subscription buffer must hold at least one event."
+                "The subscription buffer must hold at least one event, and fewer than int.MaxValue."
             );
         _transport = transport;
         _maxAttempts = options.MaxResubscribeAttempts;

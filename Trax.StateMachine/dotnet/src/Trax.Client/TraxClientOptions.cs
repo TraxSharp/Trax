@@ -37,7 +37,8 @@ public sealed record TraxClientOptions
     /// How many events <see cref="TraxClient.SubscribeAsync{TVariables, TResult}"/> holds for a loop that has not read
     /// them yet; <see cref="TraxClient.DefaultSubscriptionBufferSize"/> (256) unless set. An event that would go past
     /// it ends the stream as <see cref="TraxStreamEndReason.Lost"/> instead of being dropped or held: the loop reads
-    /// the events already held, then the end, and reads again what it missed. It must be at least one.
+    /// the events already held, then the end, and reads again what it missed. It must be at least one and below
+    /// <see cref="int.MaxValue"/>.
     /// <see cref="TraxClient.Subscribe{TVariables, TResult}"/> holds nothing, and ignores it.
     /// </summary>
     public int SubscriptionBufferSize { get; init; } = TraxClient.DefaultSubscriptionBufferSize;

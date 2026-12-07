@@ -578,6 +578,18 @@ public class TraxClientTests
     }
 
     [Test]
+    public void A_subscription_buffer_of_int_max_value_is_refused_when_the_client_is_built()
+    {
+        var act = () =>
+            new TraxClient(
+                Transport(new HandSocket()),
+                new TraxClientOptions { SubscriptionBufferSize = int.MaxValue }
+            );
+
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*subscription buffer*");
+    }
+
+    [Test]
     public async Task A_loop_that_falls_past_the_buffer_reads_the_events_held_then_the_stream_ends_as_lost()
     {
         var socket = new HandSocket();
