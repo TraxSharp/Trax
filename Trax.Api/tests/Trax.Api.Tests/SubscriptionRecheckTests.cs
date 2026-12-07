@@ -695,6 +695,110 @@ public class SubscriptionRecheckTests
             );
     }
 
+    [Test]
+    public async Task After_a_contract_event_and_its_recheck_the_socket_still_runs_as_its_caller()
+    {
+        TrackerAnswers.Set<TrackerSessionTopic, string>(t => "tracker.session." + t.Id);
+        TrackerAnswers.Set<TrackerSessionRead, TrackerSession>(r => new TrackerSession(
+            r.Id,
+            "Restock"
+        ));
+        await using var app = await StartContractHostAsync().ConfigureAwait(false);
+        var client = app.GetTestServer().CreateWebSocketClient();
+        client.SubProtocols.Add("graphql-transport-ws");
+        using var socket = await client
+            .ConnectClosingAsync(new Uri("ws://localhost/tracker/graphql"), CancellationToken.None)
+            .ConfigureAwait(false);
+        await SendAsync(
+                socket,
+                new { type = "connection_init", payload = new { apiKey = SocketKey } }
+            )
+            .ConfigureAwait(false);
+        (await ReceiveAsync(socket).ConfigureAwait(false))
+            .GetProperty("type")
+            .GetString()
+            .Should()
+            .Be("connection_ack");
+        await SubscribeSessionAsync(socket, "1", "s1").ConfigureAwait(false);
+        (await FirstContractFrameAsync(app, socket, "tracker.session.s1").ConfigureAwait(false))
+            .GetProperty("type")
+            .GetString()
+            .Should()
+            .Be("next");
+        // allowed-delay: waits out the real-clock re-check interval (one second) the host is
+        // built with, so the first subscription's re-check has run too.
+        await Task.Delay(TimeSpan.FromSeconds(2.5), TimeProvider.System, CancellationToken.None)
+            .ConfigureAwait(false);
+
+        // A second subscribe on the same socket runs the topic train, which needs the admin
+        // policy, as the socket's caller.
+        await SubscribeSessionAsync(socket, "2", "s2").ConfigureAwait(false);
+        var second = await FrameForAsync(app, socket, "2", "tracker.session.s2")
+            .ConfigureAwait(false);
+
+        second
+            .GetRawText()
+            .Should()
+            .Contain(
+                "\"id\":\"s2\"",
+                "the socket's later operations still run as its caller, after an event and a re-check ran"
+            );
+    }
+
+    private static Task SubscribeSessionAsync(WebSocket socket, string id, string session) =>
+        SendAsync(
+            socket,
+            new
+            {
+                id,
+                type = "subscribe",
+                payload = new
+                {
+                    query = "subscription { sessionChanged(id: \"" + session + "\") { id title } }",
+                },
+            }
+        );
+
+    /// <summary>
+    /// Sends to <paramref name="topic"/> until a frame for operation <paramref name="id"/> arrives,
+    /// skipping the other operations' frames and keep-alives, and returns it.
+    /// </summary>
+    private static async Task<JsonElement> FrameForAsync(
+        WebApplication app,
+        WebSocket socket,
+        string id,
+        string topic
+    )
+    {
+        var sender = app.Services.GetRequiredService<ITopicEventSender>();
+        var deadline = TimeProvider.System.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(10);
+        var next = ReceiveAsync(socket);
+        while (TimeProvider.System.GetUtcNow().UtcDateTime < deadline)
+        {
+            await sender
+                .SendAsync(
+                    topic,
+                    new Trax.Api.GraphQL.Contracts.ContractTopicEvent(),
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
+            // allowed-delay: re-publish interval, bounded by the 10s deadline; WhenAny wakes the
+            // instant a frame arrives.
+            await Task.WhenAny(next, Task.Delay(100, CancellationToken.None)).ConfigureAwait(false);
+            while (next.IsCompleted)
+            {
+                var frame = await next.ConfigureAwait(false);
+                if (
+                    frame.TryGetProperty("id", out var frameId)
+                    && string.Equals(frameId.GetString(), id, StringComparison.Ordinal)
+                )
+                    return frame;
+                next = ReceiveAsync(socket);
+            }
+        }
+        throw new TimeoutException($"No frame for operation {id} within ten seconds.");
+    }
+
     /// <summary>Sends to the topic until the socket's first frame arrives, and returns it.</summary>
     private static async Task<JsonElement> FirstContractFrameAsync(
         WebApplication app,

@@ -6,13 +6,11 @@ using HotChocolate.Execution;
 using HotChocolate.Resolvers;
 using HotChocolate.Subscriptions;
 using HotChocolate.Types.Descriptors.Configurations;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Trax.Api.GraphQL.Configuration;
 using Trax.Api.GraphQL.Subscriptions;
 using Trax.Core.Extensions;
 using Trax.Mediator.Services.TrainDiscovery;
-using Trax.Mediator.Services.TrainExecution;
 
 namespace Trax.Api.GraphQL.Contracts;
 
@@ -133,51 +131,25 @@ internal sealed class ContractSubscriptions(ContractSchemaPlan plan) : TypeInter
     }
 
     /// <summary>
-    /// Runs <paramref name="train"/> for <paramref name="user"/> in a scope of its own, outside the
-    /// request: an event arrives, and the re-check runs, long after the subscribe request ended.
+    /// Runs <paramref name="train"/> for <paramref name="user"/> in a scope and execution context
+    /// of its own, outside the request: an event arrives, and the re-check runs, long after the
+    /// subscribe request ended, on the flow of the socket that carries the subscriber's other
+    /// operations.
     /// </summary>
-    private static async Task<JsonElement> RunAsAsync(
+    private static Task<JsonElement> RunAsAsync(
         IServiceProvider services,
         ClaimsPrincipal? user,
         TrainRegistration train,
         string inputJson,
         CancellationToken ct
-    )
-    {
-        var scope = services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
-        await using (scope.ConfigureAwait(false))
-        {
-            var accessor = scope.ServiceProvider.GetService<IHttpContextAccessor>();
-            var previous = accessor?.HttpContext;
-            if (accessor is not null)
-                accessor.HttpContext = new DefaultHttpContext
-                {
-                    User = user ?? new ClaimsPrincipal(new ClaimsIdentity()),
-                    RequestServices = scope.ServiceProvider,
-                };
-            try
-            {
-                var input =
-                    JsonSerializer.Deserialize(inputJson, train.InputType, ContractJson.Input)
-                    ?? throw new JsonException("The arguments read as null.");
-                var result = await scope
-                    .ServiceProvider.GetRequiredService<ITrainExecutionService>()
-                    .RunAsync(
-                        train.ServiceType.FullName.NotNull(),
-                        TrainInputReader.Write(input, train.InputType),
-                        new RunTrainOptions { RecordCaller = true },
-                        ct
-                    )
-                    .ConfigureAwait(false);
-                return ContractJson.ToTree(result.Output, train.OutputType);
-            }
-            finally
-            {
-                if (accessor is not null)
-                    accessor.HttpContext = previous;
-            }
-        }
-    }
+    ) =>
+        DetachedTrainRun.RunAsync(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            user,
+            train,
+            inputJson,
+            ct
+        );
 
     private static string TopicOf(JsonElement answer) =>
         answer.ValueKind == JsonValueKind.String && answer.GetString() is { Length: > 0 } topic

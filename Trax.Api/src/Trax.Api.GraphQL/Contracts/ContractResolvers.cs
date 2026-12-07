@@ -97,25 +97,7 @@ internal static class ContractResolvers
         CancellationToken ct
     )
     {
-        object input;
-        try
-        {
-            input =
-                JsonSerializer.Deserialize(argumentsJson, train.InputType, ContractJson.Input)
-                ?? throw new JsonException("The arguments read as null.");
-        }
-        catch (JsonException ex)
-        {
-            throw new GraphQLException(
-                ErrorBuilder
-                    .New()
-                    .SetMessage("The arguments do not fit the field.")
-                    .SetCode("TRAX_INVALID_INPUT")
-                    .Build(),
-                ex
-            );
-        }
-
+        var input = ReadInput(train, argumentsJson);
         try
         {
             var result = await ctx.Service<ITrainExecutionService>()
@@ -131,6 +113,30 @@ internal static class ContractResolvers
         catch (TrainAuthorizationException ex) when (!Authenticated(ctx))
         {
             throw new GraphQLException(Unauthenticated(), ex);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="argumentsJson"/> read as <paramref name="train"/>'s input, or a
+    /// <c>TRAX_INVALID_INPUT</c> error when it does not fit.
+    /// </summary>
+    public static object ReadInput(TrainRegistration train, string argumentsJson)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(argumentsJson, train.InputType, ContractJson.Input)
+                ?? throw new JsonException("The arguments read as null.");
+        }
+        catch (JsonException ex)
+        {
+            throw new GraphQLException(
+                ErrorBuilder
+                    .New()
+                    .SetMessage("The arguments do not fit the field.")
+                    .SetCode("TRAX_INVALID_INPUT")
+                    .Build(),
+                ex
+            );
         }
     }
 

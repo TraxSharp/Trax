@@ -20,6 +20,7 @@ source:
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/WrappedDescriptions.cs
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/ContractResolvers.cs
   - Trax.Api/src/Trax.Api.GraphQL/Contracts/ContractSubscriptions.cs
+  - Trax.Api/src/Trax.Api.GraphQL/Contracts/DetachedTrainRun.cs
   - Trax.Api/src/Trax.Api.GraphQL/Hardening/TraxSchemaHardening.cs
 ---
 
