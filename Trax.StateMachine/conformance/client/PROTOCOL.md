@@ -281,8 +281,9 @@ long as the platform does; an expected failure is what a client has not built ye
 A client built without these options has these values, in every language. A testee sets only the options a transcript
 gives, so a transcript that gives none sees the defaults: `response-size-default` holds the response size. The runner
 gives every transcript short retry and resubscribe delays unless it is marked `"defaults": true`, so
-`retry-delays-default` and `resubscribe-delays-default` hold the first of each, and `stream-lost-stops` and
-`stream-dropped-before-a-push-is-lost` hold the resubscribe attempts. The rest are too long for a
+`retry-delays-default` and `resubscribe-delays-default` hold the first of each, `stream-lost-stops` and
+`stream-dropped-before-a-push-is-lost` hold the resubscribe attempts, and `stream-delivering-starts-the-count-over`
+holds that a change and a reload start their count over. The rest are too long for a
 transcript to wait out, and each client's unit tests hold them by what the client does
 (TypeScript's `machineServer.test.ts`, C#'s `DefaultsParityTests`, Rust's `tests/defaults.rs`). The values are written
 down once, in `defaults.json` beside this file: each client's tests hold its constants to it, and TypeScript's
