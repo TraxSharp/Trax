@@ -265,6 +265,10 @@ public class ContractGeneratorTests
         "type Subscription { session: String\n  sessionTopic: String }",
         "*Subscription.sessionTopic and the topic train of Subscription.session both make SessionTopic*"
     )]
+    [TestCase(
+        "type Mutation { item(itemInput: String, itemInputValue: String): String }",
+        "*Mutation.item(itemInput) and Mutation.item(itemInputValue) both make the C# member ItemInputValue*"
+    )]
     public void What_a_contract_schema_cannot_serve_is_refused_naming_it(string sdl, string named)
     {
         var act = () =>

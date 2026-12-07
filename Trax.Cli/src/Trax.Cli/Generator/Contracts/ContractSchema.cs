@@ -342,18 +342,31 @@ internal sealed class ContractSchema
     }
 
     // Two fields of one type that make the same C# member.
-    private void CheckMembers(string typeName, IEnumerable<GraphQLName>? names)
+    private void CheckMembers(string typeName, IEnumerable<GraphQLName>? names) =>
+        CheckMembers(
+            NamingConventions.ToPascalCase(typeName),
+            names,
+            "field",
+            name => $"{typeName}.{name}"
+        );
+
+    // Two values of the record `record` that make the same C# member; `named` names a value as the file does.
+    private void CheckMembers(
+        string record,
+        IEnumerable<GraphQLName>? names,
+        string what,
+        Func<string, string> named
+    )
     {
-        var record = NamingConventions.ToPascalCase(typeName);
         var seen = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in names ?? [])
         {
             var member = MemberName(name.StringValue, record);
             if (!SchemaNames.IsIdentifier(member))
-                _problems.Add($"the field {typeName}.{name.StringValue} does not make a C# name.");
+                _problems.Add($"the {what} {named(name.StringValue)} does not make a C# name.");
             else if (!seen.TryAdd(member, name.StringValue))
                 _problems.Add(
-                    $"the fields {typeName}.{seen[member]} and {typeName}.{name.StringValue} both make the C# member {member}."
+                    $"the {what}s {named(seen[member])} and {named(name.StringValue)} both make the C# member {member}."
                 );
         }
     }
@@ -410,14 +423,22 @@ internal sealed class ContractSchema
             }
             topics[topic] = coordinate;
         }
-        CheckMembers(coordinate, field.Arguments?.Items.Select(a => a.Name));
+        var unwrapped = Unwrapped(field);
+        // The arguments are written as the record <Operation>Input, unless the train takes the one input object.
+        if (unwrapped is null)
+            CheckMembers(
+                $"{operation}Input",
+                field.Arguments?.Items.Select(a => a.Name),
+                "argument",
+                name => $"{coordinate}({name})"
+            );
         return new ContractRootField(
             kind,
             coordinate,
             field,
             operation,
             NamingConventions.DeriveGroupName(wire),
-            Unwrapped(field),
+            unwrapped,
             kind == OperationKind.Mutation
                 ? IdempotencyKey(field.Arguments?.Items ?? [], "", 0)
                 : null
