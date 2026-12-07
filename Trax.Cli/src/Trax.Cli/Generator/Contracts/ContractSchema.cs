@@ -286,24 +286,50 @@ internal sealed class ContractSchema
                     _problems.Add(
                         $"{coordinate} takes arguments; in a contract schema only a root field may (its train reads them)."
                     );
-                CheckNamed(coordinate, field.Type);
+                CheckNamed(coordinate, field.Type, input: false);
                 foreach (var argument in field.Arguments?.Items ?? [])
-                    CheckNamed($"{coordinate}({argument.Name.StringValue})", argument.Type);
+                    CheckNamed(
+                        $"{coordinate}({argument.Name.StringValue})",
+                        argument.Type,
+                        input: true
+                    );
             }
             CheckMembers(objectType.Name.StringValue, objectType.Fields?.Items.Select(f => f.Name));
         }
         foreach (var inputType in _inputs.Values)
         {
             foreach (var field in inputType.Fields?.Items ?? [])
-                CheckNamed($"{inputType.Name.StringValue}.{field.Name.StringValue}", field.Type);
+                CheckNamed(
+                    $"{inputType.Name.StringValue}.{field.Name.StringValue}",
+                    field.Type,
+                    input: true
+                );
             CheckMembers(inputType.Name.StringValue, inputType.Fields?.Items.Select(f => f.Name));
         }
     }
 
-    private void CheckNamed(string where, GraphQLType type)
+    // A value's type must be one the file declares, and one its position may hold: a root type is never a value
+    // (no record is written for it), an object type is never read in (an argument or an input field), and an input
+    // type is never answered.
+    private void CheckNamed(string where, GraphQLType type, bool input)
     {
         var named = NamedType(type);
-        if (
+        if (IsRoot(named) && _objects.ContainsKey(named))
+            _problems.Add(
+                $"{where} is the root type {named}; a contract schema answers a root type only at the root, so no "
+                    + "field or argument may be one."
+            );
+        else if (input && _objects.ContainsKey(named))
+            _problems.Add(
+                $"{where} is the object type {named}, which an input position (an argument or an input field) "
+                    + "cannot hold: declare an input type for it."
+            );
+        else if (!input && _inputs.ContainsKey(named))
+            _problems.Add(
+                $"{where} is the input type {named}, which an output position (a field of an object type) cannot "
+                    + "answer: declare an object type for it."
+            );
+        else if (
             !IsScalar(named)
             && !_objects.ContainsKey(named)
             && !_inputs.ContainsKey(named)

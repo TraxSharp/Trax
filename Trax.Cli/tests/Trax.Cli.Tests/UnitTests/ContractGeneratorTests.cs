@@ -236,6 +236,27 @@ public class ContractGeneratorTests
     [TestCase("enum Level { low }", "UPPER_SNAKE")]
     [TestCase("type Holder { child(id: ID!): String }", "takes arguments")]
     [TestCase("type Holder { at: Instant }", "Instant")]
+    [TestCase("type Holder { root: Query }", "Holder.root is the root type Query*")]
+    [TestCase(
+        "type Mutation { act(from: Query): String }",
+        "Mutation.act(from) is the root type Query*"
+    )]
+    [TestCase(
+        "type Mutation { act(holder: Holder): String }\ntype Holder { a: String }",
+        "Mutation.act(holder) is the object type Holder*input*"
+    )]
+    [TestCase(
+        "input Filter { holder: Holder }\ntype Holder { a: String }",
+        "Filter.holder is the object type Holder*input*"
+    )]
+    [TestCase(
+        "type Holder { filter: Filter }\ninput Filter { a: String }",
+        "Holder.filter is the input type Filter*output*"
+    )]
+    [TestCase(
+        "type Mutation { act: Filter }\ninput Filter { a: String }",
+        "Mutation.act is the input type Filter*output*"
+    )]
     public void What_a_contract_schema_cannot_serve_is_refused_naming_it(string sdl, string named)
     {
         var act = () =>

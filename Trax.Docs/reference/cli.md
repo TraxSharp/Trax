@@ -218,7 +218,9 @@ as `AddContractSchema` checks it at startup:
   through its input objects in order.
 
 The host serves only object, input object and enum types, so a file with an interface, union, custom scalar,
-`extend`, or a field of a non-root type that takes arguments is refused, naming each. A description in `"..."` that runs over several lines, which the GraphQL
+`extend`, or a field of a non-root type that takes arguments is refused, naming each. So is a field or argument
+whose type is a root type (`Query`, `Mutation`, `Subscription`, or the types `schema { ... }` names), an object type
+read in (as an argument or an input field), or an input type answered (as a field of an object type). A description in `"..."` that runs over several lines, which the GraphQL
 specification does not allow, is read as the `"""..."""` block string it means, as the host reads it; any other
 file the specification does not accept is refused.
 
