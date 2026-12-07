@@ -216,7 +216,8 @@ public class StreamEndTests
     public async Task A_host_that_sends_faster_than_the_loop_reads_fills_the_buffer_and_the_stream_ends_as_lost()
     {
         const int sent = 300;
-        var allSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The one read, the 256 the buffer holds by default, and the one past them that ends the stream.
+        const int overflow = 1 + 256 + 1;
         var host = new WireHost(async peer =>
         {
             await peer.AckAsync().ConfigureAwait(false);
@@ -224,7 +225,6 @@ public class StreamEndTests
             for (var i = 0; i < sent; i++)
                 await peer.NextAsync(id, Frame("A")).ConfigureAwait(false);
             await peer.SendAsync($$"""{"id":"{{id}}","type":"complete"}""").ConfigureAwait(false);
-            allSent.TrySetResult();
             await peer.GoneAsync().ConfigureAwait(false);
         });
         await using var hostDisposal = host.ConfigureAwait(false);
@@ -234,19 +234,19 @@ public class StreamEndTests
         await using var socketDisposal = socket.ConfigureAwait(false);
         using var timeout = new CancellationTokenSource(Wait);
         var events = new List<TraxStreamEvent<ChangedResult>>();
-        var stream = Client(socket)
+        var counting = new CountingSocket(socket, overflow);
+        var stream = Client(counting)
             .SubscribeAsync(Changed, TraxNoVariables.Instance, timeout.Token)
             .GetAsyncEnumerator(timeout.Token);
         await using var streamDisposal = stream.ConfigureAwait(false);
 
-        // The first read subscribes; the loop then stops reading until the host has sent every frame.
+        // The first read subscribes; the loop then stops reading until the client has been handed the frame past the
+        // buffer, which ends the stream before the loop reads again.
         (await stream.MoveNextAsync())
             .Should()
             .BeTrue();
         events.Add(stream.Current);
-        await allSent.Task.WaitAsync(timeout.Token);
-        // negative-wait: the frames the host wrote reach the client while the loop is not reading.
-        await Task.Delay(300, timeout.Token);
+        await counting.Reached.WaitAsync(timeout.Token);
         while (await stream.MoveNextAsync())
             events.Add(stream.Current);
 
@@ -257,5 +257,42 @@ public class StreamEndTests
         var ended = events[^1].Should().BeOfType<TraxStreamEvent<ChangedResult>.Ended>().Subject;
         ended.Reason.Should().Be(TraxStreamEndReason.Lost);
         ended.Failure.NotNull().Message.Should().Contain("256");
+    }
+
+    // A socket that hands its subscriptions' frames on as they come, and says when it has handed on `frames` of them: by
+    // then the client has taken each one, since a sink's Next returns once it has.
+    private sealed class CountingSocket(ISubscriptionSocket inner, int frames) : ISubscriptionSocket
+    {
+        private readonly TaskCompletionSource _reached = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private int _handed;
+
+        public Task Reached => _reached.Task;
+
+        public IDisposable Subscribe(JsonObject payload, ISubscriptionSink sink) =>
+            inner.Subscribe(payload, new Counted(this, sink));
+
+        private void Handed()
+        {
+            if (Interlocked.Increment(ref _handed) == frames)
+                _reached.TrySetResult();
+        }
+
+        private sealed class Counted(CountingSocket socket, ISubscriptionSink sink)
+            : ISubscriptionSink
+        {
+            public void Next(JsonObject value)
+            {
+                sink.Next(value);
+                socket.Handed();
+            }
+
+            public void Error(Exception error) => sink.Error(error);
+
+            public void Complete() => sink.Complete();
+
+            public void Started() => sink.Started();
+        }
     }
 }

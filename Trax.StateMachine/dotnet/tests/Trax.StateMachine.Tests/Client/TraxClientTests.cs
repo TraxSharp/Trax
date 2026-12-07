@@ -440,15 +440,19 @@ public class TraxClientTests
         var first = await socket.Subscriptions.Take(Wait);
         first.Sink.Started();
         first.Sink.Error(new SocketClosedException("dropped", 1006));
-        // The one try starts, so the count starts over: the next drop is tried again.
+        // The one try delivers a frame, so the count starts over: the next drop is tried again.
         var second = await socket.Subscriptions.Take(Wait);
         second.Sink.Started();
+        second.Sink.Next(Frame("WORK_QUEUE"));
         second.Sink.Error(new SocketClosedException("dropped", 1006));
         var third = await socket.Subscriptions.Take(Wait);
         third.Sink.Error(new SocketClosedException("not acknowledged", 1006));
 
-        var taken = await events.Take(3);
-        taken.Select(e => e.GetType().Name).Should().Equal("Interrupted", "Resumed", "Interrupted");
+        var taken = await events.Take(4);
+        taken
+            .Select(e => e.GetType().Name)
+            .Should()
+            .Equal("Interrupted", "Resumed", "Next", "Interrupted");
         var lost = (await events.Take(1))
             .Single()
             .Should()
@@ -456,6 +460,42 @@ public class TraxClientTests
             .Subject;
         lost.Reason.Should().Be(TraxStreamEndReason.Lost);
         lost.Failure.NotNull().Message.Should().Contain("not acknowledged");
+        (await socket.Subscriptions.TryTake(TimeSpan.FromMilliseconds(200)))
+            .Should()
+            .BeNull("a lost stream is not subscribed again");
+    }
+
+    [Test]
+    public async Task A_subscription_that_starts_and_drops_before_a_frame_counts_toward_the_most_tries()
+    {
+        // A host that acknowledges the socket and takes every subscribe, then drops it before a frame, has delivered
+        // nothing: the subscription starting does not start the count over.
+        var socket = new HandSocket();
+        var events = new EventLog<ChangedResult>();
+        var client = new TraxClient(
+            Transport(socket),
+            new TraxClientOptions
+            {
+                ResubscribeDelays = [TimeSpan.FromMilliseconds(1)],
+                MaxResubscribeAttempts = 1,
+            }
+        );
+
+        using var stream = client.Subscribe(Changed, TraxNoVariables.Instance, events.Add);
+        var first = await socket.Subscriptions.Take(Wait);
+        first.Sink.Started();
+        first.Sink.Error(new SocketClosedException("dropped", 1006));
+        var second = await socket.Subscriptions.Take(Wait);
+        second.Sink.Started();
+        second.Sink.Error(new SocketClosedException("dropped again", 1006));
+
+        var taken = await events.Take(3);
+        taken.Select(e => e.GetType().Name).Should().Equal("Interrupted", "Resumed", "Ended");
+        taken[2]
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedResult>.Ended>()
+            .Which.Reason.Should()
+            .Be(TraxStreamEndReason.Lost);
         (await socket.Subscriptions.TryTake(TimeSpan.FromMilliseconds(200)))
             .Should()
             .BeNull("a lost stream is not subscribed again");

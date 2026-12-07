@@ -99,7 +99,8 @@ async function discardOf(server, id, requestId) {
 
 /** A handler from one request to a promise of its answer, over `engine`, the package's exports. */
 export function createClientTestee(engine) {
-  const { typedMachineFromIr, createMachineServer, persistedMessageReplacer, ServerMachineController } = engine;
+  const { typedMachineFromIr, createMachineServer, persistedMessageReplacer, retryClosedSocket, ServerMachineController } =
+    engine;
   let controller = null;
   let socket = null;
   let server = null;
@@ -119,11 +120,17 @@ export function createClientTestee(engine) {
   // A server and controller from an open request, or the code it was refused with.
   const build = (r) => {
     const machine = typedMachineFromIr(r.ir, r.irHash);
+    // The socket the generated client builds (Trax.Cli's traxSocket): it retries every close but 4401 and 4403 for as
+    // long as the page runs, and never tells the stream, so the transcripts hold the stream's own count of closes.
     const builtSocket = createClient({
       url: r.socket,
       webSocketImpl: WebSocket,
       lazy: true,
-      retryAttempts: 0,
+      retryAttempts: Number.POSITIVE_INFINITY,
+      shouldRetry: retryClosedSocket,
+      // graphql-ws's own wait before it reopens a socket starts at a second and grows: shortened, as the runner shortens
+      // the resubscribe delays, so a run stays fast.
+      retryWait: () => new Promise((resolve) => setTimeout(resolve, 10)),
       jsonMessageReplacer: persistedMessageReplacer,
     });
     try {

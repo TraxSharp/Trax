@@ -504,7 +504,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
     /// <see cref="StreamMessage.Reload"/>, so the instance is read again and the stream goes on. A stream that ends any
     /// other way is subscribed again after the resubscribe delays; the new stream's first event is the instance as it
     /// is then. Past <see cref="GraphQLMachineServerOptions.MaxResubscribeAttempts"/> tries in a row without a
-    /// subscription starting, it ends as <see cref="StreamMessage.Ended"/>, <see cref="StreamEndReason.Lost"/> and
+    /// stream delivering a change, gone or a reload, it ends as <see cref="StreamMessage.Ended"/>, <see cref="StreamEndReason.Lost"/> and
     /// <see cref="ClientProblemCodes.StreamLost"/>.
     /// </remarks>
     public IDisposable Subscribe(string id, Action<StreamMessage> onMessage)
@@ -524,8 +524,8 @@ public sealed partial class GraphQLMachineServer : IMachineServer
         private bool _wanted = true;
         private int _attempt;
 
-        // Resubscribes since a subscription last started or delivered anything; past the server's most, the stream is
-        // lost.
+        // Resubscribes since a stream last delivered a change, gone or a reload; past the server's most, the stream is
+        // lost. A subscribe going out, or a stream that ends with errors before it delivers, does not count it again.
         private int _tries;
 
         // The snapshots the current stream delivered. Every stream's first push is the instance as it is, so only a
@@ -571,17 +571,8 @@ public sealed partial class GraphQLMachineServer : IMachineServer
                 current.Dispose();
         }
 
-        // The subscribe went out over an acknowledged connection: the drops in a row are counted again from zero.
-        public void Started()
-        {
-            lock (_gate)
-                _tries = 0;
-        }
-
         public void Next(JsonObject value)
         {
-            // A socket that does not say when a subscription starts still delivers: the stream started.
-            Started();
             StreamMessage? message;
             bool again;
             try
@@ -599,10 +590,20 @@ public sealed partial class GraphQLMachineServer : IMachineServer
                 Again();
             else if (message is not null)
             {
-                if (message is StreamMessage.Changed)
-                    lock (_gate)
-                        if (++_pushes == 2)
-                            _attempt = 0;
+                lock (_gate)
+                {
+                    // A change, gone or a reload delivered: the stream held, so the drops in a row are counted again
+                    // from zero.
+                    if (
+                        message
+                        is StreamMessage.Changed
+                            or StreamMessage.Gone
+                            or StreamMessage.Reload
+                    )
+                        _tries = 0;
+                    if (message is StreamMessage.Changed && ++_pushes == 2)
+                        _attempt = 0;
+                }
                 Deliver(message);
             }
         }
@@ -758,7 +759,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             new(StreamEndReason.Failed, ClientProblemCodes.TransportError, message);
 
         // The stream ended without a reason: close it and subscribe again after the next delay; or, past the most tries
-        // since a subscription last started, end it as lost.
+        // since a stream last delivered, end it as lost.
         private void Again()
         {
             IDisposable? close;

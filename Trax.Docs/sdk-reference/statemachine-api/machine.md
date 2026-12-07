@@ -185,18 +185,23 @@ decision takes the `[Asks]` on a marker type, with `Yes` and `No` saying what ea
 | `AtLeast(double confidence)` | The confidence, from 0 to 1, below which an answer is unsure. Defaults to 0. |
 | `AtLeast(TDecision answer, double confidence)` | The confidence, from 0 to 1, below which `answer` is unsure, in place of the decision's bar: a lexicon's `Option: Refund "..." at 0.7`. |
 | `Costly(TDecision answer)` | Marks `answer` costly, a lexicon's `costly`: the first `On` that takes it has a `when` reading a context field other than the judged one (or a custom rule), and a later `On` takes it where that rule fails, with no `when` or the opposite one (`AtMost(200)` and `GreaterThan(200)`). A confident answer alone never reaches the costly state. |
-| `EvalAtLeast(double accuracy)` | The floor, from 0 to 1, on the decision's recorded accuracy: a lexicon's `Eval: at least 0.9`. It changes nothing the running machine takes. It is part of the decision the host serves (a lexicon declaring the same decision states the same floor), where `trax machine eval --check` and `trax machine from-gherkin --check` hold the decision's recorded answers to it. None by default. |
+| `EvalAtLeast(double accuracy)` | The floor, from 0 to 1, on the decision's recorded accuracy: a lexicon's `Eval: at least 0.9`. It changes nothing the running machine takes. It is part of the decision the host serves (a lexicon declaring the same decision states the same floor), where `trax machine eval --check` and `trax machine from-gherkin --check` hold the decision's recorded answers to it. None by default; given once, as a lexicon's `Eval:` line is. |
 | `RefusesToGuess()` | An answer below the bar fails the decision instead of taking `Unsure`. |
 
 `Decides` compiles to the same invoke a state that decides in a lexicon is replayed into: an `Invokes` of
 `IDecideTrain` whose `OnDone` edges are guarded on the output's `choice` (one of the answer or answers, and the outcome's `when`
 if it has one, or absent for unsure), plus `OnFailed` and `OnCancelled`. The state invokes nothing else, and every target joins the reserved states as any
-outcome's does. It throws `ArgumentException`, naming the state, for an enum with no `[Asks]`, a member with no
-`[Description]` (a choice's or a level; a yes or no answer may go undescribed), an answer with no `On`, a missing judged
-field, a missing or repeated `Unsure`, `Failed` or `Cancelled`, an `On([...])` with no answer or one answer twice, a `when`
+outcome's does. It throws `ArgumentException`, naming the state, for an enum with no `[Asks]` or a blank one, a member with no
+`[Description]` (a choice's or a level; a yes or no answer may go undescribed), a member whose name is not 1 to 100 ASCII
+letters, digits, `_`, `-` or `.` (the name is the option the decider is offered), an answer with no `On`, a missing judged
+field, a missing or repeated `Unsure`, `Failed` or `Cancelled`, a second `EvalAtLeast`, an `On([...])` with no answer or one answer twice, a `when`
 that reads the train's output, or a costly answer taken on the decider's word alone; `AtLeast` and `EvalAtLeast` throw
 `ArgumentOutOfRangeException` for a value outside 0 to 1; and `NotSupportedException` on a bare `MachineBuilder`, since the train lives in
-`Trax.StateMachine.Persistence`: declare it in the `Configure` of a `Machine<TState, TTrigger>`.
+`Trax.StateMachine.Persistence`: declare it in the `Configure` of a `Machine<TState, TTrigger>`. When the machine is built,
+a state that declares its context (`Context<TContext>()`) is held to it as a lexicon's state is: the field `About` names,
+and every context field an outcome's `when` reads, must be a field of that context, or `Build` throws
+`InvalidOperationException` naming the decision and the field. A decision the host then cannot ask as a question is
+refused when the machines are registered, naming the C# machine and the state that declares it.
 
 ```csharp fragment
 [Asks("Should this widget request be kept?", Key = "widget-keep")]

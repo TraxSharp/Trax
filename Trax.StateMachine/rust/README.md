@@ -45,7 +45,8 @@ upgrade answered 401 or 403, or a stream error coded `AUTH_NOT_AUTHENTICATED`, `
 `AUTH_NOT_AUTHORIZED`) is not, and stops the controller as `UNAUTHENTICATED` or `FORBIDDEN`, as does a stream error with
 one of the caller's `terminal_stream_errors`, with its own code. A push, or a stream error in a `next` or an `error`,
 coded `CLIENT_OUTDATED` stops it as `CLIENT_OUTDATED`. After `max_resubscribe_attempts` (5 by default; `None` keeps
-trying) resubscribes in a row that never start, the stream is lost: it delivers `StreamMessage::Ended` with
+trying) resubscribes in a row that deliver nothing (no change, gone or reload; a subscribe that goes out does not
+count as one), the stream is lost: it delivers `StreamMessage::Ended` with
 `StreamEndReason::Lost` and stops the controller as `STREAM_LOST` (`codes::STREAM_LOST`).
 `StreamMessage::end_reason` names why any message that ends a stream ended (`Completed`, `Refused`, `Lost` or
 `Failed`), the same four reasons as the TypeScript and C# clients. The controller's task runs on the tokio runtime `ServerMachineOptions::runtime` names, or the one it is built in, and may be called from any

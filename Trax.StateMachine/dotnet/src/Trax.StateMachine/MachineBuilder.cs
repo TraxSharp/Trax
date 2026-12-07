@@ -814,6 +814,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         AddSharedStateProblems(problems);
         foreach (var draft in _invokes)
             AddDraftProblems(problems, draft);
+        foreach (var (state, decision) in _decisions)
+            problems.AddRange(DecisionProblems(state, decision));
 
         // The success outcome's input is the train's output, validated against its type's schema like a trigger's
         // input, so the output type needs one.

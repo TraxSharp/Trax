@@ -1,0 +1,100 @@
+{
+  "about": "A host that acknowledges every socket and takes its subscribe, then closes the socket with a code the client may open it again after (1001, 4408) before it pushes anything, has not delivered anything: the stream is subscribed again on a new socket the default most attempts (5) in a row, then lost, and the client stops as STREAM_LOST. A client whose socket reopens a closed socket by itself (a graphql-ws client retrying forever, as the generated TypeScript client's does) counts those closes, since its stream is never told of them.",
+  "machine": "turnstile",
+  "instance": "i-1",
+  "documents": {
+    "start": "$requestId: String!",
+    "coin": "$id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String",
+    "push": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "steps": [
+    {
+      "client": "start"
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "request": "get",
+      "answer": {
+        "id": "i-1",
+        "revision": 1,
+        "state": "Locked",
+        "context": {}
+      }
+    },
+    {
+      "view": {
+        "status": "ready"
+      }
+    },
+    {
+      "dropSocket": 1001
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "dropSocket": 4408
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "dropSocket": 1001
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "dropSocket": 4408
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "dropSocket": 1001
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "dropSocket": 1001
+    },
+    {
+      "view": {
+        "status": "stopped",
+        "error": "STREAM_LOST"
+      }
+    },
+    {
+      "client": "send",
+      "trigger": "Coin",
+      "input": {
+        "coin": "quarter"
+      },
+      "expect": {
+        "outcome": "stopped",
+        "code": "STREAM_LOST"
+      }
+    },
+    {
+      "quiet": 200
+    }
+  ]
+}

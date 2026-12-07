@@ -232,4 +232,32 @@ public class AvailableEventsTests
 
         events.Should().BeNull($"get reads only the caller's own instances. See {Adr}");
     }
+
+    [Test]
+    public async Task A_stored_instance_the_machine_cannot_read_offers_nothing()
+    {
+        var owner = NewUser();
+        // A state the machine does not declare: the draft service reads the row, and cannot rehydrate it.
+        var id = await Seed(owner, Case, "NoSuchState", Titled("Leak"));
+
+        var events = await Events.Of(Case, id, DeskRoles.Client(owner, CaseMachine.Approver));
+
+        events
+            .Should()
+            .NotBeNull("the instance is there, and the caller may read it")
+            .And.BeEmpty("nothing can be sent to an instance the machine cannot read");
+    }
+
+    [Test]
+    public async Task A_machine_the_registry_does_not_serve_is_answered_as_an_unknown_id_is()
+    {
+        var owner = NewUser();
+        var id = await Seed(owner, Case, nameof(CaseState.Open), Titled("Leak"));
+
+        var events = await ById().Of(Case, id, DeskRoles.Client(owner, CaseMachine.Approver));
+
+        events
+            .Should()
+            .BeNull($"a machine the host does not serve has no instance to read. See {Adr}");
+    }
 }

@@ -344,6 +344,173 @@ public class MachineBuilderTests
         act.Should().Throw<ArgumentException>().WithMessage("*no On(Verdict.Drop*");
     }
 
+    // A context a deciding state may declare that holds none of the fields the decisions below read.
+    private sealed record Tally(double Total);
+
+    private static MachineBuilder<R, T> DecidingIn<TContext>(
+        Action<IDecidesBuilder<R, Verdict>> outcomes
+    )
+    {
+        var b = new MachineBuilder<R, T> { DecisionTrain = DecisionTrain.Instance };
+        b.Id("widget-review").StartsAt(R.New, () => new JsonObject());
+        b.In(R.New).On(T.Go).To(R.Reviewing);
+        b.In(R.Reviewing).Context<TContext>();
+        b.Decides<Verdict>(R.Reviewing, outcomes);
+        return b;
+    }
+
+    [Test]
+    public void A_decision_about_a_field_its_states_context_does_not_have_is_refused_when_built()
+    {
+        var b = DecidingIn<Tally>(d =>
+            d.About((Note n) => n.Text)
+                .On(Verdict.Keep, R.Kept)
+                .On(Verdict.Drop, R.Dropped)
+                .Unsure(R.Unsure)
+                .Failed(R.Stuck)
+                .Cancelled(R.CalledOff)
+        );
+
+        var act = () => b.Build();
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage(
+                "*'widget-keep' judges 'text', which is not a context field of Reviewing (Tally)*"
+            );
+    }
+
+    [Test]
+    public void An_outcome_whose_when_reads_a_field_its_states_context_does_not_have_is_refused_when_built()
+    {
+        var b = DecidingIn<Note>(d =>
+            d.About((Note n) => n.Text)
+                .On(Verdict.Keep, R.Kept, when: Rules.Field((Order o) => o.Known).IsTrue())
+                .On(Verdict.Keep, R.Escalated)
+                .On(Verdict.Drop, R.Dropped)
+                .Unsure(R.Unsure)
+                .Failed(R.Stuck)
+                .Cancelled(R.CalledOff)
+        );
+
+        var act = () => b.Build();
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage(
+                "*the when of On(Verdict.Keep, ...) reads 'known', which is not a context field of Reviewing (Note)*"
+            );
+    }
+
+    [Test]
+    public void A_decision_whose_fields_its_states_context_has_is_built()
+    {
+        var b = DecidingIn<Order>(d =>
+            d.About((Order o) => o.Text)
+                .On(Verdict.Keep, R.Kept, when: Rules.Field((Order o) => o.Known).IsTrue())
+                .On(Verdict.Keep, R.Escalated)
+                .On(Verdict.Drop, R.Dropped)
+                .Unsure(R.Unsure)
+                .Failed(R.Stuck)
+                .Cancelled(R.CalledOff)
+        );
+
+        b.Build().Decisions[R.Reviewing].About.Should().Be("text");
+    }
+
+    [Test]
+    public void A_second_EvalAtLeast_on_one_decision_is_refused()
+    {
+        var act = () =>
+            Deciding(d =>
+                d.About((Note n) => n.Text)
+                    .On(Verdict.Keep, R.Kept)
+                    .On(Verdict.Drop, R.Dropped)
+                    .EvalAtLeast(0.8)
+                    .EvalAtLeast(0.9)
+                    .Unsure(R.Unsure)
+                    .Failed(R.Stuck)
+                    .Cancelled(R.CalledOff)
+            );
+
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*EvalAtLeast(...) is already given, and is given once*");
+    }
+
+    [Asks("  ", Key = "widget-blank")]
+    private enum Blank
+    {
+        [Description("The request names a widget.")]
+        Keep,
+
+        [Description("The request does not.")]
+        Drop,
+    }
+
+    [Test]
+    public void A_decision_whose_question_is_blank_is_refused()
+    {
+        var b = new MachineBuilder<R, T> { DecisionTrain = DecisionTrain.Instance };
+        b.Id("widget-review").StartsAt(R.New, () => new JsonObject());
+
+        var act = () =>
+            b.Decides<Blank>(
+                R.Reviewing,
+                d =>
+                    d.About((Note n) => n.Text)
+                        .On(Blank.Keep, R.Kept)
+                        .On(Blank.Drop, R.Dropped)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            );
+
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*the question of Blank is blank*say what is being judged*");
+    }
+
+    [Asks("Is this widget request one to keep?", Key = "widget-long")]
+    private enum Long
+    {
+        [Description("The request names a widget.")]
+        Keep,
+
+        [Description(
+            "The request does not name a widget, and goes on for far longer than a name may."
+        )]
+        TheRequestDoesNotNameAWidgetAndItsNameGoesOnForFarLongerThanTheOneHundredCharactersAnOptionsNameMayHave,
+    }
+
+    [Test]
+    public void A_decision_with_an_answer_whose_name_is_not_an_option_name_is_refused()
+    {
+        var b = new MachineBuilder<R, T> { DecisionTrain = DecisionTrain.Instance };
+        b.Id("widget-review").StartsAt(R.New, () => new JsonObject());
+
+        var act = () =>
+            b.Decides<Long>(
+                R.Reviewing,
+                d =>
+                    d.About((Note n) => n.Text)
+                        .On(Long.Keep, R.Kept)
+                        .On(
+                            Long.TheRequestDoesNotNameAWidgetAndItsNameGoesOnForFarLongerThanTheOneHundredCharactersAnOptionsNameMayHave,
+                            R.Dropped
+                        )
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+            );
+
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithMessage(
+                "*Long.TheRequestDoesNotNameAWidget* is not 1 to 100 ASCII letters, digits, '_', '-' or '.'*"
+            );
+    }
+
     [Test]
     public void A_bare_builder_refuses_Decides()
     {
