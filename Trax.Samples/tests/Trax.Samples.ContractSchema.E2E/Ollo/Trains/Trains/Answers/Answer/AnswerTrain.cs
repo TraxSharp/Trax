@@ -4,7 +4,7 @@ namespace Trax.Samples.ContractSchema.E2E.Ollo.Trains.Answers.Answer;
 
 /// <summary>Answers Mutation.answer. Answer an item's question. Feature `questions`.</summary>
 // [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
-// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+// or Policy. The field is idempotent: its answers are kept per caller, so it stays signed-in only.
 [global::Trax.Effect.Attributes.TraxAuthorize]
 public class AnswerTrain
     : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<

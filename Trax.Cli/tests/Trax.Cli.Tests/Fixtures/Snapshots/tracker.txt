@@ -93,7 +93,7 @@ namespace Acme.Tracker.Trains.FileWorks.FileWork;
 
 /// <summary>Answers Mutation.fileWork. File a piece of work. A repeated idempotencyKey answers the first answer.</summary>
 // [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
-// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+// or Policy. The field is idempotent: its answers are kept per caller, so it stays signed-in only.
 [global::Trax.Effect.Attributes.TraxAuthorize]
 public class FileWorkTrain
     : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<global::Acme.Tracker.Trains.Models.FileWorkInput, global::Acme.Tracker.Trains.Models.FileWorkResult>,

@@ -110,6 +110,24 @@ public class ContractGeneratorTests
     }
 
     /// <summary>
+    /// An idempotent mutation keeps its answers per caller, so <c>AddContractSchema</c> refuses one on a
+    /// <c>[TraxAllowAnonymous]</c> train: its stub does not suggest that attribute, while other fields' do.
+    /// </summary>
+    [Test]
+    public async Task An_idempotent_mutation_stub_does_not_suggest_allowing_anonymous_callers()
+    {
+        var files = new ContractWriter(await TrackerAsync().ConfigureAwait(false), Project)
+            .TrainsFiles()
+            .ToDictionary(f => f.Path, f => f.Text, StringComparer.Ordinal);
+
+        files["Trains/FileWorks/FileWork/FileWorkTrain.cs"]
+            .Should()
+            .NotContain("[TraxAllowAnonymous] instead")
+            .And.Contain("idempotent");
+        files["Trains/Items/Item/ItemTrain.cs"].Should().Contain("[TraxAllowAnonymous] instead");
+    }
+
+    /// <summary>
     /// A root field the schema lets answer null, such as <c>Query.item</c> ("null when the caller may not see
     /// it"), gets a train whose output may be null, which <c>AddContractSchema</c> serves as null.
     /// </summary>

@@ -4,7 +4,7 @@ namespace Trax.Samples.ContractSchema.E2E.Ollo.Trains.JoinSessions.JoinSession;
 
 /// <summary>Answers Mutation.joinSession. Join a session, only when the person presses Join. Feature `sessions`.</summary>
 // [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles
-// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.
+// or Policy. The field is idempotent: its answers are kept per caller, so it stays signed-in only.
 [global::Trax.Effect.Attributes.TraxAuthorize]
 public class JoinSessionTrain
     : global::Trax.Effect.Services.ServiceTrain.ServiceTrain<

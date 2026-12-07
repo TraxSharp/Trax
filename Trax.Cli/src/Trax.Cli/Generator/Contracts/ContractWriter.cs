@@ -257,7 +257,11 @@ internal sealed class ContractWriter(ContractSchema schema, string projectName, 
             $"{folder}/{name}Train.cs",
             $"using {ns}.Junctions;\n\nnamespace {ns};\n\n/// <summary>{summary}</summary>\n"
                 + "// [TraxAuthorize] admits any signed-in caller. Decide who may call this field: narrow it with Roles\n"
-                + "// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.\n"
+                + (
+                    field.IdempotencyKey is null
+                        ? "// or Policy, or mark the train [TraxAllowAnonymous] instead if anyone may, as the schema may say.\n"
+                        : "// or Policy. The field is idempotent: its answers are kept per caller, so it stays signed-in only.\n"
+                )
                 + "[global::Trax.Effect.Attributes.TraxAuthorize]\n"
                 + $"public class {name}Train\n{Indent}: {ServiceTrain}ServiceTrain<{input}, {output}>,\n"
                 + $"{Indent}{Indent}I{name}Train\n{{\n"
