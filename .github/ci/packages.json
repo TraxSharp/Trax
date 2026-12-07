@@ -50,7 +50,7 @@
     {
       "folder": "Trax.Samples",
       "upstream": ["Trax.Api", "Trax.Cli"],
-      "dotnet": { "solution": "Trax.Samples.slnx", "release-pack": "templates/Trax.Samples.Templates.csproj", "playwright": true, "api-dashboard": true, "pack": false, "coverage": true, "postgres": "trax", "rabbitmq": true, "databases": ["chat_e2e_tests", "energyhub_e2e_tests", "bookworm_e2e_tests", "auth_e2e_tests", "persisted_operations_e2e_tests", "recovery_e2e_tests", "checkin_e2e_tests", "checkin_browser_tests", "supportdesk_e2e_tests", "recovery_restart_e2e_tests", "board_e2e_tests", "recovery_browser_tests", "scheduling_e2e_tests", "contentshield_e2e_tests", "statemachine_e2e_tests"], "timeout": 25, "test-args": "--filter FullyQualifiedName!~Trax.Samples.ApiDashboard.Browser." },
+      "dotnet": { "solution": "Trax.Samples.slnx", "release-pack": "templates/Trax.Samples.Templates.csproj", "playwright": true, "api-dashboard": true, "pack": false, "coverage": true, "postgres": "trax", "rabbitmq": true, "databases": ["chat_e2e_tests", "energyhub_e2e_tests", "bookworm_e2e_tests", "auth_e2e_tests", "persisted_operations_e2e_tests", "recovery_e2e_tests", "checkin_e2e_tests", "checkin_browser_tests", "supportdesk_e2e_tests", "recovery_restart_e2e_tests", "board_e2e_tests", "recovery_browser_tests", "scheduling_e2e_tests", "contentshield_e2e_tests", "statemachine_e2e_tests"], "timeout": 25, "test-args": "--filter FullyQualifiedName!~Trax.Samples.ApiDashboard.Browser.&FullyQualifiedName!~Trax.Samples.Recovery.E2E.&FullyQualifiedName!~Trax.Samples.Templates.Tests." },
       "adr": { "adr-root": "docs/adr", "known-areas": "testing,ci,samples", "census-root": "tests/Trax.Samples.Tests.Meta" }
     },
     {
@@ -87,6 +87,22 @@
       "upstream": ["Trax.Api"],
       "paths": ["Trax.Samples/tests/Trax.Samples.ApiDashboard.Browser/", "Trax.Samples/lib/Trax.Samples.Shared/", "Trax.Samples/lib/Trax.Samples.Shared.Testing/", "Trax.Samples/Directory.Build.props", "Trax.Samples/.config/"],
       "dotnet": { "api-dashboard": true, "chromium": true, "postgres": "trax", "rabbitmq": false, "databases": ["api_dashboard_browser_tests"], "timeout": 15, "test-args": "--blame-hang-timeout 5m --blame-hang-dump-type none" }
+    },
+    {
+      "name": "samples-recovery",
+      "folder": "Trax.Samples",
+      "project": "tests/Trax.Samples.Recovery.E2E",
+      "upstream": ["Trax.Samples"],
+      "paths": [],
+      "dotnet": { "api-dashboard": true, "coverage": true, "postgres": "trax", "rabbitmq": false, "databases": ["recovery_e2e_tests", "recovery_restart_e2e_tests"], "timeout": 20, "test-args": "--blame-hang-timeout 5m --blame-hang-dump-type none" }
+    },
+    {
+      "name": "samples-templates",
+      "folder": "Trax.Samples",
+      "project": "tests/Trax.Samples.Templates.Tests",
+      "upstream": ["Trax.Samples"],
+      "paths": [],
+      "dotnet": { "api-dashboard": true, "coverage": true, "postgres": "", "rabbitmq": false, "databases": [], "timeout": 20, "test-args": "" }
     },
     {
       "name": "book-sample",
