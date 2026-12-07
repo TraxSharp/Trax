@@ -40,13 +40,14 @@ public partial class AddContractSchemaTests
                 .ConfigureAwait(false);
             signedInAfterHold = accessor?.HttpContext?.User.Identity?.IsAuthenticated;
         });
+        var scopeEnded = new RequestScopeEnded();
         try
         {
-            await using var host = await StartAsync(Full).ConfigureAwait(false);
+            await using var host = await StartWatchingScopesAsync(scopeEnded).ConfigureAwait(false);
             accessor = host.Services.GetRequiredService<IHttpContextAccessor>();
             var before = TrackerAnswers.RunsOf<TrackerFileWork>();
 
-            await LeaveMidRunAsync(host, started.Task).ConfigureAwait(false);
+            await LeaveMidRunAsync(host, started.Task, scopeEnded.Task).ConfigureAwait(false);
             release.TrySetResult();
 
             var retry = await PostAsync(host, FileWork, Key).ConfigureAwait(false);
@@ -90,10 +91,29 @@ public partial class AddContractSchemaTests
     }
 
     /// <summary>
-    /// Sends <see cref="FileWork"/>, and goes away once its run has started; returns once the
-    /// aborted request has had time to end.
+    /// The full host, with every request resolving a <see cref="RequestScopeEnded.Watcher"/> in
+    /// its scope, so <paramref name="scopeEnded"/> completes when the first request's scope is
+    /// disposed.
     /// </summary>
-    private static async Task LeaveMidRunAsync(WebApplication host, Task started)
+    private static Task<WebApplication> StartWatchingScopesAsync(RequestScopeEnded scopeEnded) =>
+        StartAsync(
+            Full,
+            more: services => services.AddScoped(_ => scopeEnded.Watch()),
+            beforeGraphQL: app =>
+                app.Use(
+                    (context, next) =>
+                    {
+                        context.RequestServices.GetRequiredService<RequestScopeEnded.Watcher>();
+                        return next(context);
+                    }
+                )
+        );
+
+    /// <summary>
+    /// Sends <see cref="FileWork"/>, and goes away once its run has started; returns once the
+    /// aborted request's service scope has been disposed.
+    /// </summary>
+    private static async Task LeaveMidRunAsync(WebApplication host, Task started, Task scopeEnded)
     {
         using (var leaving = new CancellationTokenSource())
         {
@@ -105,13 +125,8 @@ public partial class AddContractSchemaTests
             var gone = () => first;
             await gone.Should().ThrowAsync<OperationCanceledException>().ConfigureAwait(false);
         }
-        // allowed-delay: lets the aborted request finish and dispose its scope before the
-        // held run goes on.
-        await Task.Delay(
-                TimeSpan.FromMilliseconds(500),
-                TimeProvider.System,
-                CancellationToken.None
-            )
+        await scopeEnded
+            .WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System, CancellationToken.None)
             .ConfigureAwait(false);
     }
 
