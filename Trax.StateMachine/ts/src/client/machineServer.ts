@@ -64,9 +64,10 @@ export interface MachineServerOptions extends HttpExecutorOptions {
    */
   resubscribeDelays?: readonly number[];
   /**
-   * How many times in a row a dropped stream is subscribed again without the new stream delivering anything before it
-   * ends as `lost`: an `ended` message coded `STREAM_LOST`, which stops the controller. The count starts over each
-   * time a stream delivers an event. {@link DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS} (5) when absent; `null` or `Infinity`
+   * How many times in a row a dropped stream is subscribed again without the new stream delivering anything (a
+   * change, gone or a reload) before it ends as `lost`: an `ended` message coded `STREAM_LOST`, which stops the
+   * controller. The count starts over each time a stream delivers one; a subscribe going out, or a stream the host
+   * ends with errors before it delivers, does not start it over. {@link DEFAULT_MAX_RESUBSCRIBE_ATTEMPTS} (5) when absent; `null` or `Infinity`
    * subscribes again for as long as the stream is wanted, and 0 ends it at the first drop. Any other value that is not
    * a whole number from 0 up throws when the server is built.
    */
@@ -345,7 +346,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
   const subscribe = (id: string, onMessage: (message: StreamMessage) => void): (() => void) => {
     let wanted = true;
     let attempt = 0;
-    // Resubscribes since a stream last delivered anything; past `most`, the stream is lost.
+    // Resubscribes since a stream last delivered a change, gone or a reload; past `most`, the stream is lost.
     let tries = 0;
     let unsubscribe: (() => void) | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -360,6 +361,9 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
       let pushes = 0;
       const deliver = (message: StreamMessage) => {
         if (!wanted || ended) return;
+        // A change, gone or a reload delivered: the stream held, so the drops in a row are counted again from zero. A
+        // `next` with only errors delivers none of them, and does not.
+        if (message.type === 'snapshot' || message.type === 'gone' || message.type === 'reconnected') tries = 0;
         if (message.type === 'gone' || message.type === 'client-outdated' || message.type === 'ended') {
           ended = true;
           if (message.type === 'ended') {
@@ -395,8 +399,6 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
         { query: '', id: changed.id, variables: { id } },
         {
           next: (value) => {
-            // The stream started: the host answered its subscribe, so the drops in a row are counted again from zero.
-            tries = 0;
             const error = value.errors?.[0];
             if (error) {
               const end = endOfErrors(value.errors);

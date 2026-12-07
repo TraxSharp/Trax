@@ -301,7 +301,8 @@ public sealed class TraxClient
         private bool _interrupted;
         private int _attempt;
 
-        // Resubscribes since a subscription last started; past the client's most, the stream is lost.
+        // Resubscribes since a subscription last delivered a frame; past the client's most, the stream is lost. A
+        // subscription that starts and drops before a frame does not count it again.
         private int _tries;
         private IDisposable? _current;
         private CancellationTokenSource? _timer;
@@ -342,7 +343,6 @@ public sealed class TraxClient
                     return;
                 resumed = _interrupted;
                 _interrupted = false;
-                _tries = 0;
             }
             if (resumed)
                 Deliver(new TraxStreamEvent<TResult>.Resumed());
@@ -369,9 +369,12 @@ public sealed class TraxClient
                 return;
             }
             // A host that accepts the subscribe and drops it at once has not settled down; one that delivered a frame has,
-            // and the resubscribe delays start over.
+            // and the resubscribe delays and the tries in a row start over.
             lock (_gate)
+            {
                 _attempt = 0;
+                _tries = 0;
+            }
             Deliver(new TraxStreamEvent<TResult>.Next(answer.Data.NotNull()));
         }
 
@@ -474,7 +477,7 @@ public sealed class TraxClient
         }
 
         // The socket dropped the stream: say so once, and subscribe again after the next delay; or, past the client's
-        // most tries since a subscription last started, end it as lost.
+        // most tries since a subscription last delivered a frame, end it as lost.
         private void Again(string reason)
         {
             bool lost;

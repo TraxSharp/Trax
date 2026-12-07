@@ -630,6 +630,36 @@ describe('why a change stream ended', () => {
     expect(socket.subscriptions).toHaveLength(5);
   });
 
+  it('does not count the attempts again from zero for a stream that ends with errors before it delivers', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 2 });
+
+    // The host took each subscribe and answered it with errors only: nothing was delivered.
+    for (let i = 0; i < 2; i++) {
+      socket.last.sink.next({ errors: [{ message: 'The host is busy.', extensions: { code: 'UNAVAILABLE' } }] });
+      vi.advanceTimersByTime(100);
+    }
+    expect(messages).toEqual([]);
+
+    socket.last.sink.next({ errors: [{ message: 'The host is busy.' }] });
+
+    expect(messages.map((m) => m.type === 'ended' && m.reason)).toEqual(['lost']);
+    expect(socket.subscriptions).toHaveLength(3);
+  });
+
+  it('counts the attempts again from zero once a stream delivers gone or a reload', () => {
+    vi.useFakeTimers();
+    const { socket, messages } = follow({ maxResubscribeAttempts: 1 });
+
+    drop(socket);
+    socket.push({ reload: true });
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['reconnected']);
+
+    drop(socket);
+    expect(messages.map((m) => m.type)).toEqual(['reconnected', 'ended']);
+  });
+
   it.each([null, Infinity])('subscribes again for as long as the stream is wanted with maxResubscribeAttempts %s', (most) => {
     vi.useFakeTimers();
     const { socket, messages } = follow({ maxResubscribeAttempts: most });

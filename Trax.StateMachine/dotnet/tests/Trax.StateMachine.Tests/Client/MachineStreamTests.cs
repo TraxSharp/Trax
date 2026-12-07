@@ -524,7 +524,7 @@ public class MachineStreamTests
     }
 
     [Test]
-    public async Task A_subscription_that_starts_counts_the_attempts_again_from_zero()
+    public async Task A_stream_that_delivers_counts_the_attempts_again_from_zero()
     {
         var (socket, messages, stream) = Follow(
             time: TimeProvider.System,
@@ -534,10 +534,42 @@ public class MachineStreamTests
         var current = await Next(socket);
 
         current = await Drop(socket, current);
-        current.Sink.Started();
+        current.Push(Changed(1));
+        (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .Should()
+            .BeOfType<StreamMessage.Changed>();
         current = await Drop(socket, current);
         messages.Reader.TryRead(out _).Should().BeFalse();
         current.Sink.Error(new SocketClosedException("The socket was closed.", 1006));
+
+        (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
+            .Should()
+            .Be(LostAfter(1));
+    }
+
+    [Test]
+    public async Task A_subscription_that_starts_and_ends_before_it_delivers_does_not_count_the_attempts_again()
+    {
+        // A host that acknowledges the socket and takes the subscribe, then ends it with errors only, has delivered
+        // nothing: the count goes on.
+        var (socket, messages, stream) = Follow(
+            time: TimeProvider.System,
+            with: o => o with { MaxResubscribeAttempts = 1 }
+        );
+        using var following = stream;
+        var current = await Next(socket);
+
+        current.Sink.Started();
+        current.Push(
+            new JsonObject
+            {
+                ["errors"] = new JsonArray(new JsonObject { ["message"] = "The host is busy." }),
+            }
+        );
+        current = await Next(socket);
+        current.Sink.Started();
+        messages.Reader.TryRead(out _).Should().BeFalse();
+        current.Sink.Complete();
 
         (await messages.Reader.ReadAsync().AsTask().WaitAsync(Wait, TimeProvider.System))
             .Should()

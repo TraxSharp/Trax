@@ -1,0 +1,33 @@
+{
+  "about": "A host that acknowledges the socket and takes every subscribe, then ends each stream before it pushes anything (a next with only errors, an error, a complete), has not delivered anything: the subscribe going out does not start the count over, so the stream is subscribed again the default most attempts (5) in a row, then lost, and the client stops as STREAM_LOST. Only a stream that delivers (a change, gone or a reload) starts the count over.",
+  "machine": "turnstile",
+  "instance": "i-1",
+  "documents": {
+    "start": "$requestId: String!",
+    "coin": "$id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String",
+    "push": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "steps": [
+    { "client": "start" },
+    { "subscribe": { "id": "i-1" } },
+    { "request": "get", "answer": { "id": "i-1", "revision": 1, "state": "Locked", "context": {} } },
+    { "view": { "status": "ready" } },
+    { "pushErrors": [{ "message": "The host is busy.", "extensions": { "code": "UNAVAILABLE" } }] },
+    { "subscribe": { "id": "i-1" } },
+    { "streamError": [{ "message": "The host is busy.", "extensions": { "code": "UNAVAILABLE" } }] },
+    { "subscribe": { "id": "i-1" } },
+    { "complete": true },
+    { "subscribe": { "id": "i-1" } },
+    { "pushErrors": [{ "message": "The host is busy." }] },
+    { "subscribe": { "id": "i-1" } },
+    { "streamError": [{ "message": "The host is busy." }] },
+    { "subscribe": { "id": "i-1" } },
+    { "complete": true },
+    { "view": { "status": "stopped", "error": "STREAM_LOST" } },
+    { "client": "send", "trigger": "Coin", "input": { "coin": "quarter" }, "expect": { "outcome": "stopped", "code": "STREAM_LOST" } },
+    { "quiet": 200 }
+  ]
+}
