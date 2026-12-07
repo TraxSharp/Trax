@@ -28,6 +28,15 @@ public sealed class TraxJobRunnerOptions
     public byte[]? SigningKey { get; set; }
 
     /// <summary>
+    /// Keys a request may also be signed with while the shared key is rotated, each at least
+    /// <see cref="RunnerRequestSignature.MinimumKeyLength"/> bytes. A request whose signature any
+    /// of them or <see cref="SigningKey"/> made is accepted; the runner signs its answers with
+    /// <see cref="SigningKey"/> only. Empty by default, and allowed only beside a
+    /// <see cref="SigningKey"/>. Remove a previous key once no scheduler signs with it.
+    /// </summary>
+    public IList<byte[]> PreviousSigningKeys { get; set; } = [];
+
+    /// <summary>
     /// How far a signed request's timestamp may be from this process's clock, either way, before
     /// it is refused as stale. Also how long a nonce is remembered. Default five minutes. Must be
     /// positive and at most an hour.
@@ -102,6 +111,11 @@ public sealed class TraxJobRunnerOptions
     {
         if (SigningKey is not null)
             RunnerRequestSignature.EnsureKey(SigningKey, nameof(SigningKey));
+        RunnerRequestSignature.EnsurePreviousKeys(
+            SigningKey,
+            PreviousSigningKeys,
+            nameof(PreviousSigningKeys)
+        );
 
         if (MaxClockSkew <= TimeSpan.Zero)
             throw OutOfRange(nameof(MaxClockSkew), MaxClockSkew, "MaxClockSkew must be positive.");

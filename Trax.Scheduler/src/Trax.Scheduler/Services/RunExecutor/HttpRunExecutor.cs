@@ -180,7 +180,7 @@ internal sealed class HttpRunExecutor(
             if (
                 requestSignature is null
                 || !RunnerRequestSignature.VerifyResponse(
-                    key,
+                    RunnerRequestSignature.VerificationKeys(key, options.PreviousSigningKeys),
                     RunnerRequestPurpose.Run,
                     requestSignature,
                     responseSignature,

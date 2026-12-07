@@ -46,6 +46,7 @@ public SchedulerConfigurationBuilder UseRemoteRun(
 | `Timeout` | `TimeSpan` | 5 minutes | The request timeout. A run request waits for the train to complete |
 | `Retry` | [`HttpRetryOptions`](/docs/sdk-reference/scheduler-api/use-remote-workers#httpretryoptions) | 5 retries, 1 second base, 30 seconds cap | Retries on HTTP 429, 502 and 503 |
 | `SigningKey` | `byte[]?` | `null` | The key shared with the runner's `AddTraxJobRunner(runner => runner.SigningKey = ...)`, at least 32 bytes. When set, each request, and each retry, carries a `Trax-Signature` the runner verifies, and the runner's answer must carry a `Trax-Response-Signature` over its body, bound to the request it answers; an unsigned or mismatched answer fails the run with `RemoteRunException`. A runner from before response signing does not sign its answers, so upgrade the runner before the scheduler. See [Authorization Posture](/docs/scheduler/remote-execution#authorization-posture) |
+| `PreviousSigningKeys` | `IList<byte[]>` | empty | Keys the runner's answer may also be signed with while the shared key rotates, each at least 32 bytes. Requests are always signed with `SigningKey`. Needs a `SigningKey`. Rotate a key in three deployments: add the new key here everywhere, make it the current key with the old one here, then remove the old one. |
 
 ## Returns
 

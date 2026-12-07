@@ -74,7 +74,15 @@ internal sealed partial class LauncherEndpoint(
         if (body is null)
             return;
 
-        if (!SandboxChannelSignature.TryVerify(key, body, signature, out timestamp, out var nonce))
+        if (
+            !SandboxChannelSignature.TryVerify(
+                options.VerificationKeys,
+                body,
+                signature,
+                out timestamp,
+                out var nonce
+            )
+        )
         {
             await UnauthorizedAsync(context, "signature does not match").ConfigureAwait(false);
             return;

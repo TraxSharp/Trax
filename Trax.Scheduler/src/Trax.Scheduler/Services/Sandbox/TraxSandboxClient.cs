@@ -212,7 +212,14 @@ internal sealed class TraxSandboxClient(
         )
             ? values.FirstOrDefault()
             : null;
-        if (!SandboxChannelSignature.VerifyResponse(key, signature, responseSignature, bytes))
+        if (
+            !SandboxChannelSignature.VerifyResponse(
+                options.VerificationKeys,
+                signature,
+                responseSignature,
+                bytes
+            )
+        )
             throw Failed(request, UnsignedReason(answer.StatusCode));
 
         return Parse(request, bytes);

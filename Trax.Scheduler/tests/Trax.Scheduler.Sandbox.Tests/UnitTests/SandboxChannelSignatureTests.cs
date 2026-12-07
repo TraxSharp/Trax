@@ -8,14 +8,19 @@ namespace Trax.Scheduler.Sandbox.Tests.UnitTests;
 /// The channel between hub and launcher: a request is authenticated by its MAC, and an answer
 /// only as the answer to that request.
 ///
-/// <para>Enforces <c>docs/adr/0020-a-sandbox-is-started-only-by-the-launcher-from-a-fixed-request.md</c>.</para>
+/// <para>Enforces <c>docs/adr/0020-a-sandbox-is-started-only-by-the-launcher-from-a-fixed-request.md</c>,
+/// and the key rotation of <c>docs/adr/0006-a-runner-requires-an-authorization-posture.md</c>.</para>
 /// </summary>
 [Property("adr", "docs/adr/0020-a-sandbox-is-started-only-by-the-launcher-from-a-fixed-request.md")]
+[Property("adr", "docs/adr/0006-a-runner-requires-an-authorization-posture.md")]
 [TestFixture]
 public class SandboxChannelSignatureTests
 {
     private const string Adr =
         "docs/adr/0020-a-sandbox-is-started-only-by-the-launcher-from-a-fixed-request.md";
+
+    private const string RotationAdr =
+        "docs/adr/0006-a-runner-requires-an-authorization-posture.md";
 
     private static readonly byte[] Key = Enumerable.Range(0, 32).Select(i => (byte)i).ToArray();
     private static readonly byte[] OtherKey = Enumerable
@@ -37,6 +42,60 @@ public class SandboxChannelSignatureTests
         timestamp.Should().Be(1_700_000_000);
         nonce.Should().Be(Nonce);
     }
+
+    [Test]
+    public void TryVerify_APreviousKey_Verifies_AndAnUnknownOneDoesNot()
+    {
+        var unknown = Enumerable.Range(2, 32).Select(i => (byte)i).ToArray();
+        byte[][] keys = [Key, OtherKey];
+
+        SandboxChannelSignature
+            .TryVerify(
+                keys,
+                Body,
+                SandboxChannelSignature.Sign(OtherKey, Body, 1, Nonce),
+                out _,
+                out _
+            )
+            .Should()
+            .BeTrue($"a key kept while the shared key rotates still verifies ({RotationAdr})");
+        SandboxChannelSignature
+            .TryVerify(keys, Body, SandboxChannelSignature.Sign(Key, Body, 1, Nonce), out _, out _)
+            .Should()
+            .BeTrue();
+        SandboxChannelSignature
+            .TryVerify(
+                keys,
+                Body,
+                SandboxChannelSignature.Sign(unknown, Body, 1, Nonce),
+                out _,
+                out _
+            )
+            .Should()
+            .BeFalse();
+    }
+
+    [Test]
+    public void VerifyResponse_APreviousKey_Verifies()
+    {
+        var request = SandboxChannelSignature.Sign(Key, Body, 1, Nonce);
+        var answer = SandboxChannelSignature.SignResponse(OtherKey, request, Body);
+
+        SandboxChannelSignature
+            .VerifyResponse([Key, OtherKey], request, answer, Body)
+            .Should()
+            .BeTrue();
+        SandboxChannelSignature.VerifyResponse(Key, request, answer, Body).Should().BeFalse();
+    }
+
+    [Test]
+    public void TryVerify_AShortPreviousKey_Throws() =>
+        FluentActions
+            .Invoking(() =>
+                SandboxChannelSignature.TryVerify([Key, new byte[16]], Body, "x", out _, out _)
+            )
+            .Should()
+            .Throw<ArgumentException>();
 
     [Test]
     public void TryVerify_ChangedBody_IsRefused()

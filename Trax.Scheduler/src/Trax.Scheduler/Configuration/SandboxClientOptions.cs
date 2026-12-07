@@ -58,6 +58,20 @@ public sealed class SandboxClientOptions
     /// <summary>The key shared with the launcher, at least 32 bytes.</summary>
     public byte[]? SigningKey { get; set; }
 
+    /// <summary>
+    /// Keys a launcher's answer may also be signed with while the shared key is rotated, each at
+    /// least 32 bytes. An answer signed with any of them or <see cref="SigningKey"/> is read;
+    /// requests are signed with <see cref="SigningKey"/> only. Empty by default.
+    /// </summary>
+    public IList<byte[]> PreviousSigningKeys { get; set; } = [];
+
+    /// <summary>The current key, then the previous ones.</summary>
+    internal IReadOnlyList<byte[]> VerificationKeys =>
+        [
+            SigningKey ?? throw new InvalidOperationException("No signing key."),
+            .. PreviousSigningKeys,
+        ];
+
     /// <summary>The most bytes of a launcher answer read; a larger one fails the run unread.</summary>
     public long MaxResponseBodyBytes { get; set; } = DefaultMaxResponseBodyBytes;
 
@@ -107,6 +121,8 @@ public sealed class SandboxClientOptions
         try
         {
             SandboxChannelSignature.EnsureKey(SigningKey, nameof(SigningKey));
+            foreach (var previous in PreviousSigningKeys)
+                SandboxChannelSignature.EnsureKey(previous, nameof(PreviousSigningKeys));
         }
         catch (ArgumentException ex)
         {
