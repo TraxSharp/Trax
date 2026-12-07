@@ -1,6 +1,6 @@
 ---
 name: trax-generate-a-client
-description: Use when a frontend, a Node script or a .NET service calls a Trax API (including AddTraxGraphQLClient, IGraphQLClientRequest, UseFileSchema and schema snapshots for outbound queries), or when working with trax client, the client manifest (--trax-export-client, RunTraxAsync, TraxClientExport), trax.documents.json, .graphql documents, generated .g.ts files, configureTrax, the generated machine hooks (useCheckout, useRememberedCheckout and the like), useServerMachine, createMachineExecutor, createFormView, @traxsharp/state-machine, or a .NET frontend on Trax.StateMachine.Client (MachinePredictor, ServerMachineController, trax machine generate --lang csharp). Covers exporting the manifest, generating and checking the client, writing the documents a train needs, driving a machine from React, TypeScript or .NET, forms from a machine, persisted ids, and why a socket works from Node but gets 403 in the browser.
+description: Use when a frontend, a Node script or a .NET service calls a Trax API or another GraphQL server (Trax.Client, trax client --schema), or when working with trax client, the client manifest (--trax-export-client, RunTraxAsync, TraxClientExport), trax.documents.json, .graphql documents, generated .g.ts files, configureTrax, the generated machine hooks (useCheckout, useRememberedCheckout and the like), useServerMachine, createMachineExecutor, createFormView, @traxsharp/state-machine, or a .NET frontend on Trax.StateMachine.Client (MachinePredictor, ServerMachineController, trax machine generate --lang csharp). Covers exporting the manifest, generating and checking the client, writing the documents a train needs, driving a machine from React, TypeScript or .NET, forms from a machine, persisted ids, and why a socket works from Node but gets 403 in the browser.
 metadata:
   internal: true
 ---
@@ -173,22 +173,23 @@ and the C# view in [the codegen pipeline](https://traxsharp.net/docs/statemachin
 
 ## A .NET service calling another GraphQL server
 
-A .NET service that sends hand-written queries to a Trax server (or any GraphQL endpoint) uses
-`Trax.Api.GraphQL.Client`, not the generated TypeScript client. It generates no code: each request is a class
-implementing `IGraphQLClientRequest<TResponse>`, sent through `IGraphQLClientExecutor`, and checked against the
-server's schema before it goes out ([Call another GraphQL server](https://traxsharp.net/docs/api/call-another-graphql-server)).
+A .NET service that calls a GraphQL server, a Trax host's or one someone else owns, uses `Trax.Client`
+([Call another GraphQL server](https://traxsharp.net/docs/api/call-another-graphql-server)). Each operation is a
+`.graphql` document written against the server's schema file, and `trax client --schema` generates a typed client
+from them.
 
-- **Pick the schema source first.** A Trax server answers introspection only in Development, unless its host admits
-  the caller through `AllowIntrospection`. Against any other server, check in its SDL and call `UseFileSchema(path)`;
-  never ask for introspection to be opened instead
-  ([Check outbound queries against a schema snapshot](https://traxsharp.net/docs/api/check-outbound-queries-against-a-schema-snapshot)).
-- **Validate where it fails loudly.** `UseStartupValidation(assembly)` (from `Trax.Api.GraphQL.Client.Trax`) stops
-  the host when a request no longer matches the schema; a test calling `ValidateGraphQLClientAssembliesAsync` on the
-  same registration catches it in CI without a server.
-- **A namespaced train's field** sits under `discover { <namespace> { ... } }` on a Trax server; a typed request
-  reaches it with `Path = "discover.<namespace>"` on `[GraphQLOperation]`.
-- **No retries by default**, because every request is a POST. A resilience handler added to the client's
-  `HttpClientBuilder` must not retry unsafe methods, or a mutation runs twice.
+- **Check in the server's schema as SDL.** A Trax server answers introspection only in Development, unless its host
+  admits the caller through `AllowIntrospection`. Save the SDL in the repository and generate from it; never ask for
+  introspection to be opened instead.
+- **Generate, commit, check.** `trax client --schema Schemas/players.graphql --documents 'ops/*.graphql' --out
+  Players` checks every document against the schema and writes `PlayersDocuments` and `PlayersClient`. Run the same
+  command with `--check` in CI, so a document the schema no longer answers fails the build.
+- **Build the client on a transport that follows no redirects.** `new TraxClient(new TraxHttpTransport(...))` with a
+  `SocketsHttpHandler { AllowAutoRedirect = false }`. An `http` endpoint is refused unless it is loopback.
+- **Every answer is a value.** Read `Succeeded`, `Errors` and `Failure`; a refusal never throws.
+- **A subscription ends `Refused` or `Lost`.** After either, read the state again. `Lost` comes after
+  `MaxResubscribeAttempts` tries (five by default).
+- **No retries.** A mutation is not safe to repeat; a handler added in front of the transport must not retry it.
 
 ## Known mistakes
 
