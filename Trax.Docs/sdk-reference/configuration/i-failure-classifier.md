@@ -51,9 +51,9 @@ worker process's registration.
 | The run was asked to stop (its token was cancelled, or its cancel flag was set) | `Cancelled` state; the classifier is not called |
 | An `OperationCanceledException` nothing asked for, such as an `HttpClient` timeout (`TaskCanceledException`) | `Failed` state; the classifier's answer, or `Transient` when it has none |
 | The failure already carries a class (a remote worker sent one, or a calling-side junction preserved it) | The carried class; it wins over the local classifier |
-| Another exception type, including a subclass of `TrainException`, whose message is JSON shaped like a failure record | Its message is not read for a class; only an exception whose type is exactly `TrainException` carries one there, so the classifier decides as usual |
+| Any exception, `TrainException` included, whose message is JSON shaped like a failure record | Its message is not read for a class, so the classifier decides as usual. Only the record attached to the exception carries a class |
 | A carried class outside the vocabulary | `Unclassified` |
-| The failure was rebuilt from a serialized record (a remote failure) and carries no class | `Unclassified`; a rebuilt exception is never passed to the local classifier, because its original type is gone |
+| The failure was rebuilt from a remote runner's reply (marked by `RebuiltFailure`) and carries no class | `Unclassified`; a rebuilt exception is never passed to the local classifier, because its original type is gone |
 | The scheduler recorded the failure (dispatch failure, stale-run reaping) | `Unclassified` |
 | A failure raised outside any junction | The classifier's answer |
 | A `Parallel` step failed (`BranchesFailedException`) | Each failed branch's class, taken as above for that branch's own failure (the class it carries, else the classifier's answer for its exception), combined: `Permanent` if any is, else `Unclassified` if any is or has none, else `Conflict` if any is, else `Transient`. A branch stopped because a sibling failed is not counted. The classifier is not asked about the `BranchesFailedException` itself |

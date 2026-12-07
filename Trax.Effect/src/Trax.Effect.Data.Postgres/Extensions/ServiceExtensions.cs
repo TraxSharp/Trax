@@ -74,6 +74,29 @@ public static class ServiceExtensions
     }
 
     /// <summary>
+    /// Lets <see cref="UsePostgres(TraxEffectBuilder, string)"/>, called after it, reach a Postgres
+    /// server that is not on this machine without a verified TLS connection (an SSL mode below
+    /// <c>VerifyCA</c>).
+    /// </summary>
+    /// <remarks>
+    /// Without it, <c>UsePostgres</c> refuses such a connection string, because the password and
+    /// every run's input, output and failure would cross the network unprotected or to a server
+    /// nothing checked. Call it only when the network to the server is trusted, such as a database
+    /// on a private network only the app can reach. A deployment can say the same with the
+    /// environment variable <see cref="PostgresTransport.Variable"/> set to
+    /// <see cref="PostgresTransport.AllowValue"/>. The data source logs a warning when it is built
+    /// with a connection this let through. See Trax.Effect ADR 0024.
+    /// </remarks>
+    /// <param name="builder">The effect builder.</param>
+    /// <returns>The effect builder for chaining.</returns>
+    public static TraxEffectBuilder AllowInsecurePostgresTransport(this TraxEffectBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.ServiceCollection.TryAddSingleton<InsecurePostgresTransportAllowed>();
+        return builder;
+    }
+
+    /// <summary>
     /// Adds PostgreSQL database support to the Trax.Effect system.
     /// </summary>
     /// <param name="configurationBuilder">The Trax.Core effect configuration builder</param>
@@ -117,22 +140,30 @@ public static class ServiceExtensions
     /// </code>
     /// </param>
     /// <returns>The configuration builder for method chaining</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The connection string reaches a server that is not on this machine with an SSL mode below
+    /// <c>VerifyCA</c>, and neither <see cref="AllowInsecurePostgresTransport"/> nor
+    /// <see cref="PostgresTransport.Variable"/> allows it.
+    /// </exception>
     public static TraxEffectBuilderWithData UsePostgres(
         this TraxEffectBuilder configurationBuilder,
         string connectionString,
         Action<NpgsqlDataSourceBuilder>? configureDataSource
     )
     {
-        if (MigratesOnStart(configurationBuilder))
+        var migrates = MigratesOnStart(configurationBuilder, out var export);
+
+        // Before anything opens a connection (Trax.Effect ADR 0024).
+        var insecure = CheckTransport(configurationBuilder, connectionString, export);
+
+        if (migrates)
             DatabaseMigrator.Migrate(connectionString).Wait();
 
-        // The data source is built by the container, once per service provider, so the provider
-        // that owns its connection pool disposes it. A pre-built instance registered with
-        // AddSingleton(instance) is never disposed by the container, and a shared one would be
-        // closed under every other provider built from the same collection when the first of
-        // them is disposed. Everything below resolves it from the provider rather than capturing it.
-        configurationBuilder.ServiceCollection.AddSingleton(_ =>
-            ModelBuilderExtensions.BuildDataSource(connectionString, configureDataSource)
+        AddDataSource(
+            configurationBuilder.ServiceCollection,
+            connectionString,
+            configureDataSource,
+            insecure
         );
 
         AddPostgresContext(configurationBuilder.ServiceCollection);
@@ -179,8 +210,59 @@ public static class ServiceExtensions
         return promoted;
     }
 
+    // The data source is built by the container, once per service provider, so the provider that
+    // owns its connection pool disposes it. A pre-built instance registered with
+    // AddSingleton(instance) is never disposed by the container, and a shared one would be closed
+    // under every other provider built from the same collection when the first of them is
+    // disposed. Everything else resolves it from the provider rather than capturing it.
+    private static void AddDataSource(
+        IServiceCollection services,
+        string connectionString,
+        Action<NpgsqlDataSourceBuilder>? configureDataSource,
+        IReadOnlyList<string> insecure
+    ) =>
+        services.AddSingleton(sp =>
+        {
+            if (insecure.Count > 0)
+                sp.GetService<ILoggerFactory>()
+                    ?.CreateLogger(typeof(PostgresTransport))
+                    .LogWarning(
+                        "Postgres server {Hosts} is reached without a verified TLS connection "
+                            + "(AllowInsecurePostgresTransport or {Variable}): its password and "
+                            + "every run's data cross the network unprotected.",
+                        string.Join(", ", insecure),
+                        PostgresTransport.Variable
+                    );
+            return ModelBuilderExtensions.BuildDataSource(connectionString, configureDataSource);
+        });
+
+    // Refuses a connection below VerifyCA to a server that is not on this machine, unless the host
+    // opted out; returns the hosts an opt-out let through, for the warning.
+    // A process that only exports opens no database, so it checks nothing.
+    private static IReadOnlyList<string> CheckTransport(
+        TraxEffectBuilder configurationBuilder,
+        string connectionString,
+        bool export
+    )
+    {
+        if (export)
+            return [];
+
+        var hosts = PostgresTransport.UnverifiedRemoteHosts(connectionString);
+        if (hosts.Count == 0)
+            return hosts;
+
+        var allowed =
+            configurationBuilder.ServiceCollection.Any(d =>
+                d.ServiceType == typeof(InsecurePostgresTransportAllowed)
+            ) || PostgresTransport.AllowedByEnvironment();
+        return allowed
+            ? hosts
+            : throw new InvalidOperationException(PostgresTransport.Refusal(hosts));
+    }
+
     // Records the deploy facts, and whether this process migrates the database as it starts.
-    private static bool MigratesOnStart(TraxEffectBuilder configurationBuilder)
+    private static bool MigratesOnStart(TraxEffectBuilder configurationBuilder, out bool export)
     {
         var services = configurationBuilder.ServiceCollection;
 
@@ -189,7 +271,7 @@ public static class ServiceExtensions
         // A process started to export its client manifest opens no database, and refuses to serve if it is not
         // exporting after all (TraxClientExport).
         // The same holds for a process exporting what it needs from its deployment (TraxDeployExport).
-        var export =
+        export =
             TraxClientExport.SkipsDatabase(services) | TraxDeployExport.SkipsDatabase(services);
         DeployFact.Add(services, DeployFact.Database, "postgres");
         DeployFact.Add(

@@ -43,6 +43,7 @@ block is what every Shopfront process is given:
 x-trax: &trax
   ConnectionStrings__Shopfront: Host=database;Database=shopfront;Username=shopfront;GSS Encryption Mode=Disable
   PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+  TRAX_POSTGRES_INSECURE_TRANSPORT: allow
   RabbitMq__Host: rabbitmq
   RabbitMq__UserName: shopfront
   RabbitMq__Password: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
@@ -190,7 +191,11 @@ otherwise. So:
   after more than an hour, not a minute, and the restock runs hourly.
 
 Each process also warns that it reaches RabbitMQ without TLS, which is what
-`Broadcast__AllowInsecureTransport` allows for the broker on the stack's network. The hub warns that
+`Broadcast__AllowInsecureTransport` allows for the broker on the stack's network, and that it
+reaches Postgres without TLS, which is what `TRAX_POSTGRES_INSECURE_TRANSPORT: allow` allows for the
+database on the same network. Without it, `UsePostgres` refuses a server that is not on the machine
+unless the connection string verifies it (see
+[UsePostgres](/docs/sdk-reference/configuration/use-postgres#transport-security)). The hub warns that
 ASP.NET Core keeps its data-protection keys in memory, since its root is read-only. Shopfront signs
 nothing with them: its callers carry bearer tokens and no cookies. A hub that adds cookie sign-in
 keeps those keys somewhere that outlives the container.

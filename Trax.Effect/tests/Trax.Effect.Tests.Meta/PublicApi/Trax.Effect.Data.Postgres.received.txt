@@ -7,6 +7,7 @@ namespace Trax.Effect.Data.Postgres.Extensions
     }
     public static class ServiceExtensions
     {
+        public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder AllowInsecurePostgresTransport(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder builder) { }
         public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder SkipMigrations(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder builder) { }
         public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData UsePostgres(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder configurationBuilder, string connectionString) { }
         public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData UsePostgres(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder configurationBuilder, string connectionString, System.Action<Npgsql.NpgsqlDataSourceBuilder>? configureDataSource) { }
@@ -27,5 +28,11 @@ namespace Trax.Effect.Data.Postgres.Utils
         public static DbUp.Engine.UpgradeEngine CreateEngineWithEmbeddedScripts(string connectionString) { }
         public static System.Threading.Tasks.Task Migrate(string connectionString) { }
         public static System.Threading.Tasks.Task Migrate(string connectionString, Microsoft.Extensions.Logging.ILogger? logger) { }
+    }
+    public static class PostgresTransport
+    {
+        public const string AllowValue = "allow";
+        public const string Variable = "TRAX_POSTGRES_INSECURE_TRANSPORT";
+        public static System.Collections.Generic.IReadOnlyList<string> UnverifiedRemoteHosts(string connectionString, System.Func<string, string?>? environment = null) { }
     }
 }

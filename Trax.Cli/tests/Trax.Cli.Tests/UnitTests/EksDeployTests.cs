@@ -375,7 +375,8 @@ public class EksDeployTests
         yaml.Should()
             .NotContain("secretKeyRef")
             .And.NotContain("kind: Secret")
-            .And.NotContain("PGPASSWORD");
+            .And.NotContain("PGPASSWORD")
+            .And.NotContain("TRAX_POSTGRES_INSECURE_TRANSPORT");
     }
 
     [Test]

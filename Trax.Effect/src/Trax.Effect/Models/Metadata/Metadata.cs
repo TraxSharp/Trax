@@ -11,6 +11,7 @@ using Trax.Effect.Enums;
 using Trax.Effect.Extensions;
 using Trax.Effect.Models.Host;
 using Trax.Effect.Models.Metadata.DTOs;
+using Trax.Effect.Services.FailureRedactor;
 using Trax.Effect.Utils;
 
 namespace Trax.Effect.Models.Metadata;
@@ -600,12 +601,11 @@ public class Metadata : IModel, IDisposable
     /// <returns>A Unit value (similar to void, but functional)</returns>
     /// <remarks>
     /// This method extracts information from the provided exception and populates
-    /// the failure-related properties of the metadata record. It reads structured data attached
-    /// to the exception first; failing that, and only for an exception whose type is exactly
-    /// <see cref="TrainException"/>, the type a recorded failure is rebuilt as, it reads the message
-    /// as a TrainExceptionData object. Any other exception, a type derived from
-    /// <see cref="TrainException"/> included, is recorded from its own type, message and stack
-    /// trace, whatever its message looks like.
+    /// the failure-related properties of the metadata record. It reads the structured
+    /// <see cref="TrainExceptionData"/> attached to the exception's <c>Data</c> when there is one
+    /// (a junction attaches it, and so does the calling side of a remote run); otherwise it records
+    /// the exception's own type, message and stack trace. The message is never read as a record,
+    /// whatever it looks like.
     ///
     /// The method sets:
     /// 1. FailureException - The type of the exception
@@ -615,61 +615,113 @@ public class Metadata : IModel, IDisposable
     ///
     /// This information is valuable for diagnosing and analyzing train failures.
     ///
-    /// <para>The failure class, like the rest of the record, is read from attached data, or from
-    /// the message of an exception whose type is exactly <see cref="TrainException"/>. Any other exception's message is its own
-    /// text, so nothing in it is read as a record. A value outside
-    /// <see cref="Trax.Core.Exceptions.FailureClass"/> is recorded as
+    /// <para>The message and the stack trace are cut to <see cref="MaxFailureReasonLength"/> and
+    /// <see cref="MaxStackTraceLength"/> characters.</para>
+    ///
+    /// <para>The failure class, like the rest of the record, is read from attached data only. A
+    /// value outside <see cref="Trax.Core.Exceptions.FailureClass"/> is recorded as
     /// <see cref="Trax.Core.Exceptions.FailureClass.Unclassified"/>, as the remote wire already
     /// does.</para>
     /// </remarks>
-    public Unit AddException(Exception trainException)
+    public Unit AddException(Exception trainException) =>
+        AddException(trainException, redactor: null);
+
+    /// <summary>
+    /// Adds exception details to this metadata record, as <see cref="AddException(Exception)"/>
+    /// does, with the message and stack trace passed through <paramref name="redactor"/> first.
+    /// </summary>
+    /// <param name="trainException">The exception that caused the train to fail</param>
+    /// <param name="redactor">
+    /// Rewrites the message and the stack trace before they are recorded, or null to record them
+    /// as they are. If it throws, the message is recorded as <see cref="WithheldFailureReason"/> and
+    /// no stack trace is recorded.
+    /// </param>
+    /// <returns>A Unit value (similar to void, but functional)</returns>
+    /// <remarks>
+    /// The message is cut to <see cref="MaxFailureReasonLength"/> characters and the stack trace to
+    /// <see cref="MaxStackTraceLength"/>, after the redactor ran, the way the log table cuts its
+    /// own copies. Both come from the failing code, and from a remote runner's reply when the run
+    /// failed there, so neither is bounded otherwise.
+    /// </remarks>
+    public Unit AddException(Exception trainException, IFailureRedactor? redactor) =>
+        AddException(trainException, redactor, onRedactorFailure: null);
+
+    /// <summary>
+    /// <see cref="AddException(Exception, IFailureRedactor)"/>, telling
+    /// <paramref name="onRedactorFailure"/> when the redactor threw.
+    /// </summary>
+    internal Unit AddException(
+        Exception trainException,
+        IFailureRedactor? redactor,
+        Action<Exception>? onRedactorFailure
+    )
     {
-        // Priority 1: Structured data attached to the exception object (local execution)
+        ArgumentNullException.ThrowIfNull(trainException);
+
+        string reason;
+        string? stackTrace;
+
+        // Structured data attached to the exception object: a junction's record, or the one a
+        // remote runner's reply was rebuilt from.
         if (trainException.Data["TrainExceptionData"] is TrainExceptionData data)
         {
             FailureException = data.Type;
-            FailureReason = data.Message;
             FailureJunction = data.Junction;
-            StackTrace = data.StackTrace ?? trainException.StackTrace;
+            reason = data.Message;
+            stackTrace = data.StackTrace ?? trainException.StackTrace;
             if (data.FailureClass is { } local)
                 FailureClass = Defined(local);
-            return Unit.Default;
+        }
+        else
+        {
+            // Otherwise the exception as it is. Its message is its own text, never read as a
+            // record: it is often a remote system's response, and reading it as one would let that
+            // text name the failure's type, junction, class and stack trace.
+            FailureException = trainException.GetType().Name;
+            FailureJunction = "TrainException";
+            reason = trainException.Message;
+            stackTrace = trainException.StackTrace;
         }
 
-        // Priority 2: JSON-serialized TrainExceptionData in the message (legacy). Read only from an
-        // exception whose type is exactly TrainException, the type a recorded failure is rebuilt
-        // as; a remote failure arrives with its record attached instead. Any other exception's
-        // message, a subclass's included, is its own text (often a remote system's response body),
-        // and reading it as a record would let that text name the failure's type, junction and
-        // stack trace.
-        if (trainException.GetType() == typeof(TrainException))
+        if (redactor is not null)
         {
             try
             {
-                var deserialized = JsonSerializer.Deserialize<TrainExceptionData>(
-                    trainException.Message
-                );
-                if (deserialized != null)
-                {
-                    FailureException = deserialized.Type;
-                    FailureReason = deserialized.Message;
-                    if (deserialized.FailureClass is { } remote)
-                        FailureClass = Defined(remote);
-                    FailureJunction = deserialized.Junction;
-                    StackTrace = deserialized.StackTrace ?? trainException.StackTrace;
-                    return Unit.Default;
-                }
+                reason = redactor.RedactMessage(reason);
+                stackTrace = stackTrace is null ? null : redactor.RedactStackTrace(stackTrace);
             }
-            catch (JsonException) { }
+            catch (Exception ex)
+            {
+                // Never fall back to the text the redactor was asked to hide.
+                reason = WithheldFailureReason;
+                stackTrace = null;
+                onRedactorFailure?.Invoke(ex);
+            }
         }
 
-        // Priority 3: Plain exception (no Trax context)
-        FailureException = trainException.GetType().Name;
-        FailureReason = trainException.Message;
-        FailureJunction = "TrainException";
-        StackTrace = trainException.StackTrace;
+        FailureReason = StoredText.Cut(reason, MaxFailureReasonLength);
+        StackTrace = StoredText.Cut(stackTrace, MaxStackTraceLength);
         return Unit.Default;
     }
+
+    /// <summary>
+    /// The most UTF-16 characters of a failure's message <see cref="AddException(Exception)"/>
+    /// records, the same as the log table keeps of an exception's message.
+    /// </summary>
+    public const int MaxFailureReasonLength = 2000;
+
+    /// <summary>
+    /// The most UTF-16 characters of a failure's stack trace <see cref="AddException(Exception)"/>
+    /// records, the same as the log table keeps.
+    /// </summary>
+    public const int MaxStackTraceLength = 4000;
+
+    /// <summary>
+    /// The message recorded when the <see cref="IFailureRedactor"/> threw, in place of the text it
+    /// was asked to redact.
+    /// </summary>
+    public const string WithheldFailureReason =
+        "The failure's message was withheld: the failure redactor threw. See the host's log.";
 
     /// <summary>
     /// The stored output of a run whose output could not be written.

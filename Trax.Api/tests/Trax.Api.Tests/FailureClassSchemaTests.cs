@@ -131,18 +131,17 @@ public class FailureClassSchemaTests
             meta.TrainState = state;
             if (failureClass is { } recorded)
                 meta.AddException(
-                    new TrainException(
-                        JsonSerializer.Serialize(
-                            new TrainExceptionData
-                            {
-                                TrainName = "Classified",
-                                TrainExternalId = meta.ExternalId,
-                                Type = "SomeException",
-                                Junction = "SomeJunction",
-                                Message = "failed",
-                                FailureClass = recorded,
-                            }
-                        )
+                    RebuiltFailure.Mark(
+                        new TrainException("recorded failure"),
+                        new TrainExceptionData
+                        {
+                            TrainName = "Classified",
+                            TrainExternalId = meta.ExternalId,
+                            Type = "SomeException",
+                            Junction = "SomeJunction",
+                            Message = "failed",
+                            FailureClass = recorded,
+                        }
                     )
                 );
             await db.Track(meta).ConfigureAwait(false);

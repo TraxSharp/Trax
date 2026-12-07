@@ -57,8 +57,10 @@ public record RemoteRunResponse(
     /// <see cref="FailureJunction"/>), the exception carries them as <see cref="TrainExceptionData"/>
     /// in <c>Data["TrainExceptionData"]</c>, which <c>Metadata.AddException()</c> on the calling
     /// side reads into its structured fields (FailureException, FailureJunction, FailureReason),
-    /// keeping the worker's <see cref="FailureClass"/>. The message is the same record as JSON, for
-    /// readers of the message alone. Every executor that reads a remote response uses this, so the
+    /// keeping the worker's <see cref="FailureClass"/>, and is marked with
+    /// <see cref="RebuiltFailure"/>, so the calling side's classifier is not asked about it. The
+    /// message is the same record as JSON, for a person reading it; nothing in Trax reads a
+    /// message as a record. Every executor that reads a remote response uses this, so the
     /// HTTP and Lambda paths record a remote failure the same way. The instance is a
     /// <see cref="RemoteRunException"/> carrying <see cref="PublicMessage"/>.
     /// </remarks>
@@ -79,9 +81,10 @@ public record RemoteRunResponse(
                 FailureClass = FailureClass,
             };
 
-            var exception = new RemoteRunException(JsonSerializer.Serialize(data), PublicMessage);
-            exception.Data["TrainExceptionData"] = data;
-            return exception;
+            return RebuiltFailure.Mark(
+                new RemoteRunException(JsonSerializer.Serialize(data), PublicMessage),
+                data
+            );
         }
 
         return new RemoteRunException(

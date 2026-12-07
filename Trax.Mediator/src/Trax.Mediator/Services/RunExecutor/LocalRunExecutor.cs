@@ -11,6 +11,7 @@ using Trax.Effect.Data.Services.RunOutcomes;
 using Trax.Effect.Enums;
 using Trax.Effect.Models.Metadata;
 using Trax.Effect.Models.Metadata.DTOs;
+using Trax.Effect.Services.FailureRedactor;
 using Trax.Mediator.Services.TrainBus;
 using Trax.Mediator.Services.TrainExecution;
 using DefaultTrainBus = Trax.Mediator.Services.TrainBus.TrainBus;
@@ -260,7 +261,7 @@ public class LocalRunExecutor : IRunExecutor
                 metadata.TrainState = TrainState.Cancelled;
             else
             {
-                metadata.AddException(failure);
+                metadata.AddException(failure, services?.GetService<IFailureRedactor>());
                 metadata.TrainState = TrainState.Failed;
             }
 

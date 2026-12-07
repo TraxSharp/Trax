@@ -43,6 +43,7 @@ public class FailureClassificationTests : TestSetup
             .AddScopedTraxRoute<IUndefinedClassInMessageTrain, UndefinedClassInMessageTrain>()
             .AddScopedTraxRoute<IClassInPlainMessageTrain, ClassInPlainMessageTrain>()
             .AddScopedTraxRoute<IDerivedRecordShapedTrain, DerivedRecordShapedTrain>()
+            .AddScopedTraxRoute<IRecordShapedMessageTrain, RecordShapedMessageTrain>()
             .BuildServiceProvider();
 
     [SetUp]
@@ -302,6 +303,28 @@ public class FailureClassificationTests : TestSetup
     }
 
     [Test]
+    public async Task A_TrainException_with_a_record_shaped_message_is_classified_by_the_host()
+    {
+        Classifier.Result = FailureClass.Permanent;
+        var train = (RecordShapedMessageTrain)
+            Scope.ServiceProvider.GetRequiredService<IRecordShapedMessageTrain>();
+
+        var act = async () =>
+            await train.Run(Unit.Default, CancellationToken.None).ConfigureAwait(false);
+        await act.Should().ThrowAsync<TrainException>();
+
+        Classifier
+            .Seen.Should()
+            .BeOfType<TrainException>(
+                "a message is the exception's own text and never a failure record, so text that "
+                    + "looks like one cannot choose the class or skip the classifier "
+                    + "(Trax.Docs/adr/0020-a-failure-is-classified-where-it-happens-and-carried.md)"
+            );
+        train.SeenClass.Should().Be(FailureClass.Permanent);
+        train.SeenJunction.Should().Be(nameof(RecordShapedMessageJunction));
+    }
+
+    [Test]
     public async Task A_failed_run_fires_OnFailed_once()
     {
         var train = Resolve();
@@ -428,20 +451,20 @@ public class FailureClassificationTests : TestSetup
 
     public class CarriedClassJunction : Junction<Unit, Unit>
     {
-        // The shape a remote run's failure arrives in: the worker's record, serialized.
+        // The shape a remote run's failure arrives in: the worker's record, attached by Trax and
+        // marked as rebuilt.
         public override Task<Unit> Run(Unit input) =>
-            throw new TrainException(
-                System.Text.Json.JsonSerializer.Serialize(
-                    new TrainExceptionData
-                    {
-                        TrainName = "",
-                        TrainExternalId = "",
-                        Type = "TimeoutException",
-                        Junction = "CallUpstream",
-                        Message = "upstream timed out",
-                        FailureClass = FailureClass.Transient,
-                    }
-                )
+            throw RebuiltFailure.Mark(
+                new TrainException("upstream timed out"),
+                new TrainExceptionData
+                {
+                    TrainName = "",
+                    TrainExternalId = "",
+                    Type = "TimeoutException",
+                    Junction = "CallUpstream",
+                    Message = "upstream timed out",
+                    FailureClass = FailureClass.Transient,
+                }
             );
     }
 
@@ -468,17 +491,16 @@ public class FailureClassificationTests : TestSetup
     public class RemoteUnclassifiedJunction : Junction<Unit, Unit>
     {
         public override Task<Unit> Run(Unit input) =>
-            throw new TrainException(
-                System.Text.Json.JsonSerializer.Serialize(
-                    new TrainExceptionData
-                    {
-                        TrainName = "",
-                        TrainExternalId = "",
-                        Type = "InvalidOperationException",
-                        Junction = "RemoteJunction",
-                        Message = "worker failed",
-                    }
-                )
+            throw RebuiltFailure.Mark(
+                new TrainException("worker failed"),
+                new TrainExceptionData
+                {
+                    TrainName = "",
+                    TrainExternalId = "",
+                    Type = "InvalidOperationException",
+                    Junction = "RemoteJunction",
+                    Message = "worker failed",
+                }
             );
     }
 
@@ -539,6 +561,37 @@ public class FailureClassificationTests : TestSetup
     /// <summary>A consumer's own exception type, derived from <see cref="TrainException"/>.</summary>
     public class DerivedTrainException(string message) : TrainException(message);
 
+    public class RecordShapedMessageJunction : Junction<Unit, Unit>
+    {
+        // A remote system's reply a junction passes on as it is, written to look like a record
+        // that names a transient failure in another junction.
+        public override Task<Unit> Run(Unit input) =>
+            throw new TrainException(RecordJson((int)FailureClass.Transient));
+    }
+
+    public interface IRecordShapedMessageTrain : IServiceTrain<Unit, Unit>;
+
+    public class RecordShapedMessageTrain : ServiceTrain<Unit, Unit>, IRecordShapedMessageTrain
+    {
+        public FailureClass? SeenClass { get; private set; }
+
+        public string? SeenJunction { get; private set; }
+
+        protected override Task<Either<Exception, Unit>> Junctions() =>
+            Chain<RecordShapedMessageJunction>().Resolve();
+
+        protected override Task OnFailed(
+            Metadata metadata,
+            Exception exception,
+            CancellationToken ct
+        )
+        {
+            SeenClass = metadata.FailureClass;
+            SeenJunction = metadata.FailureJunction;
+            return Task.CompletedTask;
+        }
+    }
+
     public class DerivedRecordShapedJunction : Junction<Unit, Unit>
     {
         public override Task<Unit> Run(Unit input) =>
@@ -569,7 +622,7 @@ public class FailureClassificationTests : TestSetup
 
     /// <summary>
     /// Raises outside any junction, so no junction attaches data and the recorded class comes
-    /// from <see cref="Metadata.AddException"/> alone.
+    /// from <see cref="Metadata.AddException(Exception)"/> alone.
     /// </summary>
     public class ClassInPlainMessageTrain : ServiceTrain<Unit, Unit>, IClassInPlainMessageTrain
     {

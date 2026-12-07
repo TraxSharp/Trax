@@ -10,6 +10,7 @@ using Trax.Effect.Models.Host;
 using Trax.Effect.Models.Metadata;
 using Trax.Effect.Models.Metadata.DTOs;
 using Trax.Effect.Services.FailureClassifier;
+using Trax.Effect.Services.FailureRedactor;
 using Trax.Effect.Services.ServiceTrain;
 
 namespace Trax.Effect.Extensions;
@@ -173,7 +174,7 @@ internal static class ServiceTrainExtensions
             var classified =
                 resultState == TrainState.Failed ? Classify(serviceTrain, failureReason) : null;
 
-            serviceTrain.Metadata.AddException(failureReason);
+            RecordFailure(serviceTrain, failureReason);
 
             // A class the failure already carried, from a remote worker or a junction, was
             // decided where the real exception was held and wins. The classifier's answer
@@ -190,6 +191,27 @@ internal static class ServiceTrainExtensions
 
         return Unit.Default;
     }
+
+    /// <summary>
+    /// Records the failure on the run's metadata, its message and stack trace passed through the
+    /// registered <see cref="IFailureRedactor"/>, if any, and bounded.
+    /// </summary>
+    private static void RecordFailure<TIn, TOut>(
+        ServiceTrain<TIn, TOut> serviceTrain,
+        Exception failureReason
+    ) =>
+        serviceTrain
+            .Metadata.NotNull()
+            .AddException(
+                failureReason,
+                serviceTrain.ServiceProvider?.GetService<IFailureRedactor>(),
+                ex =>
+                    serviceTrain.Logger?.LogWarning(
+                        ex,
+                        "Failure redactor threw for train ({TrainName}); its failure message was withheld.",
+                        serviceTrain.TrainName
+                    )
+            );
 
     /// <summary>
     /// Whether a failure is a cancellation this run was asked for, which records
@@ -229,11 +251,11 @@ internal static class ServiceTrainExtensions
         Exception failureReason
     )
     {
-        // A failure rebuilt from a serialized record, which is how a remote run's failure
-        // arrives, was decided where the real exception was held. If that side sent no class the
-        // failure stays unclassified: classifying the rebuilt exception here would be judging a
-        // type name the calling side never saw.
-        if (IsRebuiltFailure(failureReason))
+        // A failure Trax rebuilt from a recorded one, which is how a remote run's failure arrives,
+        // was decided where the real exception was held. If that side sent no class the failure
+        // stays unclassified: classifying the rebuilt exception here would be judging a type name
+        // the calling side never saw. Only Trax.Core's mark says so, never a message.
+        if (RebuiltFailure.Is(failureReason))
             return null;
 
         // A Parallel step's failure is classified branch by branch, as each branch's failure
@@ -275,7 +297,7 @@ internal static class ServiceTrainExtensions
                 ?? branch.Exception switch
                 {
                     BranchesFailedException nested => ClassifyBranches(serviceTrain, nested),
-                    var failure when IsRebuiltFailure(failure) => null,
+                    var failure when RebuiltFailure.Is(failure) => null,
                     var failure => Ask(serviceTrain, failure),
                 }
             )
@@ -399,26 +421,5 @@ internal static class ServiceTrainExtensions
             )
         )
             data.TrainName = serviceTrain.TrainName;
-    }
-
-    /// <summary>
-    /// Whether the failure is a recorded failure rebuilt as a <see cref="TrainException"/>: the
-    /// type exactly, as <see cref="Metadata.AddException"/> and Trax.Core's junction read it. A
-    /// type derived from it carries its own text, so it goes to the host's classifier like any
-    /// other exception.
-    /// </summary>
-    private static bool IsRebuiltFailure(Exception failure)
-    {
-        if (failure.GetType() != typeof(TrainException) || !failure.Message.StartsWith('{'))
-            return false;
-
-        try
-        {
-            return JsonSerializer.Deserialize<TrainExceptionData>(failure.Message) is not null;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
     }
 }

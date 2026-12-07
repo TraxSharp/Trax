@@ -1052,6 +1052,10 @@ internal static partial class KubernetesTarget
                     )
                 );
                 vars.Add(FromSecret("PGPASSWORD", secret, PostgresPasswordKey));
+                // As on compose: the database in the namespace is reached without TLS (Trax.Effect ADR 0024).
+                vars.Add(
+                    Value(DeployedDatabase.InsecureTransportVariable, DeployedDatabase.AllowValue)
+                );
             }
             if (rabbit)
             {
