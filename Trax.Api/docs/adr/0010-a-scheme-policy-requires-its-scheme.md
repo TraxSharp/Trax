@@ -14,8 +14,9 @@ this scheme authenticated" wherever it is evaluated: the endpoint gate, `GateOpe
 
 A GraphQL HTTP request is authenticated by one Trax interceptor. With an endpoint policy it
 authenticates with that policy's own schemes, as ASP.NET Core does for an endpoint gated by the
-same policy; without one it tries every registered scheme when nothing upstream authenticated
-the request.
+same policy; without one it tries the Trax schemes, the ones `TraxAuthPolicy` names, when
+nothing upstream authenticated the request. A scheme the host registered for another route is
+not tried.
 
 ## Status
 
@@ -52,6 +53,13 @@ caller" and does not claim to be scheme-specific.
 
 **A host policy is untouched.** Only the policies Trax registers carry the requirement.
 
+**A host scheme does not authenticate GraphQL by accident.** The fallback used to try every
+registered scheme, so a cookie or bearer scheme the host added for an MVC area or a webhook
+also signed callers into GraphQL, under that scheme's rules rather than Trax's. Trying only the
+schemes in `TraxAuthPolicy` keeps the fallback to what the host registered through Trax. A host
+that wants its own scheme on GraphQL makes it the default scheme or names it in the
+`RequireAuthorization(policy)` it passes the builder.
+
 ## Exemplars
 
 - `SchemePolicyRequiresItsSchemeTests` pins each scheme policy against principals from its own
@@ -60,12 +68,16 @@ caller" and does not claim to be scheme-specific.
   admits an API-key caller and a JWT caller and refuses an anonymous one, an endpoint or the
   operations namespace gated by `ApiKeyPolicy` refuses a JWT caller and admits an API-key one.
 - `TraxHttpAuthenticationInterceptorTests` pins authentication without an endpoint policy: an
-  already authenticated request is left alone, the first scheme that authenticates wins, and a
-  request no scheme authenticates stays anonymous.
+  already authenticated request is left alone, the first Trax scheme that authenticates wins, a
+  host scheme outside `TraxAuthPolicy` is not tried, and a request no scheme authenticates stays
+  anonymous.
 
 Not covered: a host that builds its own identities under a Trax scheme's name satisfies that
 scheme's policy. That is the host's code and Trax cannot tell it apart.
 
 ## Changelog
 
+- **2026-12-04**: The fallback without an endpoint policy tries only the schemes `TraxAuthPolicy`
+  names, not every registered scheme, so a scheme the host registered for another route cannot
+  authenticate a GraphQL caller.
 - **2026-09-27**: Recorded.

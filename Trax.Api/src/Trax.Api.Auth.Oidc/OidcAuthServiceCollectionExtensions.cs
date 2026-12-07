@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Trax.Api.Auth.Oidc;
@@ -104,6 +106,9 @@ public static class OidcAuthServiceCollectionExtensions
 
         services.AddTraxPrincipalAccessor();
         EnsureDisclaimerLog(services);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, HttpMetadataOidcEnvironmentValidator>()
+        );
 
         var authBuilder = services.AddAuthentication();
         authBuilder.AddCookie(
@@ -149,14 +154,35 @@ public static class OidcAuthServiceCollectionExtensions
         return authBuilder;
     }
 
+    // Where the session cookie records when the sign-in that started it happened. Sliding renewal
+    // resets the ticket's IssuedUtc, so the absolute lifetime cannot be measured from that.
+    internal const string SignedInAtItem = ".trax.oidc.signed-in-at";
+
     private static void ConfigureCookie(CookieAuthenticationOptions options, OidcBuilder oidc)
     {
-        options.Cookie.Name = "trax.oidc";
+        // __Host- holds only for a Secure cookie on Path=/ with no Domain; the cookie handler
+        // would otherwise default the path to the request's PathBase.
+        options.Cookie.Name = OidcDefaults.CookieName;
+        options.Cookie.Path = "/";
+        options.Cookie.Domain = null;
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax;
         options.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.Always;
         options.SlidingExpiration = true;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+
+        var maxLifetime = oidc.MaxSessionLifetime;
+        options.Events.OnSigningIn = context =>
+        {
+            var now = (context.Options.TimeProvider ?? TimeProvider.System).GetUtcNow();
+            context.Properties.Items.TryAdd(
+                SignedInAtItem,
+                now.ToString("O", CultureInfo.InvariantCulture)
+            );
+            return Task.CompletedTask;
+        };
+        options.Events.OnValidatePrincipal = context =>
+            EndExpiredSessionAsync(context, maxLifetime);
 
         // Trax GraphQL / API hosts want 401 on unauthenticated calls, not a
         // 302 to /Account/Login (which doesn't exist in an API). Applications
@@ -173,6 +199,30 @@ public static class OidcAuthServiceCollectionExtensions
         };
 
         oidc.CookieOptionsCustomizer?.Invoke(options);
+    }
+
+    // Ends a session older than the absolute lifetime, or one that never recorded when it began.
+    private static async Task EndExpiredSessionAsync(
+        CookieValidatePrincipalContext context,
+        TimeSpan maxLifetime
+    )
+    {
+        var now = (context.Options.TimeProvider ?? TimeProvider.System).GetUtcNow();
+        if (
+            context.Properties.Items.TryGetValue(SignedInAtItem, out var stamp)
+            && DateTimeOffset.TryParseExact(
+                stamp,
+                "O",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind,
+                out var signedInAt
+            )
+            && now - signedInAt < maxLifetime
+        )
+            return;
+
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(OidcDefaults.CookieSchemeName).ConfigureAwait(false);
     }
 
     private static void ConfigureOidc(OpenIdConnectOptions options, OidcBuilder oidc)

@@ -22,19 +22,23 @@ namespace Trax.Api.Auth.Oidc
         public Trax.Api.Auth.Oidc.OidcBuilder CustomizeCookieOptions(System.Action<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions> configure) { }
         public Trax.Api.Auth.Oidc.OidcBuilder CustomizeOidcOptions(System.Action<Microsoft.AspNetCore.Authentication.OpenIdConnect.OpenIdConnectOptions> configure) { }
         public Trax.Api.Auth.Oidc.OidcBuilder DoNotSaveTokens() { }
+        public Trax.Api.Auth.Oidc.OidcBuilder SaveTokensInSession() { }
         public Trax.Api.Auth.Oidc.OidcBuilder UseAuthority(string authority, string clientId) { }
         public Trax.Api.Auth.Oidc.OidcBuilder WithCallbackPath(string callbackPath) { }
         public Trax.Api.Auth.Oidc.OidcBuilder WithClientSecret(string clientSecret) { }
+        public Trax.Api.Auth.Oidc.OidcBuilder WithMaxSessionLifetime(System.TimeSpan lifetime) { }
         public Trax.Api.Auth.Oidc.OidcBuilder WithSignedOutCallbackPath(string path) { }
     }
     public static class OidcDefaults
     {
         public const string CallbackPath = "/signin-oidc";
+        public const string CookieName = "__Host-trax.oidc";
         public const string CookieSchemeName = "TraxOidc.Cookie";
         public const string PolicyName = "OidcPolicy";
         public const string PrincipalType = "oidc";
         public const string SchemeName = "TraxOidc";
         public const string SignedOutCallbackPath = "/signout-callback-oidc";
+        public static readonly System.TimeSpan MaxSessionLifetime;
     }
     public sealed class OidcTokenInput : System.IEquatable<Trax.Api.Auth.Oidc.OidcTokenInput>
     {

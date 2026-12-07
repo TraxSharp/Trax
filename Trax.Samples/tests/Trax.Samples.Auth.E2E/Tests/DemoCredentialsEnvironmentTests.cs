@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Protocols;
+using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Trax.Api.Auth.ApiKey;
 using Trax.Api.Auth.Jwt;
 using Trax.Api.Auth.Jwt.Testing;
@@ -163,10 +165,19 @@ public class DemoCredentialsEnvironmentTests
             builder =>
                 builder.ConfigureTestServices(services =>
                     // The test identity provider serves its metadata over plain HTTP. A real one
-                    // is HTTPS, which the scheme requires by default.
+                    // is HTTPS, which the scheme requires, and a Production host refuses to start
+                    // with RequireHttpsMetadata off. So the scheme keeps it on, and the test hands
+                    // it a configuration manager that fetches this one provider over HTTP.
                     services.Configure<JwtBearerOptions>(
                         JwtDefaults.SchemeName,
-                        options => options.RequireHttpsMetadata = false
+                        options =>
+                            options.ConfigurationManager =
+                                new ConfigurationManager<OpenIdConnectConfiguration>(
+                                    _identityProvider.NotNull().Issuer.TrimEnd('/')
+                                        + "/.well-known/openid-configuration",
+                                    new OpenIdConnectConfigurationRetriever(),
+                                    new HttpDocumentRetriever { RequireHttps = false }
+                                )
                     )
                 )
         );

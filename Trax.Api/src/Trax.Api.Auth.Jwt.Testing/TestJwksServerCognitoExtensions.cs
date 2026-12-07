@@ -5,10 +5,10 @@ namespace Trax.Api.Auth.Jwt.Cognito.Issuer;
 
 /// <summary>
 /// Convenience extensions that pair a <see cref="TestJwksServer"/> with a
-/// <see cref="CognitoTokenIssuer"/>. The extension lives in the issuer
-/// package (not the testing package) so consumers of
-/// <c>Trax.Api.Auth.Jwt.Testing</c> aren't transitively pulled into Cognito
-/// issuance.
+/// <see cref="CognitoTokenIssuer"/>. The extension ships in the testing package, which depends on
+/// the issuer, so that a Cognito stand-in referencing <c>Trax.Api.Auth.Jwt.Cognito.Issuer</c>
+/// does not ship the test JWKS server with it. It keeps the issuer's namespace, where it was
+/// first published.
 /// </summary>
 /// <remarks>
 /// NO WARRANTY. Trax auth is plumbing, not a security product. You are solely

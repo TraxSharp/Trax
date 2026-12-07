@@ -47,7 +47,9 @@ public class TraxJwtDispatcherSocketE2ETests
         var cs = AuthE2EHost.ConnectionString(Database);
         var jwks = await TestJwksServer.StartAsync().ConfigureAwait(false);
 
+        // The test JWKS server serves plain HTTP, which a scheme may fetch only in Development.
         var host = new HostBuilder()
+            .UseEnvironment(Environments.Development)
             .ConfigureWebHost(web =>
                 web.UseTestServer()
                     .ConfigureServices(s => ConfigureHostServices(s, jwks, cs))

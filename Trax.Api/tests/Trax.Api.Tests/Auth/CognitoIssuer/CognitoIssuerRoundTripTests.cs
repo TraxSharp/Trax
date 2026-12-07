@@ -375,9 +375,129 @@ public class CognitoIssuerRoundTripTests
         };
     }
 
+    [Test]
+    public async Task UseCognito_WithoutATokenUse_RefusesAnIdToken_AndAcceptsAnAccessToken()
+    {
+        await using var server = await TestJwksServer.StartAsync();
+        var issuer = server.CreateCognitoIssuer(TimeProvider.System);
+        var idToken = issuer.MintIdToken(
+            new CognitoIdTokenRequest
+            {
+                Sub = Guid.NewGuid(),
+                ClientId = ClientId,
+                Lifetime = TimeSpan.FromHours(1),
+                Email = "alice@example.com",
+                EmailVerified = true,
+            }
+        );
+        var accessToken = issuer.MintAccessToken(
+            new CognitoAccessTokenRequest
+            {
+                Sub = Guid.NewGuid(),
+                ClientId = ClientId,
+                Lifetime = TimeSpan.FromHours(1),
+            }
+        );
+
+        using var host = await BuildCognitoHost(server, tokenUse: null);
+        var client = host.GetTestClient();
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            idToken
+        );
+        (await client.GetAsync("/protected"))
+            .StatusCode.Should()
+            .Be(HttpStatusCode.Unauthorized, "an ID token is not an API credential by default");
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            accessToken
+        );
+        (await client.GetAsync("/protected")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task ForwardOnlyCognitoClaims_DropsEveryOtherClaim_AndKeepsIdentityAndGroups()
+    {
+        await using var server = await TestJwksServer.StartAsync();
+        var issuer = server.CreateCognitoIssuer(TimeProvider.System);
+        var sub = Guid.NewGuid();
+        var token = issuer.MintAccessToken(
+            new CognitoAccessTokenRequest
+            {
+                Sub = sub,
+                ClientId = ClientId,
+                Lifetime = TimeSpan.FromHours(1),
+                Username = "alice",
+                Groups = ["admin"],
+                Email = "alice@example.com",
+                EmailVerified = true,
+            }
+        );
+
+        using var host = await BuildCognitoHost(
+            server,
+            CognitoTokenUse.Access,
+            jwt => jwt.ForwardOnlyCognitoClaims(CognitoDefaults.EmailVerified)
+        );
+        var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var resp = await client.GetAsync("/protected");
+        resp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var ctx = await ReadPrincipalSnapshot(resp);
+        ctx.Id.Should().Be("TraxJwt:" + sub);
+        ctx.Roles.Should().BeEquivalentTo(["admin"]);
+        ctx.EmailVerified.Should().Be("true");
+        ctx.Email.Should().BeNull("email is not on the list, and a user can change it");
+        ctx.IdentityProvider.Should().Be(CognitoDefaults.PrincipalType);
+    }
+
+    [Test]
+    public async Task Without_ForwardOnlyCognitoClaims_EveryClaimIsForwarded()
+    {
+        await using var server = await TestJwksServer.StartAsync();
+        var issuer = server.CreateCognitoIssuer(TimeProvider.System);
+        var token = issuer.MintAccessToken(
+            new CognitoAccessTokenRequest
+            {
+                Sub = Guid.NewGuid(),
+                ClientId = ClientId,
+                Lifetime = TimeSpan.FromHours(1),
+                Email = "alice@example.com",
+            }
+        );
+
+        using var host = await BuildCognitoHost(server, CognitoTokenUse.Access);
+        var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var ctx = await ReadPrincipalSnapshot(await client.GetAsync("/protected"));
+        ctx.Email.Should().Be("alice@example.com");
+    }
+
+    // The tokenUse UseCognito takes when the caller passes none: the default of its optional parameter.
+    private static CognitoTokenUse DefaultTokenUse() =>
+        (CognitoTokenUse)
+            typeof(CognitoJwtBuilderExtensions)
+                .GetMethods()
+                .Single(m =>
+                    string.Equals(
+                        m.Name,
+                        nameof(CognitoJwtBuilderExtensions.UseCognito),
+                        StringComparison.Ordinal
+                    )
+                    && m.GetParameters().Length == 5
+                )
+                .GetParameters()[4]
+                .DefaultValue.NotNull();
+
     private static async Task<IHost> BuildCognitoHost(
         TestJwksServer server,
-        CognitoTokenUse tokenUse
+        CognitoTokenUse? tokenUse,
+        Action<JwtBuilder>? configure = null
     )
     {
         var host = new HostBuilder()
@@ -391,13 +511,14 @@ public class CognitoIssuerRoundTripTests
                         services.AddTraxJwtAuth<CognitoJwtPrincipalResolver>(jwt =>
                         {
                             jwt.UseCognito(
-                                    Region,
-                                    UserPoolId,
-                                    ClientId,
-                                    tokenUse,
-                                    TimeProvider.System
-                                )
-                                .AllowHttpMetadata();
+                                Region,
+                                UserPoolId,
+                                ClientId,
+                                tokenUse ?? DefaultTokenUse(),
+                                TimeProvider.System
+                            );
+                            jwt.AllowHttpMetadata();
+                            configure?.Invoke(jwt);
                             // The JwtBearer middleware uses Authority to fetch JWKS. Override
                             // it to our test JWKS server so signature validation works.
                             jwt.CustomizeBearerOptions(opts =>

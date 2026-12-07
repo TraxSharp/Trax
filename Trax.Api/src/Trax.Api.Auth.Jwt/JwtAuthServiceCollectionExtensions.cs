@@ -285,6 +285,9 @@ public static class JwtAuthServiceCollectionExtensions
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, DemoJwtKeyEnvironmentValidator>()
         );
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, HttpMetadataJwtEnvironmentValidator>()
+        );
 
         var authBuilder = services.AddAuthentication();
         authBuilder.AddJwtBearer(schemeName, options => ConfigureJwtBearer(options, jwtBuilder));

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Trax.Api.Auth;
 using Trax.Api.GraphQL.Configuration;
 
 namespace Trax.Api.GraphQL.Authorization;
@@ -29,9 +30,11 @@ namespace Trax.Api.GraphQL.Authorization;
 /// </para>
 /// <para>
 /// <b>Without one</b>, a request that nothing upstream authenticated is authenticated against
-/// every registered scheme, first success wins, so <c>@authorize</c> sees the caller on a host with
-/// several schemes and no default. A request that matches no scheme stays anonymous and
-/// <c>@authorize</c> refuses whatever it gates.
+/// the schemes the Trax auth packages registered (the ones <c>TraxAuthPolicy</c> names), in
+/// registration order, first success wins, so <c>@authorize</c> sees the caller on a host with
+/// several schemes and no default. A scheme the host registered for another route is not tried,
+/// so it cannot authenticate a GraphQL caller. A request that matches no scheme stays anonymous
+/// and <c>@authorize</c> refuses whatever it gates.
 /// </para>
 /// <para>
 /// HotChocolate calls this only for GraphQL execution requests, so the Nitro IDE page and
@@ -83,21 +86,29 @@ internal sealed class TraxHttpAuthenticationInterceptor(GraphQLConfiguration con
     }
 
     /// <summary>
-    /// Leaves an already authenticated user alone; otherwise tries every registered scheme and
-    /// keeps the first principal that authenticates.
+    /// Leaves an already authenticated user alone; otherwise tries each scheme a Trax auth package
+    /// registered and keeps the first principal that authenticates.
     /// </summary>
     private static async Task AuthenticateWithAnySchemeAsync(HttpContext context)
     {
         if (context.User.Identity?.IsAuthenticated == true)
             return;
 
-        var schemes = context.RequestServices.GetService<IAuthenticationSchemeProvider>();
-        if (schemes is null)
+        var policies = context.RequestServices.GetService<IAuthorizationPolicyProvider>();
+        if (policies is null)
             return;
 
-        foreach (var scheme in await schemes.GetAllSchemesAsync().ConfigureAwait(false))
+        // TraxAuthPolicy names exactly the schemes AddTrax*Auth registered, in registration order.
+        // Without it no Trax scheme exists, and nothing is tried.
+        var traxPolicy = await policies
+            .GetPolicyAsync(TraxAuthClaimTypes.TraxAuthPolicy)
+            .ConfigureAwait(false);
+        if (traxPolicy is null)
+            return;
+
+        foreach (var scheme in traxPolicy.AuthenticationSchemes)
         {
-            var result = await context.AuthenticateAsync(scheme.Name).ConfigureAwait(false);
+            var result = await context.AuthenticateAsync(scheme).ConfigureAwait(false);
             if (result.Succeeded && result.Principal is not null)
             {
                 context.User = result.Principal;
