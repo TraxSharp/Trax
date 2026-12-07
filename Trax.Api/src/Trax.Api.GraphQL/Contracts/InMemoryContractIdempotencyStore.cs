@@ -29,21 +29,36 @@ internal sealed class InMemoryContractIdempotencyStore(TimeProvider time)
         var entry = _entries.GetOrAdd(
             key,
             static (_, state) =>
-                new Entry(
-                    new Lazy<Task<JsonElement>>(() => state.Run(CancellationToken.None)),
-                    state.Now
-                ),
+                new Entry(new Lazy<Task<JsonElement>>(() => Start(state.Run)), state.Now),
             (Run: run, Now: now)
         );
+        var answer = entry.Answer.Value;
         try
         {
-            return await entry.Answer.Value.WaitAsync(ct).ConfigureAwait(false);
+            return await answer.WaitAsync(ct).ConfigureAwait(false);
         }
-        catch (Exception) when (entry.Answer.Value.IsFaulted || entry.Answer.Value.IsCanceled)
+        catch (Exception) when (answer.IsFaulted || answer.IsCanceled)
         {
             // A run that failed stores nothing: the key may be sent again.
             _entries.TryRemove(new KeyValuePair<string, Entry>(key, entry));
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Starts <paramref name="run"/>, turning an exception it throws before it returns a task
+    /// into a faulted task, so the entry is removed like any failed run rather than kept as a
+    /// <see cref="Lazy{T}"/> that throws on every read.
+    /// </summary>
+    private static Task<JsonElement> Start(Func<CancellationToken, Task<JsonElement>> run)
+    {
+        try
+        {
+            return run(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<JsonElement>(ex);
         }
     }
 
