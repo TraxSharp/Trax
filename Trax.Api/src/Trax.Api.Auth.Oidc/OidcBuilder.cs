@@ -95,7 +95,8 @@ public sealed class OidcBuilder
     }
 
     /// <summary>
-    /// Permits non-HTTPS authority metadata. Development only.
+    /// Permits non-HTTPS authority metadata. Development only: a host that calls it refuses to
+    /// start outside the Development environment.
     /// </summary>
     public OidcBuilder AllowHttpMetadata()
     {

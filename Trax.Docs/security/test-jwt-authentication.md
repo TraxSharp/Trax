@@ -15,7 +15,9 @@ host's real JWT validation without a network dependency. Reference it, and for C
 ## Point the host at a test JWKS server
 
 Start a [TestJwksServer](/docs/sdk-reference/api-auth/test-jwks-server), register the scheme against
-its issuer, and allow HTTP metadata, since the server serves plain HTTP. Then send a minted token:
+its issuer, and allow HTTP metadata, since the server serves plain HTTP. A host that allows it
+starts only in the Development environment, so run the test host as Development. Then send a
+minted token:
 
 ```csharp compile
 using System.Net.Http.Headers;

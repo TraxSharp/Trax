@@ -139,8 +139,9 @@ public sealed class JwtBuilder
     }
 
     /// <summary>
-    /// Permits non-HTTPS authority metadata. Development and test only; never
-    /// enable in production, since MITM on metadata defeats token validation.
+    /// Permits non-HTTPS authority metadata. Development and test only: a host that calls it
+    /// refuses to start outside the Development environment, since whoever can intercept the
+    /// metadata can substitute the signing keys and defeat token validation.
     /// </summary>
     public JwtBuilder AllowHttpMetadata()
     {

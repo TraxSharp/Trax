@@ -78,7 +78,7 @@ public sealed record TestJwksServerOptions
 
 ## Behavior
 
-- The server serves plain HTTP, so a scheme that validates against it calls `AllowHttpMetadata()` on its `JwtBuilder`.
+- The server serves plain HTTP, so a scheme that validates against it calls `AllowHttpMetadata()` on its `JwtBuilder`, and the host runs in the Development environment: outside it, a scheme with HTTP metadata refuses to start.
 - Each instance generates its own key pair, so two servers in one process have distinct issuers and key ids.
 - A key added while the host runs validates without a restart: `JwtBearerHandler` refreshes its JWKS on an unknown `kid`. A removed key stops validating once the handler refreshes.
 

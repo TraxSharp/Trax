@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 
 namespace Trax.Api.Auth.Oidc;
@@ -104,6 +105,9 @@ public static class OidcAuthServiceCollectionExtensions
 
         services.AddTraxPrincipalAccessor();
         EnsureDisclaimerLog(services);
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, HttpMetadataOidcEnvironmentValidator>()
+        );
 
         var authBuilder = services.AddAuthentication();
         authBuilder.AddCookie(

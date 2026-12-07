@@ -286,7 +286,6 @@ public class AddTraxOidcAuthTests
                         services.AddRouting();
                         services.AddTraxOidcAuth(b =>
                             b.UseAuthority("https://id.example.com", "my-client")
-                                .AllowHttpMetadata()
                                 .CustomizeOidcOptions(o =>
                                 {
                                     // Short-circuit discovery: point at a fake config manager that

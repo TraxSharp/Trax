@@ -92,7 +92,7 @@ public sealed record JwtTokenInput(ClaimsPrincipal Principal, SecurityToken Secu
 | `UseSymmetricKey(issuer, audience, key)` | An HMAC-SHA256 key. Throws `ArgumentException` when `key` is shorter than 32 bytes. |
 | `UseSigningKey(issuer, audience, key)` | Any `SecurityKey`: `RsaSecurityKey`, `ECDsaSecurityKey`, or symmetric. |
 | `WithClockSkew(skew)` | Replaces the 5-minute default skew. Throws for a negative value. |
-| `AllowHttpMetadata()` | Permits non-HTTPS authority metadata. |
+| `AllowHttpMetadata()` | Permits non-HTTPS authority metadata. Outside the Development environment the host refuses to start. |
 | `CustomizeTokenValidation(configure)` | Edits `TokenValidationParameters` after Trax has set issuer, audience, key, skew and accepted algorithms. Calls chain in registration order. |
 | `CustomizeBearerOptions(configure)` | Edits `JwtBearerOptions` after Trax has wired `OnTokenValidated` to the resolver. Calls chain in registration order. Replacing `Events` wholesale removes the resolver hook. |
 
@@ -140,6 +140,10 @@ The resolver a scheme uses when no `TResolver` is given. It returns `null`, fail
 
 Outside Development, the host refuses to start when a JWT bearer scheme validates with a symmetric key whose bytes, read as UTF-8, contain `do-not-use-in-production` (ignoring case). The check reads each bearer scheme's final options at startup, so it finds the key wherever it was set: `UseSymmetricKey`, a `SymmetricSecurityKey` passed to `UseSigningKey`, or an `IssuerSigningKey` or `IssuerSigningKeys` entry set through `CustomizeTokenValidation`, `CustomizeBearerOptions` or a bearer scheme the host registered itself. Keys an `IssuerSigningKeyResolver` returns, or an authority's JWKS serves, exist only when a token is validated and are not checked.
 
+### HTTP metadata starts only in Development
+
+Outside Development, the host refuses to start when a JWT bearer scheme with an `Authority` or a `MetadataAddress` fetches it with `RequireHttpsMetadata` off. Over plain HTTP, whoever is on the path to the authority can serve their own signing keys, and the scheme accepts the tokens they sign. The check reads each bearer scheme's final options, so it catches `AllowHttpMetadata()`, `RequireHttpsMetadata = false` set through `CustomizeBearerOptions`, and a bearer scheme the host registered itself. A scheme with an explicit signing key fetches nothing and is not checked.
+
 ### Policies and default scheme
 
 The default scheme registers `JwtDefaults.PolicyName` (`JwtPolicy`); a named scheme registers `{schemeName}-JwtPolicy`. Each policy is satisfied only by its own scheme. Every scheme joins `TraxAuthClaimTypes.TraxAuthPolicy`. No default authentication scheme is set: the Trax GraphQL endpoint authenticates each request against every registered scheme in registration order and keeps the first that succeeds, while other routes run only the schemes their policy names. A request that carries both an API key and a bearer token is authenticated by whichever scheme was registered first.
@@ -157,6 +161,7 @@ With `Trax.Api.GraphQL` present and a scheme registered under `JwtDefaults.Schem
 | The scheme's policy, and the scheme in `TraxAuthPolicy` | |
 | [`TraxPrincipal` and `TraxCaller`](/docs/sdk-reference/api-auth/add-trax-principal-accessor), through `AddTraxPrincipalAccessor()` | Scoped |
 | The demo-key startup check | Hosted service, registered once |
+| The HTTP-metadata startup check | Hosted service, registered once |
 | The NO WARRANTY startup log | Hosted service, registered once |
 
 ## Examples

@@ -87,7 +87,7 @@ public sealed class DefaultOidcPrincipalResolver : ITraxPrincipalResolver<OidcTo
 | `AddScope(scope)` | Requests another scope. `openid` and `profile` are requested by default; a scope already present is not added twice. |
 | `WithCallbackPath(path)` | Replaces `/signin-oidc`. |
 | `WithSignedOutCallbackPath(path)` | Replaces `/signout-callback-oidc`. |
-| `AllowHttpMetadata()` | Permits non-HTTPS authority metadata. |
+| `AllowHttpMetadata()` | Permits non-HTTPS authority metadata. Outside the Development environment the host refuses to start. |
 | `DoNotSaveTokens()` | Stops the handler saving the id and access tokens in the session. |
 | `CustomizeOidcOptions(configure)` | Edits `OpenIdConnectOptions` after Trax has set them and wired `OnTokenValidated` to the resolver. A second call replaces the first. Replacing `Events` wholesale removes the resolver hook. |
 | `CustomizeCookieOptions(configure)` | Edits the session cookie's `CookieAuthenticationOptions` after Trax has set them. A second call replaces the first. |
@@ -101,6 +101,8 @@ The `AuthenticationBuilder` from `services.AddAuthentication()`.
 ## Behavior
 
 The scheme uses the authorization-code flow (`response_type=code`) with PKCE, saves the tokens in the session unless `DoNotSaveTokens()` is called, requires HTTPS metadata unless `AllowHttpMetadata()` is called, and validates the id-token's issuer, audience, lifetime and signature. `AddTraxOidcAuth` throws `InvalidOperationException` when `UseAuthority` was not called or the callback path is not a valid absolute path.
+
+Outside the Development environment the host refuses to start when an OpenID Connect scheme fetches its metadata with `RequireHttpsMetadata` off, whether `AllowHttpMetadata()`, `CustomizeOidcOptions` or a scheme the host registered itself turned it off. Over plain HTTP, whoever is on the path to the provider can substitute its signing keys.
 
 | Request | Result |
 |---|---|
@@ -143,6 +145,7 @@ The session cookie authenticates the WebSocket upgrade like any other request. T
 | `OidcPolicy`, and the cookie scheme in `TraxAuthPolicy` | |
 | [`TraxPrincipal` and `TraxCaller`](/docs/sdk-reference/api-auth/add-trax-principal-accessor), through `AddTraxPrincipalAccessor()` | Scoped |
 | The NO WARRANTY startup log, registered once | Hosted service |
+| The startup check that refuses HTTP metadata outside Development, registered once | Hosted service |
 
 ## Examples
 
