@@ -35,6 +35,8 @@ public partial class AddContractSchemaTests
 
     private const string Key = "kim-key";
 
+    private const string AdminKey = "sam-admin-key";
+
     [OneTimeSetUp]
     public void Answers()
     {
@@ -273,7 +275,7 @@ public partial class AddContractSchemaTests
         var services = builder.Services;
         services.AddLogging();
         services.AddRouting();
-        services.AddTraxApiKeyAuth(keys => keys.Add(Key, id: "kim"));
+        services.AddTraxApiKeyAuth(keys => keys.Add(Key, id: "kim").Add(AdminKey, "sam", "Admin"));
         services.AddAuthorization(o => o.AddPolicy("AdminPolicy", p => p.RequireRole("Admin")));
         services.AddTrax(trax =>
             trax.AddEffects(effects => effects.UseInMemory().AddJson())

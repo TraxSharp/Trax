@@ -85,6 +85,29 @@ public class DeployManifestExportTests
     }
 
     [Test]
+    public async Task A_host_with_no_contract_schema_reports_no_contracts()
+    {
+        await using var app = Build();
+
+        await app.RunTraxAsync(
+            ["--trax-export-deploy", _path.NotNull()],
+            cancellationToken: CancellationToken.None
+        );
+
+        var written = await File.ReadAllTextAsync(
+            _path.NotNull(),
+            cancellationToken: CancellationToken.None
+        );
+        DeployManifest.Read(written).Endpoints.Contracts.Should().BeNull();
+        System
+            .Text.Json.JsonDocument.Parse(written)
+            .RootElement.GetProperty("endpoints")
+            .TryGetProperty("contracts", out _)
+            .Should()
+            .BeFalse("a host that serves no contract writes no contracts key: " + written);
+    }
+
+    [Test]
     public async Task The_export_serves_nothing()
     {
         await using var app = Build();
