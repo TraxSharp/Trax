@@ -373,6 +373,150 @@ public class InMemoryRefreshTokenStoreTests
         await act.Should().ThrowAsync<ArgumentException>();
     }
 
+    // ── Pruning ──────────────────────────────────────────────────────────
+
+    [Test]
+    public async Task Issuing_AfterTheInterval_RemovesExpiredTokensAndTheirChains()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var store = new InMemoryRefreshTokenStore(clock);
+        for (var i = 0; i < 5; i++)
+            await store.IssueAsync(
+                Guid.NewGuid(),
+                ClientId,
+                TimeSpan.FromMinutes(5),
+                CancellationToken.None
+            );
+        store.TokenCount.Should().Be(5);
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+        var live = await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+
+        store.TokenCount.Should().Be(1, "the five expired tokens are pruned");
+        store.ChainCount.Should().Be(1, "their chains expired with them");
+        (await store.ValidateAsync(live.Token, CancellationToken.None)).Should().NotBeNull();
+    }
+
+    [Test]
+    public async Task Issuing_WithinTheInterval_DoesNotSweepAgain()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var store = new InMemoryRefreshTokenStore(clock);
+        await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromSeconds(10),
+            CancellationToken.None
+        );
+
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+        store.TokenCount.Should().Be(2, "the last sweep was under a minute ago");
+
+        clock.Advance(InMemoryRefreshTokenStore.PruneInterval);
+        await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+        store.TokenCount.Should().Be(2, "the expired token is gone once the interval has passed");
+    }
+
+    [Test]
+    public async Task Rotating_PrunesTheTokensOfARevokedChain()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var store = new InMemoryRefreshTokenStore(clock);
+        var revoked = await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+        var rotated = await store.RotateAsync(revoked.Token, CancellationToken.None);
+        await store.RevokeAsync(rotated.NotNull().Token, CancellationToken.None);
+        var live = await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+        store.TokenCount.Should().Be(3);
+
+        clock.Advance(InMemoryRefreshTokenStore.PruneInterval);
+        var next = await store.RotateAsync(live.Token, CancellationToken.None);
+
+        next.Should().NotBeNull();
+        store.TokenCount.Should().Be(2, "the revoked chain's tokens are gone; live and next stay");
+        (await store.ValidateAsync(rotated.Token, CancellationToken.None)).Should().BeNull();
+        (await store.RotateAsync(revoked.Token, CancellationToken.None)).Should().BeNull();
+    }
+
+    [Test]
+    public async Task Pruning_KeepsASpentTokenOfALiveChain_SoAReplayStillRevokesTheChain()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var store = new InMemoryRefreshTokenStore(clock);
+        var original = await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+        var rotated = await store.RotateAsync(original.Token, CancellationToken.None);
+
+        clock.Advance(InMemoryRefreshTokenStore.PruneInterval);
+        await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+
+        // The spent token is replayed after a sweep: the store still knows it, and ends the chain.
+        (await store.RotateAsync(original.Token, CancellationToken.None))
+            .Should()
+            .BeNull();
+        (await store.ValidateAsync(rotated.NotNull().Token, CancellationToken.None))
+            .Should()
+            .BeNull("replaying a spent token revokes its whole chain, even after a sweep");
+    }
+
+    [Test]
+    public async Task Pruning_KeepsARevokedChainUntilItExpires_SoItsTokensStayRefused()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var store = new InMemoryRefreshTokenStore(clock);
+        var handle = await store.IssueAsync(
+            Guid.NewGuid(),
+            ClientId,
+            TimeSpan.FromHours(1),
+            CancellationToken.None
+        );
+        await store.RevokeAsync(handle.Token, CancellationToken.None);
+
+        clock.Advance(InMemoryRefreshTokenStore.PruneInterval);
+        store.Prune(clock.GetUtcNow());
+
+        store.TokenCount.Should().Be(0);
+        store.ChainCount.Should().Be(1, "the revoked chain has not expired yet");
+
+        clock.Advance(TimeSpan.FromHours(1));
+        store.Prune(clock.GetUtcNow());
+        store.ChainCount.Should().Be(0);
+    }
+
     private sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider
     {
         private DateTimeOffset _now = start;
