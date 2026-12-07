@@ -25,7 +25,8 @@ public interface IDecidesBuilder<TState, TDecision>
 {
     /// <summary>
     /// The one context field the decision judges, e.g. <c>(TicketContext c) =&gt; c.Message</c>. The decider is given
-    /// its value alone (a string as its text, anything else as its JSON), never the rest of the context.
+    /// its value alone (a string as its text, anything else as its JSON), never the rest of the context. A selector
+    /// that reaches past the top level (<c>c =&gt; c.Order.Note</c>) throws <see cref="ArgumentException"/>.
     /// </summary>
     IDecidesBuilder<TState, TDecision> About<TContext, TField>(
         Expression<Func<TContext, TField>> field

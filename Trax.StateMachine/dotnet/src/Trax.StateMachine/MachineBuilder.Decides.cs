@@ -159,6 +159,17 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         )
         {
             ArgumentNullException.ThrowIfNull(field);
+            var body = field.Body is UnaryExpression { NodeType: ExpressionType.Convert } u
+                ? u.Operand
+                : field.Body;
+            if (
+                body is not MemberExpression { Expression: ParameterExpression parameter }
+                || parameter != field.Parameters[0]
+            )
+                throw new ArgumentException(
+                    $"About(...) takes a top-level field of the context, like 'c => c.Field', got '{field.Body}'.",
+                    nameof(field)
+                );
             _about = MemberPath.Of(field);
             return this;
         }

@@ -272,6 +272,8 @@ public class MachineBuilderTests
 
     private sealed record Note(string Text);
 
+    private sealed record Wrapped(Note Inner);
+
     private static Snapshot Reviewing() =>
         new()
         {
@@ -400,6 +402,25 @@ public class MachineBuilderTests
             .WithMessage(
                 "*the when of On(Verdict.Keep, ...) reads 'known', which is not a context field of Reviewing (Note)*"
             );
+    }
+
+    [Test]
+    public void A_decision_about_a_nested_field_is_refused_where_it_is_declared()
+    {
+        var act = () =>
+            DecidingIn<Tally>(d =>
+                    d.About((Wrapped w) => w.Inner.Text)
+                        .On(Verdict.Keep, R.Kept)
+                        .On(Verdict.Drop, R.Dropped)
+                        .Unsure(R.Unsure)
+                        .Failed(R.Stuck)
+                        .Cancelled(R.CalledOff)
+                )
+                .Build();
+
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*About(...) takes a top-level field of the context*w.Inner.Text*");
     }
 
     [Test]
