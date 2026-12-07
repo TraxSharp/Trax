@@ -127,6 +127,9 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
     /// </summary>
     internal Hardening.ISchemaProtections? Protections { get; init; }
 
+    /// <summary>The name of the schema this interceptor serves, which a refusal it reports names.</summary>
+    internal string? SchemaName { get; init; }
+
     internal TraxCompositeSocketInterceptor(
         TraxApplicationServices applicationServices,
         int maxOperationsPerConnection,
@@ -177,6 +180,9 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
                         : SocketRefusal.ReasonMissingCredential,
                     Principal: null
                 )
+                {
+                    Schema = SchemaName,
+                }
             );
             return status;
         }
@@ -189,6 +195,9 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
                     SocketRefusal.ReasonEndpointPolicy,
                     session.Connection.HttpContext?.User
                 )
+                {
+                    Schema = SchemaName,
+                }
             );
             return ConnectionStatus.Reject("Not authorized.");
         }

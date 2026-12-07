@@ -43,7 +43,7 @@ The same `TraxGraphQLBuilder`, for chaining.
 
 ## Behavior
 
-Every GraphQL request, to the `trax` schema and to each [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema) the host serves, is recorded as a [TraxAuditEntry](/docs/sdk-reference/api-audit/trax-audit-entry), including one a gate refuses: a refused train, query model or `operations` call is an entry with `Success = false` and the caller's scheme-qualified `PrincipalId`. A socket refused at `connection_init` and a failed event of an accepted subscription are recorded too. The request thread never waits on the sink. An entry for a schema other than `trax` names it in `Metadata` under `TraxAuditEntry.SchemaKey`. A host that serves only contract schemas is audited the same way.
+Every GraphQL request, to the `trax` schema and to each [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema) the host serves, is recorded as a [TraxAuditEntry](/docs/sdk-reference/api-audit/trax-audit-entry), including one a gate refuses: a refused train, query model or `operations` call is an entry with `Success = false` and the caller's scheme-qualified `PrincipalId`. A socket refused at `connection_init` and a failed event of an accepted subscription are recorded too. The request thread never waits on the sink. An entry for a schema other than `trax` names it in `Metadata` under `TraxAuditEntry.SchemaKey`, a socket refused at a contract schema's `connection_init` included. A host that serves only contract schemas is audited the same way.
 
 The options are validated when the host starts. A value out of range refuses startup with an `OptionsValidationException` naming the option; the rules are on [TraxAuditOptions](/docs/sdk-reference/api-audit/trax-audit-options#behavior).
 

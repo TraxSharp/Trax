@@ -256,6 +256,7 @@ internal static class TraxSchemaHardening
         )
         {
             Protections = protections,
+            SchemaName = schema.Name,
         });
 
         // A connection runs a bounded number of operations at once. See

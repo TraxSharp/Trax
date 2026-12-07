@@ -1,8 +1,13 @@
 using System.Collections.Concurrent;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Trax.Api.GraphQL.Audit;
 using Trax.Api.Tests.AuthE2E;
+using Trax.Core.Extensions;
 
 namespace Trax.Api.Tests;
 
@@ -74,6 +79,41 @@ public partial class AddContractSchemaTests
         var entry = await audited.FirstAsync();
         entry.OperationName.Should().Be("Echo");
         entry.Metadata.Should().BeNull();
+    }
+
+    [Test]
+    public async Task A_socket_refused_at_connection_init_on_a_contract_names_the_contract()
+    {
+        var audited = new AuditedEntries();
+        await using var host = await StartAsync(
+                Full,
+                trains: r => InTheContract(r) || r.ServiceType == typeof(IEchoTrain),
+                graphql: g => g.AddAudit<RecordingAuditSink>(o => o.FlushInterval = Flush),
+                more: s => s.AddSingleton(audited)
+            )
+            .ConfigureAwait(false);
+        var client = host.GetTestServer().CreateWebSocketClient();
+        client.SubProtocols.Add("graphql-transport-ws");
+        using var socket = await client
+            .ConnectClosingAsync(new Uri("ws://localhost" + Path), CancellationToken.None)
+            .ConfigureAwait(false);
+
+        await socket
+            .SendAsync(
+                Encoding.UTF8.GetBytes(
+                    JsonSerializer.Serialize(
+                        new { type = "connection_init", payload = new { apiKey = "not-a-key" } }
+                    )
+                ),
+                WebSocketMessageType.Text,
+                endOfMessage: true,
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+
+        var entry = await audited.FirstAsync().ConfigureAwait(false);
+        entry.ErrorText.Should().StartWith("TRAX_SOCKET_REFUSED");
+        entry.Metadata.NotNull()[TraxAuditEntry.SchemaKey].Should().Be("tracker");
     }
 
     private static readonly TimeSpan Flush = TimeSpan.FromMilliseconds(20);
