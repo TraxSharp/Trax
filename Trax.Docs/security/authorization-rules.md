@@ -431,11 +431,13 @@ before each GraphQL HTTP execution request:
 |---|---|
 | The builder calls `RequireAuthorization(policy)` and the policy names schemes | Authenticates with that policy's schemes |
 | Otherwise, the request is already authenticated (a default scheme, other middleware) | Leaves it |
-| Otherwise | Tries every registered scheme in registration order and keeps the first principal that authenticates |
+| Otherwise | Tries every scheme `TraxAuthPolicy` names, the ones the `AddTrax*Auth` calls registered, in registration order, and keeps the first principal that authenticates |
 | No scheme authenticates | Leaves the caller anonymous; every gate refuses it with `TRAX_AUTHORIZATION` |
 
 A credential a scheme rejects counts as no credential. A request carrying an API key and a bearer
-token is authenticated by whichever scheme was registered first. The interceptor does not run for
+token is authenticated by whichever scheme was registered first. A scheme the host registered
+itself, for another route, is never tried: it authenticates a GraphQL request only as the default
+scheme or through a `RequireAuthorization(policy)` whose policy names it. The interceptor does not run for
 the IDE page or WebSocket upgrades; a subscription authenticates from its `connection_init` payload
 through `TraxCompositeSocketInterceptor`; see
 [Subscriptions](/docs/sdk-reference/graphql-api/subscriptions).

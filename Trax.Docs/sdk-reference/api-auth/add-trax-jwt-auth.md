@@ -146,7 +146,7 @@ Outside Development, the host refuses to start when a JWT bearer scheme with an 
 
 ### Policies and default scheme
 
-The default scheme registers `JwtDefaults.PolicyName` (`JwtPolicy`); a named scheme registers `{schemeName}-JwtPolicy`. Each policy is satisfied only by its own scheme. Every scheme joins `TraxAuthClaimTypes.TraxAuthPolicy`. No default authentication scheme is set: the Trax GraphQL endpoint authenticates each request against every registered scheme in registration order and keeps the first that succeeds, while other routes run only the schemes their policy names. A request that carries both an API key and a bearer token is authenticated by whichever scheme was registered first.
+The default scheme registers `JwtDefaults.PolicyName` (`JwtPolicy`); a named scheme registers `{schemeName}-JwtPolicy`. Each policy is satisfied only by its own scheme. Every scheme joins `TraxAuthClaimTypes.TraxAuthPolicy`. No default authentication scheme is set: the Trax GraphQL endpoint authenticates each request against every Trax scheme (the ones `TraxAuthPolicy` names) in registration order and keeps the first that succeeds, while other routes run only the schemes their policy names. A request that carries both an API key and a bearer token is authenticated by whichever scheme was registered first.
 
 ### Subscriptions
 
