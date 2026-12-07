@@ -358,7 +358,8 @@ public static class GenerateCommand
                 ? 0
                 : Fail();
         }
-        catch (InvalidOperationException ex)
+        catch (Exception ex)
+            when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
             return Fail();

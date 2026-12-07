@@ -3,8 +3,10 @@ using System.Text;
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Trax.Cli.Commands;
 using Trax.Cli.Generator;
 using Trax.Cli.Generator.Contracts;
+using Trax.Cli.Tests.Fakes;
 using Trax.Core.Extensions;
 
 namespace Trax.Cli.Tests.UnitTests;
@@ -494,6 +496,48 @@ public class ContractGeneratorTests
         finally
         {
             dir.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// WHEN writing the generated projects fails with an I/O error (a locked or read-only file under the output),
+    /// <c>trax generate --contract</c> says so on one line and exits 1, as <c>trax client --schema</c> does, rather
+    /// than end in a stack trace.
+    /// </summary>
+    [TestCase("IOException")]
+    [TestCase("UnauthorizedAccessException")]
+    public async Task An_io_error_while_generating_is_one_line_and_exit_1(string kind)
+    {
+        var output = Path.Combine(Path.GetTempPath(), $"trax-contract-io-{Guid.NewGuid():N}");
+        Exception error = string.Equals(kind, "IOException", StringComparison.Ordinal)
+            ? new IOException("The file 'Hub.csproj' is locked.")
+            : new UnauthorizedAccessException("Access to 'Hub.csproj' is denied.");
+        try
+        {
+            var run = await CommandOutput
+                .OfAsync(
+                    (o, e) =>
+                        GenerateCommand.HandleAsync(
+                            new FileInfo(Fixture("Contracts", "tracker.graphql")),
+                            new DirectoryInfo(output),
+                            Project,
+                            type: null,
+                            force: true,
+                            o,
+                            e,
+                            new TraxProjectGenerator((_, _) => Task.FromException(error)),
+                            contract: true
+                        )
+                )
+                .ConfigureAwait(false);
+
+            run.ExitCode.Should().Be(1);
+            run.Stderr.Trim().Should().Be(error.Message);
+        }
+        finally
+        {
+            if (Directory.Exists(output))
+                Directory.Delete(output, recursive: true);
         }
     }
 
