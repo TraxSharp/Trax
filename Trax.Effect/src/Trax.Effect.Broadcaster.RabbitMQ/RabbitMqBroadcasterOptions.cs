@@ -77,18 +77,34 @@ public class RabbitMqBroadcasterOptions
     /// The key every process on the exchange shares, at least
     /// <see cref="MinimumSigningKeyLength"/> bytes. The broadcaster signs each message it publishes
     /// with it (HMAC-SHA256 over the body, the exchange, a timestamp and a message id), and the
-    /// receiver drops any message whose signature is missing, does not match, or is older than
-    /// <see cref="MaxClockSkew"/>. Required unless <see cref="AllowUnsignedMessages"/> is called.
+    /// receiver drops any message whose signature is missing, does not match, is older than
+    /// <see cref="MaxClockSkew"/>, or repeats one it already accepted. Required unless <see cref="AllowUnsignedMessages"/> is called.
     /// </summary>
     public byte[]? SigningKey { get; set; }
+
+    /// <summary>
+    /// Keys a received message may also be signed with while <see cref="SigningKey"/> is rotated,
+    /// each at least <see cref="MinimumSigningKeyLength"/> bytes. A message signed with any of them
+    /// or <see cref="SigningKey"/> is accepted; this process signs with <see cref="SigningKey"/>
+    /// only. Empty by default, and allowed only beside a <see cref="SigningKey"/>. To rotate, give
+    /// every process the new key here, then make it the <see cref="SigningKey"/> everywhere with
+    /// the old one here, then remove the old one.
+    /// </summary>
+    public IList<byte[]> PreviousSigningKeys { get; set; } = [];
+
+    /// <summary>The current key, then the previous ones: every key a signature may be checked against.</summary>
+    internal IReadOnlyList<byte[]> VerificationKeys(byte[] signingKey) =>
+        [signingKey, .. PreviousSigningKeys];
 
     /// <summary>The shortest <see cref="SigningKey"/> accepted, in bytes: 32.</summary>
     public const int MinimumSigningKeyLength = 32;
 
     /// <summary>
     /// How far a signed message's timestamp may be from the receiving process's clock, either way,
-    /// before the message is dropped. Default five minutes. Must be positive and at most an hour:
-    /// a longer window would let a captured message be replayed for that long.
+    /// before the message is dropped. Default five minutes. Must be positive and at most an hour.
+    /// A receiver remembers the id of every message it accepted for this long, and drops a repeat:
+    /// a longer window keeps more ids, and lets a captured message reach a receiver that started
+    /// after it was sent.
     /// </summary>
     public TimeSpan MaxClockSkew { get; set; } = TimeSpan.FromMinutes(5);
 
@@ -139,6 +155,14 @@ public class RabbitMqBroadcasterOptions
             return $"RabbitMqBroadcasterOptions.SigningKey must be at least {MinimumSigningKeyLength} "
                 + "bytes (for example, 32 random bytes, base64-encoded in configuration).";
         }
+
+        if (PreviousSigningKeys.Count > 0 && SigningKey is null)
+            return "RabbitMqBroadcasterOptions.PreviousSigningKeys verify only beside a current "
+                + "SigningKey; set SigningKey too.";
+
+        if (PreviousSigningKeys.Any(k => k is null || k.Length < MinimumSigningKeyLength))
+            return "Every one of RabbitMqBroadcasterOptions.PreviousSigningKeys must be at least "
+                + $"{MinimumSigningKeyLength} bytes.";
 
         if (MaxClockSkew <= TimeSpan.Zero)
             return "RabbitMqBroadcasterOptions.MaxClockSkew must be positive.";
