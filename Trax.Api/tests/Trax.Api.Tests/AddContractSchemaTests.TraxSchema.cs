@@ -77,6 +77,21 @@ public partial class AddContractSchemaTests
         );
     }
 
+    [Test]
+    public async Task ConfigureSchema_on_a_host_that_serves_only_contracts_refuses_the_start()
+    {
+        var act = () =>
+            StartAsync(
+                Full,
+                trains: InTheContract,
+                graphql: g => g.ConfigureSchema(schema => schema.ModifyOptions(_ => { }))
+            );
+
+        (
+            await act.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(false)
+        ).WithMessage("*found no GraphQL queries*");
+    }
+
     private static bool InTheContract(TrainRegistration registration) =>
         string.Equals(
             registration.ServiceType.Namespace,

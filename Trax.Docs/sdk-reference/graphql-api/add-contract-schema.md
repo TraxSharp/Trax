@@ -55,8 +55,10 @@ app.UseTraxGraphQL(); // maps /tracker/graphql, and /trax/graphql when the host 
 
 `name` is unique in the host and is not `trax`. `UseTraxGraphQL` maps every contract schema at its path.
 A host whose `AddTraxGraphQL` has contract schemas and nothing for the `trax` schema (no `[TraxQuery]`, `[TraxMutation]`
-or `[TraxBroadcast]` train, served machine, view, query model, operations namespace or type module) builds no `trax`
-schema and maps no `/trax/graphql`; its contracts are served with every protection as before.
+or `[TraxBroadcast]` train, served machine, view, query model, operations namespace, type module or `ConfigureSchema` callback) builds no `trax`
+schema and maps no `/trax/graphql`; its contracts are served with every protection as before. A host with a mutation,
+broadcast, view, type module or `ConfigureSchema` callback for the `trax` schema and no query is refused, rather than
+have it silently not applied.
 The [deploy export](/docs/sdk-reference/configuration/deploy-manifest) reports each contract's name and path in
 `Endpoints.Contracts`, and the `api` role, whether or not the host serves the `trax` schema.
 

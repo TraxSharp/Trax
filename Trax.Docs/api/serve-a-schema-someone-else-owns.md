@@ -159,7 +159,8 @@ A file whose owner wrapped a description over several lines in `"…"`, which th
 is still served: Trax reads it as the block string it means. Every other part of the file must be GraphQL as written.
 
 A host that has nothing of its own for `/trax/graphql` (no `[TraxQuery]`, `[TraxMutation]` or `[TraxBroadcast]` train,
-no served machine, view or query model, no operations namespace and no type module of its own) builds no `trax` schema:
+no served machine, view or query model, no operations namespace and no type module or `ConfigureSchema` callback of
+its own) builds no `trax` schema:
 `UseTraxGraphQL` maps only the contracts, and `/trax/graphql` answers 404. Mark a train `[TraxQuery]` and the host
 serves both.
 

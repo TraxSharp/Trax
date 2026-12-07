@@ -308,8 +308,9 @@ public static class GraphQLServiceExtensions
 
     /// <summary>
     /// Whether anything but a query would be served on the trax schema: a mutation, a view, a
-    /// <c>[TraxBroadcast]</c> train's stream, or a type module or extension of the host's. A host
-    /// with one of them and no query is refused rather than have it silently not served.
+    /// <c>[TraxBroadcast]</c> train's stream, or a type module, extension or <c>ConfigureSchema</c>
+    /// callback of the host's. A host with one of them and no query is refused rather than have it
+    /// silently not applied.
     /// </summary>
     private static bool HasAnythingForTraxSchema(
         GraphQLConfiguration config,
@@ -319,7 +320,8 @@ public static class GraphQLServiceExtensions
         || surfaces.ViewsExposed
         || surfaces.TrainRegistrations.Any(r => r.IsBroadcastEnabled)
         || config.AdditionalTypeModules.Count > 0
-        || config.AdditionalTypeExtensions.Count > 0;
+        || config.AdditionalTypeExtensions.Count > 0
+        || config.SchemaConfigurations.Count > 0;
 
     /// <summary>Whether the trax schema has a root Mutation type.</summary>
     private static bool HasMutationRoot(GraphQLConfiguration config, DiscoveredSurfaces surfaces) =>
