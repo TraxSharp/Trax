@@ -17,6 +17,8 @@ public partial class AddContractSchemaTests
     {
         var manifest = await ExportAsync(trains: InTheContract);
 
+        // Format version 2 added the contracts: a trax that reads up to 1 refuses the manifest, saying to update it.
+        manifest.Version.Should().Be(2);
         manifest.Roles.Should().Equal("api");
         manifest.Endpoints.GraphQL.Should().BeNull();
         manifest

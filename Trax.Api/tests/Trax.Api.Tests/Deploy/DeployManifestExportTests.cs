@@ -70,10 +70,15 @@ public class DeployManifestExportTests
             cancellationToken: CancellationToken.None
         );
 
-        var manifest = DeployManifest.Read(
-            await File.ReadAllTextAsync(_path.NotNull(), cancellationToken: CancellationToken.None)
+        var written = await File.ReadAllTextAsync(
+            _path.NotNull(),
+            cancellationToken: CancellationToken.None
         );
+        var manifest = DeployManifest.Read(written);
         manifest.Version.Should().Be(DeployManifest.CurrentVersion);
+        written
+            .Should()
+            .NotContain("\"contracts\"", "a host that serves no contract schema writes none");
         manifest.Roles.Should().Equal("api");
         manifest.Endpoints.GraphQL.Should().Be("/trax/graphql");
         manifest.Endpoints.Health.Should().Be("/trax/health");

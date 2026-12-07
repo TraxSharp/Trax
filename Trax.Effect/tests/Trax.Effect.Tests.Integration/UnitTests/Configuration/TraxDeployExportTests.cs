@@ -165,8 +165,8 @@ public class TraxDeployExportTests
     [Test]
     public void A_manifest_from_a_newer_format_is_refused()
     {
-        var act = () => DeployManifest.Read("""{ "version": 2 }""");
+        var act = () => DeployManifest.Read("""{ "version": 3 }""");
 
-        act.Should().Throw<InvalidOperationException>().WithMessage("*format version 2*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*format version 3*");
     }
 }

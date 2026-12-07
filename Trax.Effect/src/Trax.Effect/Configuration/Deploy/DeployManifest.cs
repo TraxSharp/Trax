@@ -12,8 +12,12 @@ namespace Trax.Effect.Configuration.Deploy;
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/configuration/deploy-manifest">SDK reference</seealso>
 public sealed class DeployManifest
 {
-    /// <summary>The format version this build writes.</summary>
-    public const int CurrentVersion = 1;
+    /// <summary>
+    /// The format version this build writes. Version 2 added <see cref="DeployEndpoints.Contracts"/>, so a trax that
+    /// reads up to version 1, and would deploy a host without routing to its contract schemas, refuses the manifest
+    /// and says to update the tool.
+    /// </summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>
     /// The configuration section a secrets reader marks itself in (<c>Trax:Deploy:SecretSources:&lt;name&gt; =
