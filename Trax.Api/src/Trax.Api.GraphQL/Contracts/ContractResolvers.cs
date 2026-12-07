@@ -75,15 +75,43 @@ internal static class ContractResolvers
     {
         var input = InputJson(ctx, field.Field, field.Unwrap);
         var answer = field.IdempotencyPath is { } path
-            ? await ctx.Service<IContractIdempotencyStore>()
-                .AnswerOnceAsync(
-                    IdempotencyKey(ctx, plan, field, path, input),
-                    ct => RunAsync(ctx, field.Train, input, ct),
-                    ctx.RequestAborted
-                )
-                .ConfigureAwait(false)
+            ? await AnswerOnceAsync(ctx, plan, field, path, input).ConfigureAwait(false)
             : await RunAsync(ctx, field.Train, input, ctx.RequestAborted).ConfigureAwait(false);
         return ContractJson.Read(answer, field.Field.Type, plan.Document);
+    }
+
+    /// <summary>
+    /// Answers an idempotent call from the store. The stored run outlives the request that
+    /// started it, so a retry is answered by it even when the first caller went away: everything
+    /// it needs is read from the request here, and it runs in a scope and flow of its own.
+    /// </summary>
+    private static async Task<JsonElement> AnswerOnceAsync(
+        IResolverContext ctx,
+        ContractSchemaPlan plan,
+        ContractFieldPlan field,
+        IReadOnlyList<string> path,
+        string input
+    )
+    {
+        var user = ctx.GetGlobalStateOrDefault<ClaimsPrincipal>(PrincipalKey);
+        var authenticated = user?.Identity?.IsAuthenticated == true;
+        var scopes = ctx.Service<IServiceScopeFactory>();
+        var train = field.Train;
+        var key = IdempotencyKey(ctx, plan, field, path, input);
+        try
+        {
+            return await ctx.Service<IContractIdempotencyStore>()
+                .AnswerOnceAsync(
+                    key,
+                    ct => DetachedTrainRun.RunAsync(scopes, user, train, input, ct),
+                    ctx.RequestAborted
+                )
+                .ConfigureAwait(false);
+        }
+        catch (TrainAuthorizationException ex) when (!authenticated)
+        {
+            throw new GraphQLException(Unauthenticated(), ex);
+        }
     }
 
     /// <summary>

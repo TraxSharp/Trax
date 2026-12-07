@@ -6,6 +6,9 @@ namespace Trax.Api.Tests.Contracts;
 internal sealed class TrackerJunction<TIn, TOut> : Junction<TIn, TOut>
     where TIn : notnull
 {
-    public override Task<TOut> Run(TIn input) =>
-        Task.FromResult(TrackerAnswers.Answer<TIn, TOut>(input));
+    public override async Task<TOut> Run(TIn input)
+    {
+        await TrackerAnswers.HoldOf<TIn>().ConfigureAwait(false);
+        return TrackerAnswers.Answer<TIn, TOut>(input);
+    }
 }

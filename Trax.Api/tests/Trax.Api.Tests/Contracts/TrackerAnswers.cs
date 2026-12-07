@@ -15,6 +15,23 @@ public static class TrackerAnswers
         where TIn : notnull
         where TOut : notnull => Answers[typeof(TIn)] = input => answer((TIn)input);
 
+    private static readonly ConcurrentDictionary<Type, Func<Task>> Holds = new();
+
+    /// <summary>
+    /// Holds each run of the train taking <typeparamref name="TIn"/> until <paramref name="hold"/>'s
+    /// task completes, before it answers; null lets runs answer at once.
+    /// </summary>
+    public static void Hold<TIn>(Func<Task>? hold)
+    {
+        if (hold is null)
+            Holds.TryRemove(typeof(TIn), out _);
+        else
+            Holds[typeof(TIn)] = hold;
+    }
+
+    internal static Task HoldOf<TIn>() =>
+        Holds.TryGetValue(typeof(TIn), out var hold) ? hold() : Task.CompletedTask;
+
     public static int RunsOf<TIn>() => Runs.GetValueOrDefault(typeof(TIn));
 
     internal static TOut Answer<TIn, TOut>(TIn input)

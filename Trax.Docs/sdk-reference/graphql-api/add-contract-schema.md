@@ -146,7 +146,9 @@ public interface IContractIdempotencyStore
 ```
 
 Where an idempotent mutation's answers are kept. `AnswerOnceAsync` runs `run` once per `key` and answers its result to
-every later call with that key; a run that throws is forgotten, so the key can be tried again. The key joins the
+every later call with that key; a run that throws is forgotten, so the key can be tried again. `run` does not depend
+on the request that started it: it runs as that caller in a service scope of its own, so a caller who goes away
+mid-run leaves the run going, and a retry with the key is answered by it. The key joins the
 caller, the schema, the field and the key the caller sent. The default keeps answers in memory for 24 hours, which
 holds on one node and is lost on restart; register your own before `AddTraxGraphQL` for more.
 
