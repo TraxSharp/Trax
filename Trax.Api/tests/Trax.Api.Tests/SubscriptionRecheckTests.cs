@@ -698,12 +698,18 @@ public class SubscriptionRecheckTests
     [Test]
     public async Task After_a_contract_event_and_its_recheck_the_socket_still_runs_as_its_caller()
     {
-        TrackerAnswers.Set<TrackerSessionTopic, string>(t => "tracker.session." + t.Id);
+        // The topic train runs once at the subscribe and once at each re-check.
+        var topicRuns = 0;
+        TrackerAnswers.Set<TrackerSessionTopic, string>(t =>
+        {
+            Interlocked.Increment(ref topicRuns);
+            return "tracker.session." + t.Id;
+        });
         TrackerAnswers.Set<TrackerSessionRead, TrackerSession>(r => new TrackerSession(
             r.Id,
             "Restock"
         ));
-        await using var app = await StartContractHostAsync().ConfigureAwait(false);
+        await using var app = await StartContractHostAsync(manualClock: true).ConfigureAwait(false);
         var client = app.GetTestServer().CreateWebSocketClient();
         client.SubProtocols.Add("graphql-transport-ws");
         using var socket = await client
@@ -725,10 +731,7 @@ public class SubscriptionRecheckTests
             .GetString()
             .Should()
             .Be("next");
-        // allowed-delay: waits out the real-clock re-check interval (one second) the host is
-        // built with, so the first subscription's re-check has run too.
-        await Task.Delay(TimeSpan.FromSeconds(2.5), TimeProvider.System, CancellationToken.None)
-            .ConfigureAwait(false);
+        await RecheckAsync(() => Volatile.Read(ref topicRuns)).ConfigureAwait(false);
 
         // A second subscribe on the same socket runs the topic train, which needs the admin
         // policy, as the socket's caller.
@@ -743,6 +746,28 @@ public class SubscriptionRecheckTests
                 "\"id\":\"s2\"",
                 "the socket's later operations still run as its caller, after an event and a re-check ran"
             );
+    }
+
+    /// <summary>
+    /// Moves the clock an interval at a time until <paramref name="topicRuns"/> goes up, so the
+    /// first subscription's re-check is known to have run.
+    /// </summary>
+    private async Task RecheckAsync(Func<int> topicRuns)
+    {
+        var before = topicRuns();
+        var deadline = TimeProvider.System.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(10);
+        while (topicRuns() == before && TimeProvider.System.GetUtcNow().UtcDateTime < deadline)
+        {
+            _time.Advance(Interval);
+            // allowed-delay: lets the re-check run, bounded by the 10s deadline.
+            await Task.Delay(
+                    TimeSpan.FromMilliseconds(50),
+                    TimeProvider.System,
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
+        }
+        topicRuns().Should().BeGreaterThan(before, "the re-check runs the topic train again");
     }
 
     private static Task SubscribeSessionAsync(WebSocket socket, string id, string session) =>
@@ -826,7 +851,12 @@ public class SubscriptionRecheckTests
         return await first.ConfigureAwait(false);
     }
 
-    private async Task<WebApplication> StartContractHostAsync()
+    /// <summary>
+    /// A host serving the Tracker session contract. With <paramref name="manualClock"/> its clock
+    /// is the test's, re-checking every <see cref="Interval"/> as the test advances it; otherwise
+    /// it re-checks every second of real time.
+    /// </summary>
+    private async Task<WebApplication> StartContractHostAsync(bool manualClock = false)
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = Environments.Development }
@@ -848,10 +878,14 @@ public class SubscriptionRecheckTests
                 )
         );
         services.AddTraxApi();
+        if (manualClock)
+            services.AddSingleton<TimeProvider>(_time);
         Trax.Api.GraphQL.Extensions.GraphQLServiceExtensions.AddTraxGraphQL(
             services,
             g =>
-                g.RecheckConnectionCredentialsEvery(TimeSpan.FromSeconds(1))
+                g.RecheckConnectionCredentialsEvery(
+                        manualClock ? Interval : TimeSpan.FromSeconds(1)
+                    )
                     .AddContractSchema(
                         "tracker",
                         c =>
