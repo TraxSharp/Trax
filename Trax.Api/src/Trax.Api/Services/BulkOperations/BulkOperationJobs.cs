@@ -121,10 +121,7 @@ internal sealed class BulkOperationJobs
         var started = false;
         try
         {
-            if (BeforeSnapshot is { } seam)
-                await seam(ct).ConfigureAwait(false);
-
-            var snapshot = await TakeSnapshotAsync(request, ct).ConfigureAwait(false);
+            var (snapshot, grant) = await SnapshotAndGrantAsync(request, ct).ConfigureAwait(false);
 
             var ids = snapshot.Ids;
             var noun = BulkOperationRun.Noun(request.Kind);
@@ -147,7 +144,7 @@ internal sealed class BulkOperationJobs
                 started = true;
 
                 // Task.Run, not the caller's context: the batches must not share the caller's lifetime.
-                Current = Task.Run(() => RunAsync(run), cancellationToken: ct);
+                Current = Task.Run(() => RunAsync(run, grant), cancellationToken: ct);
                 return new StartBulkOperationResponse(
                     Success: true,
                     string.Create(CultureInfo.InvariantCulture, $"Started: {run.Total} {noun}."),
@@ -162,6 +159,32 @@ internal sealed class BulkOperationJobs
                 lock (_gate)
                     _starting = false;
         }
+    }
+
+    // The ids the filter matches, and the trains the caller may run. The batches outlive the
+    // request, so the trains the caller may trigger or requeue are decided now, on the caller's
+    // flow, and applied to every batch (Trax.Docs/adr/0017).
+    private async Task<(
+        BulkOperationSnapshot Snapshot,
+        TrainAuthorizationGrant Grant
+    )> SnapshotAndGrantAsync(BulkOperationRequest request, CancellationToken ct)
+    {
+        if (BeforeSnapshot is { } seam)
+            await seam(ct).ConfigureAwait(false);
+
+        var snapshot = await TakeSnapshotAsync(request, ct).ConfigureAwait(false);
+        var grant = await CaptureGrantAsync(ct).ConfigureAwait(false);
+        return (snapshot, grant);
+    }
+
+    // The trains the caller may run, decided on the request's flow in a scope of its own.
+    private async Task<TrainAuthorizationGrant> CaptureGrantAsync(CancellationToken ct)
+    {
+        var scope = _scopes.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+            return await TrainAuthorizationGrant
+                .CaptureAsync(scope.ServiceProvider, ct)
+                .ConfigureAwait(false);
     }
 
     // The ids the request's filter matches now, read in a scope of its own.
@@ -286,10 +309,11 @@ internal sealed class BulkOperationJobs
             running
         );
 
-    private async Task RunAsync(BulkOperationRun run)
+    private async Task RunAsync(BulkOperationRun run, TrainAuthorizationGrant grant)
     {
         BulkOperationStatus status;
         string? message = null;
+        using var granted = grant.Apply();
         try
         {
             if (BeforeFirstBatch is { } seam)

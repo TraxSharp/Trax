@@ -160,7 +160,9 @@ class carries none, and a decorated train keeps the requirements of what it wrap
 every `RunAsync`, `QueueAsync` and `PrepareAsync`, before the input JSON is read. Every caller-built
 run or enqueue goes through it: the GraphQL train fields, the `operations` namespace's
 `workQueue.queueTrain`, `workQueue.runTrain`, `requeueExecution` and `resumeExecution`, and the
-dashboard. `AddTraxGraphQL` (through `AddTraxApi`) registers the default, `TrainAuthorizationService`,
+dashboard. Manifest triggers and dead-letter requeues do not enqueue through it, but call the same
+`ITrainAuthorizationService` for the manifest's train first (see
+[The operations surface](#the-operations-surface)). `AddTraxGraphQL` (through `AddTraxApi`) registers the default, `TrainAuthorizationService`,
 which decides in this order.
 
 ### Fail-closed behavior
@@ -445,7 +447,7 @@ through `TraxCompositeSocketInterceptor`; see
 | Action | Chooses the train and input | Authorized by |
 |---|---|---|
 | `workQueue.queueTrain`, `workQueue.runTrain`, `requeueExecution`, `resumeExecution` | The caller | The operations gate, and the train's own `[TraxAuthorize]` through `ITrainExecutionService` |
-| `triggerManifest`, `triggerManifestDelayed`, `triggerGroup`, the dead-letter requeues | A manifest | The operations gate only |
+| `triggerManifest`, `triggerManifestDelayed`, `triggerManifests`, `triggerGroup`, the dead-letter requeues | A manifest | The operations gate, and the manifest's train's own `[TraxAuthorize]` checked against the caller as `QueueAsync` would check it. A single trigger or requeue the caller may not run is a `TRAX_AUTHORIZATION` error; a batch skips it with a note. A requeue-all or bulk operation runs under the trains the caller could run when it started |
 | The console's **Queue** dialog, **Requeue**, and **Run** dialog | The console user | The same as the mutations they send (the first row): the console calls the operations surface over GraphQL and opens no trusted scope, so the operations gate and the train's own `[TraxAuthorize]` both apply |
 | The ManifestManager, and dormant dependents a parent train activates | The system | Nothing further: the work runs inside a scheduled or already authorized train, and skips `QueueSubjectKey` and `OnQueue` |
 

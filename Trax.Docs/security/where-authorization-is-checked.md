@@ -124,11 +124,18 @@ When the caller chooses the train and the input (`workQueue.queueTrain`, `workQu
 operations gate. Passing the operations gate makes someone an operator, not a holder of every
 train's role.
 
-When a manifest chooses them (triggering a manifest or a group, requeueing a dead letter), only the
-operations gate applies. The train and input were fixed when the manifest was defined, so
-triggering it is operating the scheduler rather than submitting new work. The whole trigger and
-dead-letter surface sits behind one admin gate, and an operator who passes it can trigger any
-manifest. Protect it accordingly.
+When a manifest chooses them (triggering a manifest or a group, requeueing a dead letter), the
+operations gate applies, and so does the manifest's train's own `[TraxAuthorize]`, checked against
+the caller before anything is queued. The train and input were fixed when the manifest was
+defined, but triggering a manifest still starts a run of its train, so an operator who may not
+queue a train may not trigger its manifests either. A single trigger or requeue is refused with
+`TRAX_AUTHORIZATION`; a batch or group trigger, or a batch of dead-letter requeues, skips what the
+caller may not run and says so in its notes. A requeue-all and a bulk operation run after the
+request has returned, so the trains the caller may run are captured when it starts (a
+[`TrainAuthorizationGrant`](/docs/sdk-reference/scheduler-api/train-authorization-grant)) and
+applied to every batch. A cron or interval run of a manifest is not checked: nobody asked for it.
+A trigger from the host's own code, which has no caller, is checked like any other unless it opens
+a trusted scope.
 
 The operations console holds no authority of its own. Every read and action it offers is an
 `operations` request, so the operations gate decides who may use it, and a run or a queue it asks

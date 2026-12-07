@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Effect.Enums;
+using Trax.Scheduler.Services.Operations;
 using Trax.Scheduler.Services.TraxScheduler;
 
 namespace Trax.Scheduler.Services.DeadLetterRequeue;
@@ -92,9 +93,16 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
     )
     {
         int awaiting;
+        TrainAuthorizationGrant grant;
         var scope = _scopes.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
+            // The fold outlives the request, so the trains the caller may requeue are decided
+            // now, on the caller's flow, and the fold requeues only theirs (central ADR 0017).
+            grant = await TrainAuthorizationGrant
+                .CaptureAsync(scope.ServiceProvider, ct)
+                .ConfigureAwait(false);
+
             var factory = scope.ServiceProvider.GetRequiredService<IDataContextProviderFactory>();
             var db = await factory.CreateDbContextAsync(ct).ConfigureAwait(false);
             await using var dbDisposal = db.ConfigureAwait(false);
@@ -103,7 +111,7 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
                 .ConfigureAwait(false);
         }
 
-        return Start(awaiting, askAfresh);
+        return Start(awaiting, askAfresh, grant);
     }
 
     /// <summary>
@@ -111,7 +119,11 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
     /// running on this node. A request in the other mode than the running fold is not folded into
     /// it: it gets the running job back with a message saying nothing was started.
     /// </summary>
-    internal DeadLetterRequeueJob Start(int awaitingAtStart, bool askAfresh = false)
+    internal DeadLetterRequeueJob Start(
+        int awaitingAtStart,
+        bool askAfresh = false,
+        TrainAuthorizationGrant? grant = null
+    )
     {
         lock (_gate)
         {
@@ -149,7 +161,7 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
             _running = job.Id;
 
             // Task.Run, not the caller's context: the fold must not share the caller's lifetime.
-            Current = Task.Run(() => RunAsync(job.Id, askAfresh), CancellationToken.None);
+            Current = Task.Run(() => RunAsync(job.Id, askAfresh, grant), CancellationToken.None);
             return job;
         }
     }
@@ -164,12 +176,13 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
         }
     }
 
-    private async Task RunAsync(Guid id, bool askAfresh)
+    private async Task RunAsync(Guid id, bool askAfresh, TrainAuthorizationGrant? grant)
     {
         DeadLetterRequeueJobStatus status;
         int? count = null;
         string message;
 
+        using var granted = grant?.Apply();
         try
         {
             var scope = _scopes.CreateAsyncScope();

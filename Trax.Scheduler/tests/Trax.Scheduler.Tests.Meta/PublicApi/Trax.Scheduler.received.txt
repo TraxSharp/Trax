@@ -1121,6 +1121,7 @@ namespace Trax.Scheduler.Services.Operations
     public class OperationsService : Trax.Scheduler.Services.Operations.IOperationsService
     {
         public const int AttentionListCap = 50;
+        public const string CallerMayNotRunTrainNote = "The caller may not run its train, so it was skipped.";
         public const int LogCountCap = 10000;
         public const int LookupMatchCap = 10;
         public const int LookupTextLimit = 512;
@@ -1320,6 +1321,12 @@ namespace Trax.Scheduler.Services.Operations
         public ThroughputSeries(string TrainName, System.Collections.Generic.IReadOnlyList<Trax.Scheduler.Services.Operations.ThroughputBucket> Buckets) { }
         public System.Collections.Generic.IReadOnlyList<Trax.Scheduler.Services.Operations.ThroughputBucket> Buckets { get; init; }
         public string TrainName { get; init; }
+    }
+    public sealed class TrainAuthorizationGrant
+    {
+        public System.IDisposable Apply() { }
+        public bool Permits(string trainName) { }
+        public static System.Threading.Tasks.Task<Trax.Scheduler.Services.Operations.TrainAuthorizationGrant> CaptureAsync(System.IServiceProvider services, System.Threading.CancellationToken ct = default) { }
     }
     public class TrainAverageDuration : System.IEquatable<Trax.Scheduler.Services.Operations.TrainAverageDuration>
     {
