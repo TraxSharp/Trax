@@ -73,6 +73,22 @@ public partial class AddContractSchemaTests
         }
     }
 
+    [Test]
+    public async Task An_idempotency_key_reached_through_an_argument_that_may_be_null_refuses_the_host()
+    {
+        var nullableInput = TrackerContract.Sdl.Replace(
+            "fileWork(input: FileWorkInput!)",
+            "fileWork(input: FileWorkInput)",
+            StringComparison.Ordinal
+        );
+
+        var act = () => StartAsync(c => Mapped(c.FromString(nullableInput)));
+
+        (
+            await act.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(false)
+        ).WithMessage("*Mutation.fileWork's idempotency key 'input.idempotencyKey'*'input'*null*");
+    }
+
     /// <summary>
     /// Sends <see cref="FileWork"/>, and goes away once its run has started; returns once the
     /// aborted request has had time to end.

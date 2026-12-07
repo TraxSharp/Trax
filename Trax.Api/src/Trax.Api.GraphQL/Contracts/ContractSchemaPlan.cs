@@ -1,5 +1,6 @@
 using HotChocolate.Language;
 using Trax.Api.GraphQL.Configuration;
+using Trax.Core.Extensions;
 using Trax.Mediator.Services.TrainDiscovery;
 
 namespace Trax.Api.GraphQL.Contracts;
@@ -187,6 +188,11 @@ internal sealed class ContractSchemaPlan
         if (!KeyIsDeclared(document, field.Arguments, path))
             problems.Add(
                 $"{coordinate}'s idempotency key '{mapped.IdempotencyPath}' is not a non-null ID or String among its arguments."
+            );
+        else if (NullableStep(field.Arguments, document, path) is { } nullable)
+            problems.Add(
+                $"{coordinate}'s idempotency key '{mapped.IdempotencyPath}' is reached through "
+                    + $"'{nullable}', which may be null: every argument on the key's path must be non-null."
             );
         return path;
     }
@@ -409,6 +415,29 @@ internal sealed class ContractSchemaPlan
             level = next.Fields;
         }
         return false;
+    }
+
+    /// <summary>
+    /// The first argument before the last on a declared key's <paramref name="path"/> that may be
+    /// null, or null when every one is non-null.
+    /// </summary>
+    private static string? NullableStep(
+        IReadOnlyList<InputValueDefinitionNode> arguments,
+        ContractDocument document,
+        IReadOnlyList<string> path
+    )
+    {
+        IReadOnlyList<InputValueDefinitionNode> level = arguments;
+        for (var i = 0; i < path.Count - 1; i++)
+        {
+            var value = level.First(a =>
+                string.Equals(a.Name.Value, path[i], StringComparison.Ordinal)
+            );
+            if (value.Type is not NonNullTypeNode)
+                return string.Join('.', path.Take(i + 1));
+            level = document.InputObject(value.Type.NamedType().Name.Value).NotNull().Fields;
+        }
+        return null;
     }
 
     private static bool Is((string Type, FieldDefinitionNode Field) declared, string coordinate) =>

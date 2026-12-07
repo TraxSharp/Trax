@@ -86,7 +86,8 @@ The host is refused before it serves anything, with every problem named at once,
 - a train's output does not fit its field: each field of the schema's type needs a member of the same name, whose value
   cannot be null where the field is non-null, recursively through objects and lists;
 - an enum's values and the C# enum's members differ (`PullRequest` is served as `PULL_REQUEST`);
-- an idempotency key is not a non-null `ID` or `String` argument of a mutation;
+- an idempotency key is not a non-null `ID` or `String` argument of a mutation, or is reached through an argument or
+  input field that may be null (`input: FileWorkInput` rather than `input: FileWorkInput!`);
 - an idempotent field's train is `[TraxAllowAnonymous]`: an answer is kept per caller's principal id, which a caller
   who is not signed in does not have.
 
