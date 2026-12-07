@@ -359,12 +359,18 @@ export async function startHost() {
       subscriptions.drain();
       unknown.splice(0);
     },
-    /** What arrived that no step took: requests, subscriptions, and requests for an id no document has. */
+    /**
+     * What arrived that no step took (requests, subscriptions, and requests for an id no document has), and the refusals
+     * the transcript set up that no socket used: a client that gave up before the host refused it as often as the
+     * transcript says has not done what the transcript holds it to.
+     */
     leftovers() {
       return [
         ...requests.drain().map((r) => ({ request: r.operation, variables: r.body.variables })),
         ...subscriptions.drain().map((s) => ({ subscribe: s.operation, variables: s.payload.variables })),
         ...unknown.splice(0).map((u) => ({ unknownDocument: u.id ?? null })),
+        ...(refuseUpgrades.length > 0 ? [{ refusedUpgradesLeft: refuseUpgrades.length }] : []),
+        ...(refuseConnections > 0 ? [{ refusedConnectionsLeft: refuseConnections }] : []),
       ];
     },
     close: () =>

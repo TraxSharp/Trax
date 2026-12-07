@@ -397,7 +397,10 @@ the push's field in it, is dropped and the instance read again. Neither stops th
 `retryDelays` and `resubscribeDelays` default to `[10, 10]` and `[10]`, which keep a run fast. `"defaults": true` sends
 neither, so the client's own [defaults](#defaults) are in force; such a transcript may not set them or `open`, and
 keeps to the first few delays so the run stays fast. `refuseUpgrades` lists the HTTP statuses the first socket
-upgrades are answered with instead of switching protocols, one each. `open` adds members to the `open` request, overriding the runner's (`endpoint` and `socket` among them).
+upgrades are answered with instead of switching protocols, one each, and `refuseConnections` how many of the first
+sockets are closed with 4403 before they are acknowledged. Every refusal set up must be used: one left over when the
+transcript ends, or at a `quiet` step, fails it, so a client that gives up sooner than the transcript says does not
+pass it. `open` adds members to the `open` request, overriding the runner's (`endpoint` and `socket` among them).
 `opened` compares the answer to `open`; when it is not `opened: true`, the transcript ends there.
 
 `documents` names each operation the host serves and the variables its document declares; the runner writes the
@@ -421,7 +424,7 @@ documents from it. The steps run in order:
 | `{ "decoy": 0 }` | Checks how many requests reached the second host a redirect points at. |
 | `{ "complete": true }`, `{ "dropSocket": true }` | Completes the last subscription, or closes its socket (with 1011, or with the code given: `{ "dropSocket": 4401 }`). |
 | `{ "view": { ... } }` | Asks for the view until it holds every member given, for up to three seconds. With `"once": true`, asks once: what must stay as it is is checked after a fence, not by waiting. |
-| `{ "quiet": 50 }` | Waits that many milliseconds; nothing may arrive meanwhile. |
+| `{ "quiet": 50 }` | Waits that many milliseconds; nothing may arrive meanwhile, and every refusal the transcript set up must have been used by then. |
 | `{ "wait": 50 }` | Waits that many milliseconds, so the client has taken every request sent before it; what arrives meanwhile waits for a later step. |
 
 A comparison holds when every member the step gives equals the answer's, canonically; members it does not give are
@@ -431,7 +434,8 @@ A step that checks something did not happen (a stale push not applied, a send no
 happen late. It follows a **fence**: something the client sends only once it has taken what came before, such as the
 read a `reload` push makes it send or the subscription it opens after a socket failed. The fence's request is held
 (`hold`), the check made (`"once": true`, `unsettled`), and the request answered (`respond`). After the last step the runner waits briefly, and anything that arrived that no step took fails the
-transcript: a client sends nothing the transcript does not expect.
+transcript, as does a refused upgrade or connection no socket used: a client sends nothing the transcript does not
+expect, and gives up no sooner than it says.
 
 ## The client surface
 
