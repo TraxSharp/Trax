@@ -79,4 +79,61 @@ public class WrappedDescriptionsTests
             .Single()
             .Fields.Single()
             .Description?.Value;
+
+    /// <summary>
+    /// Trax.Api.GraphQL and Trax.Cli may not reference each other, so each keeps a copy of the
+    /// reader, differing in their namespace line only. Trax.Cli's tests hold the same rule, but CI
+    /// runs them only when Trax.Cli or a folder upstream of it changes, which Trax.Api is not.
+    /// </summary>
+    [Test]
+    public async Task The_host_and_cli_copies_of_the_reader_are_the_same()
+    {
+        var root = RepositoryRoot();
+        var host = await File.ReadAllLinesAsync(
+                Path.Combine(
+                    root,
+                    "Trax.Api",
+                    "src",
+                    "Trax.Api.GraphQL",
+                    "Contracts",
+                    "WrappedDescriptions.cs"
+                )
+            )
+            .ConfigureAwait(false);
+        var cli = await File.ReadAllLinesAsync(
+                Path.Combine(
+                    root,
+                    "Trax.Cli",
+                    "src",
+                    "Trax.Cli",
+                    "Schema",
+                    "GraphQL",
+                    "WrappedDescriptions.cs"
+                )
+            )
+            .ConfigureAwait(false);
+
+        static IEnumerable<string> Body(IEnumerable<string> lines) =>
+            lines.Where(l => !l.StartsWith("namespace ", StringComparison.Ordinal));
+
+        Body(host).Should().Equal(Body(cli));
+        host.Should().Contain("namespace Trax.Api.GraphQL.Contracts;");
+        cli.Should().Contain("namespace Trax.Cli.Schema.GraphQL;");
+    }
+
+    // The directory above the test binary that holds global.json, Trax.Api and Trax.Cli.
+    private static string RepositoryRoot()
+    {
+        for (
+            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            dir is not null;
+            dir = dir.Parent
+        )
+            if (
+                File.Exists(Path.Combine(dir.FullName, "global.json"))
+                && Directory.Exists(Path.Combine(dir.FullName, "Trax.Cli"))
+            )
+                return dir.FullName;
+        throw new InvalidOperationException("No repository root above the test directory.");
+    }
 }

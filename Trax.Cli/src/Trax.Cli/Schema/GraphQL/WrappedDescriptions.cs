@@ -20,7 +20,7 @@ namespace Trax.Cli.Schema.GraphQL;
 /// is returned unchanged. A string that never closes, or holds an escape GraphQL does not define,
 /// is left as written, for the parser to report. Trax.Cli and Trax.Api.GraphQL, which may not
 /// reference each other, each keep a copy of this file, the same but for its namespace; a test in
-/// Trax.Cli.Tests holds them to it.
+/// Trax.Cli.Tests and one in Trax.Api.Tests hold them to it.
 /// </para>
 /// </remarks>
 internal static class WrappedDescriptions
