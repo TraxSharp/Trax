@@ -375,6 +375,92 @@ public class KubernetesDeployClientRolloutTests
         );
     }
 
+    private const string CrashingPod = """
+        {
+          "kind": "PodList", "apiVersion": "v1",
+          "items": [ { "metadata": { "name": "hub-7c-abc" }, "status": { "containerStatuses": [
+            { "name": "hub", "ready": false, "restartCount": 3, "image": "x", "imageID": "",
+              "state": { "waiting": { "reason": "CrashLoopBackOff" } },
+              "lastState": { "terminated": { "exitCode": 134, "reason": "Error" } } } ] } } ]
+        }
+        """;
+
+    [Test]
+    public async Task A_pod_that_keeps_crashing_ends_the_wait_without_waiting_for_the_deadline()
+    {
+        var api = new StubKubernetesApi()
+            .On(
+                "GET",
+                $"/apis/apps/v1/namespaces/{Ns}/deployments/hub/status",
+                HttpStatusCode.OK,
+                RollingHub
+            )
+            .On(
+                "GET",
+                $"/apis/apps/v1/namespaces/{Ns}/replicasets",
+                HttpStatusCode.OK,
+                NoReplicaSets
+            )
+            .On("GET", $"/api/v1/namespaces/{Ns}/pods", HttpStatusCode.OK, CrashingPod);
+        var clock = new SteppingClock();
+
+        var act = () =>
+            api.Client(clock)
+                .WaitForRolloutAsync(
+                    Ns,
+                    "Deployment",
+                    "hub",
+                    KubernetesDeployer.RolloutTimeout,
+                    CancellationToken.None
+                );
+
+        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
+            "Deployment hub did not roll out: its pod cannot start (CrashLoopBackOff: container hub exited 3 times, "
+                + "last with exit code 134 (Error))*"
+        );
+        clock
+            .Elapsed.Should()
+            .BeLessThan(TimeSpan.FromMinutes(1), "a release that keeps crashing is not waited out");
+    }
+
+    [Test]
+    public void A_container_is_crash_looping_only_from_its_third_restart_in_back_off()
+    {
+        V1Pod Pod(int restarts, string reason) =>
+            new()
+            {
+                Status = new V1PodStatus
+                {
+                    ContainerStatuses =
+                    [
+                        new V1ContainerStatus
+                        {
+                            Name = "hub",
+                            RestartCount = restarts,
+                            State = new V1ContainerState
+                            {
+                                Waiting = new V1ContainerStateWaiting { Reason = reason },
+                            },
+                        },
+                    ],
+                },
+            };
+
+        KubernetesDeployClient
+            .CrashLooping([Pod(2, "CrashLoopBackOff")])
+            .Should()
+            .BeNull("a container that restarted twice may still be waiting on something");
+        KubernetesDeployClient
+            .CrashLooping([Pod(5, "ContainerCreating")])
+            .Should()
+            .BeNull("a container being started again is not backing off");
+        KubernetesDeployClient
+            .CrashLooping([Pod(3, "CrashLoopBackOff")])
+            .Should()
+            .Be("CrashLoopBackOff: container hub exited 3 times");
+        KubernetesDeployClient.CrashLooping([new V1Pod()]).Should().BeNull();
+    }
+
     [Test]
     public async Task A_rollback_is_not_failed_by_the_broken_pods_of_the_spec_it_abandoned()
     {

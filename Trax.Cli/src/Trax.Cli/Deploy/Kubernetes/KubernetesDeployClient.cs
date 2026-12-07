@@ -634,6 +634,8 @@ internal sealed class KubernetesDeployClient : IKubernetesDeployClient
             .FirstOrDefault();
         if (waiting is not null)
             return waiting;
+        if (CrashLooping(pods.Items) is { } crashing)
+            return crashing;
         foreach (var pod in pods.Items)
         {
             var events = await _client
@@ -648,6 +650,40 @@ internal sealed class KubernetesDeployClient : IKubernetesDeployClient
         }
         return null;
     }
+
+    /// <summary>
+    /// How many restarts of a container that keeps exiting mean the release will not start, not that it is waiting on
+    /// something. By the third, the kubelet has backed off for over a minute (10, 20 then 40 seconds), and the migration
+    /// that ran before the rollout has already proved the database is up. Waiting for the progress deadline instead
+    /// kept a broken release up for five minutes before it was rolled back.
+    /// </summary>
+    internal const int CrashRestarts = 3;
+
+    /// <summary>
+    /// The sentence for a container in <c>CrashLoopBackOff</c> that has restarted <see cref="CrashRestarts"/> times or
+    /// more, with how it last exited, or null.
+    /// </summary>
+    internal static string? CrashLooping(IEnumerable<V1Pod> pods) =>
+        pods.SelectMany(p => p.Status?.ContainerStatuses ?? [])
+            .Where(c =>
+                c.RestartCount >= CrashRestarts
+                && string.Equals(
+                    c.State?.Waiting?.Reason,
+                    "CrashLoopBackOff",
+                    StringComparison.Ordinal
+                )
+            )
+            .Select(c =>
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"CrashLoopBackOff: container {c.Name} exited {c.RestartCount} times"
+                ) + (c.LastState?.Terminated is { } last ? LastExit(last) : "")
+            )
+            .FirstOrDefault();
+
+    private static string LastExit(V1ContainerStateTerminated last) =>
+        string.Create(CultureInfo.InvariantCulture, $", last with exit code {last.ExitCode}")
+        + (string.IsNullOrWhiteSpace(last.Reason) ? "" : $" ({last.Reason})");
 
     /// <summary>The event reason a kubelet reports when it cannot create a pod's sandbox.</summary>
     internal const string SandboxFailed = "FailedCreatePodSandBox";
