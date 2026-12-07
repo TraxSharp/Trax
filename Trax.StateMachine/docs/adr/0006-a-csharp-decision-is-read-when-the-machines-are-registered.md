@@ -45,12 +45,13 @@ as an instance or by a type with a parameterless constructor; it does not also r
 - `MachineDecidesRegistrationTests` registers a deciding machine before and after `AddStateMachines` and requires the
   decide train and the catalog only in the first case, none on a host whose machines decide nothing, a decision
   budget accepted for a C# decision without `ServeFeatures`, and the refusal naming the decision for a machine read too
-  late. Trax.Scheduler's `MachineDecidesTests` hold a host with the mediator to the same refusal, for a machine
-  registered after the call and one registered from a factory.
+  late. `Trax.Scheduler/tests/Trax.Scheduler.Tests.Integration/IntegrationTests/InvokedTrains/MachineDecidesTests.cs`
+  holds a host with the mediator to the same refusal, for a machine registered after the call and one registered from
+  a factory.
 - [Machine: IDecidesBuilder](/docs/sdk-reference/statemachine-api/machine#idecidesbuilder) is the rule this produces.
 
 ## Changelog
 
-- **2026-12-04**: Recorded, with `Decides<TDecision>` on the C# machine builder.
 - **2026-12-04**: A machine read too late is refused with a message of its own, naming its decision and the
   registration order, rather than the decide train it would invoke.
+- **2026-12-04**: Recorded, with `Decides<TDecision>` on the C# machine builder.
