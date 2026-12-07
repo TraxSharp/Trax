@@ -73,4 +73,12 @@ public class RemoteRunOptions
     /// authenticated, which is why <see cref="BaseUrl"/> must be <c>https://</c> off loopback.
     /// </summary>
     public byte[]? SigningKey { get; set; }
+
+    /// <summary>
+    /// Keys a runner's answer may also be signed with while the shared key is rotated, each at
+    /// least 32 bytes. An answer signed with any of them or <see cref="SigningKey"/> is read;
+    /// requests are signed with <see cref="SigningKey"/> only. Empty by default, and allowed only
+    /// beside a <see cref="SigningKey"/>.
+    /// </summary>
+    public IList<byte[]> PreviousSigningKeys { get; set; } = [];
 }

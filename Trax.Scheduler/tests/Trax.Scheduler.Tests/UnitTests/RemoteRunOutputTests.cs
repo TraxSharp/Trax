@@ -37,6 +37,38 @@ public class RemoteRunOutputTests
     }
 
     [Test]
+    public void AnImplementationFromAnUnrelatedAssembly_IsRefused_EvenThoughItIsLoaded()
+    {
+        // Stream is declared in CoreLib; GZipStream, loaded here, is in System.IO.Compression,
+        // which is neither the declared type's assembly nor the train's.
+        var named = typeof(System.IO.Compression.GZipStream).FullName;
+
+        FluentActions
+            .Invoking(() => RemoteRunOutput.ReadAs(typeof(Stream), named))
+            .Should()
+            .Throw<TrainException>(Adr)
+            .WithMessage("*the train's assembly*");
+    }
+
+    [Test]
+    public void AnImplementationFromTheTrainsAssembly_IsRead()
+    {
+        var gzip = typeof(System.IO.Compression.GZipStream);
+
+        RemoteRunOutput
+            .ReadAs(typeof(Stream), gzip.FullName, [gzip.Assembly])
+            .Should()
+            .Be(gzip, "the train's own assembly is in reach");
+    }
+
+    [Test]
+    public void AnImplementationFromTheDeclaredTypesAssembly_IsRead() =>
+        RemoteRunOutput
+            .ReadAs(typeof(Stream), typeof(MemoryStream).FullName)
+            .Should()
+            .Be(typeof(MemoryStream));
+
+    [Test]
     public void ConcreteExpectedType_IsReadIntoItself_WhateverTheResponseNames() =>
         RemoteRunOutput
             .ReadAs(typeof(Unrelated), typeof(Circle).FullName)

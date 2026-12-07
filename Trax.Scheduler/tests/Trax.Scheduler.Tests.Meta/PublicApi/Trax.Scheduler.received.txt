@@ -72,6 +72,7 @@ namespace Trax.Scheduler.Configuration
         public string? BaseUrl { get; set; }
         public System.Action<System.Net.Http.HttpClient>? ConfigureHttpClient { get; set; }
         public long MaxResponseBodyBytes { get; set; }
+        public System.Collections.Generic.IList<byte[]> PreviousSigningKeys { get; set; }
         public Trax.Scheduler.Configuration.HttpRetryOptions Retry { get; set; }
         public byte[]? SigningKey { get; set; }
         public System.TimeSpan Timeout { get; set; }
@@ -104,6 +105,7 @@ namespace Trax.Scheduler.Configuration
         public string? LauncherSocketPath { get; set; }
         public string? LauncherUrl { get; set; }
         public long MaxResponseBodyBytes { get; set; }
+        public System.Collections.Generic.IList<byte[]> PreviousSigningKeys { get; set; }
         public System.TimeSpan ResponseGrace { get; set; }
         public byte[]? SigningKey { get; set; }
         public void Validate() { }
@@ -286,6 +288,7 @@ namespace Trax.Scheduler.Configuration
         public bool InMemoryNonceStore { get; }
         public System.TimeSpan MaxClockSkew { get; set; }
         public long MaxRequestBodyBytes { get; set; }
+        public System.Collections.Generic.IList<byte[]> PreviousSigningKeys { get; set; }
         public byte[]? SigningKey { get; set; }
         public bool UnsignedRequestsAllowed { get; }
         public Trax.Scheduler.Configuration.TraxJobRunnerOptions AllowUnsignedRequests() { }
@@ -1121,6 +1124,7 @@ namespace Trax.Scheduler.Services.Operations
     public class OperationsService : Trax.Scheduler.Services.Operations.IOperationsService
     {
         public const int AttentionListCap = 50;
+        public const string CallerMayNotRunTrainNote = "The caller may not run its train, so it was skipped.";
         public const int LogCountCap = 10000;
         public const int LookupMatchCap = 10;
         public const int LookupTextLimit = 512;
@@ -1321,6 +1325,12 @@ namespace Trax.Scheduler.Services.Operations
         public System.Collections.Generic.IReadOnlyList<Trax.Scheduler.Services.Operations.ThroughputBucket> Buckets { get; init; }
         public string TrainName { get; init; }
     }
+    public sealed class TrainAuthorizationGrant
+    {
+        public System.IDisposable Apply() { }
+        public bool Permits(string trainName) { }
+        public static System.Threading.Tasks.Task<Trax.Scheduler.Services.Operations.TrainAuthorizationGrant> CaptureAsync(System.IServiceProvider services, System.Threading.CancellationToken ct = default) { }
+    }
     public class TrainAverageDuration : System.IEquatable<Trax.Scheduler.Services.Operations.TrainAverageDuration>
     {
         public TrainAverageDuration(string TrainName, double AverageMilliseconds) { }
@@ -1509,6 +1519,8 @@ namespace Trax.Scheduler.Services.RunExecutor
     public static class RemoteRunOutput
     {
         public static object? Read(string? outputJson, System.Type declaredOutput, string? namedType) { }
+        public static object? Read(string? outputJson, System.Type declaredOutput, string? namedType, System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly> trainAssemblies) { }
+        public static System.Collections.Generic.IReadOnlyCollection<System.Reflection.Assembly> TrainAssemblies(Trax.Mediator.Services.TrainDiscovery.ITrainDiscoveryService? discovery, string trainName) { }
     }
     public class RemoteRunRequest : System.IEquatable<Trax.Scheduler.Services.RunExecutor.RemoteRunRequest>
     {
@@ -1577,11 +1589,14 @@ namespace Trax.Scheduler.Services.Sandbox
         public const int MinimumKeyLength = 32;
         public const string ResponseHeaderName = "Trax-Sandbox-Response-Signature";
         public static void EnsureKey(byte[]? key, string paramName) { }
+        public static void EnsureKeys(System.Collections.Generic.IReadOnlyList<byte[]>? keys, string paramName) { }
         public static string Sign(byte[] key, System.ReadOnlySpan<byte> body, System.TimeProvider time) { }
         public static string Sign(byte[] key, System.ReadOnlySpan<byte> body, long timestamp, string nonce) { }
         public static string? SignResponse(byte[] key, string? requestSignature, System.ReadOnlySpan<byte> body) { }
         public static bool TryReadTimestamp(string? signature, out long timestamp) { }
+        public static bool TryVerify(System.Collections.Generic.IReadOnlyList<byte[]> keys, System.ReadOnlySpan<byte> body, string? signature, out long timestamp, out string nonce) { }
         public static bool TryVerify(byte[] key, System.ReadOnlySpan<byte> body, string? signature, out long timestamp, out string nonce) { }
+        public static bool VerifyResponse(System.Collections.Generic.IReadOnlyList<byte[]> keys, string requestSignature, string? responseSignature, System.ReadOnlySpan<byte> body) { }
         public static bool VerifyResponse(byte[] key, string requestSignature, string? responseSignature, System.ReadOnlySpan<byte> body) { }
     }
     public sealed class SandboxFile : System.IEquatable<Trax.Scheduler.Services.Sandbox.SandboxFile>

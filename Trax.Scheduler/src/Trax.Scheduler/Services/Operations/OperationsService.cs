@@ -725,31 +725,10 @@ public partial class OperationsService : IOperationsService
     /// <exception cref="TrainAuthorizationNotConfiguredException">
     /// The train declares <c>[TraxAuthorize]</c> and nothing on the host enforces it.
     /// </exception>
-    private async Task AuthorizeAsTheMediatorWouldAsync(
+    private Task AuthorizeAsTheMediatorWouldAsync(
         TrainRegistration registration,
         CancellationToken ct
-    )
-    {
-        if (_services?.GetService<ITrainAuthorizationService>() is { } authorization)
-        {
-            await authorization.AuthorizeAsync(registration, ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (_services?.GetService<ITrustedExecutionScope>() is { IsTrusted: true })
-            return;
-
-        if (
-            registration.HasAuthorizeAttribute
-            && _services?.GetService<MediatorConfiguration>()
-                is not { AllowMissingAuthorizationService: true }
-        )
-            throw new TrainAuthorizationNotConfiguredException(
-                registration.ServiceType.FullName ?? registration.ServiceTypeName,
-                $"Train '{registration.ServiceTypeName}' declares [TraxAuthorize] but no "
-                    + "ITrainAuthorizationService is registered."
-            );
-    }
+    ) => CallerTrainAuthorization.AuthorizeAsync(_services, registration, ct);
 
     /// <summary>
     /// The one reason <see cref="RequeueExecutionAsync(long, bool, CancellationToken)"/> refuses a
@@ -785,6 +764,14 @@ public partial class OperationsService : IOperationsService
                 CultureInfo.InvariantCulture,
                 $"{message} {skipped} skipped: {UserOwnedRunCancelRefusal}"
             );
+
+    /// <summary>
+    /// The note a batch trigger gives a manifest it skipped because the caller may not run the
+    /// manifest's train: a trigger authorizes its caller for the train as a queue of it would
+    /// (central ADR 0017). A group trigger prefixes it with the member's external id.
+    /// </summary>
+    public const string CallerMayNotRunTrainNote =
+        "The caller may not run its train, so it was skipped.";
 
     /// <summary>
     /// What a queueing operation answers on a host with no database provider, where nothing
@@ -2360,6 +2347,13 @@ public partial class OperationsService : IOperationsService
                 $"Manifest '{externalId}' not found.",
                 Trigger: null
             );
+
+        // A trigger starts a run of the manifest's train, so the caller is authorized for that
+        // train as a queue of it would be (central ADR 0017), before anything else is said.
+        await CallerTrainAuthorization
+            .AuthorizeAsync(_services, _discoveryService, manifest.Name, ct)
+            .ConfigureAwait(false);
+
         if (NoDispatcherRefusal(db) is { } noDispatcher)
             return new TriggerManifestResult(Success: false, noDispatcher, Trigger: null);
 
@@ -2478,6 +2472,21 @@ public partial class OperationsService : IOperationsService
                 string.Create(CultureInfo.InvariantCulture, $"Manifest {id} not found.")
             );
 
+        // Each manifest's train authorizes the caller as a queue of it would (central ADR 0017);
+        // one the caller may not run is skipped, and the rest are triggered.
+        var refused = await CallerTrainAuthorization
+            .RefusedAsync(_services, _discoveryService, found.Values.Select(m => m.Name), ct)
+            .ConfigureAwait(false);
+        foreach (
+            var id in distinct.Where(id =>
+                found.TryGetValue(id, out var m) && refused.Contains(m.Name)
+            )
+        )
+        {
+            tally.Refuse(id, CallerTrainAuthorization.Refusal);
+            found.Remove(id);
+        }
+
         // In the order given, each through the trigger ITraxScheduler.TriggerAsync uses, with its
         // own save, so one manifest's queued entry never fails another's.
         await TriggerEachAsync(
@@ -2535,10 +2544,22 @@ public partial class OperationsService : IOperationsService
             .OrderBy(m => m.Id)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+        // A member whose train the caller may not run is skipped, as a manifest trigger refuses
+        // it (central ADR 0017); the note names the group and the member.
+        var refused = await CallerTrainAuthorization
+            .RefusedAsync(_services, _discoveryService, members.Select(m => m.Name), ct)
+            .ConfigureAwait(false);
+        foreach (var member in members.Where(m => refused.Contains(m.Name)))
+            tally.Refuse(
+                member.ManifestGroupId,
+                $"Manifest {member.ExternalId}: {CallerTrainAuthorization.Refusal}"
+            );
         var ordered = distinct
             .Where(existing.Contains)
             .SelectMany(groupId =>
-                members.Where(m => m.ManifestGroupId == groupId).Select(m => (groupId, m))
+                members
+                    .Where(m => m.ManifestGroupId == groupId && !refused.Contains(m.Name))
+                    .Select(m => (groupId, m))
             );
 
         await TriggerEachAsync(db, ordered, tally, ct).ConfigureAwait(false);
@@ -2605,10 +2626,19 @@ public partial class OperationsService : IOperationsService
         public int Matched => _matched.Count;
         public int Triggered => Queued + AlreadyQueued + TooLateToAskAfresh;
 
+        public int Refused { get; private set; }
+
         public void Skip(long id, string note)
         {
             Skipped++;
             _notes.Add(new BatchItemNote(id, note));
+        }
+
+        /// <summary>A manifest skipped because the caller may not run its train.</summary>
+        public void Refuse(long id, string note)
+        {
+            Refused++;
+            Skip(id, note);
         }
 
         public void Add(
@@ -2653,8 +2683,16 @@ public partial class OperationsService : IOperationsService
                     CultureInfo.InvariantCulture,
                     $", {TooLateToAskAfresh} already dispatched and still replaying"
                 );
-            if (Skipped > 0)
-                message += string.Create(CultureInfo.InvariantCulture, $", {Skipped} not found");
+            if (Skipped - Refused > 0)
+                message += string.Create(
+                    CultureInfo.InvariantCulture,
+                    $", {Skipped - Refused} not found"
+                );
+            if (Refused > 0)
+                message += string.Create(
+                    CultureInfo.InvariantCulture,
+                    $", {Refused} skipped because the caller may not run their train"
+                );
             return message;
         }
 

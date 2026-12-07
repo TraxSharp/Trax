@@ -526,6 +526,7 @@ public class TraxScheduler(
         {
             var manifest = await GetManifestByExternalIdAsync(context, externalId, ct)
                 .ConfigureAwait(false);
+            await AuthorizeCallerAsync(manifest.Name, ct).ConfigureAwait(false);
 
             var outcome = await TriggerManifestAsync(
                     context,
@@ -558,6 +559,7 @@ public class TraxScheduler(
         {
             var manifest = await GetManifestByExternalIdAsync(context, externalId, ct)
                 .ConfigureAwait(false);
+            await AuthorizeCallerAsync(manifest.Name, ct).ConfigureAwait(false);
 
             var outcome = await TriggerManifestAsync(
                     context,
@@ -984,6 +986,8 @@ public class TraxScheduler(
                 .ToListAsync(ct)
                 .ConfigureAwait(false);
 
+            manifests = await WithoutRefusedAsync(manifests, groupId, ct).ConfigureAwait(false);
+
             if (manifests.Count == 0)
                 return 0;
 
@@ -1024,6 +1028,29 @@ public class TraxScheduler(
 
             return queued;
         }
+    }
+
+    /// <summary>
+    /// <paramref name="manifests"/> without those whose train the caller may not run, which a
+    /// group trigger leaves alone (central ADR 0017).
+    /// </summary>
+    private async Task<List<Manifest>> WithoutRefusedAsync(
+        List<Manifest> manifests,
+        long groupId,
+        CancellationToken ct
+    )
+    {
+        var refused = await RefusedTrainsAsync(manifests.Select(m => m.Name), ct)
+            .ConfigureAwait(false);
+        if (refused.Count == 0)
+            return manifests;
+
+        logger.LogInformation(
+            "Skipped {Count} manifest(s) in group {GroupId} whose train the caller may not run",
+            manifests.Count(m => refused.Contains(m.Name)),
+            groupId
+        );
+        return manifests.Where(m => !refused.Contains(m.Name)).ToList();
     }
 
     /// <summary>
@@ -1522,12 +1549,7 @@ public class TraxScheduler(
                     noDispatcher
                 );
 
-            var deadLetter = await context
-                .DeadLetters.Include(d => d.Manifest)
-                .FirstOrDefaultAsync(
-                    d => d.Id == deadLetterId && d.Status == DeadLetterStatus.AwaitingIntervention,
-                    ct
-                )
+            var deadLetter = await AwaitingDeadLetterAsync(context, deadLetterId, ct)
                 .ConfigureAwait(false);
 
             if (deadLetter is null)
@@ -1571,6 +1593,31 @@ public class TraxScheduler(
 
             return new DeadLetterOperationResult(Success: true, entry.Id, "Dead letter requeued");
         }
+    }
+
+    /// <summary>
+    /// The dead letter awaiting intervention with this id, with its manifest, or null. A requeue
+    /// starts a run of the manifest's train, so the caller is authorized for it first, as a queue
+    /// of it would be (central ADR 0017).
+    /// </summary>
+    /// <exception cref="UnauthorizedAccessException">The caller may not run the train.</exception>
+    private async Task<Effect.Models.DeadLetter.DeadLetter?> AwaitingDeadLetterAsync(
+        IDataContext context,
+        long deadLetterId,
+        CancellationToken ct
+    )
+    {
+        var deadLetter = await context
+            .DeadLetters.Include(d => d.Manifest)
+            .FirstOrDefaultAsync(
+                d => d.Id == deadLetterId && d.Status == DeadLetterStatus.AwaitingIntervention,
+                ct
+            )
+            .ConfigureAwait(false);
+        if (deadLetter is not null)
+            await AuthorizeCallerAsync(deadLetter.Manifest.NotNull().Name, ct)
+                .ConfigureAwait(false);
+        return deadLetter;
     }
 
     private void AnnounceRequeue(long deadLetterId, long workQueueId)
@@ -1861,7 +1908,13 @@ public class TraxScheduler(
 
     /// <summary>What a dead-letter requeue did, summed across the pages of a requeue-all.</summary>
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
-    private readonly record struct RequeueCounts(int Resolved, int Entries, int Folded, int Skipped)
+    private readonly record struct RequeueCounts(
+        int Resolved,
+        int Entries,
+        int Folded,
+        int Skipped,
+        int Refused = 0
+    )
     {
         public static RequeueCounts None => default;
 
@@ -1870,7 +1923,8 @@ public class TraxScheduler(
                 a.Resolved + b.Resolved,
                 a.Entries + b.Entries,
                 a.Folded + b.Folded,
-                a.Skipped + b.Skipped
+                a.Skipped + b.Skipped,
+                a.Refused + b.Refused
             );
 
         public BatchDeadLetterResult ToResult()
@@ -1888,6 +1942,11 @@ public class TraxScheduler(
                 message += string.Create(
                     CultureInfo.InvariantCulture,
                     $"; {Skipped} skipped because their manifest already has a queued entry"
+                );
+            if (Refused > 0)
+                message += string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"; {Refused} skipped because the caller may not run their train"
                 );
 
             return new BatchDeadLetterResult(Resolved, message + ".");
@@ -2091,6 +2150,10 @@ public class TraxScheduler(
         var alreadyQueued = await QueuedManifestIdsAsync(context, manifestIds, ct)
             .ConfigureAwait(false);
 
+        var (permitted, refused) = await PermittedDeadLettersAsync(deadLetters, ct)
+            .ConfigureAwait(false);
+        deadLetters = permitted;
+
         var skipped = deadLetters.Count(d => alreadyQueued.Contains(d.ManifestId));
         var groups = deadLetters
             .Where(d => !alreadyQueued.Contains(d.ManifestId))
@@ -2140,7 +2203,30 @@ public class TraxScheduler(
             skipped
         );
 
-        return new RequeueCounts(resolved, batches.Count, folded, skipped);
+        return new RequeueCounts(resolved, batches.Count, folded, skipped, refused);
+    }
+
+    /// <summary>
+    /// The dead letters whose train the caller may run, and how many it may not: those stay
+    /// awaiting intervention (central ADR 0017).
+    /// </summary>
+    private async Task<(
+        List<Effect.Models.DeadLetter.DeadLetter> Permitted,
+        int Refused
+    )> PermittedDeadLettersAsync(
+        List<Effect.Models.DeadLetter.DeadLetter> deadLetters,
+        CancellationToken ct
+    )
+    {
+        var refusedTrains = await RefusedTrainsAsync(
+                deadLetters.Select(d => d.Manifest.NotNull().Name),
+                ct
+            )
+            .ConfigureAwait(false);
+        var permitted = deadLetters
+            .Where(d => !refusedTrains.Contains(d.Manifest.NotNull().Name))
+            .ToList();
+        return (permitted, deadLetters.Count - permitted.Count);
     }
 
     private static void NoteRequeuedEntries(
@@ -2270,6 +2356,33 @@ public class TraxScheduler(
     /// rows; a scheduler built by hand has none, and its requeues rerun from the top.
     /// </summary>
     internal RetryResume? RetryResume { get; set; }
+
+    /// <summary>
+    /// The services a trigger and a dead-letter requeue authorize the caller with, for the
+    /// manifest's train, as a queue of it would be (central ADR 0017). Set when the container
+    /// builds the scheduler; a scheduler built by hand has no authorization service to ask, and
+    /// checks nothing.
+    /// </summary>
+    internal IServiceProvider? CallerServices { get; set; }
+
+    /// <summary>
+    /// Authorizes the caller for <paramref name="trainName"/>, throwing when it may not run it.
+    /// </summary>
+    private Task AuthorizeCallerAsync(string trainName, CancellationToken ct) =>
+        CallerServices is { } services
+            ? CallerTrainAuthorization.AuthorizeAsync(services, trainDiscovery, trainName, ct)
+            : Task.CompletedTask;
+
+    /// <summary>The train names among <paramref name="trainNames"/> the caller may not run.</summary>
+    private async Task<HashSet<string>> RefusedTrainsAsync(
+        IEnumerable<string> trainNames,
+        CancellationToken ct
+    ) =>
+        CallerServices is { } services
+            ? await CallerTrainAuthorization
+                .RefusedAsync(services, trainDiscovery, trainNames, ct)
+                .ConfigureAwait(false)
+            : [];
 
     // ── Private helpers ──────────────────────────────────────────────────
 

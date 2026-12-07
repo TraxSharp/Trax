@@ -87,6 +87,15 @@ retry into a lost job. What stops a redelivered `Execute` running twice is the j
 The scheduler signs each HTTP retry afresh, so a retry is never refused as a replay of the attempt
 before it.
 
+**A key rotates without a gap.** Each side signs with its current `SigningKey` only, and verifies
+against it or any of its `PreviousSigningKeys` (on `TraxJobRunnerOptions` for requests,
+`RemoteRunOptions` for a run's answer; the sandbox channel's `SandboxClientOptions` and
+`SandboxLauncherOptions` do the same). Every key compared is compared in constant time, and each
+must be at least 32 bytes. A rotation is three deployments: add the new key as a previous key
+everywhere, make it the current key everywhere with the old one as previous, then drop the old
+one. The runner signs its answer with its current key, so the middle step is safe only after the
+first has reached the scheduler.
+
 **A run's answer is signed back.** The scheduler acts on what a run returns (its output, or its
 failure), so a signing runner signs that too: `Trax-Response-Signature`, `v1,s=<base64
 HMAC-SHA256>` under the same key, over the purpose, the nonce of the request it answers and the
@@ -121,8 +130,13 @@ since two trains may take the same input type. On the scheduler side, a remote r
 output is read into the output type the caller expects, not a type the response names. When that
 type is an interface or abstract, and so cannot be read into, the response's type name picks an
 implementation of the expected type: only a concrete type already loaded in the scheduler's process
-that implements it, matched by name. Nothing is loaded by the name a response gives, and a name that
-matches no such implementation is refused.
+that implements it, matched by name, and only one the train's author put in reach: a type in the
+expected type's own assembly, in the train's assembly (its interface's or its class's), or named by
+a `[JsonDerivedType]` on the expected type. Nothing is loaded by the name a response gives, and a
+name that matches no such implementation is refused. Any loaded implementation was the rule until
+2026-12-04; it let a response pick a framework or library type that happened to implement the
+expected one (a `Stream`, an `IDisposable`), whose constructor and setters then ran on the
+response's JSON.
 
 Registered does not include the scheduler's own trains (`AdminTrains`: the ManifestManager, the
 JobDispatcher, the JobRunner and the two cleanup trains). They are registered on any host that
@@ -169,8 +183,9 @@ posture fails to start on the release that carries this, until the host picks on
 intent: the failure is at startup, with the fix in the message, rather than a silent change in who
 can run trains.
 
-**The key has to reach both processes.** It is a secret like any other; rotating it means deploying
-the runner and the scheduler with the new key together, or accepting failed dispatches in between.
+**The key has to reach both processes.** It is a secret like any other. Rotating it is the
+three-step deployment above; skipping the first step (swapping the current key on one side
+before the other holds it as a previous key) fails dispatches in between.
 
 **Clocks matter.** A scheduler and runner more than `MaxClockSkew` apart refuse every synchronous
 request as stale.
@@ -179,7 +194,11 @@ request as stale.
 
 - `RunnerRequestSigningTests` covers the signature, the verdicts (missing, invalid, wrong purpose,
   stale, replayed), the posture check and its startup warning, and the HTTP senders signing each
-  attempt.
+  attempt. It also pins rotation: a request signed with a previous key verifies, one with an
+  unknown key does not, the answer is signed with the current key, and a short previous key or
+  previous keys without a current one are refused. `SandboxChannelSignatureTests` and
+  `SandboxLauncherOptionsTests` pin the same for the sandbox channel and the launcher's
+  configuration.
 - `JobRunnerEndpointTests` maps the endpoints with no runner, with no posture, with a policy and
   with a key, and checks the refusals and that no message or stack trace is returned. With a key a
   run's answer carries a response signature that verifies for its request and that
@@ -205,7 +224,8 @@ request as stale.
   that no train takes and asserts nothing is constructed from it; `RegisteredInputTypesTests`
   covers the name matching itself.
 - `RemoteRunOutputTests` pins which type a remote run's output is read into: the expected type when
-  it is concrete, otherwise only a loaded implementation of it that the response names. Both run
+  it is concrete, otherwise only a loaded implementation of it that the response names, from the
+  expected type's assembly, the train's or a `[JsonDerivedType]`, and refuses one from elsewhere. Both run
   executors read through it, and `HttpRunExecutorTests.cs` and `LambdaRunExecutorTests.cs` cover the
   same cases end to end.
 - `SqsJobRunnerHandlerTests` and `TraxLambdaFunctionTests` cover the same posture on the SQS and
@@ -221,6 +241,13 @@ of its own. Sharing nonces across runner instances is
 [0009](./0009-a-runner-shares-its-accepted-nonces-through-the-database.md)'s, and its guards are named there.
 
 ## Changelog
+
+- **2026-12-04**: An interface or abstract output is read only into an implementation from the
+  expected type's assembly, the train's, or a `[JsonDerivedType]` on the expected type, not any
+  loaded one.
+- **2026-12-04**: The runner, the remote run's answer and the sandbox channel verify against
+  `PreviousSigningKeys` as well as the current key, so a key rotates in three deployments without
+  failed dispatches.
 
 - **2026-10-27**: A runner whose `ITrainExecutionService` is not the mediator's logs a warning
   when its run entry point starts, since every gated remote run is then refused.

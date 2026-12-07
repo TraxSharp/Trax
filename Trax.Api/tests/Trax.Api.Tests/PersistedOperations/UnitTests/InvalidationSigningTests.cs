@@ -204,6 +204,81 @@ public class InvalidationSigningTests
     }
 
     [Test]
+    public void AMessageSignedWithAPreviousKey_IsAccepted_AndOneWithAnUnknownKey_IsDropped()
+    {
+        var clock = new ManualClock();
+        var previous = "previous-key-of-thirty-two-byte!"u8.ToArray();
+        var unknown = "unknown-key-of-thirty-two-bytes!"u8.ToArray();
+        var verifier = new InvalidationMessageVerifier(
+            Exchange,
+            new RabbitMqInvalidationOptions
+            {
+                SigningKey = TestInvalidationKey.Value,
+                PreviousSigningKeys = [previous],
+            },
+            NullLogger.Instance,
+            clock
+        );
+
+        verifier.Accept(Exchange, Body, Sign(previous, Exchange, clock)).Should().BeTrue();
+        verifier
+            .Accept(Exchange, Body, Sign(TestInvalidationKey.Value, Exchange, clock))
+            .Should()
+            .BeTrue();
+        verifier.Accept(Exchange, Body, Sign(unknown, Exchange, clock)).Should().BeFalse();
+        verifier.Refused.Should().Be(1);
+    }
+
+    [Test]
+    public void ASignatureMadeWithTheCurrentKey_DoesNotVerifyUnderThePreviousKeyAlone()
+    {
+        var clock = new ManualClock();
+        var previous = "previous-key-of-thirty-two-byte!"u8.ToArray();
+        var signature = Sign(TestInvalidationKey.Value, Exchange, clock);
+
+        InvalidationMessageSignature
+            .Verify(previous, Exchange, Body, signature, clock.GetUtcNow(), TimeSpan.FromMinutes(5))
+            .Should()
+            .Be(InvalidationSignatureVerdict.Invalid);
+    }
+
+    [Test]
+    public void AReplayedMessage_IsDropped_WhileItsSignatureIsFresh()
+    {
+        var clock = new ManualClock();
+        var verifier = Verifier(clock);
+        var signature = Sign(TestInvalidationKey.Value, Exchange, clock);
+
+        verifier.Accept(Exchange, Body, signature).Should().BeTrue();
+        verifier.Accept(Exchange, Body, signature).Should().BeFalse("the same message, replayed");
+        clock.Advance(TimeSpan.FromMinutes(4));
+        verifier.Accept(Exchange, Body, signature).Should().BeFalse("still within the window");
+        verifier
+            .Accept(Exchange, Body, Sign(TestInvalidationKey.Value, Exchange, clock))
+            .Should()
+            .BeTrue("a new message with the same body carries a new id");
+        verifier.Refused.Should().Be(2);
+    }
+
+    [Test]
+    public void Build_AShortPreviousKey_RefusesToStart()
+    {
+        var act = () =>
+            new PersistedOperationsBuilder()
+                .UseRabbitMqInvalidation(
+                    "amqp://localhost",
+                    o =>
+                    {
+                        o.SigningKey = TestInvalidationKey.Value;
+                        o.PreviousSigningKeys = [new byte[31]];
+                    }
+                )
+                .Build();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*PreviousSigningKeys*32*");
+    }
+
+    [Test]
     public void AMessageOlderThanTheClockSkew_IsDropped()
     {
         var clock = new ManualClock();

@@ -19,6 +19,7 @@ namespace Trax.Effect.Broadcaster.RabbitMQ
         public System.TimeSpan MaxClockSkew { get; set; }
         public string? Password { get; set; }
         public ushort PrefetchCount { get; set; }
+        public System.Collections.Generic.IList<byte[]> PreviousSigningKeys { get; set; }
         public byte[]? SigningKey { get; set; }
         public bool UnsignedMessagesAllowed { get; }
         public string? UserName { get; set; }

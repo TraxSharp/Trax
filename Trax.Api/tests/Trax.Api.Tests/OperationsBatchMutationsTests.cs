@@ -93,7 +93,7 @@ public class OperationsBatchMutationsTests
                 .AddSingleton(_registry.NotNull())
                 .BuildServiceProvider();
             return new OperationsService(
-                Substitute.For<ITrainDiscoveryService>(),
+                BatchDiscovery(),
                 _factory.NotNull(),
                 new SchedulerConfiguration(),
                 Substitute.For<ITrainExecutionService>(),
@@ -845,4 +845,37 @@ public class OperationsBatchMutationsTests
     }
 
     private static class BatchFakeTrain;
+
+    /// <summary>
+    /// Registers the manifests' train, with no <c>[TraxAuthorize]</c>: a trigger authorizes its
+    /// caller for the train, and refuses one this host does not register.
+    /// </summary>
+    private static ITrainDiscoveryService BatchDiscovery()
+    {
+        var discovery = Substitute.For<ITrainDiscoveryService>();
+        discovery
+            .DiscoverTrains()
+            .Returns([
+                new TrainRegistration
+                {
+                    ServiceType = typeof(BatchFakeTrain),
+                    ImplementationType = typeof(BatchFakeTrain),
+                    InputType = typeof(object),
+                    OutputType = typeof(object),
+                    Lifetime = ServiceLifetime.Scoped,
+                    ServiceTypeName = nameof(BatchFakeTrain),
+                    ImplementationTypeName = nameof(BatchFakeTrain),
+                    InputTypeName = nameof(Object),
+                    OutputTypeName = nameof(Object),
+                    RequiredPolicies = [],
+                    RequiredRoles = [],
+                    IsQuery = false,
+                    IsMutation = false,
+                    IsRemote = false,
+                    IsBroadcastEnabled = false,
+                    GraphQLOperations = default,
+                },
+            ]);
+        return discovery;
+    }
 }

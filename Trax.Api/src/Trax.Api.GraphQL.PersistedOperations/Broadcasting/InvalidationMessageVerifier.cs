@@ -6,7 +6,8 @@ namespace Trax.Api.GraphQL.PersistedOperations.Broadcasting;
 /// <summary>
 /// Decides whether a received invalidation is let through: only a message delivered from
 /// <paramref name="exchange"/>, the one the node subscribed to, and then, with a signing key, only
-/// one whose signature matches and is fresh; without one (after <c>AllowUnsignedMessages()</c>),
+/// one whose signature matches the current or a previous key, is fresh, and was not accepted
+/// before; without one (after <c>AllowUnsignedMessages()</c>),
 /// any message from that exchange. A dropped message is logged as a warning at most once per
 /// <see cref="RefusalWarningInterval"/>, with the count dropped since; the rest go to Debug.
 /// </summary>
@@ -21,6 +22,7 @@ internal sealed class InvalidationMessageVerifier(
     internal static readonly TimeSpan RefusalWarningInterval = TimeSpan.FromMinutes(1);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly InvalidationReplayCache _replays = new();
     private readonly Lock _refusalLog = new();
     private DateTimeOffset _lastRefusalWarning = DateTimeOffset.MinValue;
     private int _refusalsSinceWarning;
@@ -51,14 +53,30 @@ internal sealed class InvalidationMessageVerifier(
         if (options.SigningKey is not { } key)
             return options.UnsignedMessagesAllowed;
 
+        var now = _time.GetUtcNow();
         var verdict = InvalidationMessageSignature.Verify(
-            key,
+            options.VerificationKeys(key),
             deliveredFrom,
             body,
             signature,
-            _time.GetUtcNow(),
-            options.MaxClockSkew
+            now,
+            options.MaxClockSkew,
+            out var messageId,
+            out var timestamp
         );
+
+        // A message is accepted once: its id is remembered until its timestamp leaves the window,
+        // after which the check above refuses it as stale (Trax.Effect/docs/adr/0023).
+        if (
+            verdict == InvalidationSignatureVerdict.Accepted
+            && !_replays.TryRecord(
+                messageId,
+                timestamp + (long)options.MaxClockSkew.TotalSeconds,
+                now.ToUnixTimeSeconds()
+            )
+        )
+            verdict = InvalidationSignatureVerdict.Replayed;
+
         if (verdict == InvalidationSignatureVerdict.Accepted)
             return true;
 

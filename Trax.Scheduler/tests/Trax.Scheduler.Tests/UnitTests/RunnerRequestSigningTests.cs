@@ -46,6 +46,113 @@ public class RunnerRequestSigningTests
 
     #region Verification
 
+    private static readonly byte[] PreviousKey = Enumerable
+        .Range(50, 32)
+        .Select(i => (byte)i)
+        .ToArray();
+
+    [Test]
+    public async Task Verify_SignedWithAPreviousKey_IsAccepted()
+    {
+        var verifier = Verifier(o => o.PreviousSigningKeys = [PreviousKey], TimeProvider.System);
+        var signature = RunnerRequestSignature.Create(
+            PreviousKey,
+            RunnerRequestPurpose.Execute,
+            Body,
+            TimeProvider.System
+        );
+
+        (
+            await verifier.VerifyAsync(
+                RunnerRequestPurpose.Execute,
+                Body,
+                signature,
+                requireFresh: true
+            )
+        )
+            .Should()
+            .Be(RunnerRequestVerdict.Accepted);
+    }
+
+    [Test]
+    public async Task Verify_SignedWithAKeyNeitherCurrentNorPrevious_IsInvalid()
+    {
+        var verifier = Verifier(o => o.PreviousSigningKeys = [PreviousKey], TimeProvider.System);
+        var unknown = Enumerable.Range(90, 32).Select(i => (byte)i).ToArray();
+        var signature = RunnerRequestSignature.Create(
+            unknown,
+            RunnerRequestPurpose.Execute,
+            Body,
+            TimeProvider.System
+        );
+
+        (
+            await verifier.VerifyAsync(
+                RunnerRequestPurpose.Execute,
+                Body,
+                signature,
+                requireFresh: true
+            )
+        )
+            .Should()
+            .Be(RunnerRequestVerdict.Invalid);
+    }
+
+    [Test]
+    public void SignResponse_WithAPreviousKeyConfigured_SignsWithTheCurrentKey()
+    {
+        var verifier = Verifier(o => o.PreviousSigningKeys = [PreviousKey], TimeProvider.System);
+        var request = RunnerRequestSignature.Create(
+            PreviousKey,
+            RunnerRequestPurpose.Run,
+            Body,
+            TimeProvider.System
+        );
+
+        var response = verifier.SignResponse(RunnerRequestPurpose.Run, request, Body);
+
+        RunnerRequestSignature
+            .VerifyResponse(Key, RunnerRequestPurpose.Run, request, response, Body)
+            .Should()
+            .BeTrue();
+        RunnerRequestSignature
+            .VerifyResponse(PreviousKey, RunnerRequestPurpose.Run, request, response, Body)
+            .Should()
+            .BeFalse();
+        RunnerRequestSignature
+            .VerifyResponse([PreviousKey, Key], RunnerRequestPurpose.Run, request, response, Body)
+            .Should()
+            .BeTrue("a scheduler that keeps the new key as a previous one still reads the answer");
+    }
+
+    [Test]
+    public void Options_APreviousKeyShorterThan32Bytes_IsRefused() =>
+        FluentActions
+            .Invoking(() =>
+                Verifier(o => o.PreviousSigningKeys = [new byte[16]], TimeProvider.System)
+            )
+            .Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*at least 32 bytes*");
+
+    [Test]
+    public void Options_PreviousKeysWithoutACurrentKey_AreRefused() =>
+        FluentActions
+            .Invoking(() =>
+                Verifier(
+                    o =>
+                    {
+                        o.SigningKey = null;
+                        o.AllowUnsignedRequests();
+                        o.PreviousSigningKeys = [PreviousKey];
+                    },
+                    TimeProvider.System
+                )
+            )
+            .Should()
+            .Throw<ArgumentException>()
+            .WithMessage("*SigningKey*");
+
     [Test]
     public async Task Verify_ValidSignature_IsAccepted() =>
         (
