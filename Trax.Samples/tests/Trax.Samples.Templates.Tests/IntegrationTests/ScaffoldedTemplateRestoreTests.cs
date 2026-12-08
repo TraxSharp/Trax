@@ -57,9 +57,7 @@ public class ScaffoldedTemplateRestoreTests
             Directory.Delete(_workDir.NotNull(), recursive: true);
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task A_scaffolded_project_restores_outside_the_repo(string shortName)
     {
         var (output, restore) = await ScaffoldAndRestore(shortName, "restores");
@@ -75,9 +73,7 @@ public class ScaffoldedTemplateRestoreTests
     /// Trax.Dashboard pull the Trax.Api packages at the version it was built against, which was
     /// not the version this repo builds and tests the template with.
     /// </summary>
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task A_scaffolded_project_resolves_only_the_pinned_Trax_versions(string shortName)
     {
         var (output, restore) = await ScaffoldAndRestore(shortName, "pins");
