@@ -188,6 +188,17 @@ jobs:
         if: matrix.package['state-machine'] || matrix.package.playwright
         working-directory: Trax.StateMachine/ts
         run: npm ci --ignore-scripts
+      - name: Install the npm folders the tests read (locked, no install scripts)
+        # A test may download nothing while it runs (trax-test runs them with no network), so what one
+        # installs into a scratch project comes from a committed lockfile, installed here.
+        if: matrix.package.npm
+        working-directory: ${{ matrix.package.folder }}
+        env:
+          NPM_DIRS: ${{ join(matrix.package.npm, ' ') }}
+        run: |
+          for dir in $NPM_DIRS; do
+            (cd "$dir" && npm ci --ignore-scripts --no-audit --no-fund)
+          done
       - name: Install the API dashboard (locked, no install scripts)
         # With its packages installed, building Trax.Api.Dashboard compiles the app and embeds it,
         # which the pack below requires and the dashboard's host and pack tests serve and open.

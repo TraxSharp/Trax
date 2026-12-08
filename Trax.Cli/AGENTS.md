@@ -72,8 +72,10 @@ The machine unit tests drive a fake `INodeRunner` and spawn no process at all. T
 byte-parity integration test and `MachineGenerateFromPackedToolTests` spawn real node, and they
 skip themselves at runtime when node is not on PATH, which is what lets the suite run without
 node installed. The second packs this folder's tool, which bundles the engine's generators
-into it, so it also skips until `npm ci --ignore-scripts` has run in `Trax.StateMachine/ts`.
-Under CI (`CI` set) both fail instead of skipping, since CI installs node and the engine.
+into it, so it also skips until `npm ci --ignore-scripts` has run in `Trax.StateMachine/ts`. Its
+outside-project tests install the packed engine beside the packages in
+`tests/Trax.Cli.Tests/Fixtures/OutsideProject/*`, so they skip until `npm ci --ignore-scripts` has
+run in those too; `OutsideProjectPinsTests` keeps their pins equal to the engine's lockfile. Under CI (`CI` set) both fail instead of skipping, since CI installs node and the engine.
 `OperationsConformanceTests` spawns node too, to run the C# operations client through
 `Trax.StateMachine/conformance/operations/`, and skips or fails the same way; it also fails when the operations
 clients committed for that kit are not what `trax client --operations` generates today, so a change to either
