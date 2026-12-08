@@ -16,7 +16,7 @@ operations dashboard, whose source is in Trax.Api
 | Piece | What it does |
 |---|---|
 | Next.js 16 (App Router) | Server-rendered site. It is not a static export: `next.config.ts` rewrites `/docs/<slug>.md` to the raw Markdown route. |
-| Tailwind CSS 4 | Styling, dark theme |
+| Tailwind CSS 4 | Styling, a dark and a light theme (`ThemeToggle`) |
 | `next-mdx-remote`, `rehype-pretty-code` and Shiki | Render the docs as CommonMark (not MDX) with highlighted code; raw HTML is limited to a few tags by `rehype-sanitize` |
 | Trax.Docs | The page content, synced in at dev and build time |
 | `../Trax.Api/src/Trax.Api.Dashboard/ClientApp` | The operations dashboard (Vite, React, and the client `trax client --operations` generates), its own npm project; its demo build is served at `/dashboard/demo/` |
@@ -26,7 +26,7 @@ operations dashboard, whose source is in Trax.Api
 ```bash
 git clone https://github.com/TraxSharp/Trax.git
 cd Trax/Trax.Website
-npm ci
+npm ci --ignore-scripts
 npm run dev
 ```
 
@@ -88,8 +88,11 @@ answers any path under it with its `index.html`, so the dashboard's routes reloa
 Before committing, run `npm run lint`, `npm test` and `npm run build`, and when the dashboard changed, its own
 `npm run lint`, `npm test`, `npm run build` and `npm run build:demo` in that folder. `npm test` syncs the docs, renders Markdown
 through the site's pipeline and checks what reaches the HTML (`tests/render.test.ts`), and renders every published page
-(`tests/pages.test.ts`), and plays every recorded sample run through its player
-(`tests/*-replay.test.ts`). It needs Node 22.18 or later.
+(`tests/pages.test.ts`), plays every recorded sample run through its player
+(`tests/*-replay.test.ts`), and holds the rules nothing else does: the home page says workflow and step, not train and
+junction (`tests/landing-vocabulary.test.ts`), every page is served with HSTS and only the dashboard demo may be
+framed (`tests/frame-policy.test.ts`), and every `npm ci` in CI, the release and `vercel.json` passes
+`--ignore-scripts` (`tests/install-scripts.test.ts`). It needs Node 22.18 or later.
 
 ## Project structure
 
@@ -105,7 +108,7 @@ src/
 │   ├── robots.ts, sitemap.ts
 │   └── layout.tsx, not-found.tsx
 ├── components/
-│   ├── landing/                  # landing page sections; BuiltWithTrax.tsx tabs the samples, *Replay.tsx play them
+│   ├── landing/                  # landing page sections; *Replay.tsx play the recorded samples
 │   ├── docs/                     # docs layout, sidebar, page chrome (DocArticle), breadcrumb, table of contents
 │   ├── layout/                   # header, footer, mobile nav
 │   └── mdx/                      # element overrides for rendered docs
@@ -130,7 +133,13 @@ tests/
 ├── nav-tree.test.ts              # sidebar sections, area groups, nesting and order (fixtures/docs.ts)
 ├── doc-meta.test.ts              # page chrome data: badges, Source links, "More on <area>"
 ├── redirects.test.ts             # redirects generated from redirect_from
-└── *-replay.test.ts              # plays every recording through its sample's player
+├── links.test.ts                 # every /docs link in the site's own pages leads to a page
+├── *-replay.test.ts              # plays every recording through its sample's player
+├── landing-vocabulary.test.ts    # the home page's visible text says workflow and step
+├── frame-policy.test.ts          # CSP framing and HSTS headers
+├── install-scripts.test.ts       # every npm install skips install scripts
+├── theme-colors.test.ts          # demo colours stay valid in both themes
+└── ...                           # one file per other landing demo's data
 ```
 
 ## Built with Trax
