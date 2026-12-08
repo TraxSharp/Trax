@@ -83,6 +83,8 @@ not to record. The format is
 - `NoHandBuiltClockOrLoweringTests` refuses a clock or a lowering built as an expression node by
   reflection, which the analyzer profile cannot see. Trax.Scheduler runs it too.
 - `PublicApiSurfaceTests` keeps the published surface in a committed baseline (`docs/0010`).
+- `InfrastructureRecordsADeployFactTests`, shared with Trax.Effect and Trax.Scheduler: a project
+  that references a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact` (`docs/0060`).
 
 Runtime validators fail the host at startup rather than at request time: those under
 `src/Trax.Api.GraphQL/Startup/` and `src/Trax.Api.GraphQL.PersistedOperations/Startup/`,

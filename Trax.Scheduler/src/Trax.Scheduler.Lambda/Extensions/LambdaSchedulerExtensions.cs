@@ -2,6 +2,7 @@ using Amazon.Lambda;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Trax.Effect.Configuration.Deploy;
 using Trax.Mediator.Services.RunExecutor;
 using Trax.Scheduler.Configuration;
 using Trax.Scheduler.Lambda.Configuration;
@@ -71,6 +72,8 @@ public static class LambdaSchedulerExtensions
                 typeof(LambdaJobSubmitter),
                 services =>
                 {
+                    // The deploy export names the transport, so a deploy knows the host invokes Lambda.
+                    DeployFact.Add(services, DeployFact.Transport, "lambda");
                     services.AddKeyedSingleton<IAmazonLambda>(
                         clientKey,
                         (_, _) =>
@@ -137,6 +140,7 @@ public static class LambdaSchedulerExtensions
                     nameof(LambdaRunOptions.SigningKey)
                 );
             services.AddSingleton(options);
+            DeployFact.Add(services, DeployFact.Transport, "lambda");
 
             services.AddSingleton<IAmazonLambda>(_ =>
             {

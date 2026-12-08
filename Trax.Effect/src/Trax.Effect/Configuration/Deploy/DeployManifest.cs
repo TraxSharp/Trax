@@ -46,7 +46,9 @@ public sealed class DeployManifest
     /// <summary>The database the host keeps its runs in, or null when it has no data provider.</summary>
     public DeployDatabase? Database { get; set; }
 
-    /// <summary>The message transports the host connects to, sorted (<c>rabbitmq</c>).</summary>
+    /// <summary>
+    /// The message transports the host connects to, sorted (<c>lambda</c>, <c>rabbitmq</c>, <c>sqs</c>).
+    /// </summary>
     public IList<string> Transports { get; set; } = [];
 
     /// <summary>The paths of the endpoints a deployment routes to or probes.</summary>

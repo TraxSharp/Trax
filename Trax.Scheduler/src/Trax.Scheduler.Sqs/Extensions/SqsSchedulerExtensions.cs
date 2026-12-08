@@ -1,6 +1,7 @@
 using Amazon.SQS;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Trax.Effect.Configuration.Deploy;
 using Trax.Scheduler.Configuration;
 using Trax.Scheduler.Services.JobSubmitter;
 using Trax.Scheduler.Sqs.Configuration;
@@ -65,6 +66,8 @@ public static class SqsSchedulerExtensions
                 typeof(SqsJobSubmitter),
                 services =>
                 {
+                    // The deploy export names the transport, so a deploy knows the host sends to SQS.
+                    DeployFact.Add(services, DeployFact.Transport, "sqs");
                     services.AddKeyedSingleton<IAmazonSQS>(
                         clientKey,
                         (_, _) =>

@@ -62,12 +62,20 @@ template: every resource, every security group rule and every IAM statement is T
 reports its endpoints, its authentication and its role without serving, and refuses the export when a startup check
 refuses the host. `TraxDeployExportTests` in Trax.Effect (`tests/Trax.Effect.Tests.Integration`) checks what a data
 provider reports and that an exporting process skips its database and refuses to serve.
+`InfrastructureRecordsADeployFactTests` in the `Tests.Meta` projects of Trax.Effect, Trax.Scheduler and Trax.Api
+checks that every `src` project referencing a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact`, or is
+listed with the reason it connects to nothing.
 
-Not covered: nothing checks that a new registration which needs infrastructure records it in the manifest; review
-does.
+Not covered: the guard reads package references, so a registration that reaches infrastructure through a client it
+does not reference by one of those names (an HTTP endpoint, another AWS service) is left to review, and it checks
+that a project records a fact, not that each registration in it does. A deploy target reads `sqs` and `lambda` and
+grants neither: an AWS stack gives the task role no `sqs:SendMessage` or `lambda:InvokeFunction`, and a compose or
+Kubernetes stack has no SQS to provide.
 
 ## Changelog
 
+- **2026-12-08**: `UseSqsWorkers`, `UseLambdaWorkers` and `UseLambdaRun` record their transport, and
+  `InfrastructureRecordsADeployFactTests` requires a fact from every project with an infrastructure client.
 - **2026-11-16**: Corrected the consequence that a deploy reverts changes made by hand. A stack update touches only
   the resources whose template changed.
 - **2026-10-20**: Recorded.
