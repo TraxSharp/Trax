@@ -65,6 +65,14 @@ public class NullableOutputTests : TestSetup
         (await new ReplacedTrain().Run("unknown")).Should().BeNull();
 
     [Test]
+    public async Task ATupleElement_AfterANullAnswer_IsTheAnswer() =>
+        (await new NullThenTupleTrain().Run("id")).Should().Be(new Item("loaded"));
+
+    [Test]
+    public async Task AnExtractedValue_AfterANullAnswer_IsTheAnswer() =>
+        (await new NullThenExtractTrain().Run("id")).Should().Be(new Item("boxed"));
+
+    [Test]
     public void Either_Right_StillRefusesNull() =>
         FluentActions
             .Invoking(() => Either<Exception, string?>.Right(value: null))
@@ -95,6 +103,39 @@ public class NullableOutputTests : TestSetup
     private sealed class FoundJunction : Junction<string, string?>
     {
         public override Task<string?> Run(string input) => Task.FromResult<string?>("found");
+    }
+
+    private sealed record Item(string Name);
+
+    private sealed record ItemBox(Item Item);
+
+    private sealed class NoItem : Junction<string, Item?>
+    {
+        public override Task<Item?> Run(string input) => Task.FromResult<Item?>(null);
+    }
+
+    private sealed class LoadPair : Junction<string, (Item, int)>
+    {
+        public override Task<(Item, int)> Run(string input) =>
+            Task.FromResult((new Item("loaded"), 1));
+    }
+
+    private sealed class LoadBox : Junction<string, ItemBox>
+    {
+        public override Task<ItemBox> Run(string input) =>
+            Task.FromResult(new ItemBox(new Item("boxed")));
+    }
+
+    private sealed class NullThenTupleTrain : Train<string, Item?>
+    {
+        protected override Task<Either<Exception, Item?>> Junctions() =>
+            Chain<NoItem>().Chain<LoadPair>().Resolve();
+    }
+
+    private sealed class NullThenExtractTrain : Train<string, Item?>
+    {
+        protected override Task<Either<Exception, Item?>> Junctions() =>
+            Chain<NoItem>().Chain<LoadBox>().Extract<ItemBox, Item>().Resolve();
     }
 
     private sealed class MaybeTrain : Train<string, string?>

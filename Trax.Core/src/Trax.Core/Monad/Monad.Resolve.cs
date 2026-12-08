@@ -60,7 +60,9 @@ public partial class Monad<TInput, TReturn>
         if (ShortCircuitValueSet)
             return Answer(ShortCircuitValue);
 
-        if (NullAnswers.Contains(typeof(TReturn)))
+        // A null answer takes its type out of Memory, so a value there now was put there after
+        // it (a tuple's element, an Extract, a Parallel's join) and is the answer instead.
+        if (NullAnswers.Contains(typeof(TReturn)) && !Memory.ContainsKey(typeof(TReturn)))
             return Answer(default);
 
         var result = this.ExtractTypeFromMemory<TReturn, TInput, TReturn>(missing =>
