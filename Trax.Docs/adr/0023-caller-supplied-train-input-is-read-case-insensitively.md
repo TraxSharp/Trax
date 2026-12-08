@@ -47,7 +47,9 @@ The same key given twice exactly is still refused.
 ## Exemplars
 
 **Enforced elsewhere:** `TrainInputCasingTests` in Trax.Mediator (any casing is matched, and a
-property given twice, in the same or a different case, is refused by `QueueAsync` and `RunAsync`).
+property given twice, in the same or a different case, is refused by `QueueAsync` and `RunAsync`). `NoDictionaryKeyPolicyTests` in Trax.Effect's `Tests.Meta` refuses a
+`DictionaryKeyPolicy` set anywhere in its `src`, and `StoredJsonOptionsTests` checks every options object on
+`TraxJsonSerializationOptions`, found by reflection, writes a dictionary's keys as given.
 
 A surface that reads caller input without queueing or running through the mediator gets these
 settings from `ITrainExecutionService.PrepareAsync` instead of repeating them.
@@ -56,6 +58,8 @@ Not covered: nothing checks that a new surface reading caller input uses the sam
 
 ## Changelog
 
+- **2026-12-08**: `NoDictionaryKeyPolicyTests` and the reflected `StoredJsonOptionsTests` case hold the stored
+  options to keys as given.
 - **2026-11-09**: Stored JSON keeps a dictionary's keys as the caller gave them; only member names
   are camel-cased. Rows written before keep their lowercased keys.
 
