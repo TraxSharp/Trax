@@ -79,7 +79,7 @@ public class OperationsPageBoundsTests
         await using (var db = await _factory.NotNull().CreateDbContextAsync(default))
         {
             await ((DbContext)db).Database.ExecuteSqlRawAsync(
-                "TRUNCATE TABLE trax.log, trax.work_queue, trax.dead_letter, trax.metadata, trax.manifest, trax.manifest_group RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE trax.log, trax.work_queue, trax.dead_letter, trax.metadata, trax.manifest, trax.manifest_group, trax.snapshot_transition, trax.snapshot_draft RESTART IDENTITY CASCADE"
             );
         }
 
@@ -98,6 +98,20 @@ public class OperationsPageBoundsTests
     {
         var manifest = await SeedManifests().ConfigureAwait(false);
         await SeedRunsAndLogs(manifest).ConfigureAwait(false);
+        await SeedMachineInstances().ConfigureAwait(false);
+    }
+
+    private async Task SeedMachineInstances()
+    {
+        var db = await _factory.NotNull().CreateDbContextAsync(default).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            await ((DbContext)db)
+                .Database.ExecuteSqlInterpolatedAsync(
+                    $"INSERT INTO trax.snapshot_draft (id, user_key, owner_kind, machine, version, state, context, concurrency_token, created_at, updated_at) SELECT md5(g::text)::uuid, NULL, 'system'::trax.snapshot_owner_kind, 'Trax.Tests.PagedMachine', 1, 'Idle', '{{}}'::jsonb, md5(g::text || 'token')::uuid, now(), now() FROM generate_series(1, {Rows}) g"
+                )
+                .ConfigureAwait(false);
+        }
     }
 
     private async Task<Manifest> SeedManifests()
@@ -208,53 +222,131 @@ public class OperationsPageBoundsTests
             .ConfigureAwait(false);
     }
 
-    private static IEnumerable<TestCaseData> Queries()
+    /// <summary>
+    /// Every paged read, each named by the resolver it calls (<c>Type.Method</c>), which
+    /// <see cref="Every_paged_field_is_bounded"/> holds against the resolvers that take a
+    /// <c>skip</c>.
+    /// </summary>
+    private static IEnumerable<(string Resolver, TestCaseData Case)> Cases()
     {
         yield return Case(
             "manifests",
+            $"{nameof(OperationsQueries)}.{nameof(OperationsQueries.GetManifests)}",
             (f, skip, take) =>
                 new OperationsQueries().GetManifests(f, default, skip: skip, take: take)
         );
         yield return Case(
             "executions",
+            $"{nameof(OperationsQueries)}.{nameof(OperationsQueries.GetExecutions)}",
             (f, skip, take) =>
                 new OperationsQueries().GetExecutions(f, default, skip: skip, take: take)
         );
         yield return Case(
+            "machineInstances",
+            $"{nameof(OperationsQueries)}.{nameof(OperationsQueries.GetMachineInstances)}",
+            (f, skip, take) =>
+                new OperationsQueries().GetMachineInstances(
+                    OperationsOver(f),
+                    default,
+                    skip: skip,
+                    take: take
+                )
+        );
+        yield return Case(
             "logs",
+            $"{nameof(LogQueries)}.{nameof(LogQueries.GetLogs)}",
             (f, skip, take) =>
                 new LogQueries().GetLogs(OperationsOver(f), f, default, skip: skip, take: take)
         );
         yield return Case(
             "deadLetters",
+            $"{nameof(DeadLetterQueries)}.{nameof(DeadLetterQueries.GetDeadLetters)}",
             (f, skip, take) =>
                 new DeadLetterQueries().GetDeadLetters(f, default, skip: skip, take: take)
         );
         yield return Case(
             "workQueues",
+            $"{nameof(WorkQueueQueries)}.{nameof(WorkQueueQueries.GetWorkQueues)}",
             (f, skip, take) =>
                 new WorkQueueQueries().GetWorkQueues(f, default, skip: skip, take: take)
         );
         yield return Case(
             "manifestGroups",
+            $"{nameof(ManifestGroupQueries)}.{nameof(ManifestGroupQueries.GetGroups)}",
             (f, skip, take) =>
                 new ManifestGroupQueries().GetGroups(f, default, skip: skip, take: take)
         );
     }
 
-    private static TestCaseData Case<T>(
+    private static IEnumerable<TestCaseData> Queries() => Cases().Select(c => c.Case);
+
+    /// <summary>
+    /// Every public resolver in Trax.Api.GraphQL that takes a <c>skip</c> is a case above, so a
+    /// new paged read that forgets <see cref="OperationsPageBounds"/> fails the cases rather than
+    /// passing because nothing calls it.
+    /// </summary>
+    [Test]
+    public void Every_paged_field_is_bounded()
+    {
+        var covered = Cases().Select(c => c.Resolver).ToHashSet(StringComparer.Ordinal);
+        var paged = typeof(OperationsQueries)
+            .Assembly.GetExportedTypes()
+            .SelectMany(t =>
+                t.GetMethods(
+                        System.Reflection.BindingFlags.Public
+                            | System.Reflection.BindingFlags.Instance
+                            | System.Reflection.BindingFlags.Static
+                            | System.Reflection.BindingFlags.DeclaredOnly
+                    )
+                    .Where(m =>
+                        m.GetParameters()
+                            .Any(p => string.Equals(p.Name, "skip", StringComparison.Ordinal))
+                    )
+                    .Select(m => $"{t.Name}.{m.Name}")
+            )
+            .Where(r => !NotOperationsPages.Contains(r))
+            .ToList();
+
+        paged.Should().NotBeEmpty();
+        paged
+            .Where(r => !covered.Contains(r))
+            .Should()
+            .BeEmpty(
+                Because(
+                    "every resolver that takes skip is a case of Queries(), so its bounds are tested"
+                )
+            );
+    }
+
+    /// <summary>Public methods with a <c>skip</c> that are not GraphQL operations reads, each with its reason.</summary>
+    private static readonly HashSet<string> NotOperationsPages = new(StringComparer.Ordinal)
+    {
+        // The bound itself.
+        $"{nameof(OperationsPageBounds)}.{nameof(OperationsPageBounds.Skip)}",
+    };
+
+    private static (string Resolver, TestCaseData Case) Case<T>(
         string name,
+        string resolver,
         Func<IDataContextProviderFactory, int, int, Task<PagedResult<T>>> query
     ) =>
-        new TestCaseData(
-            new Func<IDataContextProviderFactory, int, int, Task<(int Count, int Skip, int Take)>>(
-                async (f, skip, take) =>
-                {
-                    var page = await query(f, skip, take).ConfigureAwait(false);
-                    return (page.Items.Count, page.Skip, page.Take);
-                }
-            )
-        ).SetArgDisplayNames(name);
+        (
+            resolver,
+            new TestCaseData(
+                new Func<
+                    IDataContextProviderFactory,
+                    int,
+                    int,
+                    Task<(int Count, int Skip, int Take)>
+                >(
+                    async (f, skip, take) =>
+                    {
+                        var page = await query(f, skip, take).ConfigureAwait(false);
+                        return (page.Items.Count, page.Skip, page.Take);
+                    }
+                )
+            ).SetArgDisplayNames(name)
+        );
 
     [TestCaseSource(nameof(Queries))]
     public async Task Take_AboveTheCap_ReturnsAtMostTheCap(
