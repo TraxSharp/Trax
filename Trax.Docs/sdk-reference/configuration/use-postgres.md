@@ -84,17 +84,22 @@ service that refuses to start the host if it serves anyway (see
 ### Transport security
 
 `UsePostgres` throws `InvalidOperationException` before it migrates or opens anything when the connection string
-reaches a server that is not on this machine with an SSL mode below `VerifyCA`. Below it, the password and every
+reaches a server that is not on this machine without verifying its certificate. Without that, the password and every
 run's input, output and failure can be read or changed on the way: `Disable` sends them in cleartext, `Allow` and
 `Prefer` (Npgsql's default, used when the connection string names no mode) fall back to cleartext when the server
-offers no TLS, and `Require` encrypts without checking who answered. Up to 1.72.0 any mode was accepted.
+offers no TLS, and `Require` encrypts without checking who answered. `VerifyCA` checks the certificate's chain but not
+the name it was issued for, so it counts only with a root certificate that names the server's own CA (`Root
+Certificate`, or `PGSSLROOTCERT`); against the system's trusted CAs it would accept a certificate issued for any name.
+Up to 1.72.0 any mode was accepted; up to 1.73.0 `VerifyCA` was accepted without a root certificate.
 
 | Connection string | Result |
 |---|---|
 | `Host=localhost`, `127.0.0.0/8`, `::1`, a Unix socket (`Host=/var/run/postgresql`), any mode | Accepted |
-| Another host with `SSL Mode=VerifyFull` or `VerifyCA` | Accepted |
+| Another host with `SSL Mode=VerifyFull` | Accepted |
+| Another host with `SSL Mode=VerifyCA` and `Root Certificate` (or `PGSSLROOTCERT`) | Accepted |
+| Another host with `SSL Mode=VerifyCA` and no root certificate | Refused, unless the host opts out |
 | Another host with no mode, or `Disable`, `Allow`, `Prefer` or `Require` | Refused, unless the host opts out |
-| Several hosts (`Host=a,b`) | Each is checked; one remote host below `VerifyCA` refuses the string |
+| Several hosts (`Host=a,b`) | Each is checked; one unverified remote host refuses the string |
 | No host (`PGHOST` names it) | `PGHOST` is checked |
 
 `VerifyFull` checks the server's certificate against the system's trusted CAs, or the file `Root Certificate`

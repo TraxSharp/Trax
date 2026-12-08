@@ -8,8 +8,8 @@ internal static class DeployedDatabase
 {
     /// <summary>
     /// <c>PostgresTransport.Variable</c> in Trax.Effect.Data.Postgres, which the CLI does not reference: set to
-    /// <see cref="AllowValue"/>, it lets <c>UsePostgres</c> reach a server that is not loopback below
-    /// <c>SSL Mode=VerifyCA</c>. Set only for the database the deployment runs, never for one the app names itself or
+    /// <see cref="AllowValue"/>, it lets <c>UsePostgres</c> reach a server that is not loopback without a verified
+    /// certificate. Set only for the database the deployment runs, never for one the app names itself or
     /// for RDS, which is reached with <c>VerifyFull</c>.
     /// </summary>
     public const string InsecureTransportVariable = "TRAX_POSTGRES_INSECURE_TRANSPORT";
