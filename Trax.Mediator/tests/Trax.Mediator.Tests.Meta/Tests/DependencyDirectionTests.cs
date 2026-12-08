@@ -24,7 +24,8 @@ public class DependencyDirectionTests
     // For each family, the full set of upstream families it may reference. Its own family is always
     // allowed. Core is the root; Effect -> Core; StateMachine -> Effect; Mediator -> StateMachine;
     // Scheduler -> Mediator; Api -> Scheduler; Cli -> Scheduler; Samples sits at the bottom and may
-    // reference everything upstream.
+    // reference everything upstream. Docs sits below every package folder: its tests check the docs
+    // against all of them.
     private static readonly IReadOnlyDictionary<string, string[]> AllowedUpstream = new Dictionary<
         string,
         string[]
@@ -67,6 +68,17 @@ public class DependencyDirectionTests
             "Trax.Api",
             "Trax.Cli",
         },
+        ["Trax.Docs"] = new[]
+        {
+            "Trax.Core",
+            "Trax.Effect",
+            "Trax.StateMachine",
+            "Trax.Mediator",
+            "Trax.Scheduler",
+            "Trax.Api",
+            "Trax.Cli",
+            "Trax.Samples",
+        },
     };
 
     private static readonly string[] Families =
@@ -79,6 +91,7 @@ public class DependencyDirectionTests
         "Trax.Api",
         "Trax.Cli",
         "Trax.Samples",
+        "Trax.Docs",
         "Trax.Analyzers",
     };
 
@@ -90,6 +103,8 @@ public class DependencyDirectionTests
     {
         ["Trax.Client"] = "Trax.StateMachine",
         ["Trax.Runner.Lambda"] = "Trax.Scheduler",
+        ["Trax.Adr.Guard"] = "Trax.Docs",
+        ["Trax.Skills.Publish"] = "Trax.Docs",
     };
 
     [Test]

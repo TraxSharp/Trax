@@ -51,9 +51,6 @@ public partial class SharedGuardsTests
             "Exempt: most of the folder is a copy of Meziantou.Analyzer kept in upstream's style so a "
             + "sync reads as a diff (Trax.Analyzers/AGENTS.md); ProfileTests and the pin projects "
             + "hold the parts that are Trax's own.",
-        ["Trax.Docs"] =
-            "Deferred: the ADR guard, the snippet tests and the skills publisher are .NET projects "
-            + "that no shared guard scans yet.",
     };
 
     /// <summary>The .NET folders CI builds that are expected to carry a <c>Tests.Meta</c>.</summary>
@@ -138,7 +135,11 @@ public partial class SharedGuardsTests
     [TestCaseSource(nameof(GuardedFolders))]
     public void AgentsMd_NamesEveryGuardOfTheFoldersOwn(string folder)
     {
-        var agents = File.ReadAllText(AgentsMd(folder));
+        // A folder whose Meta holds only the shared guards (Trax.Docs) needs no AGENTS.md; one with
+        // guards of its own and no AGENTS.md has every one of them reported as unnamed.
+        var agents = File.Exists(AgentsMd(folder))
+            ? File.ReadAllText(AgentsMd(folder))
+            : string.Empty;
 
         var unnamed = Directory
             .GetFiles(Path.Combine(MetaProject(folder), "Tests"), "*Tests.cs")

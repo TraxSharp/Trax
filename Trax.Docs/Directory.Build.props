@@ -3,6 +3,9 @@
        from the action's checkout inside another repository's CI run, and without a props file here
        MSBuild would keep walking up the runner's directories and import whatever it found there. -->
   <PropertyGroup>
+    <!-- Nothing here is packed; the sentinel keeps a local build from ever looking like a release
+         (Trax.Docs/adr/0042). -->
+    <Version>1.99.99</Version>
     <!-- Audit direct + transitive dependencies and fail the build on any known
          vulnerability (low through critical). -->
     <NuGetAuditMode>all</NuGetAuditMode>
