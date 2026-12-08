@@ -73,7 +73,8 @@ project would drift from its own packages after the first bump. Templates point 
 
 - `SkillsAreWellFormedTests` holds every skill to the release's rules (name, description, the internal marker, no
   stamped version, markdown only, links inside the skill), every docs link in a skill to a published page, and the
-  marketplace on `main` to the one the release expects.
+  marketplace on `main` to the one the release expects. It also requires the `trax` skill to name every other
+  skill, since an agent reaches a skill through that skill's table.
 - `SkillsCoverMigrationGuidesTests` holds `trax-upgrade` to every page under `migration-guides/`: a guide the skill
   does not link fails, naming the guide.
 - `Trax.Docs/tools/Trax.Skills.Publish` is the stage the `Skills` workflow runs; it applies the same rules and refuses to
@@ -87,6 +88,7 @@ environment.
 
 ## Changelog
 
+- **2026-12-08**: `SkillsAreWellFormedTests` requires the `trax` skill to route to every skill.
 - **2026-10-22**: The branch's protections are stated as settings the decision requires, not as facts, and point at
   where they are set up.
 - **2026-10-20**: Recorded.
