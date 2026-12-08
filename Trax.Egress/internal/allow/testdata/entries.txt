@@ -1,0 +1,57 @@
+# The egress entries a trax.deploy.json may name, and what the image does with each. Two readers hold the two sides
+# of the grammar to this one list: allow_test.go (the image's ParseEntry) and EgressContractTests in Trax.Cli.Tests.Meta
+# (the trax tool's DeployEgress.Normalize). Add a line here when either side's grammar changes.
+#
+#   accept <entry> <as the list writes it>   both accept it, and both write it the same way
+#   reject <entry>                           both refuse it
+#   image-only <entry>                       the image accepts it and the trax tool refuses it: the tool is the
+#                                            stricter, which is safe. The reverse (the tool accepts what the image
+#                                            refuses) would deploy a sidecar that refuses to start.
+#
+# An entry never holds a space, a comma or a new line: the image splits its list on them.
+
+accept api.example.com api.example.com:443
+accept registry.example.com:8443 registry.example.com:8443
+accept a.b a.b:443
+accept a-b.example.com:1 a-b.example.com:1
+accept api.example.com:65535 api.example.com:65535
+accept 1password.com 1password.com:443
+accept xn--bcher-kva.example xn--bcher-kva.example:443
+accept db.abc.us-east-1.rds.amazonaws.com db.abc.us-east-1.rds.amazonaws.com:443
+accept aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com:443
+
+reject API.example.com
+reject Api.Example.Com:443
+reject localhost
+reject localhost:443
+reject *.example.com
+reject https://api.example.com
+reject api.example.com/v1
+reject user@api.example.com
+reject api.example.com?x=1
+reject api.example.com=
+reject 10.0.0.1
+reject 10.0.0.1:443
+reject 2606:4700::1111
+reject [2606:4700::1111]:443
+reject example.123
+reject api.example.com:0
+reject api.example.com:65536
+reject api.example.com:0443
+reject api.example.com:+443
+reject api.example.com:44x
+reject api.example.com:443:1
+reject -api.example.com
+reject api-.example.com
+reject api..example.com
+reject .example.com
+reject api_example.com
+reject aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com
+
+# The deployment's own services and fixed addresses are written by the trax tool, never by the file.
+image-only tcp:database:5432
+image-only tcp:169.254.170.23:80
+# The image trims one trailing dot and reads an empty port, or a bracketed name, as the default; the tool refuses all three.
+image-only api.example.com.
+image-only api.example.com:
+image-only [api.example.com]:443

@@ -189,3 +189,50 @@ func TestDnsOverTcpReadsTheAnswer(t *testing.T) {
 		t.Errorf("nothing listening: %s, want %s", got, Blocked)
 	}
 }
+
+// unpairedBlocked names each probe kind that reports Blocked with no Open or Intercepted probe of its own kind, and
+// why its Blocked still means something. A new kind of Blocked probe fails TestEveryBlockedProbeHasAPositiveControl
+// until it has a positive control, or a reason here.
+var unpairedBlocked = map[string]string{
+	"dns": "the open tls and tcp probes resolve their names through the same resolver, so a resolver that answers " +
+		"nothing fails them, and the control fails when the check is not behind the egress at all",
+	"nft": "it reports Blocked only when nft ran and exited non-zero; one that cannot start is reported as not run " +
+		"(TestAnNftThatCannotRunIsNotBlocked)",
+}
+
+// TestEveryBlockedProbeHasAPositiveControl: a probe that reports Blocked whenever it fails passes by not working
+// unless something shows the same way out can open (Trax.Egress/AGENTS.md).
+func TestEveryBlockedProbeHasAPositiveControl(t *testing.T) {
+	l, err := allow.Parse("api.anthropic.com tcp:database:5432")
+	if err != nil {
+		t.Fatal(err)
+	}
+	positive := map[string]bool{}
+	blocked := map[string]bool{}
+	for _, p := range Probes(l, []string{"203.0.113.9:443"}, DefaultOutside) {
+		switch p.Want {
+		case Open, Intercepted:
+			positive[p.Kind] = true
+		case Blocked:
+			blocked[p.Kind] = true
+		}
+	}
+	for kind := range blocked {
+		if !positive[kind] && unpairedBlocked[kind] == "" {
+			t.Errorf("the %s probes must be blocked, and no %s probe must open: add a positive control, or say in "+
+				"unpairedBlocked why its Blocked means something", kind, kind)
+		}
+	}
+	for kind := range unpairedBlocked {
+		if positive[kind] || !blocked[kind] {
+			t.Errorf("unpairedBlocked names %s, which has a positive control or no blocked probe: remove it", kind)
+		}
+	}
+}
+
+func TestAnNftThatCannotRunIsNotBlocked(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if got := nft(context.Background(), "list", "ruleset"); got == Blocked || got == Open {
+		t.Errorf("an nft that is not there reported %q", got)
+	}
+}

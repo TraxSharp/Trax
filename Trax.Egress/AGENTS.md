@@ -44,3 +44,7 @@ test/e2e.sh localhost/trax-egress:dev
 - **The proxy connects to what the name resolves to, never to the address the app dialled**, and a TLS entry only
   to public addresses. Both are what makes an allowed name on a shared CDN harmless.
 - **A new probe in `check` must have a positive control** or be paired with one, so it cannot pass by not working.
+  `TestEveryBlockedProbeHasAPositiveControl` fails a kind of blocked probe with no probe of its kind that must open,
+  unless `unpairedBlocked` says why.
+- **The entry grammar has two readers**, this image and Trax.Cli's `DeployEgress`. A change to either adds lines to
+  `internal/allow/testdata/entries.txt`, which `allow_test.go` and Trax.Cli's `EgressContractTests` both read.
