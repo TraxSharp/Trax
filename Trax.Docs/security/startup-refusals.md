@@ -33,6 +33,7 @@ A refusal is raised at one of these points:
 | The builder call | The method itself throws while `Program.cs` registers services, before `builder.Build()`. |
 | `AddTraxGraphQL` | The GraphQL builder's `Build()` and the train census, while `AddTraxGraphQL(...)` runs. |
 | Host start | A hosted service checks the built container and schema in `StartingAsync`, before the host serves a request. |
+| `UseTraxGraphQL` | The endpoint checks the contract schemas' paths while it is mapped. |
 | `UseTraxApiDashboard` | The operations console checks its posture while it is mapped, and once more as the endpoint is built at host start. |
 
 ## Exposed surfaces
@@ -99,9 +100,57 @@ Roles are never checked at startup: Trax has no list of the roles that can exist
 | `AddTraxTailscaleAuth` with a default CORS policy that lets any origin in (`AllowAnyOrigin()`, or a predicate that admits an origin nobody serves) | Host start | `AddTraxTailscaleAuth() signs in whoever's device sent a request, and the default CORS policy lets any origin in ...` | Name the origins with `WithOrigins(...)`. See [AddTraxTailscaleAuth](/docs/sdk-reference/api-auth/add-trax-tailscale-auth#the-login-is-an-ambient-credential) |
 | `AddTraxTailscaleAuth` with an `AllowedOrigins` value that is not an origin | Host start | `AddTraxTailscaleAuth() AllowedOrigins holds a value that is not an origin ...` | Give a scheme and host, with a port if it is not the default: `https://app.example.com`. See [AddTraxTailscaleAuth](/docs/sdk-reference/api-auth/add-trax-tailscale-auth) |
 | A JWT bearer scheme whose signing key contains `do-not-use-in-production`, outside Development, however the key was set | Host start | `The JWT bearer scheme '<scheme>' validates tokens with a signing key containing 'do-not-use-in-production', ...` | Load the key from a secret store, or `UseAuthority(...)` |
+| A JWT bearer scheme that fetches its authority's metadata and keys without requiring HTTPS (`AllowHttpMetadata()`, or `RequireHttpsMetadata = false` however it was set), outside Development | Host start | `The JWT bearer scheme '<scheme>' fetches its authority's metadata and signing keys without requiring HTTPS ...` | Serve the authority over HTTPS and remove `AllowHttpMetadata()`. See [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth#http-metadata-starts-only-in-development) |
+| The same for an OpenID Connect scheme and its provider | Host start | `The OpenID Connect scheme '<scheme>' fetches its provider's metadata and signing keys without requiring HTTPS ...` | Serve the provider over HTTPS and remove `AllowHttpMetadata()`. See [AddTraxOidcAuth](/docs/sdk-reference/api-auth/add-trax-oidc-auth) |
 
 A key fetched from an authority's JWKS, or produced by an `IssuerSigningKeyResolver`, does not exist
 at startup and is not checked.
+
+## Registration order
+
+`AddTraxGraphQL()` checks the posture of the trains, machines and views registered before it and builds
+the schema from them, so one registered after it would be served unchecked or not at all. See
+[Registration order](/docs/reference/registration-order).
+
+| Cause | Raised | Message begins | Answer |
+|---|---|---|---|
+| A `[TraxQuery]`, `[TraxMutation]` or `[TraxBroadcast]` train registered after `AddTraxGraphQL()` | Host start | `These trains are exposed to GraphQL but were registered after AddTraxGraphQL(), ...` | Register them before `AddTraxGraphQL()`, for example inside `AddTrax(...)` |
+| A `[TraxMachine]` machine registered after `AddTraxGraphQL()`, or through a factory, so the schema has no `machines` root | Host start | `These machines are marked [TraxMachine], but AddTraxGraphQL() saw none of them, ...` | Register the machines before `AddTraxGraphQL()`, by their type or as an instance |
+| Views of machines served from features registered after `AddTraxGraphQL()`, so the schema has no `views` root | Host start | `These views of machines served from features are registered, but AddTraxGraphQL() saw none of them, ...` | Register the machines directory before `AddTraxGraphQL()` |
+
+## Persisted operations
+
+| Cause | Raised | Message begins | Answer |
+|---|---|---|---|
+| `RequirePersisted(true)` with an allowlist (`AllowOperations` or `AllowOperationsMatching`), outside Development | Host start | `UsePersistedOperations requires persisted operations and declares an allowlist ...` | Persist the documents that must run and send them by id, or declare the allowlist only in Development. See [Allowlist and dev carve-outs](/docs/api/persisted-operations#allowlist-and-dev-carve-outs) |
+| `AddPersistedOperationStore` declares a management gate other than the one `UsePersistedOperations` declares | Host start | `AddPersistedOperationStore declares the management gate <gate> and UsePersistedOperations declares <gate>, ...` | Declare the gate on `UsePersistedOperations` and remove `GateManagement` from the store |
+| Machines exposed through the typed GraphQL surface without persisted operations | Host start | `AddStateMachines exposes '<machine>' through the typed GraphQL surface, but persisted operations are not configured. ...` | `UsePersistedOperations(po => po.SingleNode())` on one node, or `po.UseRabbitMqInvalidation(...)` on more |
+| `UseRabbitMqInvalidation` with no `SigningKey` and no `AllowUnsignedMessages()`, or a key shorter than 32 bytes | `AddTraxGraphQL` | `UseRabbitMqInvalidation requires a SigningKey of at least 32 bytes, ...` or `RabbitMqInvalidationOptions.SigningKey must be at least 32 bytes ...` | A shared key of 32 random bytes on every node and uploader. See [Signing and transport](/docs/sdk-reference/persisted-operations/persisted-operations-builder#signing-and-transport) |
+| `PreviousSigningKeys` without a `SigningKey`, or one of them shorter than 32 bytes | `AddTraxGraphQL` | `RabbitMqInvalidationOptions.PreviousSigningKeys verify only beside a current SigningKey; ...` or `Every one of RabbitMqInvalidationOptions.PreviousSigningKeys must be at least 32 bytes.` | Set `SigningKey`, and give every previous key 32 bytes or more |
+| `MaxClockSkew` not positive, or longer than one hour | `AddTraxGraphQL` | `RabbitMqInvalidationOptions.MaxClockSkew must be ...` | A skew above zero and at most one hour |
+| A plain `amqp://` broker that is not on this machine, without `AllowInsecureTransport` | `AddTraxGraphQL` | `The RabbitMQ broker <host> is not reached over TLS, ...` | An `amqps://` URI, or `AllowInsecureTransport` when the network to the broker is trusted |
+
+## Contract schemas
+
+A [contract schema](/docs/sdk-reference/graphql-api/add-contract-schema) is checked with every problem
+named at once; the rows here are the ones about posture. Its
+[Startup checks](/docs/sdk-reference/graphql-api/add-contract-schema#startup-checks) list the rest.
+
+| Cause | Raised | Message begins | Answer |
+|---|---|---|---|
+| A contract train with neither `[TraxAuthorize]` nor `[TraxAllowAnonymous]` on a contract with no `RequireAuthorization`, with both, or with `[TraxAllowAnonymous]` on a gated contract | `AddTraxGraphQL` | `The contract schema '<name>' (<source>) cannot be served as written:`, then `<coordinate>: contract-schema train '<type>' ...` | Add one marker, remove one, or gate the contract |
+| An idempotent field whose train is `[TraxAllowAnonymous]` | `AddTraxGraphQL` | As above, then `<coordinate> is idempotent, but its train <type> is [TraxAllowAnonymous]: ...` | Mark the train `[TraxAuthorize]`, or drop `.Idempotent(...)` |
+| A contract at the trax schema's route prefix or the operations console's path | `UseTraxGraphQL` | `The contract schema '<name>' is at '<path>', where UseTraxGraphQL maps the trax schema. ...` or `... where UseTraxApiDashboard maps the operations console. ...` | Give the contract a path of its own with `At(...)` |
+
+## Brokers and the database
+
+| Cause | Raised | Message begins | Answer |
+|---|---|---|---|
+| `UseRabbitMq` with no `SigningKey` and no `AllowUnsignedMessages()`, or a key shorter than 32 bytes | The builder call | `RabbitMqBroadcasterOptions requires a SigningKey of at least 32 bytes, ...` or `RabbitMqBroadcasterOptions.SigningKey must be at least 32 bytes ...` | A key of 32 random bytes shared by every process on the exchange. See [Signing and transport](/docs/sdk-reference/configuration/use-rabbit-mq#signing-and-transport) |
+| `PreviousSigningKeys` without a `SigningKey`, or one of them shorter than 32 bytes | The builder call | `RabbitMqBroadcasterOptions.PreviousSigningKeys verify only beside a current SigningKey; ...` or `Every one of RabbitMqBroadcasterOptions.PreviousSigningKeys must be at least 32 bytes.` | Set `SigningKey`, and give every previous key 32 bytes or more |
+| `MaxClockSkew` not positive, or longer than one hour | The builder call | `RabbitMqBroadcasterOptions.MaxClockSkew must be ...` | A skew above zero and at most one hour |
+| A plain `amqp://` broker that is not on this machine, without `AllowInsecureTransport` | The builder call | `The RabbitMQ broker <host> is not reached over TLS, ...` | An `amqps://` URI, or `AllowInsecureTransport` when the network to the broker is trusted |
+| `UsePostgres` with a server that is not on this machine and an SSL mode below `VerifyCA` | The builder call | `The Postgres server <host> is not reached over a verified TLS connection, ...` | `SSL Mode=VerifyFull` (or `VerifyCA`) in the connection string; or, on a trusted network, `AllowInsecurePostgresTransport()` before `UsePostgres`, or `TRAX_POSTGRES_INSECURE_TRANSPORT=allow`. See [UsePostgres](/docs/sdk-reference/configuration/use-postgres) |
 
 ## Subscriptions
 
@@ -127,6 +176,36 @@ at startup and is not checked.
 
 [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard) documents the options
 these refer to.
+
+## The checks that run at host start
+
+The checks Trax.Api registers, each run in `StartingAsync` before the host serves a request, and the
+refusals each raises. The mediator's check on train authorization and the console's endpoint check
+are not among them.
+
+| Check | Refusals |
+|---|---|
+| `QueryModelReachValidator` | Exposed surfaces: an entity a query model reaches with no posture |
+| `TypeExtensionExposureValidator` | Exposed surfaces: a type extension's field with no gate, both markers, or HotChocolate's attributes |
+| `QueryModelAuthorizationSchemaValidator` | Exposed surfaces: a missing or misplaced `@authorize` directive |
+| `TrainAuthorizationPolicyValidator` | Policies: a train's unregistered policy |
+| `QueryModelAuthorizationValidator` | Policies: a query model's unregistered policy |
+| `SchemaAuthorizationPolicyValidator` | Policies: any other `@authorize` directive naming an unregistered policy |
+| `TraxGraphQLAuthPolicyValidator` | Policies: the endpoint policy is not registered |
+| `TraxOperationsServiceValidator` | The operations namespace: a missing scheduler or mediator service |
+| `DemoApiKeyEnvironmentValidator` | Credentials: a demo API key outside Development |
+| `ShortApiKeyEnvironmentValidator` | Credentials: an API key shorter than 32 characters outside Development |
+| `DemoJwtKeyEnvironmentValidator` | Credentials: a demo JWT signing key outside Development |
+| `HttpMetadataJwtEnvironmentValidator` | Credentials: JWT metadata over HTTP outside Development |
+| `HttpMetadataOidcEnvironmentValidator` | Credentials: OpenID Connect metadata over HTTP outside Development |
+| `TailscaleTrustValidator` | Credentials: every `AddTraxTailscaleAuth` refusal |
+| `TrainRegistrationOrderValidator` | Registration order: a train registered after `AddTraxGraphQL()` |
+| `MachineRegistrationOrderValidator` | Registration order: a machine `AddTraxGraphQL()` did not see |
+| `ViewRegistrationOrderValidator` | Registration order: views `AddTraxGraphQL()` did not see |
+| `PersistedOperationsAllowlistEnvironmentValidator` | Persisted operations: an allowlist under enforcement outside Development |
+| `PersistedOperationStoreGateValidator` | Persisted operations: two management gates |
+| `MachineSurfacePersistedOperationsValidator` | Persisted operations: machines exposed without them |
+| `TraxSubscriptionAuthWiringValidator` | Subscriptions: HotChocolate's default socket interceptor |
 
 ## Not refused at startup
 

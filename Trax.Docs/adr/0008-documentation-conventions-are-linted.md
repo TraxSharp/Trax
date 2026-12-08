@@ -79,6 +79,10 @@ these lints the moment they touch a page.
 - `MigrationsAreDocumentedTests` requires every Postgres and SQLite migration to be named in the
   database migrations guide, or recorded in its `NotInTheGuide` set with the reason it changes
   nothing an upgrader sees.
+- `ErrorCodesAreDocumentedTests` requires every error code Trax.Api's source raises on the error-code
+  page, and keeps `tests/Trax.Docs.Tests/KnownErrorCodes.txt`, which may only grow, so a code is never
+  renamed silently. `StartupRefusalsAreDocumentedTests` requires every startup gate on the
+  startup-refusals page.
 
 Not covered: most fences are marked `fragment` or not yet marked, and neither compiles; which
 marker a fence must carry is [0050](./0050-docs-pages-are-typed-and-their-code-is-checked-against-the-code.md). The public API guard checks
@@ -90,6 +94,7 @@ exists in the checkout, not that the example behaves as the page says.
 
 ## Changelog
 
+- **2026-12-08**: `ErrorCodesAreDocumentedTests` and `StartupRefusalsAreDocumentedTests` named.
 - **2026-10-16**: The npm package's exports are held to the documented-API rule too.
 - **2026-10-13**: Snippets compile against the projects of the same checkout, not pinned packages,
   and every C# fence now carries a marker, recorded in 0050.
