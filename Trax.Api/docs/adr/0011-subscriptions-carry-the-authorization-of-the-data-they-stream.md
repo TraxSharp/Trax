@@ -35,8 +35,8 @@ it subscribes.
   endpoint policy, then the operations gate, the machine's watch rule, or that the run is still
   the caller's. The push and `runProgress` end with the `NOT_FOUND` event a refused subscribe
   gets.
-- `onDataChanged` needs the operations authorization when the surface is exposed, and an
-  authenticated caller when it is not.
+- `onDataChanged` needs the operations authorization. A host that does not expose the surface
+  refuses every subscriber: the signals describe the operations view's data.
 
 A `[TraxBroadcast]` train answers the same posture question as a train exposed as a field: on an
 open endpoint it must declare `[TraxAuthorize]` or `[TraxAllowAnonymous]`, or the host does not
@@ -89,7 +89,7 @@ every build.
   public one sees events with the failure reason masked unless it came from a `TrainException`
   and without host detail or output; an object output arrives as JSON for a train the host
   opted in, and the operations view receives it without the opt-in; `onDataChanged` without operations
-  needs an authenticated subscriber; a broadcast train without a posture fails at startup; every
+  refuses every subscriber; a broadcast train without a posture fails at startup; every
   field on the subscription root declares its authorization; and the census accepts Trax's own
   fields.
 - `SubscriptionRecheckTests` pins the re-check: a lifecycle, step, data-change and operator
@@ -115,6 +115,8 @@ published between a change and the next check is still delivered.
 
 ## Changelog
 
+- **2026-12-08**: `onDataChanged` follows the operations gate alone; without the surface it is
+  refused.
 - **2026-11-05**: The re-check asks the endpoint policy first, for every subscription, and
   `runProgress` is re-checked.
 - **2026-10-29**: A subscription's authorization is made again at every connection re-check

@@ -83,11 +83,11 @@ internal sealed class LifecycleSubscriptionAccess(
     }
 
     /// <summary>
-    /// True when <paramref name="user"/> may receive data-change signals: the operations
-    /// authorization when the operations surface is exposed, otherwise any authenticated caller.
+    /// True when <paramref name="user"/> may receive data-change signals: they describe the
+    /// operations view's data, so only a caller the operations gate admits gets them, and nobody
+    /// on a host that does not expose the operations surface.
     /// </summary>
-    public async ValueTask<bool> DataChangesFor(ClaimsPrincipal? user) =>
-        OperationsExposed ? await OperationsFor(user).ConfigureAwait(false) : IsAuthenticated(user);
+    public ValueTask<bool> DataChangesFor(ClaimsPrincipal? user) => OperationsFor(user);
 
     /// <summary>
     /// True when <paramref name="user"/> may follow the operator's feeds that exist only in the
