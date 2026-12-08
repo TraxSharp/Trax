@@ -85,7 +85,8 @@ builder checks this folder shares with Trax.Mediator and Trax.Scheduler: `Builde
 (each builder's `Build()` lives in its `.Build` partial) and `BuilderOrderDiagnosticsTests` (a
 builder call in the wrong order fails to compile with an error naming the call that comes first).
 These are this folder's own: `MigrationsIntegrityTests`, `ModelPersistentPairingTests`,
-`PostgresMigrationRerunTests`, `ServiceTrainRunIsSealedTests` (`0009`), and
+`PostgresMigrationRerunTests`, `ServiceTrainRunIsSealedTests` (`0009`),
+`NoDictionaryKeyPolicyTests` (no source sets `DictionaryKeyPolicy`, central `docs/0023`), and
 `PostgresEnumVocabularyTests`, which checks that the three Postgres enum mappings name the same
 enums and that each enum's members match its migrations (`0006`).
 
