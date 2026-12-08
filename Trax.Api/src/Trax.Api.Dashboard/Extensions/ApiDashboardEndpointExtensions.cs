@@ -448,9 +448,8 @@ public static class ApiDashboardEndpointExtensions
                 return;
 
             throw new InvalidOperationException(
-                "The dashboard's authorization policy names the authentication scheme(s) "
-                    + $"{string.Join(", ", missing.Select(m => $"'{m}'"))}, which are not "
-                    + "registered, so every request it refuses would fail with a 500. Register "
+                "The dashboard's authorization policy names authentication schemes that are not "
+                    + $"registered ({string.Join(", ", missing.Select(m => $"'{m}'"))}), so every request it refuses would fail with a 500. Register "
                     + "them with builder.Services.AddAuthentication().Add...(...)."
             );
         }

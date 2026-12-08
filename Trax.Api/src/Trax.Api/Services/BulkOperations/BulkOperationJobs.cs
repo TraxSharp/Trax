@@ -124,8 +124,7 @@ internal sealed class BulkOperationJobs
             var (snapshot, grant) = await SnapshotAndGrantAsync(request, ct).ConfigureAwait(false);
 
             var ids = snapshot.Ids;
-            var noun = BulkOperationRun.Noun(request.Kind);
-            if (SnapshotRefusal(request, ids, noun) is { } stale)
+            if (SnapshotRefusal(request, ids) is { } stale)
                 return stale;
 
             lock (_gate)
@@ -147,7 +146,7 @@ internal sealed class BulkOperationJobs
                 Current = Task.Run(() => RunAsync(run, grant), cancellationToken: ct);
                 return new StartBulkOperationResponse(
                     Success: true,
-                    string.Create(CultureInfo.InvariantCulture, $"Started: {run.Total} {noun}."),
+                    $"Started: {BulkOperationRun.Count(request.Kind, run.Total)}.",
                     run.Total,
                     run.Read()
                 );
@@ -210,8 +209,7 @@ internal sealed class BulkOperationJobs
     // Refuses a start whose snapshot no longer matches the count the caller confirmed, or matches nothing.
     private static StartBulkOperationResponse? SnapshotRefusal(
         BulkOperationRequest request,
-        long[] ids,
-        string noun
+        long[] ids
     )
     {
         if (ids.Length != request.ExpectedCount)
@@ -219,7 +217,7 @@ internal sealed class BulkOperationJobs
                 Success: false,
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"The filter matches {ids.Length} {noun} now, not the {request.ExpectedCount} "
+                    $"The filter matches {BulkOperationRun.Count(request.Kind, ids.Length)} now, not the {request.ExpectedCount} "
                 ) + "confirmed, so nothing was started. Confirm the new count and start again.",
                 ids.Length,
                 Operation: null
@@ -227,7 +225,7 @@ internal sealed class BulkOperationJobs
         if (ids.Length == 0)
             return new StartBulkOperationResponse(
                 Success: false,
-                $"The filter matches no {noun}, so nothing was started.",
+                $"The filter matches no {BulkOperationRun.Noun(request.Kind)}, so nothing was started.",
                 0,
                 Operation: null
             );

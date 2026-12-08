@@ -114,8 +114,8 @@ export const AcknowledgeSelected: Story = {
     await userEvent.click(c.getByLabelText("Select #701"));
     await userEvent.click(c.getByLabelText("Select #702"));
     await userEvent.click(c.getByText("Acknowledge selected"));
-    await waitFor(() => expect(c.getByText("Acknowledge 2 dead letter(s)")).toBeInTheDocument());
-    const modal = modalOf(c, "Acknowledge 2 dead letter(s)");
+    await waitFor(() => expect(c.getByText("Acknowledge 2 dead letters")).toBeInTheDocument());
+    const modal = modalOf(c, "Acknowledge 2 dead letters");
     await userEvent.type(within(modal).getByPlaceholderText("Reason / note…"), "bulk resolved");
     await userEvent.click(within(modal).getByRole("button", { name: "Acknowledge" }));
     await waitFor(() => expect(c.getAllByText("Acknowledged", badge)).toHaveLength(3));

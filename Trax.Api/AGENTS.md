@@ -94,6 +94,8 @@ not to record. The format is
   `BroadcastReplayCache`.
 - `SignatureComparisonTests` requires every file in this folder or upstream that computes an HMAC
   to compare with `CryptographicOperations.FixedTimeEquals`.
+- `NoParenthesisedPluralsTests` refuses a `run(s)`-style plural in the string literals of `src`
+  and of the console's `ClientApp/src`; messages count with `Plural.Of` or `plural()`.
 
 Runtime validators fail the host at startup rather than at request time: those under
 `src/Trax.Api.GraphQL/Startup/` and `src/Trax.Api.GraphQL.PersistedOperations/Startup/`,

@@ -231,7 +231,7 @@ entry (a unique index enforces it):
   entry; the newest dead letter carries its `DeadLetterId`.
 
 `Count` is the number of dead letters resolved, and `Message` says how many were folded and
-skipped, for example `"3 dead letter(s) requeued; 1 folded into another dead letter's entry for the same manifest; 2 skipped because their manifest already has a queued entry."`
+skipped, for example `"3 dead letters requeued; 1 folded into another dead letter's entry for the same manifest; 2 skipped because their manifest already has a queued entry."`
 A skipped dead letter can be requeued once the queued entry has been dispatched.
 
 **It is safe to press twice.** Every operation matches only dead letters still

@@ -386,7 +386,7 @@ describe("writes (real mutations, verified by re-query)", () => {
     };
     expect(ack.success).toBe(true);
     expect(typeof ack.count).toBe("number");
-    expect(ack.message).toMatch(/across 1 of 2 manifest group\(s\)/);
+    expect(ack.message).toMatch(/across 1 of 2 manifest groups/);
     expect(pick(await gql(executionDetailDocument, { id: 4 }), "operations.executionDetail.cancellationRequested")).toBe(true);
     expect(pick(await gql(cancelGroupsDocument, { ids: [] }), "operations.cancelGroups.success")).toBe(false);
   });

@@ -129,7 +129,7 @@ describe("work queue / runs", () => {
     expect(entries).toEqual({
       success: true,
       count: 1,
-      message: `1 of 2 work queue entry(s) cancelled. 1 skipped: ${USER_OWNED_RUN_CANCEL_REFUSAL}`,
+      message: `1 of 2 work queue entries cancelled. 1 skipped: ${USER_OWNED_RUN_CANCEL_REFUSAL}`,
     });
   });
 
@@ -571,7 +571,7 @@ describe("log levels", () => {
       (await c.mutation(setLogLevelsDocument, { levels: [{ category: "microsoft.aspnetcore", level: "ERROR" }] })).data,
       "operations.config.setLogLevels",
     );
-    expect(ack).toMatchObject({ success: true, count: 1, notApplied: [], message: "1 log level(s) set in this process." });
+    expect(ack).toMatchObject({ success: true, count: 1, notApplied: [], message: "1 log level set in this process." });
     const row = (await levels(c)).find((l) => l.category === "Microsoft.AspNetCore")!;
     expect(row).toMatchObject({ level: "Error", overridden: true, configuredLevel: "Warning" });
   });

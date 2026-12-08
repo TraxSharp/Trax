@@ -8,6 +8,7 @@ using HotChocolate.Language;
 using HotChocolate.Types;
 using HotChocolate.Types.Descriptors;
 using Trax.Api.GraphQL.Validation;
+using Trax.Api.Text;
 using Trax.StateMachine;
 using Trax.StateMachine.Persistence;
 
@@ -48,7 +49,7 @@ internal sealed class MachineTypeModule(
             .ToList();
         if (problems.Count > 0)
             throw new InvalidOperationException(
-                $"{problems.Count} problem(s) stop this host from serving its machines under the machines root:"
+                $"{Plural.Of(problems.Count, "problem stops", "problems stop")} this host from serving its machines under the machines root:"
                     + Environment.NewLine
                     + string.Join(Environment.NewLine, problems.Select(p => "  - " + p))
             );

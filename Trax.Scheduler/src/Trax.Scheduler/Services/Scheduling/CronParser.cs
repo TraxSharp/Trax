@@ -1,4 +1,5 @@
 using Cronos;
+using Trax.Scheduler.Services.Text;
 
 namespace Trax.Scheduler.Services.Scheduling;
 
@@ -63,7 +64,7 @@ internal static class CronParser
         var format = DetectFormat(expression);
         if (format is null)
             return $"cronExpression '{expression}' has "
-                + $"{expression.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length} field(s); "
+                + $"{Plural.Of(expression.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, "field", "fields")}; "
                 + "a cron expression has 5 or 6 (with seconds).";
 
         CronExpression parsed;

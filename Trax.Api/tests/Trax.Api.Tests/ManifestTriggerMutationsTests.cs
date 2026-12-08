@@ -97,7 +97,7 @@ public class ManifestTriggerMutationsTests
                     1,
                     0,
                     0,
-                    "2 queued, 1 already queued (that entry now runs as the trigger) across 1 of 1 manifest group(s).",
+                    "2 queued, 1 already queued (that entry now runs as the trigger) across 1 of 1 manifest group.",
                     []
                 )
             );

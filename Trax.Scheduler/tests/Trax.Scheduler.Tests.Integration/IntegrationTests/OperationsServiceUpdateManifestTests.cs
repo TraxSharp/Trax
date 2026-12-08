@@ -60,7 +60,7 @@ public class OperationsServiceUpdateManifestTests : TestSetup
 
     [TestCase("99 * * * *", "not a valid cron expression")]
     [TestCase("0 0 30 2 *", "never fires")]
-    [TestCase("* * *", "has 3 field(s)")]
+    [TestCase("* * *", "has 3 fields")]
     public async Task A_cron_expression_the_scheduler_cannot_use_is_refused_and_nothing_saved(
         string cron,
         string reason

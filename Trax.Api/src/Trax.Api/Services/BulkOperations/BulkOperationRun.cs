@@ -1,5 +1,6 @@
 using System.Globalization;
 using Trax.Api.DTOs;
+using Trax.Api.Text;
 using Trax.Scheduler.Services.Operations;
 
 namespace Trax.Api.Services.BulkOperations;
@@ -44,10 +45,7 @@ internal sealed class BulkOperationRun
         StartedAt = startedAt;
         Total = snapshot.Ids.Length;
         _snapshot = snapshot;
-        _message = string.Create(
-            CultureInfo.InvariantCulture,
-            $"{Describe(Kind)} {Total} {Noun(Kind)}."
-        );
+        _message = $"{Describe(Kind)} {Count(Kind, Total)}.";
     }
 
     public Guid Id { get; }
@@ -133,7 +131,7 @@ internal sealed class BulkOperationRun
                 LongestBatch = took;
             _message = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{Describe(Kind)} {Total} {Noun(Kind)}: {_done} done and {_failed} failed so far."
+                $"{Describe(Kind)} {Count(Kind, Total)}: {_done} done and {_failed} failed so far."
             );
         }
     }
@@ -165,7 +163,7 @@ internal sealed class BulkOperationRun
                 message
                 ?? string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{Past(Kind)} {_done} of {Total} {Noun(Kind)}; {_failed} did not take."
+                    $"{Past(Kind)} {_done} of {Count(Kind, Total)}; {_failed} did not take."
                 );
             _snapshot = null;
             return new BulkOperationOutcome(
@@ -211,8 +209,21 @@ internal sealed class BulkOperationRun
     public static string Noun(BulkOperationKind kind) =>
         kind switch
         {
-            BulkOperationKind.Cancel => "run(s)",
-            BulkOperationKind.Requeue or BulkOperationKind.Acknowledge => "dead letter(s)",
-            _ => "manifest(s)",
+            BulkOperationKind.Cancel => "runs",
+            BulkOperationKind.Requeue or BulkOperationKind.Acknowledge => "dead letters",
+            _ => "manifests",
+        };
+
+    /// <summary><paramref name="count"/> of the kind's ids, as a message says it: <c>1 run</c>, <c>3 runs</c>.</summary>
+    public static string Count(BulkOperationKind kind, long count) =>
+        kind switch
+        {
+            BulkOperationKind.Cancel => Plural.Of(count, "run", "runs"),
+            BulkOperationKind.Requeue or BulkOperationKind.Acknowledge => Plural.Of(
+                count,
+                "dead letter",
+                "dead letters"
+            ),
+            _ => Plural.Of(count, "manifest", "manifests"),
         };
 }

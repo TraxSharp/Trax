@@ -436,7 +436,7 @@ public class GraphQLOperationsTests
                     0,
                     0,
                     0,
-                    "3 queued across 1 of 1 manifest group(s).",
+                    "3 queued across 1 of 1 manifest group.",
                     []
                 )
             );

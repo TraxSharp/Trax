@@ -6,6 +6,7 @@ import type { EffectInfo } from "../types";
 import { TermHelp } from "../components/TermHelp";
 import { useTraxMutation, useTraxQuery } from "../lib/consoleClient";
 import { effectsDocument, setEffectEnabledDocument } from "../trax/index.g";
+import { plural } from "../lib/plural";
 
 // The registered effects and whether each runs, as the Blazor EffectsSettingsPage shows them: a
 // switch per toggleable effect and Enable all / Disable all edit the page, Save sends each changed
@@ -138,7 +139,7 @@ export function EffectsSettingsPage() {
         <div className="flex items-center justify-end gap-2 mt-4">
           {dirty && (
             <span className="text-xs text-warn-fg mr-auto">
-              {changed.length} unsaved change(s)
+              {plural(changed.length, "unsaved change", "unsaved changes")}
             </span>
           )}
           <button

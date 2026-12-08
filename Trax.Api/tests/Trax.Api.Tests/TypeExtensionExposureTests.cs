@@ -444,7 +444,7 @@ public class TypeExtensionExposureTests
         );
 
         ex.Should().BeOfType<InvalidOperationException>();
-        ex.NotNull().Message.Should().Contain("3 GraphQL field(s)");
+        ex.NotNull().Message.Should().Contain("3 GraphQL fields or type extensions");
         ex.Message.Should().Contain("PublicThing.undeclared");
         ex.Message.Should().Contain("PublicThing.secondUndeclared");
         ex.Message.Should().Contain("RootQuery.undeclaredRootQueryField");

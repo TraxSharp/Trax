@@ -47,7 +47,7 @@ public partial class SystemActionsBrowserTests : ConsoleTest
 
             await toggle.ClickAsync().ConfigureAwait(false);
             await Assertions
-                .Expect(Page.GetByText("1 unsaved change(s)"))
+                .Expect(Page.GetByText("1 unsaved change"))
                 .ToBeVisibleAsync()
                 .ConfigureAwait(false);
             var sent = Console.SendsAsync("SetEffectEnabled");
@@ -194,7 +194,7 @@ public partial class SystemActionsBrowserTests : ConsoleTest
             levels.GetArrayLength().Should().Be(1, "only the changed category is sent");
 
             await Assertions
-                .Expect(Console.Toast("log level(s) set"))
+                .Expect(Console.Toast("set in this process."))
                 .ToBeVisibleAsync(new() { Timeout = Render });
             Levels()
                 .GetLogLevels()

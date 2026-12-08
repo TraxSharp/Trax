@@ -30,6 +30,7 @@ import {
   triggerManifestDocument,
   triggerManifestsDocument,
 } from "../trax/index.g";
+import { plural } from "../lib/plural";
 
 const PAGE_SIZE = 25;
 const SCHEDULES: (ScheduleType | "")[] = [
@@ -140,8 +141,8 @@ export function ManifestsPage() {
   // can be changed and sent again; an accepted batch clears it and shows each id it noted.
   async function triggerSelected(askAfresh: boolean) {
     const what = askAfresh
-      ? `Queue ${selectedIds.length} manifest(s), asking afresh? A queued retry each releases asks its decider again instead of replaying the failed run's decisions.`
-      : `Queue ${selectedIds.length} manifest(s) now?`;
+      ? `Queue ${plural(selectedIds.length, "manifest", "manifests")}, asking afresh? A queued retry each releases asks its decider again instead of replaying the failed run's decisions.`
+      : `Queue ${plural(selectedIds.length, "manifest", "manifests")} now?`;
     if (!(await confirmAction({ title: askAfresh ? "Queue, asking afresh" : "Queue manifests", message: what }))) return;
     setBusy(true);
     setBatchReport(null);

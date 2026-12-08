@@ -1387,7 +1387,7 @@ public class ManifestRetryReplaysDecisionsTests
 
             result.Success.Should().BeTrue();
             result.Count.Should().Be(0, "the flag was already off");
-            result.Message.Should().Contain("1 queued retry(s) no longer replay");
+            result.Message.Should().Contain("1 queued retry no longer replays");
             recording.Domains.Should().Contain(ChangeDomain.WorkQueue);
             (await QueuedEntryOf(manifest)).ReplayDecisionsOf.Should().BeNull();
         }

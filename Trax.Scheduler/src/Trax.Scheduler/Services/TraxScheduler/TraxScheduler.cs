@@ -18,6 +18,7 @@ using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.CancellationRegistry;
 using Trax.Scheduler.Services.ManifestPruning;
 using Trax.Scheduler.Services.Operations;
+using Trax.Scheduler.Services.Text;
 using Trax.Scheduler.Trains.ManifestManager.Utilities;
 using Schedule = Trax.Scheduler.Services.Scheduling.Schedule;
 
@@ -1818,10 +1819,7 @@ public class TraxScheduler(
 
             return new BatchDeadLetterResult(
                 acknowledged,
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{acknowledged} dead letter(s) acknowledged"
-                )
+                $"{Plural.Of(acknowledged, "dead letter", "dead letters")} acknowledged"
             );
         }
     }
@@ -1929,10 +1927,7 @@ public class TraxScheduler(
 
         public BatchDeadLetterResult ToResult()
         {
-            var message = string.Create(
-                CultureInfo.InvariantCulture,
-                $"{Resolved} dead letter(s) requeued"
-            );
+            var message = $"{Plural.Of(Resolved, "dead letter", "dead letters")} requeued";
             if (Folded > 0)
                 message += string.Create(
                     CultureInfo.InvariantCulture,
@@ -2009,10 +2004,7 @@ public class TraxScheduler(
 
         return new BatchDeadLetterResult(
             acknowledged,
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"{acknowledged} dead letter(s) acknowledged"
-            )
+            $"{Plural.Of(acknowledged, "dead letter", "dead letters")} acknowledged"
         );
     }
 
