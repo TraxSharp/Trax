@@ -18,11 +18,11 @@ export const turnstileDocuments: readonly MachineDocument[] = [
     document: "subscription TurnstileMachineChanged($id: UUID!) { turnstileChanged(id: $id) { rowId revision state context { paidWith } dueAt dueAtKnown availableEvents gone reload problem { code message } } }",
   },
   {
-    id: "trax_machine_turnstile_coin_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc1948694f0b2eff7081714",
+    id: "trax_machine_turnstile_coin_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486717429fd5f9fe2e7",
     machine: "turnstile",
     operation: "coin",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "mutation TurnstileCoin($id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String) { machines { turnstile { coin(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation TurnstileCoin($id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String) { machines { turnstile { coin(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
     id: "trax_machine_turnstile_discard_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc194867272e7532ff087f0",
@@ -32,25 +32,25 @@ export const turnstileDocuments: readonly MachineDocument[] = [
     document: "mutation TurnstileDiscard($id: UUID!, $requestId: String!) { machines { turnstile { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_turnstile_get_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486613697b777088401",
+    id: "trax_machine_turnstile_get_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc1948601c75978205da8e9",
     machine: "turnstile",
     operation: "get",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "query TurnstileGet($id: UUID!) { machines { turnstile { get(id: $id) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "query TurnstileGet($id: UUID!) { machines { turnstile { get(id: $id) { id revision state context { paidWith } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_turnstile_push_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486a90e17431d27de45",
+    id: "trax_machine_turnstile_push_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486bf93182f72eaa26d",
     machine: "turnstile",
     operation: "push",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "mutation TurnstilePush($id: UUID!, $requestId: String!, $clientResult: String) { machines { turnstile { push(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation TurnstilePush($id: UUID!, $requestId: String!, $clientResult: String) { machines { turnstile { push(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { paidWith } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_turnstile_start_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc194860f810cb4188b5241",
+    id: "trax_machine_turnstile_start_4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486dc4fef34863029e5",
     machine: "turnstile",
     operation: "start",
     irHash: "4bf6af4201ab2b07c86add8b4efa928bb69aea44599f706dbd8cba0c7cc19486",
-    document: "mutation TurnstileStart($requestId: String!) { machines { turnstile { start(requestId: $requestId) { id revision state context { paidWith } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation TurnstileStart($requestId: String!) { machines { turnstile { start(requestId: $requestId) { id revision state context { paidWith } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
 ];
 

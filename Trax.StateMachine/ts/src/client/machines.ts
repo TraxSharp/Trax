@@ -115,6 +115,8 @@ interface TypedAnswer {
   dueAt?: string | null;
   /** False on a replay the instance has moved past: the server cannot know its due time, and `dueAt` means nothing. */
   dueAtKnown?: boolean | null;
+  /** On a start: true when this request created the instance, false when it answered an earlier start's. */
+  created?: boolean | null;
   state?: string | null;
   context?: Record<string, unknown> | null;
   discarded?: boolean;
@@ -294,6 +296,8 @@ export function createMachineExecutor(
         revision: answer.revision ?? null,
         // A due time the server says it cannot know is left out, so it is never read as null ("no timer").
         ...(answer.dueAtKnown === false ? {} : { dueAt: answer.dueAt }),
+        // Only a start answers it; left out rather than guessed when the server does not say.
+        ...(typeof answer.created === 'boolean' ? { created: answer.created } : {}),
       };
     };
 

@@ -151,6 +151,18 @@ credential moves to it.
   run ends, `followRunProgress` calls `onEnd` with a `TraxOperationError` whose `code` is `CONNECTION_CHANGED`, not
   with nothing: follow the run again over the new connection.
 
+## A typed start says whether it created the instance
+
+Each machine's answer type has a `created` field: on `start`, true when the request created the instance and false
+when a start with the same `requestId` already had; null on every other operation. Every machine document selects
+the whole answer, so every machine document's text and id move with it.
+
+- **Regenerate the client** (`--trax-export-client`, then `trax client`) and deploy it with the host. A client
+  holding the old ids is answered `CLIENT_OUTDATED`.
+- **`startDraft` no longer guesses `created`.** It was `true` whenever the answer did not say, so a draft resumed
+  by its request id read as new. Now it is the host's answer, and absent when the host gives none; code that tested
+  `created` to decide whether to resume reads `created === false` as resumed, or handles absent explicitly.
+
 ## Persisted-operation management moved out of operations
 
 The fields that upload, deactivate, restore, list and show the history of persisted operations moved from

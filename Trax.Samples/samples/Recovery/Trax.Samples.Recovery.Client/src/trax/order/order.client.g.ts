@@ -11,11 +11,11 @@ export { order };
 /** The persisted documents of 'order', by the ids the host registered. */
 export const orderDocuments: readonly MachineDocument[] = [
   {
-    id: "trax_machine_order_addItem_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd3201f0b4af0b107289",
+    id: "trax_machine_order_addItem_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd329dc1362e226836cb",
     machine: "order",
     operation: "addItem",
     irHash: "40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32",
-    document: "mutation OrderAddItem($id: UUID!, $input: NewItemInput!, $requestId: String!, $clientResult: String) { machines { order { addItem(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { items total } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "mutation OrderAddItem($id: UUID!, $input: NewItemInput!, $requestId: String!, $clientResult: String) { machines { order { addItem(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { items total } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
     id: "trax_machine_order_changed_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd324d7de1fd4a8ceb08",
@@ -32,25 +32,25 @@ export const orderDocuments: readonly MachineDocument[] = [
     document: "mutation OrderDiscard($id: UUID!, $requestId: String!) { machines { order { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_order_get_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32e18ac3c7d226f46d",
+    id: "trax_machine_order_get_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32fa0a57f8da39bc2e",
     machine: "order",
     operation: "get",
     irHash: "40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32",
-    document: "query OrderGet($id: UUID!) { machines { order { get(id: $id) { id revision state context { items total } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "query OrderGet($id: UUID!) { machines { order { get(id: $id) { id revision state context { items total } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
-    id: "trax_machine_order_placeOrder_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd326b2644146c286013",
+    id: "trax_machine_order_placeOrder_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd3227788081654e9c0b",
     machine: "order",
     operation: "placeOrder",
     irHash: "40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32",
-    document: "mutation OrderPlaceOrder($id: UUID!, $requestId: String!, $clientResult: String) { machines { order { placeOrder(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items total } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "mutation OrderPlaceOrder($id: UUID!, $requestId: String!, $clientResult: String) { machines { order { placeOrder(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items total } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
-    id: "trax_machine_order_start_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd320b05c7431120794e",
+    id: "trax_machine_order_start_40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32d2f379c20ba2664c",
     machine: "order",
     operation: "start",
     irHash: "40b0d0b397343171eec0405299edc770437b0cccf83a818e7b71d73421efcd32",
-    document: "mutation OrderStart($requestId: String!) { machines { order { start(requestId: $requestId) { id revision state context { items total } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "mutation OrderStart($requestId: String!) { machines { order { start(requestId: $requestId) { id revision state context { items total } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
 ];
 

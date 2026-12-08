@@ -18,11 +18,11 @@ export const orderReturnDocuments: readonly MachineDocument[] = [
     document: "subscription OrderReturnMachineChanged($id: UUID!) { orderReturnChanged(id: $id) { rowId revision state context { orderId reason } dueAt dueAtKnown availableEvents gone reload problem { code message } } }",
   },
   {
-    id: "trax_machine_order-return_describe_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628fb44f31004806c8f7",
+    id: "trax_machine_order-return_describe_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f53a5d26d35021372",
     machine: "order-return",
     operation: "describe",
     irHash: "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f",
-    document: "mutation OrderReturnDescribe($id: UUID!, $input: OrderReturnDescribeInput!, $requestId: String!, $clientResult: String) { machines { orderReturn { describe(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { orderId reason } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "mutation OrderReturnDescribe($id: UUID!, $input: OrderReturnDescribeInput!, $requestId: String!, $clientResult: String) { machines { orderReturn { describe(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { orderId reason } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
     id: "trax_machine_order-return_discard_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f39b41359337c7149",
@@ -32,25 +32,25 @@ export const orderReturnDocuments: readonly MachineDocument[] = [
     document: "mutation OrderReturnDiscard($id: UUID!, $requestId: String!) { machines { orderReturn { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_order-return_get_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628fbe7cd1ac0755fda9",
+    id: "trax_machine_order-return_get_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f66da448c9ffd429b",
     machine: "order-return",
     operation: "get",
     irHash: "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f",
-    document: "query OrderReturnGet($id: UUID!) { machines { orderReturn { get(id: $id) { id revision state context { orderId reason } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "query OrderReturnGet($id: UUID!) { machines { orderReturn { get(id: $id) { id revision state context { orderId reason } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
-    id: "trax_machine_order-return_send_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f6aeee67844ae7e49",
+    id: "trax_machine_order-return_send_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f008e36dd19c071d7",
     machine: "order-return",
     operation: "send",
     irHash: "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f",
-    document: "mutation OrderReturnSend($id: UUID!, $requestId: String!, $clientResult: String) { machines { orderReturn { send(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { orderId reason } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "mutation OrderReturnSend($id: UUID!, $requestId: String!, $clientResult: String) { machines { orderReturn { send(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { orderId reason } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
   {
-    id: "trax_machine_order-return_start_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f96ac5626c3711881",
+    id: "trax_machine_order-return_start_5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f53fb084900a17f7f",
     machine: "order-return",
     operation: "start",
     irHash: "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f",
-    document: "mutation OrderReturnStart($requestId: String!) { machines { orderReturn { start(requestId: $requestId) { id revision state context { orderId reason } dueAt dueAtKnown availableEvents problem { code message } invokedRun { runId } } } } }",
+    document: "mutation OrderReturnStart($requestId: String!) { machines { orderReturn { start(requestId: $requestId) { id revision state context { orderId reason } dueAt dueAtKnown created availableEvents problem { code message } invokedRun { runId } } } } }",
   },
 ];
 

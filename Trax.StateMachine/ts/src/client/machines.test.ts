@@ -112,6 +112,7 @@ describe('createMachineExecutor', () => {
         revision: 1,
         state: 'Cart',
         context: { items: [], receipt: null, total: 0 },
+        created: true,
         problem: null,
       }),
     );
@@ -130,6 +131,26 @@ describe('createMachineExecutor', () => {
         context: { items: [], total: 0 },
       }),
     });
+  });
+
+  // A start replayed by its request id answers the instance the first one created, unchanged: the page resumes it.
+  it('passes on a start that answers the instance an earlier start created', async () => {
+    const cart = { id: 'draft-1', revision: 3, state: 'Cart', context: { items: [], total: 0 }, problem: null };
+    const replayed = recording(answer('start', { ...cart, created: false }));
+
+    const resumed = await startDraft({ executor: persisted(replayed.fetch), machine: checkout, requestId: 'req-1' });
+
+    expect(resumed).toMatchObject({ ok: true, id: 'draft-1', created: false });
+  });
+
+  it('leaves created out when the answer does not say, rather than reading it as new', async () => {
+    const cart = { id: 'draft-1', revision: 1, state: 'Cart', context: { items: [], total: 0 }, problem: null };
+    const silent = recording(answer('start', cart));
+
+    const started = await startDraft({ executor: persisted(silent.fetch), machine: checkout, requestId: 'req-1' });
+
+    expect(started.ok).toBe(true);
+    expect(started).not.toHaveProperty('created');
   });
 
   // The host answers under the machine's own field. One whose first field is another (a gateway that adds a field,

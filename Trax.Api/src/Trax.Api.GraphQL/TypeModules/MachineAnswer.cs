@@ -36,6 +36,12 @@ internal sealed record MachineAnswer(
     /// </summary>
     public bool DueAtKnown { get; init; } = true;
 
+    /// <summary>
+    /// On a start: true when this request created the instance, false when it answered one an earlier start with the
+    /// same request id created. Null on every other operation.
+    /// </summary>
+    public bool? Created { get; init; }
+
     /// <summary>A refusal of the operation on <paramref name="id"/>.</summary>
     public static MachineAnswer Refused(Guid? id, RefusalCode code, string message) =>
         new(

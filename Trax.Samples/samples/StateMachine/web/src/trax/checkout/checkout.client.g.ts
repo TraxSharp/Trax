@@ -11,18 +11,18 @@ export { checkout };
 /** The persisted documents of 'checkout', by the ids the host registered. */
 export const checkoutDocuments: readonly MachineDocument[] = [
   {
-    id: "trax_machine_checkout_addItem_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd93e4906ce542bb85b",
+    id: "trax_machine_checkout_addItem_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9fb4333aba4522951",
     machine: "checkout",
     operation: "addItem",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "mutation CheckoutAddItem($id: UUID!, $input: ItemInput!, $requestId: String!, $clientResult: String) { machines { checkout { addItem(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation CheckoutAddItem($id: UUID!, $input: ItemInput!, $requestId: String!, $clientResult: String) { machines { checkout { addItem(id: $id, input: $input, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_checkout_back_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd99018cd68452757e6",
+    id: "trax_machine_checkout_back_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd93fcf422cd6e88998",
     machine: "checkout",
     operation: "back",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "mutation CheckoutBack($id: UUID!, $requestId: String!, $clientResult: String) { machines { checkout { back(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation CheckoutBack($id: UUID!, $requestId: String!, $clientResult: String) { machines { checkout { back(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
     id: "trax_machine_checkout_changed_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9f4fcad3967f70322",
@@ -39,39 +39,39 @@ export const checkoutDocuments: readonly MachineDocument[] = [
     document: "mutation CheckoutDiscard($id: UUID!, $requestId: String!) { machines { checkout { discard(id: $id, requestId: $requestId) { id discarded problem { code message } } } } }",
   },
   {
-    id: "trax_machine_checkout_get_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd97f612076b4521bc2",
+    id: "trax_machine_checkout_get_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd991d63401750b8710",
     machine: "checkout",
     operation: "get",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "query CheckoutGet($id: UUID!) { machines { checkout { get(id: $id) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "query CheckoutGet($id: UUID!) { machines { checkout { get(id: $id) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_checkout_next_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9dd8a9564f8975b4e",
+    id: "trax_machine_checkout_next_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9c7f42589cba30138",
     machine: "checkout",
     operation: "next",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "mutation CheckoutNext($id: UUID!, $requestId: String!, $clientResult: String) { machines { checkout { next(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation CheckoutNext($id: UUID!, $requestId: String!, $clientResult: String) { machines { checkout { next(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_checkout_pay_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9bad0da04eede8d85",
+    id: "trax_machine_checkout_pay_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9ff1abbed8412ee43",
     machine: "checkout",
     operation: "pay",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "mutation CheckoutPay($id: UUID!, $requestId: String!) { machines { checkout { pay(id: $id, requestId: $requestId) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation CheckoutPay($id: UUID!, $requestId: String!) { machines { checkout { pay(id: $id, requestId: $requestId) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_checkout_reset_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd91d34e4bd16ab7155",
+    id: "trax_machine_checkout_reset_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9527c7cfacbd26e59",
     machine: "checkout",
     operation: "reset",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "mutation CheckoutReset($id: UUID!, $requestId: String!, $clientResult: String) { machines { checkout { reset(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation CheckoutReset($id: UUID!, $requestId: String!, $clientResult: String) { machines { checkout { reset(id: $id, requestId: $requestId, clientResult: $clientResult) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
   {
-    id: "trax_machine_checkout_start_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd97628fc4e52202203",
+    id: "trax_machine_checkout_start_523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9730e00ad726de2df",
     machine: "checkout",
     operation: "start",
     irHash: "523826163da0b1179f841018973b138e5c19666a8a83978e93a5e82eb2a96bd9",
-    document: "mutation CheckoutStart($requestId: String!) { machines { checkout { start(requestId: $requestId) { id revision state context { items receipt total } dueAt dueAtKnown availableEvents problem { code message } } } } }",
+    document: "mutation CheckoutStart($requestId: String!) { machines { checkout { start(requestId: $requestId) { id revision state context { items receipt total } dueAt dueAtKnown created availableEvents problem { code message } } } } }",
   },
 ];
 
