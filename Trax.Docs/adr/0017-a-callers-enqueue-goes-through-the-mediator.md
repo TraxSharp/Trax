@@ -68,8 +68,10 @@ A trigger or dead-letter requeue for a train this host does not register is refu
 trusted scope, since the check cannot be made. A host that calls `ITraxScheduler.TriggerAsync` or
 `RequeueDeadLetterAsync` from its own background code for a `[TraxAuthorize]` train must open a
 trusted scope, the same rule as for `QueueAsync`. A `TraxScheduler` built by hand, or resolved as
-its concrete type rather than through `ITraxScheduler`, has no caller to ask: it refuses a
-`[TraxAuthorize]` train unless a captured grant permits it, and does not check the others.
+its concrete type rather than through `ITraxScheduler`, has no caller to ask. Under a captured
+grant the grant decides every train, and a train the scheduler cannot find (one it does not
+register, or any train when it was built without the discovery service) is refused. Outside a
+grant it refuses a `[TraxAuthorize]` train and does not check the others.
 
 A dormant dependent's input is chosen at runtime by the parent train's code
 (`IDormantDependentContext.ActivateAsync(externalId, input)`), not fixed by a manifest, and its
@@ -83,7 +85,8 @@ Trax.Scheduler (allow-list: the ManifestManager's scheduled enqueue, dormant dep
 `TraxScheduler`'s manifest trigger and dead-letter requeue), Trax.Api and Trax.Dashboard (no
 allowed sites). `OperationsServiceAuthorizationTests` in Trax.Scheduler pins the refusal itself, running the
 operations service against the real mediator. `ManifestTriggerAuthorizationTests` in Trax.Scheduler
-pins the trigger and dead-letter requeue checks, the batch skips, the trusted scope and the grant;
+pins the trigger and dead-letter requeue checks, the batch skips, the trusted scope and the grant,
+and the same checks on a scheduler with no caller to ask;
 `OperationsTrainAuthorizeE2ETests` in Trax.Api pins them on a JWT host behind `GateOperations`. `QueueTrainAuthorizationTests` in Trax.Api pins
 only the error shape, the `TRAX_AUTHORIZATION` error `queueTrain` returns.
 
@@ -95,7 +98,8 @@ manifest whose name no registration matches is refused rather than checked.
 ## Changelog
 
 - **2026-12-08**: A `TraxScheduler` with no caller to ask (built by hand, or resolved as its
-  concrete type) refuses a `[TraxAuthorize]` train unless a captured grant permits it.
+  concrete type) refuses a `[TraxAuthorize]` train unless a captured grant permits it, and under a
+  grant refuses a train it cannot find.
 
 - **2026-12-04**: Manifest triggers (single, batch, group) and dead-letter requeues (single,
   batch, requeue-all, bulk) now authorize the caller for the manifest's train on top of the admin

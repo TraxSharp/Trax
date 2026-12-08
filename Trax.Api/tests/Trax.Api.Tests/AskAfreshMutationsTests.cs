@@ -15,6 +15,7 @@ using Trax.Api.GraphQL.Mutations;
 using Trax.Api.GraphQL.Queries;
 using Trax.Api.Tests.AuthE2E;
 using Trax.Core.Extensions;
+using Trax.Effect.Attributes;
 using Trax.Effect.Configuration.TraxBuilder;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.DataContext;
@@ -697,9 +698,47 @@ public class AskAfreshMutationsTests
         new TraxScheduler(
             _factory.NotNull(),
             Substitute.For<Trax.Mediator.Services.TrainRegistry.ITrainRegistry>(),
+            Discovery,
             Substitute.For<ICancellationRegistry>(),
-            NullLogger<TraxScheduler>.Instance
+            NullLogger<TraxScheduler>.Instance,
+            configuration: null
         );
+
+    /// <summary>
+    /// Registers <see cref="IAskAfreshTrain"/>, so a requeue-all's captured grant can permit it:
+    /// a grant decides only the trains the scheduler can find.
+    /// </summary>
+    private static ITrainDiscoveryService Discovery
+    {
+        get
+        {
+            var discovery = Substitute.For<ITrainDiscoveryService>();
+            discovery
+                .DiscoverTrains()
+                .Returns([
+                    new TrainRegistration
+                    {
+                        ServiceType = typeof(IAskAfreshTrain),
+                        ImplementationType = typeof(IAskAfreshTrain),
+                        InputType = typeof(object),
+                        OutputType = typeof(object),
+                        Lifetime = ServiceLifetime.Transient,
+                        ServiceTypeName = nameof(IAskAfreshTrain),
+                        ImplementationTypeName = nameof(IAskAfreshTrain),
+                        InputTypeName = "Object",
+                        OutputTypeName = "Object",
+                        RequiredPolicies = [],
+                        RequiredRoles = [],
+                        IsQuery = false,
+                        IsMutation = false,
+                        IsBroadcastEnabled = false,
+                        GraphQLOperations = GraphQLOperation.Run,
+                        IsRemote = false,
+                    },
+                ]);
+            return discovery;
+        }
+    }
 
     private IOperationsService Operations =>
         new OperationsService(
@@ -722,6 +761,7 @@ public class AskAfreshMutationsTests
         var services = new ServiceCollection();
         services.AddSingleton(scheduler);
         services.AddSingleton(_factory.NotNull());
+        services.AddSingleton(Discovery);
         return new DeadLetterRequeueJobs(
             services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
             NullLogger<DeadLetterRequeueJobs>.Instance,
