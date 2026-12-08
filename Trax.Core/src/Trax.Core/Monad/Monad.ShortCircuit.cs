@@ -33,14 +33,7 @@ public partial class Monad<TInput, TReturn>
 
         // We skip the Left for Short Circuiting - only process Right results
         if (result.IsRight)
-        {
-            var outValue = result.Unwrap().NotNull();
-
-            if (typeof(TOut).IsTuple())
-                this.AddTupleToMemory(outValue);
-            else
-                Memory[typeof(TOut)] = outValue;
-        }
+            Remember(result.ValueUnsafe());
 
         return (this, result);
     }
@@ -135,8 +128,9 @@ public partial class Monad<TInput, TReturn>
 
         if (ReflectionHelpers.TryGetRightFromEither(eitherResult, out var rightValue))
         {
-            FunctionalExtensions.AssertLoaded(rightValue);
-            ShortCircuitValue = (TReturn)rightValue;
+            // A null right is a nullable output's answer; Resolve decides whether the train may
+            // return it.
+            ShortCircuitValue = rightValue is null ? default : (TReturn)rightValue;
             ShortCircuitValueSet = true;
         }
 

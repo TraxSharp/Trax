@@ -65,16 +65,30 @@ public partial class Monad<TInput, TReturn>
             Exception ??= result.Swap().ValueUnsafe();
         }
         else
-        {
-            var outValue = result.Unwrap().NotNull();
-
-            if (typeof(TOut).IsTuple())
-                this.AddTupleToMemory(outValue);
-            else
-                Memory[typeof(TOut)] = outValue;
-        }
+            Remember(result.ValueUnsafe());
 
         return (this, result);
+    }
+
+    /// <summary>
+    /// Puts a junction's output in Memory, or, for a null a nullable output answered, takes its
+    /// type out of Memory and notes it in <see cref="NullAnswers"/>.
+    /// </summary>
+    internal void Remember<TOut>(TOut? output)
+    {
+        if (output is null)
+        {
+            Memory.Remove(typeof(TOut));
+            NullAnswers.Add(typeof(TOut));
+            return;
+        }
+
+        NullAnswers.Remove(typeof(TOut));
+
+        if (typeof(TOut).IsTuple())
+            this.AddTupleToMemory(output);
+        else
+            Memory[typeof(TOut)] = output;
     }
 
     /// <summary>

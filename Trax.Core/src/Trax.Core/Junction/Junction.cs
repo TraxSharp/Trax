@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Trax.Core.Exceptions;
 using Trax.Core.Functional;
 using Trax.Core.Train;
+using Trax.Core.Utils;
 
 namespace Trax.Core.Junction;
 
@@ -93,7 +94,7 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
         try
         {
             // Execute the junction and return its result as Right
-            Result = await Run(previousOutput.ValueUnsafe()).ConfigureAwait(false);
+            Result = Answer(await Run(previousOutput.ValueUnsafe()).ConfigureAwait(false));
 
             return Result;
         }
@@ -124,5 +125,24 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
 
             return e;
         }
+    }
+
+    /// <summary>
+    /// <paramref name="output"/> on the right side. A null is allowed only where <c>Run</c>
+    /// declares its output nullable; anywhere else it fails the junction, naming the fix.
+    /// </summary>
+    private Either<Exception, TOut> Answer(TOut output)
+    {
+        if (output is not null)
+            return Either<Exception, TOut>.Right(output);
+
+        if (NullableOutput.OfJunction(GetType(), typeof(TIn), typeof(TOut)))
+            return Either<Exception, TOut>.RightAllowingNull(output);
+
+        throw new TrainException(
+            $"Junction '{GetType().ReadableName()}' answered null, but its output "
+                + $"'{typeof(TOut).ReadableName()}' is not nullable. Declare it "
+                + $"'{typeof(TOut).ReadableName()}?' if null is an answer."
+        );
     }
 }

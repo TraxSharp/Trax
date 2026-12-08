@@ -64,7 +64,7 @@ public readonly struct Unit : IComparable<Unit>, IEquatable<Unit>
 |--------|-------------|
 | `State` | Which side holds the value: `EitherStatus.IsLeft`, `IsRight`, or `IsBottom` for `default(Either<TLeft, TRight>)`, which holds none |
 | `IsLeft`, `IsRight`, `IsBottom` | `State` as a flag |
-| `Left(value)`, `Right(value)` | An `Either` on that side. Throw `ArgumentNullException` for `null`: neither side holds null. |
+| `Left(value)`, `Right(value)` | An `Either` on that side. Throw `ArgumentNullException` for `null`: neither side holds null. The one exception is a train or junction whose output type is declared nullable (`Item?`, `int?`): when it answers null, its result is on the right side with a null value. |
 | Implicit conversions | A `TLeft` or a `TRight` converts to an `Either`, so a junction chain can return either one where an `Either` is expected |
 | Explicit conversions | `(TRight)either` and `(TLeft)either` read a side, and throw `InvalidCastException` when the value is on the other side |
 | `Match(Right, Left, Bottom)` | Runs the function or action for the side that holds the value. Throws `InvalidOperationException` for a bottom value when no `Bottom` is given. |
