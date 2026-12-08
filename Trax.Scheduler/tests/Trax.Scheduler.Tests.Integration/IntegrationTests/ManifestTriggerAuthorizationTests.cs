@@ -143,6 +143,33 @@ public class ManifestTriggerAuthorizationTests
     }
 
     [Test]
+    public async Task A_trigger_from_a_runner_only_host_is_authorized_as_on_the_scheduler_host()
+    {
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
+        await using var runner = new ServiceCollection()
+            .AddLogging(x => x.SetMinimumLevel(LogLevel.Warning))
+            .AddSingleton<ITrainAuthorizationService>(_authorization)
+            .AddTrax(trax =>
+                trax.AddEffects(effects => effects.UsePostgres(TestPostgres.ConnectionString))
+                    .AddMediator(typeof(AssemblyMarker).Assembly, typeof(JobRunnerTrain).Assembly)
+            )
+            .AddTraxJobRunner(options => options.AllowUnsignedRequests())
+            .BuildServiceProvider();
+        var scope = runner.CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<ITraxScheduler>();
+
+        var act = () => scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        (await QueuedForAsync(guarded.Id)).Should().Be(0, "a refused trigger queues nothing");
+
+        _authorization.AllowGuarded = true;
+        await scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+        (await QueuedForAsync(guarded.Id)).Should().Be(1);
+    }
+
+    [Test]
     public async Task A_batch_trigger_skips_the_manifests_whose_train_the_caller_may_not_run()
     {
         var guarded = await SeedManifestAsync(typeof(IGuardedTrain));

@@ -69,8 +69,13 @@ public class JobRunnerExtensionsTests
             .Should()
             .Contain(d =>
                 d.ServiceType == typeof(ITraxScheduler)
-                && d.ImplementationType == typeof(TraxScheduler)
+                && d.ImplementationFactory != null
                 && d.Lifetime == ServiceLifetime.Scoped
+            );
+        services
+            .Should()
+            .Contain(d =>
+                d.ServiceType == typeof(TraxScheduler) && d.Lifetime == ServiceLifetime.Scoped
             );
     }
 

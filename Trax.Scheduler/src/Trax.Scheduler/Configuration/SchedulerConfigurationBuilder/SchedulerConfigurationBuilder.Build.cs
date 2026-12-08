@@ -142,15 +142,11 @@ public partial class SchedulerConfigurationBuilder
         // requeue resumes runs with and what it authorizes callers with, so its public
         // constructors stay as they are.
         _parentBuilder.ServiceCollection.TryAddScoped<TraxScheduler>();
-        _parentBuilder.ServiceCollection.AddScoped<ITraxScheduler>(sp =>
-        {
-            var scheduler = sp.GetRequiredService<TraxScheduler>();
-            scheduler.RetryResume ??= sp.GetRequiredService<RetryResume>();
-            // A trigger or a dead-letter requeue authorizes its caller for the manifest's train
-            // through these (central ADR 0017).
-            scheduler.CallerServices ??= sp;
-            return scheduler;
-        });
+        // A trigger or a dead-letter requeue authorizes its caller for the manifest's train
+        // through these (central ADR 0017). AddTraxJobRunner builds it the same way.
+        _parentBuilder.ServiceCollection.AddScoped<ITraxScheduler>(
+            TraxSchedulerRegistration.Create
+        );
 
         // The effects list, toggle and settings editor the dashboard and the GraphQL API share
         // (docs/0022). It acts on this process only.
