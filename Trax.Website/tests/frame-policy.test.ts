@@ -1,4 +1,4 @@
-// Checks the framing headers in next.config.ts. A browser enforces the policy of
+// Checks the framing and HSTS headers in next.config.ts. A browser enforces the policy of
 // the document it first loaded, so a client-side navigation to /dashboard from
 // any page runs under that page's policy: every page must allow framing this
 // site's own pages, or the dashboard's frame of its demo is blocked until a
@@ -42,4 +42,13 @@ test("the demo may be framed only by this site", async () => {
   assert.ok(demo.length > 0);
   for (const rule of demo)
     assert.equal(directive(rule, "frame-ancestors"), "frame-ancestors 'self'", rule.source);
+});
+
+test("every page is served with HSTS for two years, subdomains included", async () => {
+  for (const rule of await rules()) {
+    const hsts = rule.headers.find((h) => h.key === "Strict-Transport-Security")?.value ?? "";
+    const maxAge = Number(/max-age=(\d+)/.exec(hsts)?.[1] ?? 0);
+    assert.ok(maxAge >= 63072000, `${rule.source}: Strict-Transport-Security is "${hsts}"`);
+    assert.match(hsts, /includeSubDomains/, rule.source);
+  }
 });
