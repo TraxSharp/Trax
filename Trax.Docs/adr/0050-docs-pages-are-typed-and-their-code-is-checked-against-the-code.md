@@ -67,7 +67,13 @@ is the point; the fix is to re-copy the lines or move the `#region` markers.
   `## Signature` heading.
 - `CompiledSnippetsTests` compiles `compile` fences with the layered context, and keeps Trax usings
   out of the shared layers.
-- `SampleExcerptsMatchSourceTests` holds every `from=` fence to the file it names.
+- `SampleExcerptsMatchSourceTests` holds every `from=` fence to the file it names, and
+  `TestExcerptsNameTheirPagesTests` holds a page that excerpts a library's test and the test to
+  name each other.
+- `FollowedPagesTests` compiles a `follows:` page with the fences of the page it names, and
+  requires every compiled fence in such a chain to name its file.
+- `DocsRunOnEveryFolderTheyReadTests` requires every folder the docs tests read to be upstream of
+  Trax.Docs in `.github/ci/packages.json`, so a change there runs them.
 - `BookSampleIsTheBookTests` holds `Trax.Samples/book/Shopfront` to the files the book's last page
   leaves the reader with, so the sample's suite runs the book's own tests.
 - `SdkReferenceFrontMatterTests` checks an SDK reference page's package, namespace and source, and
@@ -84,6 +90,7 @@ exist in its package, not to be the one the documented type is in.
 
 ## Changelog
 
+- **2026-12-08**: `TestExcerptsNameTheirPagesTests`, `FollowedPagesTests` and `DocsRunOnEveryFolderTheyReadTests` named; all three already cited this ADR.
 - **2026-12-08**: `SdkReferenceSignatureTests` and `SourcePathsExistTests` named; a wrong parameter type or order no longer passes.
 - **2026-10-19**: `BookSampleIsTheBookTests` added, with the book's project as a sample.
 - **2026-10-13**: Recorded.

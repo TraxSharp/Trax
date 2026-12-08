@@ -74,7 +74,8 @@ public partial class ImagesResolveTests
             .Should()
             .BeEmpty(
                 "an image on a published page is written ![what it shows](/docs-images/<file>), and "
-                    + "<file> is in Trax.Docs/images, which sync-docs.sh copies to the site. Offenders:\n  "
+                    + "<file> is in Trax.Docs/images, which sync-docs.sh copies to the site. See "
+                    + "Trax.Docs/adr/0008-documentation-conventions-are-linted.md. Offenders:\n  "
                     + string.Join("\n  ", offenders)
             );
     }

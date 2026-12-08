@@ -61,7 +61,7 @@ folder-scoped ADR as `effect/0001`.
 | 2 | Tag it `repos` (central only) and `areas`, and add it to the index | `frontmatter/*`, `index/*` |
 | 3 | Say where it stands in `## Status`, and record it in `## Changelog` | `lifecycle/*` |
 | 4 | Give it `## Exemplars` naming guards, or `**Enforced elsewhere:**`, or `**Unenforced:**` with a reason | `exemplars/section` |
-| 5 | Have each locally named guard cite the ADR back | `exemplars/guards-cite-back` |
+| 5 | Have each locally named guard cite the ADR back, and name in `## Exemplars` every guard that cites it | `exemplars/guards-cite-back`, `exemplars/guards-named` |
 
 A sixth step applies where the census is switched on with `--census-root`: every guard class
 under that root must be named by an ADR or carry `Not ADR-enforcing: <reason>` in its own

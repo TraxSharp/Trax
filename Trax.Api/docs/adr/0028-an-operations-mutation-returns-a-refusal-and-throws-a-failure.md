@@ -55,10 +55,13 @@ checked before the input is read.
   failed submit is the masked error.
 - `OperationsFailureMaskingTests` pins the masked infrastructure failure for `queueTrain`.
 - `OperationsBatchMutationsTests` pins that an empty or oversized batch is a failed payload.
+- `ManifestMutationRefusalTests` pins that a manifest mutation naming an external id no manifest
+  has is a failed payload with the reason, no GraphQL error, and nothing asked of the scheduler.
 
 Not covered: nothing checks a new mutation follows the split; it is reviewed. A refusal's
 `message` is free text, not a code.
 
 ## Changelog
 
+- **2026-12-08**: `ManifestMutationRefusalTests` named; it already cited this ADR.
 - **2026-09-30**: Recorded, with `runTrain`.

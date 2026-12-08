@@ -87,6 +87,10 @@ way.
 - `AdminOperationsAuthorizationTests` drives all of it over HTTP, including the case the feature
   exists for: with the namespace gated, an anonymous caller is refused there and still served by
   a public field on the same endpoint.
+- `MachineInstanceQueriesOverHttpTests` and `ParityOperationsOverHttpTests` drive the
+  state-machine instance view and the fields added to match the dashboard over HTTP on a host
+  gating the namespace to a role: the role holder is served, and a caller without the role is
+  refused.
 - `ExtensionMethodTests` covers `UsePersistedOperations` leaving the namespace off while
   enforcement and storage stay registered.
 - `PersistedOperationsManagementGateTests` pins the management gate over HTTP: the fields are
@@ -99,6 +103,7 @@ with ASP.NET Core. An unknown policy name fails at request time, the same way it
 
 ## Changelog
 
+- **2026-12-08**: `MachineInstanceQueriesOverHttpTests` and `ParityOperationsOverHttpTests` named; both already cited this ADR.
 - **2026-10-23**: `RequireAuthorization()` no longer answers for the namespace; the answers are
   `GateOperations`, `GateOperationsToAuthenticatedUsers` and `AllowAnonymousOperations`.
 - **2026-10-15**: `UsePersistedOperations` no longer exposes the namespace. Persisted-operation

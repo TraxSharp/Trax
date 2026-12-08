@@ -92,6 +92,9 @@ every build.
   refuses every subscriber; a broadcast train without a posture fails at startup; every
   field on the subscription root declares its authorization; and the census accepts Trax's own
   fields.
+- `LifecycleSubscriptionAccessTests` pins who may receive the lifecycle and data-change
+  subscriptions, from the operations gate and each broadcast train's own posture: policies,
+  roles, an authenticated caller, or the endpoint gate for a train that declares nothing.
 - `SubscriptionRecheckTests` pins the re-check: a lifecycle, step, data-change and operator
   machine subscription ends with `TRAX_AUTHORIZATION` at the re-check after its gate or a
   broadcast train's posture stops admitting it, or after the check throws, and goes on while it
@@ -115,6 +118,7 @@ published between a change and the next check is still delivered.
 
 ## Changelog
 
+- **2026-12-08**: `LifecycleSubscriptionAccessTests` named; it already cited this ADR.
 - **2026-12-08**: `onDataChanged` follows the operations gate alone; without the surface it is
   refused.
 - **2026-11-05**: The re-check asks the endpoint policy first, for every subscription, and

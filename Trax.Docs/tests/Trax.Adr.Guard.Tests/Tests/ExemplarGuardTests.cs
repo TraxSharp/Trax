@@ -625,4 +625,92 @@ public class ExemplarGuardTests
     }
 
     #endregion
+
+    #region Declared guards are named
+
+    private static async Task<GuardResult> NamedByTheirAdrAsync(TempAdrRepo repo) =>
+        await ExemplarGuards
+            .DeclaredGuardsAreNamedAsync(
+                (await LoadAsync(repo).ConfigureAwait(false)),
+                repo.Options()
+            )
+            .ConfigureAwait(false);
+
+    [Test]
+    public async Task DeclaredGuardsAreNamed_WhenTheAdrNamesTheClass_Passes()
+    {
+        using var repo = WithGuard(GuardCiting(Sample.DefaultSpec.FileName));
+
+        var result = await NamedByTheirAdrAsync(repo).ConfigureAwait(false);
+
+        result.Offenders.Should().BeEmpty();
+        result.Inspected.Should().Be(1);
+    }
+
+    [Test]
+    public async Task DeclaredGuardsAreNamed_WhenTheClassCitesAnAdrThatDoesNotNameIt_Fails_NamingBoth()
+    {
+        using var repo = WithGuard(
+            GuardCiting(Sample.DefaultSpec.FileName),
+            exemplars: $"**Unenforced:** {Sample.GoodReason}"
+        );
+
+        (await NamedByTheirAdrAsync(repo).ConfigureAwait(false))
+            .Offenders.Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("MigrationsIntegrityTests")
+            .And.Contain(Sample.DefaultSpec.FileName);
+    }
+
+    [Test]
+    public async Task DeclaredGuardsAreNamed_WhenTheAdrNamesItAsEnforcedElsewhere_Passes()
+    {
+        using var repo = WithGuard(
+            GuardCiting(Sample.DefaultSpec.FileName),
+            exemplars: "**Enforced elsewhere:** `MigrationsIntegrityTests` in every folder's "
+                + "Tests.Meta project, which this corpus does not scan."
+        );
+
+        (await NamedByTheirAdrAsync(repo).ConfigureAwait(false)).Offenders.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task DeclaredGuardsAreNamed_WhenTheAdrCitesItAsATestFile_Passes()
+    {
+        using var repo = WithGuard(
+            GuardCiting(Sample.DefaultSpec.FileName),
+            exemplars: $"**Unenforced:** {Sample.GoodReason}\n\n`MigrationsIntegrityTests.cs` "
+                + "measures it under load; it is evidence, not a guard."
+        );
+
+        (await NamedByTheirAdrAsync(repo).ConfigureAwait(false)).Offenders.Should().BeEmpty();
+    }
+
+    [Test]
+    public async Task DeclaredGuardsAreNamed_WhenTheNameIsOnlyInAFencedExample_Fails()
+    {
+        using var repo = WithGuard(
+            GuardCiting(Sample.DefaultSpec.FileName),
+            exemplars: $"**Unenforced:** {Sample.GoodReason}\n\n```\n- `MigrationsIntegrityTests`\n```"
+        );
+
+        (await NamedByTheirAdrAsync(repo).ConfigureAwait(false)).Offenders.Should().ContainSingle();
+    }
+
+    [Test]
+    public async Task DeclaredGuardsAreNamed_ACitationOfAnAdrOutsideTheCorpus_IsNotThisCorpusesToCheck()
+    {
+        using var repo = WithGuard(
+            GuardCiting("0999-not-in-this-corpus.md"),
+            exemplars: $"**Unenforced:** {Sample.GoodReason}"
+        );
+
+        var result = await NamedByTheirAdrAsync(repo).ConfigureAwait(false);
+
+        result.Offenders.Should().BeEmpty();
+        result.NothingToCheck.Should().BeTrue();
+    }
+
+    #endregion
 }
