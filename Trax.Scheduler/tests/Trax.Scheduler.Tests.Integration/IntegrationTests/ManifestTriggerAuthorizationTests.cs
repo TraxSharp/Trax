@@ -15,6 +15,7 @@ using Trax.Effect.Models.Manifest;
 using Trax.Effect.Models.Manifest.DTOs;
 using Trax.Effect.Models.ManifestGroup;
 using Trax.Effect.Models.WorkQueue;
+using Trax.Mediator.Exceptions;
 using Trax.Mediator.Extensions;
 using Trax.Mediator.Services.TrainAuthorization;
 using Trax.Mediator.Services.TrainDiscovery;
@@ -167,6 +168,30 @@ public class ManifestTriggerAuthorizationTests
         _authorization.AllowGuarded = true;
         await scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
         (await QueuedForAsync(guarded.Id)).Should().Be(1);
+    }
+
+    [Test]
+    public async Task A_scheduler_resolved_as_its_concrete_type_refuses_a_guarded_train()
+    {
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
+        var open = await SeedManifestAsync(typeof(IOpenTrain));
+        _authorization.AllowGuarded = true;
+        var scope = _serviceProvider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
+
+        var act = () => scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+
+        await act.Should()
+            .ThrowAsync<TrainAuthorizationNotConfiguredException>(
+                "without the services ITraxScheduler hands it, there is no caller to authorize"
+            );
+        (await QueuedForAsync(guarded.Id)).Should().Be(0, "a refused trigger queues nothing");
+
+        await scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
+        (await QueuedForAsync(open.Id))
+            .Should()
+            .Be(1, "a train with no [TraxAuthorize] is not checked");
     }
 
     [Test]

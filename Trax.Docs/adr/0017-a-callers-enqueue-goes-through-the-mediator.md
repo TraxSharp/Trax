@@ -67,8 +67,9 @@ trains and no `ITrainAuthorizationService` unless it calls `AllowMissingAuthoriz
 A trigger or dead-letter requeue for a train this host does not register is refused outside a
 trusted scope, since the check cannot be made. A host that calls `ITraxScheduler.TriggerAsync` or
 `RequeueDeadLetterAsync` from its own background code for a `[TraxAuthorize]` train must open a
-trusted scope, the same rule as for `QueueAsync`. A `TraxScheduler` built by hand, outside the
-container, checks nothing.
+trusted scope, the same rule as for `QueueAsync`. A `TraxScheduler` built by hand, or resolved as
+its concrete type rather than through `ITraxScheduler`, has no caller to ask: it refuses a
+`[TraxAuthorize]` train unless a captured grant permits it, and does not check the others.
 
 A dormant dependent's input is chosen at runtime by the parent train's code
 (`IDormantDependentContext.ActivateAsync(externalId, input)`), not fixed by a manifest, and its
