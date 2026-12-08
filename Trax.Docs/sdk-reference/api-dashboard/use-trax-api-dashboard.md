@@ -131,6 +131,10 @@ app.UseTraxApiDashboard(dashboard => dashboard
     .HostAuthenticates());
 ```
 
+The GraphQL socket does not accept the host's sign-in once `AddTraxApiKeyAuth` or `AddTraxJwtAuth` is registered:
+it then needs a token in `connection_init`, which this app does not send, so its live views stay empty while its
+pages load. `UseTraxApiDashboard` logs a warning at startup when `HostAuthenticates()` meets either.
+
 ## It needs the operations namespace
 
 Every page of the app reads `operations`, so `UseTraxApiDashboard` throws at startup unless the

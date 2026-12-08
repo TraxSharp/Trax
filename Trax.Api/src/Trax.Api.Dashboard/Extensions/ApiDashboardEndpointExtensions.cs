@@ -11,6 +11,7 @@ using Trax.Api.Dashboard.Configuration;
 using Trax.Api.Dashboard.Serving;
 using Trax.Api.GraphQL.Configuration;
 using Trax.Api.GraphQL.Extensions;
+using Trax.Api.GraphQL.Subscriptions;
 
 namespace Trax.Api.Dashboard.Extensions;
 
@@ -211,6 +212,7 @@ public static class ApiDashboardEndpointExtensions
         }
 
         RequirePosture(builder, options);
+        WarnHostSignInWithATokenScheme(services, options, routePrefix);
         return builder;
     }
 
@@ -287,6 +289,32 @@ public static class ApiDashboardEndpointExtensions
                     + "front of it is the gate.",
                 routePrefix
             );
+
+    // Warns when the host signs operators in and a token scheme is registered: the socket then needs a token the
+    // console does not send.
+    private static void WarnHostSignInWithATokenScheme(
+        IServiceProvider services,
+        TraxApiDashboardOptions options,
+        string routePrefix
+    )
+    {
+        if (
+            !options.HostAuthenticated
+            || !TraxCompositeSocketInterceptor.TokenSchemeRegistered(services)
+        )
+            return;
+        services
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("Trax.Api.Dashboard")
+            .LogWarning(
+                "HostAuthenticates() is set and an API key or JWT scheme is registered: the Trax "
+                    + "GraphQL socket then needs a token in connection_init, and the dashboard at "
+                    + "{Path} signs in through the host and sends none, so its live views stay "
+                    + "empty while its pages still load. Sign operators in with a token the "
+                    + "socket accepts, or serve the dashboard from a host without the token scheme.",
+                routePrefix
+            );
+    }
 
     private static void RequirePosture(
         IEndpointConventionBuilder builder,

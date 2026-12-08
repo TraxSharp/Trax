@@ -456,6 +456,20 @@ public sealed class TraxCompositeSocketInterceptor : DefaultSocketSessionInterce
         }
     }
 
+    /// <summary>
+    /// Whether <paramref name="services"/> registers a token scheme the socket authenticates with,
+    /// the case in which a socket needs a credential in <c>connection_init</c>. Read the same way
+    /// <see cref="DiscoverStrategies"/> picks its strategies.
+    /// </summary>
+    internal static bool TokenSchemeRegistered(IServiceProvider services)
+    {
+        var isService = services.GetRequiredService<IServiceProviderIsService>();
+        return isService.IsService(typeof(ITraxPrincipalResolver<string>))
+            || isService.IsService(typeof(JwtDispatcherRuntime))
+            || services.GetService<JwtResolverRegistry>() is { SchemeNames.Count: > 0 }
+            || isService.IsService(typeof(ITraxPrincipalResolver<JwtTokenInput>));
+    }
+
     private Strategies DiscoverStrategies()
     {
         var services = _applicationServices.Services;

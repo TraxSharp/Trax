@@ -18,6 +18,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Trax.Api.Auth.ApiKey;
 using Trax.Api.Dashboard.Configuration;
 using Trax.Api.Dashboard.Extensions;
 using Trax.Api.Dashboard.Serving;
@@ -50,6 +51,8 @@ namespace Trax.Api.Tests.Dashboard;
 [Property("adr", "docs/adr/0039-the-api-dashboard-requires-an-authorization-posture.md")]
 public partial class ApiDashboardHostTests
 {
+    private const string ApiKey = "dashboard-agent-key-0123456789abcdefghij";
+
     private const string Adr =
         "docs/adr/0039-the-api-dashboard-requires-an-authorization-posture.md";
 
@@ -667,6 +670,31 @@ public partial class ApiDashboardHostTests
             .WithMessage("*contradict*");
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task HostAuthenticates_warns_on_start_when_a_token_scheme_is_registered(
+        bool tokenScheme
+    )
+    {
+        var logs = new CapturingLoggerProvider();
+        await using var app = await StartAsync(
+            e => e.UseTraxApiDashboard(o => o.RequireRoles("Admin").HostAuthenticates()),
+            auth: AuthSetup.SchemeOnly,
+            logs: logs,
+            configureServices: tokenScheme
+                ? s => s.AddTraxApiKeyAuth(keys => keys.Add(ApiKey, id: "agent", "Admin"))
+                : null
+        );
+
+        logs.Entries.Any(entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("HostAuthenticates()", StringComparison.Ordinal)
+                && entry.Message.Contains("/trax/dashboard", StringComparison.Ordinal)
+            )
+            .Should()
+            .Be(tokenScheme, "the socket then needs a token the dashboard does not send");
+    }
+
     [Test]
     public void AllowAnonymousShell_and_a_policy_contradict_each_other()
     {
@@ -894,7 +922,8 @@ public partial class ApiDashboardHostTests
         DashboardAssets? assets = null,
         bool addGraphQL = true,
         bool exposeOperations = true,
-        CapturingLoggerProvider? logs = null
+        CapturingLoggerProvider? logs = null,
+        Action<IServiceCollection>? configureServices = null
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -911,6 +940,7 @@ public partial class ApiDashboardHostTests
             AddGraphQLServices(services, exposeOperations);
 
         AddAuthServices(services, auth);
+        configureServices?.Invoke(services);
 
         var app = builder.Build();
         try
