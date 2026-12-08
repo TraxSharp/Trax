@@ -50,8 +50,10 @@ not to record. The format is
 
 ## Guards
 
-`tests/Trax.Mediator.Tests.Meta/` holds sixteen convention guards. Thirteen are shared with
-other folders. Three are this folder's own: `InterfaceFullNameInvariantTests`, which pins the
+`tests/Trax.Mediator.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta), `PublicApiSurfaceTests` (`docs/0010`), and the
+builder checks shared with Trax.Effect: `BuilderPartialSplitTests` (each builder's `Build()` lives
+in its `.Build` partial) and `BuilderOrderDiagnosticsTests` (a builder call in the wrong order fails
+to compile with an error naming the call that comes first). These are this folder's own: `InterfaceFullNameInvariantTests`, which pins the
 canonical-name rule at registration, `DICompositionSmokeTests`, which fails at the
 registration point rather than at first use downstream when a wiring change drops a
 required service, and `SubjectKeyGoesThroughCreateTests`, which keeps every queue entry's

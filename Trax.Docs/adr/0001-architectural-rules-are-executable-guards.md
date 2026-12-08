@@ -48,17 +48,16 @@ legitimate (`Trax.Adr.Guard.GuardResult.Passed`). **The shipped `Trax.Core.Testi
 `Tests.Meta` project reads the count. Carrying that idea into the shipped packages is
 outstanding work, not a described state.
 
-**Rules that span repos are duplicated, not shared.** Nine guard file names appear in all
-eight `Tests.Meta` projects and twelve appear in two or more. The copies are
-near-identical rather than identical: each carries its own namespace, and some have diverged
-further (Trax.Samples adds `KnownExceptions_AreNotStale` to its `NoIgnoreAttributeTests`).
-That is the accepted cost of each repo checking itself alone.
+**Rules that span repos are duplicated, not shared.** Each .NET folder's `Tests.Meta` carries
+its own copy of the shared convention guards; the `Shared` list in Trax.Core's
+`SharedGuardsTests` names them. The copies are near-identical rather than identical: each carries its own namespace,
+and some have diverged further (Trax.Samples adds `KnownExceptions_AreNotStale` to its
+`NoIgnoreAttributeTests`). That is the accepted cost of each repo checking itself alone.
 
 **A shared copy must cite a path that resolves in every repo holding it.** A citation of
 `docs/adr/0003-x.md` would have to exist eight times over; one of `Trax.Docs/adr/0003-x.md`
 is the same string everywhere, which is why every shared guard uses that form. Repo-specific
-guards cite their own repo's path instead. Between them, 73 guard files across the eight code
-repos name the ADR they enforce.
+guards cite their own repo's path instead.
 
 ## Exemplars
 
@@ -67,7 +66,10 @@ repos name the ADR they enforce.
 - [Architecture Guards](/docs/reference/architecture-guards) documents the shipped
   `*.Testing` packages and how a consumer adopts them.
 
-**Enforced elsewhere:** each repo's `Tests.Meta` project, plus `HygieneGuards` and
+**Enforced elsewhere:** `SharedGuardsTests` in Trax.Core's Tests.Meta project keeps the guards
+themselves covered: every .NET folder CI builds has a `Tests.Meta` with the shared guards or an
+exemption with its reason, every `Trax.*` folder has a CI entry, and each folder's `AGENTS.md`
+names its own guards, names only guards that exist, and counts none of them. Beside it, each repo's `Tests.Meta` project, plus `HygieneGuards` and
 `RepoConventionGuards` shipped from `Trax.Core.Testing`. Those live in the repos they
 govern, which this corpus cannot see, so they are recorded here rather than verified here.
 
@@ -76,6 +78,8 @@ human step, and no test can detect a decision somebody chose not to record.
 
 ## Changelog
 
+- **2026-12-08**: Replaced the guard counts with `SharedGuardsTests`, which checks the shared
+  set is in every .NET folder and that the prose about guards names real ones.
 - **2026-09-14**: Recounted the duplicated guard files after `NoTestFrameworkInSrcTests` was
   added to all eight repos.
 - **2026-09-11**: Recorded.

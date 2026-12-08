@@ -50,8 +50,10 @@ not to record. The format is
 
 ## Guards
 
-`tests/Trax.Cli.Tests.Meta/` holds twelve guards. Eleven are convention guards **shared** with
-the other folders. The twelfth is this folder's own: `ThirdPartyNoticesTests` regenerates
+`tests/Trax.Cli.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta), `PublicApiSurfaceTests` (`docs/0010`), and two of this
+folder's own. `EgressContractTests` reads the constants the Go egress image and the C# renderer share
+(the uid, the loopback ports, the commands, the variables) from both sources and fails on any
+difference (`docs/0064`). `ThirdPartyNoticesTests` regenerates
 `src/Trax.Cli/THIRD-PARTY-NOTICES.txt`, which the tool's package carries, from the packages the tool
 ships, and fails until the rewritten file is committed. A dependency added, removed or relicensed
 fails it; one under a licence with no text in `tests/Trax.Cli.Tests.Meta/Licenses/` fails until
