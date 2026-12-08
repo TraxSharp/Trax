@@ -12,8 +12,8 @@ using Trax.Effect.Extensions;
 namespace Trax.Effect.Tests.Integration.UnitTests.Configuration;
 
 /// <summary>
-/// <c>UsePostgres</c> refuses a connection below <c>SSL Mode=VerifyCA</c> to a server that is not on
-/// this machine, unless the host opts out by name, the rule the RabbitMQ broadcaster applies to plain
+/// <c>UsePostgres</c> refuses a connection that does not verify the server's certificate
+/// (<c>VerifyFull</c>, or <c>VerifyCA</c> with a root certificate) to a server that is not on this machine, unless the host opts out by name, the rule the RabbitMQ broadcaster applies to plain
 /// <c>amqp://</c>.
 ///
 /// <para>Enforces Trax.Effect/docs/adr/0024-a-postgres-server-off-this-machine-is-reached-over-verified-tls.md.</para>
@@ -42,14 +42,17 @@ public class PostgresTransportTests
     [TestCase("Host=db.internal:5433;SSL Mode=Require;Trust Server Certificate=true")]
     [TestCase("Host=10.0.0.5")]
     [TestCase("Host=[2001:db8::1]:5432")]
-    public void A_remote_server_below_VerifyCA_is_unverified(string connectionString) =>
+    [TestCase("Host=db.internal;SSL Mode=VerifyCA")]
+    public void A_remote_server_without_a_verified_certificate_is_unverified(
+        string connectionString
+    ) =>
         PostgresTransport
             .UnverifiedRemoteHosts(connectionString, NoEnvironment)
             .Should()
             .HaveCount(1, Adr);
 
     [TestCase("Host=db.internal;SSL Mode=VerifyFull")]
-    [TestCase("Host=db.internal;SSL Mode=VerifyCA")]
+    [TestCase("Host=db.internal;SSL Mode=VerifyCA;Root Certificate=/etc/trax/db-ca.pem")]
     [TestCase("Host=db.internal;sslmode=verifyfull")]
     [TestCase("Host=localhost")]
     [TestCase("Host=LOCALHOST;SSL Mode=Disable")]
@@ -62,6 +65,19 @@ public class PostgresTransportTests
     public void A_verified_or_local_connection_is_accepted(string connectionString) =>
         PostgresTransport
             .UnverifiedRemoteHosts(connectionString, NoEnvironment)
+            .Should()
+            .BeEmpty(Adr);
+
+    [Test]
+    public void VerifyCA_with_a_root_certificate_from_PGSSLROOTCERT_is_accepted() =>
+        PostgresTransport
+            .UnverifiedRemoteHosts(
+                "Host=db.internal;SSL Mode=VerifyCA",
+                name =>
+                    string.Equals(name, "PGSSLROOTCERT", StringComparison.Ordinal)
+                        ? "/etc/trax/db-ca.pem"
+                        : null
+            )
             .Should()
             .BeEmpty(Adr);
 
