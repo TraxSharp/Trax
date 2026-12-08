@@ -162,6 +162,11 @@ refusing the host, a host with no decision unchanged) and `InvokedRunLimitTests`
 `DecideTrainTests` in `Trax.Scheduler.Tests.Integration` (an answer over its bar, an unsure one, a decider that throws
 asked again, one that keeps failing, an answer that is no option, every answer recorded, the decider shown the judged
 field alone, a worker that does not serve the machines never running it).
+The decision rules a lexicon states are held by `DecisionDerivationTests` in `Trax.StateMachine.Tests` (rewording a
+decision leaves the IR alone, a `costly` decision needs a guard, no URL in a decision), `DecisionBudgetTests` in
+`Trax.StateMachine.Persistence.Integration` (the budget per owner), `MachineEvalCommandTests` in Trax.Cli (answers
+recorded as a hash, a remote endpoint only with `--allow-remote`) and `AnswersTests` in the SupportDesk sample (its
+committed answers fresh and over the floor).
 Ownership and keys are held by `MultiActorOwnershipTests` (each trigger to the owning actors shown firing it, no rule
 widened) and `KeyedSystemMachineTests` (one instance per key, no person, view or policy on one) in
 `Trax.StateMachine.Tests`, `MachineInstancesByIdTests` in `Trax.StateMachine.Persistence.Integration` (host code
@@ -176,6 +181,7 @@ hand, so nothing checks that a page tells the same story as its features.
 
 ## Changelog
 
+- **2026-12-08**: Named the tests that hold the decision rules added on 2026-12-02.
 - **2026-12-02**: A decision a lexicon declares runs as the library train `IDecideTrain`, the one train name a host file
   may give with no type in the host's assemblies.
 - **2026-11-09**: Amended by [0059](./0059-the-lexicon-is-the-source-and-the-glossary-is-derived.md): a team writes the lexicon, and the

@@ -32,8 +32,8 @@ public partial class WorkQueueCreationSitesTests
         "src/Trax.Scheduler/Services/DormantDependentContext/DormantDependentContext.cs",
         // Triggering a manifest (or a group's manifests) early and re-queueing a dead letter: the
         // caller picks which manifest, never the train or the input. ITraxScheduler is public
-        // host API, reached from the admin surfaces and equally from a host's own background
-        // code, where there is no user to authorize (docs/0017).
+        // host API, reached from the admin surfaces and from a host's own background code. Its
+        // public callers authorize per train before they reach the enqueue (docs/0017).
         "src/Trax.Scheduler/Services/TraxScheduler/TraxScheduler.cs",
     };
 
