@@ -73,6 +73,29 @@ public class NullableOutputTests : TestSetup
         (await new NullThenExtractTrain().Run("id")).Should().Be(new Item("boxed"));
 
     [Test]
+    public async Task ANullAnswer_InAParallelBranch_IsTheTrainsAnswer()
+    {
+        var either = await new ParallelNullTrain().RunEither("id");
+
+        either.IsRight.Should().BeTrue();
+        either.ValueUnsafe().Should().BeNull();
+    }
+
+    [Test]
+    public async Task ANullAnswer_InAParallelBranch_StillFailsANonNullTrain()
+    {
+        var either = await new ParallelNarrowingTrain().RunEither("id");
+
+        either.IsLeft.Should().BeTrue();
+        either
+            .Swap()
+            .ValueUnsafe()
+            .Message.Should()
+            .Contain(nameof(ParallelNarrowingTrain))
+            .And.Contain("is not nullable");
+    }
+
+    [Test]
     public void Either_Right_StillRefusesNull() =>
         FluentActions
             .Invoking(() => Either<Exception, string?>.Right(value: null))
@@ -136,6 +159,31 @@ public class NullableOutputTests : TestSetup
     {
         protected override Task<Either<Exception, Item?>> Junctions() =>
             Chain<NoItem>().Chain<LoadBox>().Extract<ItemBox, Item>().Resolve();
+    }
+
+    private sealed class CountInput : Junction<string, int>
+    {
+        public override Task<int> Run(string input) => Task.FromResult(input.Length);
+    }
+
+    private sealed class ParallelNullTrain : Train<string, Item?>
+    {
+        protected override Task<Either<Exception, Item?>> Junctions() =>
+            Parallel(p =>
+                    p.Branch("lookup", b => b.Chain<NoItem>())
+                        .Branch("count", b => b.Chain<CountInput>())
+                )
+                .Resolve();
+    }
+
+    private sealed class ParallelNarrowingTrain : Train<string, Item>
+    {
+        protected override Task<Either<Exception, Item>> Junctions() =>
+            Parallel(p =>
+                    p.Branch("lookup", b => b.Chain<NoItem>())
+                        .Branch("count", b => b.Chain<CountInput>())
+                )
+                .Resolve();
     }
 
     private sealed class MaybeTrain : Train<string, string?>

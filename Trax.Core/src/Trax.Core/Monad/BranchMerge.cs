@@ -17,6 +17,31 @@ namespace Trax.Core.Monad;
 internal static class BranchMerge
 {
     /// <summary>
+    /// Stands in a branch's Memory for a type the branch answered null for, so the join treats
+    /// the null answer as a change the branch made.
+    /// </summary>
+    public static readonly object NullAnswer = new();
+
+    /// <summary>
+    /// A branch's Memory as the join reads it: its values, and <see cref="NullAnswer"/> for each
+    /// type it answered null for. A branch starts with no null answers, so each is its own.
+    /// </summary>
+    public static IReadOnlyDictionary<Type, object> WithNullAnswers(
+        IReadOnlyDictionary<Type, object> memory,
+        IReadOnlySet<Type> nullAnswers
+    )
+    {
+        if (nullAnswers.Count == 0)
+            return memory;
+
+        var joined = new Dictionary<Type, object>(memory);
+        foreach (var type in nullAnswers)
+            joined[type] = NullAnswer;
+
+        return joined;
+    }
+
+    /// <summary>
     /// The values to put into the run's Memory. A type two branches both added is left out:
     /// neither value is the run's, and the startup check refuses the declared collisions, so only
     /// an undeclared one (an interface of a tuple element) reaches here.
