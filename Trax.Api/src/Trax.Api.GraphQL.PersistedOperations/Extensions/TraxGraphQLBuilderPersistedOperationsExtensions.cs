@@ -395,7 +395,9 @@ public static class TraxGraphQLBuilderPersistedOperationsExtensions
                 .Type<ObjectType<TNamespace>>()
                 .Resolve(_ => new TNamespace());
             AuthorizeDirectives.Apply(field, options.ManagementGate);
-            field.Authorize(HotChocolate.Authorization.ApplyPolicy.BeforeResolver);
+            // Apply adds the authenticated-caller directive for any gate; an empty gate still needs it.
+            if (options.ManagementGate.Count == 0)
+                field.Authorize(HotChocolate.Authorization.ApplyPolicy.BeforeResolver);
         });
 
     /// <summary>

@@ -18,8 +18,11 @@ namespace Trax.Api.GraphQL.Configuration;
 /// The semantics are ASP.NET Core's for multiple <c>[Authorize]</c> attributes, where each
 /// attribute is a requirement of its own and every requirement must pass:
 /// <list type="bullet">
-/// <item>Bare <c>[TraxAuthorize]</c> with no policy or roles emits an empty <c>@authorize</c>,
-/// which the HotChocolate authorization middleware treats as "require authenticated user."</item>
+/// <item>Every gate emits an empty <c>@authorize</c>, which the HotChocolate authorization
+/// middleware treats as "require authenticated user", beside its policies and roles. A policy
+/// alone runs only the policy, so without it a policy that accepts an unauthenticated principal
+/// would let one through; with it a policy can only narrow who gets in. A bare
+/// <c>[TraxAuthorize]</c> is that directive alone.</item>
 /// <item>Every <see cref="TraxAuthorizeAttribute.Policy"/> becomes its own directive.</item>
 /// <item>Every attribute's <see cref="TraxAuthorizeAttribute.Roles"/> list becomes its own
 /// directive, so the principal must hold at least one role from each attribute's list. A
@@ -46,7 +49,7 @@ internal static class AuthorizeDirectives
         foreach (var roles in roleSets)
             descriptor.Authorize(roles);
 
-        if (policies.Length == 0 && roleSets.Length == 0 && attributes.Count > 0)
+        if (attributes.Count > 0)
             descriptor.Authorize(ApplyPolicy.BeforeResolver);
     }
 
@@ -63,15 +66,15 @@ internal static class AuthorizeDirectives
         foreach (var roles in roleSets)
             descriptor.Authorize(roles);
 
-        if (policies.Length == 0 && roleSets.Length == 0 && attributes.Count > 0)
+        if (attributes.Count > 0)
             descriptor.Authorize(ApplyPolicy.BeforeResolver);
     }
 
     /// <summary>
     /// Emits the same directives onto a type-system configuration, for the places that run inside
-    /// a type interceptor and have no descriptor to call. One <c>@authorize</c> per policy and one
-    /// per attribute's role list, so an entity and a resolver carrying the same attributes get
-    /// the same rules.
+    /// a type interceptor and have no descriptor to call. One <c>@authorize</c> per policy, one
+    /// per attribute's role list and an empty one, so an entity and a resolver carrying the same
+    /// attributes get the same rules.
     /// </summary>
     public static void Emit(
         IDirectiveConfigurationProvider target,
@@ -96,8 +99,7 @@ internal static class AuthorizeDirectives
                 inspector
             );
 
-        if (policies.Length == 0 && roleSets.Length == 0)
-            target.AddDirective(new AuthorizeDirective(ApplyPolicy.BeforeResolver), inspector);
+        target.AddDirective(new AuthorizeDirective(ApplyPolicy.BeforeResolver), inspector);
     }
 
     /// <summary>
