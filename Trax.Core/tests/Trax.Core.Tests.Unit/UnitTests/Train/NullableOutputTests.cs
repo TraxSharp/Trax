@@ -96,6 +96,22 @@ public class NullableOutputTests : TestSetup
     }
 
     [Test]
+    public async Task AnEmptyEither_FromAHandWrittenJunction_FailsTheTrain()
+    {
+        var either = await new EmptyTrain().RunEither("id");
+
+        either.IsLeft.Should().BeTrue();
+        either
+            .Swap()
+            .ValueUnsafe()
+            .Should()
+            .BeOfType<TrainException>()
+            .Which.Message.Should()
+            .Contain(nameof(EmptyJunction))
+            .And.Contain("empty Either");
+    }
+
+    [Test]
     public void Either_Right_StillRefusesNull() =>
         FluentActions
             .Invoking(() => Either<Exception, string?>.Right(value: null))
@@ -184,6 +200,22 @@ public class NullableOutputTests : TestSetup
                         .Branch("count", b => b.Chain<CountInput>())
                 )
                 .Resolve();
+    }
+
+    private sealed class EmptyJunction : IJunction<string, Item>
+    {
+        public Task<Item> Run(string input) => Task.FromResult(new Item("unused"));
+
+        public Task<Either<Exception, Item>> RailwayJunction<TTrainIn, TTrainOut>(
+            Either<Exception, string> previousOutput,
+            Train<TTrainIn, TTrainOut> train
+        ) => Task.FromResult(default(Either<Exception, Item>));
+    }
+
+    private sealed class EmptyTrain : Train<string, Item?>
+    {
+        protected override Task<Either<Exception, Item?>> Junctions() =>
+            Chain<EmptyJunction>().Resolve();
     }
 
     private sealed class MaybeTrain : Train<string, string?>
