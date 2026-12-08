@@ -22,7 +22,8 @@ public class QueuedWorkListenerServiceTests
     {
         var listener = new FlakyListener(failures: 1);
         var wake = new DispatcherWake();
-        using var service = Build(listener, wake);
+        var clock = new ImmediateDelays();
+        using var service = Build(listener, wake, clock);
         var subscribed = SubscribedOnce(service);
 
         await service.StartAsync(CancellationToken.None);
@@ -33,6 +34,7 @@ public class QueuedWorkListenerServiceTests
         await woken;
         woken.IsCompletedSuccessfully.Should().BeTrue();
         listener.Attempts.Should().Be(2);
+        clock.Requested.Should().Equal(QueuedWorkListenerService.FirstBackoff);
 
         await service.StopAsync(CancellationToken.None);
     }
@@ -42,7 +44,7 @@ public class QueuedWorkListenerServiceTests
     {
         var listener = new FlakyListener(failures: 0);
         var wake = new DispatcherWake();
-        using var service = Build(listener, wake);
+        using var service = Build(listener, wake, TimeProvider.System);
         var subscribed = SubscribedOnce(service);
 
         await service.StartAsync(CancellationToken.None);
@@ -57,7 +59,8 @@ public class QueuedWorkListenerServiceTests
 
     private static QueuedWorkListenerService Build(
         IQueuedWorkListener listener,
-        DispatcherWake wake
+        DispatcherWake wake,
+        TimeProvider clock
     )
     {
         var services = new ServiceCollection().AddSingleton(listener).BuildServiceProvider();
@@ -65,7 +68,40 @@ public class QueuedWorkListenerServiceTests
             services,
             wake,
             NullLogger<QueuedWorkListenerService>.Instance
-        );
+        )
+        {
+            Clock = clock,
+        };
+    }
+
+    /// <summary>
+    /// The system clock, except that a wait ends at once. Notes each wait asked for, so the test
+    /// sees the backoff without sleeping through it.
+    /// </summary>
+    private sealed class ImmediateDelays : TimeProvider
+    {
+        private readonly List<TimeSpan> _requested = [];
+
+        public IReadOnlyList<TimeSpan> Requested
+        {
+            get
+            {
+                lock (_requested)
+                    return [.. _requested];
+            }
+        }
+
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period
+        )
+        {
+            lock (_requested)
+                _requested.Add(dueTime);
+            return TimeProvider.System.CreateTimer(callback, state, TimeSpan.Zero, period);
+        }
     }
 
     private static Task SubscribedOnce(QueuedWorkListenerService service)

@@ -32,6 +32,9 @@ internal sealed class QueuedWorkListenerService(
     internal static readonly TimeSpan FirstBackoff = TimeSpan.FromSeconds(1);
     internal static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
+    /// <summary>The clock the backoff between subscribe attempts waits on. A test replaces it.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     private int _subscriptions;
     private int _notices;
 
@@ -96,7 +99,7 @@ internal sealed class QueuedWorkListenerService(
 
             try
             {
-                await Task.Delay(backoff, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(backoff, Clock, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
