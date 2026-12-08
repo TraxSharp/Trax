@@ -85,7 +85,7 @@ using Trax.Effect.Services.EffectJunction;
 
 namespace Trax.Samples.Hub.Trains.Shout.Junctions;
 
-public class UppercaseJunction : EffectJunction<ShoutInput, ShoutOutput>
+internal sealed class UppercaseJunction : EffectJunction<ShoutInput, ShoutOutput>
 {
     public override Task<ShoutOutput> Run(ShoutInput input) =>
         Task.FromResult(new ShoutOutput(input.Text.ToUpperInvariant()));

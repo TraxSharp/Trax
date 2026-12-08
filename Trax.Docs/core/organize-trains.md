@@ -99,6 +99,9 @@ chain builds with `Chain<T>()` is built from its constructor and its properties 
 (the [startup chain check](/docs/core/startup-chain-check#warnings) warns about each one).
 `[Inject]` is for the train's own properties.
 
+A test project reaches the `internal` junctions through an `InternalsVisibleTo` item in the
+application's project file ([Unit-test a junction](/docs/cross-cutting/testing#let-the-tests-see-internal-junctions)).
+
 ## 4. Write the train
 
 ```csharp compile=createuser
