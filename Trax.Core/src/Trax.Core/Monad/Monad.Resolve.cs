@@ -58,7 +58,10 @@ public partial class Monad<TInput, TReturn>
             return Exception;
 
         if (ShortCircuitValueSet)
-            return ShortCircuitValue;
+            return Answer(ShortCircuitValue);
+
+        if (NullAnswers.Contains(typeof(TReturn)))
+            return Answer(default);
 
         var result = this.ExtractTypeFromMemory<TReturn, TInput, TReturn>(missing =>
             $"Train '{Train.GetType().ReadableName()}' needs '{missing.ReadableName()}' for "
@@ -69,9 +72,25 @@ public partial class Monad<TInput, TReturn>
         if (Exception is not null)
             return Exception;
 
-        if (result is null)
-            return new TrainException($"'{typeof(TReturn).ReadableName()}' is null.");
+        return Answer((TReturn?)result);
+    }
 
-        return (TReturn)result;
+    /// <summary>
+    /// The train's result. A null is allowed only where the train's <c>Junctions()</c> declares
+    /// its output nullable; anywhere else it fails the run, naming the fix.
+    /// </summary>
+    private Either<Exception, TReturn> Answer(TReturn? value)
+    {
+        if (value is not null)
+            return Either<Exception, TReturn>.Right(value);
+
+        if (NullableOutput.OfTrain(Train.GetType(), typeof(TReturn)))
+            return Either<Exception, TReturn>.RightAllowingNull(value);
+
+        var name = typeof(TReturn).ReadableName();
+        return new TrainException(
+            $"Train '{Train.GetType().ReadableName()}' answered null, but its output '{name}' is "
+                + $"not nullable. Declare it '{name}?' in the train if null is an answer."
+        );
     }
 }

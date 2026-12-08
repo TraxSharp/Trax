@@ -94,17 +94,20 @@ public partial class OlloContextTests
                 )
                 .ConfigureAwait(false)
         ).Data.NotNull().Item.NotNull().Kind.Should().Be(ItemKind.PullRequest);
-        (
-            await ollo.ItemAsync(
-                    new()
-                    {
-                        Owner = "acme",
-                        Repo = "widgets",
-                        Number = 8,
-                    }
-                )
-                .ConfigureAwait(false)
-        ).Data.NotNull().Item.Should().BeNull("a nullable field answers null for an item the server doesn't know");
+        var unknown = await ollo.ItemAsync(
+                new()
+                {
+                    Owner = "acme",
+                    Repo = "widgets",
+                    Number = 8,
+                }
+            )
+            .ConfigureAwait(false);
+        unknown.Errors.Should().BeEmpty("null is the train's answer, not a failure");
+        unknown
+            .Data.NotNull()
+            .Item.Should()
+            .BeNull("a nullable field answers null for an item the server doesn't know");
         (await ollo.BriefAsync().ConfigureAwait(false))
             .Data.NotNull()
             .Brief.Items.Should()

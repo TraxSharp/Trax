@@ -21,6 +21,8 @@ public class JunctionsApiTests : TestSetup
             .AddScopedTraxRoute<IJunctionsTrain, JunctionsTrain>()
             .AddScopedTraxRoute<IJunctionsMultiTrain, JunctionsMultiTrain>()
             .AddScopedTraxRoute<IJunctionsFailingTrain, JunctionsFailingTrain>()
+            .AddScopedTraxRoute<IMaybeTrain, MaybeTrain>()
+            .AddScopedTraxRoute<IStrictTrain, StrictTrain>()
             .BuildServiceProvider();
 
     #region Junctions API — happy path
@@ -75,9 +77,59 @@ public class JunctionsApiTests : TestSetup
         serviceTrain.Metadata.NotNull().TrainState.Should().Be(TrainState.Failed);
     }
 
+    [Test]
+    public async Task Junctions_NullableOutputAnswersNull_Completes()
+    {
+        var train = Scope.ServiceProvider.GetRequiredService<IMaybeTrain>();
+
+        var result = await train.Run("unknown");
+
+        result.Should().BeNull();
+        ((MaybeTrain)train).Metadata.NotNull().TrainState.Should().Be(TrainState.Completed);
+    }
+
+    [Test]
+    public async Task Junctions_NonNullOutputAnswersNull_Fails()
+    {
+        var train = Scope.ServiceProvider.GetRequiredService<IStrictTrain>();
+
+        var act = async () => await train.Run("unknown").ConfigureAwait(false);
+
+        (await act.Should().ThrowAsync<TrainException>())
+            .Which.Message.Should()
+            .Contain("is not nullable");
+        ((StrictTrain)train).Metadata.NotNull().TrainState.Should().Be(TrainState.Failed);
+    }
+
     #endregion
 
     #region Fakes
+
+    private sealed class MaybeJunction : Junction<string, string?>
+    {
+        public override Task<string?> Run(string input) => Task.FromResult<string?>(null);
+    }
+
+    private sealed class StrictJunction : Junction<string, string>
+    {
+        public override Task<string> Run(string input) => Task.FromResult(Null.Of<string>());
+    }
+
+    private sealed class MaybeTrain : ServiceTrain<string, string?>, IMaybeTrain
+    {
+        protected override Task<Either<Exception, string?>> Junctions() =>
+            Chain<MaybeJunction>().Resolve();
+    }
+
+    private interface IMaybeTrain : IServiceTrain<string, string?>;
+
+    private sealed class StrictTrain : ServiceTrain<string, string>, IStrictTrain
+    {
+        protected override Task<Either<Exception, string>> Junctions() =>
+            Chain<StrictJunction>().Resolve();
+    }
+
+    private interface IStrictTrain : IServiceTrain<string, string>;
 
     private sealed class StringLengthJunction : Junction<string, int>
     {

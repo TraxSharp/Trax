@@ -63,7 +63,7 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
 
 | Member | Description |
 |--------|-------------|
-| `Run(TIn input)` | The subclass's work. Returns the output, or throws to fail the train. |
+| `Run(TIn input)` | The subclass's work. Returns the output, or throws to fail the train. It may return null only when its output type is declared nullable (`Junction<ItemQuery, Item?>`); a null from any other junction fails the train with a `TrainException` that names it. A null output is not put in Memory: a later junction that needs the type finds it missing, and `Resolve()` returns null, provided the train's own output is declared nullable too. |
 | `CancellationToken` | The running train's token (inside a `Parallel` branch, the branch's), set before `Run` is called. |
 | `RailwayJunction` | Called by the train to run the junction on the railway. Hidden from completion. |
 | `Result` | The last value `Run` returned. Hidden from completion. |
