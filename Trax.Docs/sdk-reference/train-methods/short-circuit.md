@@ -46,7 +46,7 @@ protected MonadTask<TInput, TReturn> ShortCircuit<TJunction>(TJunction instance)
 1. Skipped, like every step, when an earlier step has failed.
 2. Builds the junction as [Chain](/docs/sdk-reference/train-methods/chain) does and takes its input from Memory. A missing input or constructor argument fails the train.
 3. Runs the junction.
-4. On success, stores the output in Memory under its type and keeps it as the short-circuit value. On failure, keeps nothing and sets no exception.
+4. On success, stores the output in Memory under its type and keeps it as the short-circuit value. On failure, keeps nothing and sets no exception. A junction whose output is declared nullable and answers null is treated as a failure here: nothing is kept, and the chain carries on.
 
 The steps after a `ShortCircuit` still run, whether or not it succeeded: the short-circuit value changes only what `Resolve()` returns. A later step that fails puts the train on the failure track, and `Resolve()` then returns that failure rather than the short-circuit value.
 
