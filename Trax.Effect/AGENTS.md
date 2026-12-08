@@ -86,7 +86,9 @@ builder checks this folder shares with Trax.Mediator and Trax.Scheduler: `Builde
 builder call in the wrong order fails to compile with an error naming the call that comes first).
 These are this folder's own: `MigrationsIntegrityTests`, `ModelPersistentPairingTests`,
 `PostgresMigrationRerunTests`, `ServiceTrainRunIsSealedTests` (`0009`),
-`NoDictionaryKeyPolicyTests` (no source sets `DictionaryKeyPolicy`, central `docs/0023`), and
+`NoDictionaryKeyPolicyTests` (no source sets `DictionaryKeyPolicy`, central `docs/0023`),
+`InfrastructureRecordsADeployFactTests` (shared with Trax.Scheduler and Trax.Api: a project that references
+a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact`, central `docs/0060`), and
 `PostgresEnumVocabularyTests`, which checks that the three Postgres enum mappings name the same
 enums and that each enum's members match its migrations (`0006`).
 
