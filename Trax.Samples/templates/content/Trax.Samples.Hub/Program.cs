@@ -22,6 +22,12 @@
 // Outside Development there are no demo keys and no console, so every operation is
 // refused and /trax/dashboard is a 404 until you add real credentials. See "Before
 // deploying" in README.md.
+//
+// Once you serve a state machine the host needs persisted operations, and with them strict
+// (the default) the IDE, the inline query and mutation above, and HostTests' calls are all
+// refused with PERSISTED_OPERATION_REQUIRED. Clients then send generated documents by id
+// (`trax client`). Shadow mode keeps them working while you move:
+// https://traxsharp.net/docs/statemachine/serve-features-from-the-hub-template
 // ---------------------------------------------------------------------------
 
 using Microsoft.AspNetCore.HttpOverrides;

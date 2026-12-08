@@ -47,6 +47,14 @@ query { discover { app { notes { nodes { id text } } } } }
 
 Without the key, or with a wrong one, an operation answers with a `TRAX_AUTHORIZATION` error.
 
+These inline documents, and the GraphQL IDE, work until the host serves a state machine. A host that
+serves machines needs persisted operations, and in their strict mode (the default) every inline
+document is refused with `PERSISTED_OPERATION_REQUIRED`, including the ones above and the calls in
+`HostTests`. Clients then send the documents `trax client` generates, by id. Shadow mode,
+`RequirePersisted(false)` with `LogNonPersistedRequests(true)`, keeps inline documents running while
+you move them: see
+[Serve features from the hub template](https://traxsharp.net/docs/statemachine/serve-features-from-the-hub-template#5-turn-on-persisted-operations).
+
 ## Run the tests
 
 ```bash
