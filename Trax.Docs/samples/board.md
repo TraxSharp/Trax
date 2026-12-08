@@ -146,6 +146,14 @@ nothing of the sort.
 The agents are scripted: what each sends is written in `src/scenarios.ts`. Everything they send goes to the real
 host, and every answer, refusal and verdict is the host's.
 
+## What a key is good for
+
+A worker's key stands for the worker, not for one ticket. Once a ticket is claimed, only the worker holding it can
+send evidence on it, and only until its lease runs out. Until the key is revoked, it can claim any free ticket in its
+lane. A host that wants a credential good for one claim, and nothing else, issues short-lived tokens from its identity
+provider (scoped to the assignment, expiring with the lease) and authenticates them with
+[AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) instead of a long-lived API key.
+
 ## Tests
 
 `Trax.Samples.Board.E2E` drives each scenario as the agents do and asserts every refusal and check, and
