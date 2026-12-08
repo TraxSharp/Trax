@@ -84,3 +84,67 @@ describe('a suite with "ci": false', () => {
     assert.equal(config.suites.find((s) => s.name === 'api-stress')?.ci, false);
   });
 });
+
+// A suite carved out of a folder's job by a filter is left out of that job by the opposite filter, so
+// editing one side of the split alone drops tests from CI or runs them twice.
+const filterTerms = (testArgs) => {
+  const args = (testArgs ?? '').split(' ');
+  const at = args.indexOf('--filter');
+  return at < 0 ? [] : args[at + 1].split(/[|&]/);
+};
+
+// The folder's own job: its row under packages, or for a folder with no row (Trax.StateMachine/dotnet)
+// the suite that builds its whole solution.
+const folderJob = (config, folder) =>
+  config.packages.find((p) => p.folder === folder && p.dotnet) ??
+  config.suites.find((s) => s.folder === folder && s.dotnet?.checks);
+
+const splitProblems = (config) => {
+  const problems = [];
+  for (const suite of config.suites) {
+    const job = folderJob(config, suite.folder);
+    if (!job || job === suite) continue;
+    const excluded = new Set(filterTerms(job.dotnet['test-args']));
+    for (const term of filterTerms(suite.dotnet?.['test-args'])) {
+      const opposite = term.replace('~', '!~').replace(/=(?!.*=)/, '!=');
+      if (term.includes('!') || excluded.has(opposite)) continue;
+      problems.push(`${suite.name} runs ${term}, but the ${suite.folder} job does not leave out ${opposite}`);
+    }
+  }
+  for (const row of config.packages) {
+    const terms = filterTerms(row.dotnet?.['test-args']);
+    if (terms.length === 0) continue;
+    for (const category of ['Stress', 'Timing'])
+      if (!terms.includes(`TestCategory!=${category}`))
+        problems.push(`${row.folder} has a filter, which selects the [Explicit] tests it matches, but does not leave out TestCategory!=${category}`);
+  }
+  return problems;
+};
+
+describe('a suite carved out of a folder job', () => {
+  const config = JSON.parse(readFileSync(join(root, '.github/ci/packages.json'), 'utf8'));
+
+  it('is left out of the folder job, and every filtered row leaves out Stress and Timing', () => {
+    assert.deepEqual(splitProblems(config), []);
+  });
+
+  it('is reported when the folder row drops one prefix the suite includes', () => {
+    const broken = structuredClone(config);
+    const row = broken.packages.find((p) => p.folder === 'Trax.Scheduler');
+    row.dotnet['test-args'] = row.dotnet['test-args'].replace(
+      '&FullyQualifiedName!~Trax.Scheduler.Tests.Integration.IntegrationTests.C',
+      '',
+    );
+    assert.deepEqual(splitProblems(broken), [
+      'scheduler-integration-a-l runs FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.C, but the Trax.Scheduler job does not leave out FullyQualifiedName!~Trax.Scheduler.Tests.Integration.IntegrationTests.C',
+    ]);
+  });
+
+  it('is reported when a filtered row stops leaving out a category of [Explicit] tests', () => {
+    const broken = structuredClone(config);
+    const row = broken.packages.find((p) => p.folder === 'Trax.Api');
+    row.dotnet['test-args'] = row.dotnet['test-args'].replace('&TestCategory!=Timing', '');
+    assert.equal(splitProblems(broken).length, 1);
+    assert.match(splitProblems(broken)[0], /^Trax\.Api .*TestCategory!=Timing$/);
+  });
+});
