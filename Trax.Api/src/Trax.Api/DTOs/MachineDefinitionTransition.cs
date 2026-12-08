@@ -17,7 +17,7 @@ public record MachineDefinitionTransition(
     /// <summary>The guard's message, or the name of its rule; null when unguarded.</summary>
     public string? Guard { get; init; }
 
-    /// <summary>The key prefix of the effect the transition runs exactly once, or null.</summary>
+    /// <summary>The key prefix of the run-once effect the transition runs, or null.</summary>
     public string? Effect { get; init; }
 
     /// <summary>For a timer, how long its state is held (ISO-8601, or a context field with its bounds); null otherwise.</summary>

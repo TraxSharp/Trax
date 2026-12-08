@@ -174,7 +174,7 @@ public interface IDataContext : IEffectProvider, IAsyncDisposable
         ((DbContext)this).Set<Effect.Models.SnapshotDraft.SnapshotDraft>();
 
     /// <summary>
-    /// The <c>trax.effect_claim</c> table: one row per exactly-once effect intent, written by
+    /// The <c>trax.effect_claim</c> table: one row per run-once effect intent, written by
     /// Trax.StateMachine.Persistence. A row with a null receipt is in flight; one with a receipt has run.
     /// </summary>
     /// <remarks>

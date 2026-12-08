@@ -163,7 +163,7 @@ run or enqueue goes through it: the GraphQL train fields, the `operations` names
 dashboard. Manifest triggers and dead-letter requeues do not enqueue through it, but call the same
 `ITrainAuthorizationService` for the manifest's train first (see
 [The operations surface](#the-operations-surface)). `AddTraxGraphQL` (through `AddTraxApi`) registers the default, `TrainAuthorizationService`,
-which decides in this order.
+unless the host registered its own `ITrainAuthorizationService`, before or after it. The default decides in this order.
 
 ### Fail-closed behavior
 

@@ -64,7 +64,10 @@ internal static class MachineResolvers
                 wire,
                 output.Revision,
                 output.DueAt
-            ),
+            ) with
+            {
+                Created = output.Created,
+            },
             _ => Failed(id: null, failure),
         };
     }

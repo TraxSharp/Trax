@@ -16,6 +16,11 @@
     <ContainerPort Include="8080" Type="tcp" />
   </ItemGroup>
 
+  <!-- The junctions are internal, so only the trains reach them; the tests reach them too. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trax.Samples.Hub.Tests" />
+  </ItemGroup>
+
   <!-- Versions live in Directory.Packages.props, beside this file. -->
   <ItemGroup>
     <PackageReference Include="Trax.Core" />

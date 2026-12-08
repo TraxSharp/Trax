@@ -40,6 +40,26 @@ versions pinned in the template's `Directory.Packages.props`:
 NUnit's `Assert.That`, which needs no other package, and the examples here do the same. Any
 assertion library works; Trax's own test projects use AwesomeAssertions.
 
+## Let the tests see internal junctions
+
+[Organize trains in a project](/docs/core/organize-trains) keeps junctions `internal`, so the rest of
+the application reaches a train only through its interface. A test project is another assembly, so it
+cannot construct an `internal` junction until the application names it in an `InternalsVisibleTo` item, in the
+application's project file:
+
+```xml from=Trax.Samples/templates/content/Trax.Samples.Hub/Trax.Samples.Hub.csproj
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trax.Samples.Hub.Tests" />
+  </ItemGroup>
+```
+
+`Include` is the test project's assembly name. The test project sees the application's `internal`
+types and nothing else does. The test class stays `public`, as NUnit needs, so a helper whose
+signature names an `internal` type is `private`, or the compiler refuses it.
+
+The train test needs nothing extra: it runs the train through `ITrainBus` by its input, which is
+`public`, and the junctions run inside it ([Test a train with in-memory effects](/docs/cross-cutting/test-a-train)).
+
 ## Construct the junction and call Run
 
 Pass the junction what its constructor asks for and await `Run` with an input. A logger is

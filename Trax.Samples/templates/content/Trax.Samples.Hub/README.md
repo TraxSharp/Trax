@@ -47,6 +47,14 @@ query { discover { app { notes { nodes { id text } } } } }
 
 Without the key, or with a wrong one, an operation answers with a `TRAX_AUTHORIZATION` error.
 
+These inline documents, and the GraphQL IDE, work until the host serves a state machine. A host that
+serves machines needs persisted operations, and in their strict mode (the default) every inline
+document is refused with `PERSISTED_OPERATION_REQUIRED`, including the ones above and the calls in
+`HostTests`. Clients then send the documents `trax client` generates, by id. Shadow mode,
+`RequirePersisted(false)` with `LogNonPersistedRequests(true)`, keeps inline documents running while
+you move them: see
+[Serve features from the hub template](https://traxsharp.net/docs/statemachine/serve-features-from-the-hub-template#5-turn-on-persisted-operations).
+
 ## Run the tests
 
 ```bash
@@ -85,7 +93,7 @@ using Trax.Effect.Services.EffectJunction;
 
 namespace Trax.Samples.Hub.Trains.Shout.Junctions;
 
-public class UppercaseJunction : EffectJunction<ShoutInput, ShoutOutput>
+internal sealed class UppercaseJunction : EffectJunction<ShoutInput, ShoutOutput>
 {
     public override Task<ShoutOutput> Run(ShoutInput input) =>
         Task.FromResult(new ShoutOutput(input.Text.ToUpperInvariant()));
@@ -138,6 +146,10 @@ Trax creates and migrates its `trax` schema at startup. With Postgres the schedu
 the database and runs it on local workers, so `[TraxMutation]` without `GraphQLOperation.Run` (which
 adds `mode: QUEUE`) works too, and several processes can share one database. See
 [Data Persistence](https://traxsharp.net/docs/effect/effect-providers/data-persistence).
+
+For one process on one machine with no database server, a SQLite file works too. Give the
+application's own context a file of its own, not Trax's: see
+[Switch a template to SQLite](https://traxsharp.net/docs/reference/switch-a-template-to-sqlite).
 
 ## Before deploying
 

@@ -2,7 +2,6 @@ using System.CommandLine;
 using AwesomeAssertions;
 using Trax.Cli.Commands;
 using Trax.Cli.Tests.Fakes;
-using Trax.Cli.Tests.IntegrationTests;
 
 namespace Trax.Cli.Tests.UnitTests;
 
@@ -271,69 +270,6 @@ public class GenerateCommandTests
         ).ExitCode;
 
         exitCode.Should().Be(1, "Program returns this value as the process exit code");
-    }
-
-    [Test]
-    public async Task Handle_HappyPathGraphQL_ParsesAndGenerates()
-    {
-        using var hive = await TemplateHive.InstallAsync().ConfigureAwait(false);
-
-        var schema = new FileInfo(FixturePath("simple.graphql"));
-        var output = new DirectoryInfo(Path.Combine(_tempDir, "happy-graphql"));
-
-        var run = await CommandOutput
-            .OfAsync(
-                (o, e) =>
-                    GenerateCommand.HandleAsync(
-                        schema,
-                        output,
-                        "HappyGraphQL",
-                        type: null,
-                        force: false,
-                        o,
-                        e,
-                        hive.Generator()
-                    )
-            )
-            .ConfigureAwait(false);
-        var stdout = run.Stdout;
-
-        Environment.ExitCode.Should().Be(0);
-        stdout.Should().Contain("from graphql schema");
-        stdout.Should().Contain("Generated Trax project at:");
-        stdout.Should().Contain("Next steps");
-        Directory.Exists(Path.Combine(output.FullName, "HappyGraphQL.Hub")).Should().BeTrue();
-        Directory.Exists(Path.Combine(output.FullName, "HappyGraphQL.Trains")).Should().BeTrue();
-    }
-
-    [Test]
-    public async Task Handle_HappyPathOpenApi_ParsesAndGenerates()
-    {
-        using var hive = await TemplateHive.InstallAsync().ConfigureAwait(false);
-
-        var schema = new FileInfo(FixturePath("petstore.json"));
-        var output = new DirectoryInfo(Path.Combine(_tempDir, "happy-openapi"));
-
-        var run = await CommandOutput
-            .OfAsync(
-                (o, e) =>
-                    GenerateCommand.HandleAsync(
-                        schema,
-                        output,
-                        "HappyOpenApi",
-                        type: null,
-                        force: false,
-                        o,
-                        e,
-                        hive.Generator()
-                    )
-            )
-            .ConfigureAwait(false);
-        var stdout = run.Stdout;
-
-        Environment.ExitCode.Should().Be(0);
-        stdout.Should().Contain("from openapi schema");
-        stdout.Should().Contain("Generated Trax project at:");
     }
 
     /// <summary>

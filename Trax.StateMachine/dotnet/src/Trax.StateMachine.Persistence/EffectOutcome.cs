@@ -7,7 +7,10 @@ namespace Trax.StateMachine.Persistence;
 /// </summary>
 public abstract record EffectOutcome
 {
-    /// <summary>This call ran the effect exactly once; <see cref="Receipt"/> is its result.</summary>
+    /// <summary>
+    /// This call ran the effect; <see cref="Receipt"/> is its result. The receipt is recorded unless the claim's
+    /// lease ran out during the call and another caller took the key.
+    /// </summary>
     public sealed record Ran(string Receipt) : EffectOutcome;
 
     /// <summary>The effect already ran; <see cref="Receipt"/> is the recorded result, handed back without re-running.</summary>

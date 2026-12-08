@@ -14,7 +14,7 @@ namespace Trax.Samples.StateMachine;
 /// The charge: it takes the payment from the <see cref="SimulatedPaymentProvider"/> for
 /// <see cref="CheckoutMachine.AmountCents"/> of the snapshot it is handed, which is the server's stored copy,
 /// whose total the machine has already checked against the items. A real host swaps in a payment gateway.
-/// The machine runs it on <c>Pay</c>, exactly once; nothing else calls it.
+/// The machine runs it on <c>Pay</c>, recorded once; nothing else calls it.
 /// </summary>
 public sealed class LoggingCharge(
     SimulatedPaymentProvider provider,

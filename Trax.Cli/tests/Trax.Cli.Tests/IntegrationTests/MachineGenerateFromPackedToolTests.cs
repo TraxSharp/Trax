@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO.Compression;
 using AwesomeAssertions;
 using Trax.Cli.Machines;
@@ -130,7 +131,10 @@ public class MachineGenerateFromPackedToolTests
     public async Task The_published_engine_and_tool_typecheck_together_in_an_empty_project()
     {
         var tool = await PackAndUnpackTheToolAsync().ConfigureAwait(false);
-        var work = await OutsideProjectAsync(RepoFolder(Path.Combine("Trax.StateMachine", "ts")))
+        var work = await OutsideProjectAsync(
+                RepoFolder(Path.Combine("Trax.StateMachine", "ts")),
+                "Typecheck"
+            )
             .ConfigureAwait(false);
 
         var (generated, generateOutput) = await RunAsync(
@@ -174,7 +178,10 @@ public class MachineGenerateFromPackedToolTests
     public async Task The_generated_client_typechecks_under_a_vite_react_ts_tsconfig()
     {
         var tool = await PackAndUnpackTheToolAsync().ConfigureAwait(false);
-        var work = await OutsideProjectAsync(RepoFolder(Path.Combine("Trax.StateMachine", "ts")))
+        var work = await OutsideProjectAsync(
+                RepoFolder(Path.Combine("Trax.StateMachine", "ts")),
+                "Typecheck"
+            )
             .ConfigureAwait(false);
         await GenerateClientAsync(tool, work).ConfigureAwait(false);
         await File.WriteAllTextAsync(Path.Combine(work, "main.ts"), ViteMainTs)
@@ -204,14 +211,7 @@ public class MachineGenerateFromPackedToolTests
     {
         var tool = await PackAndUnpackTheToolAsync().ConfigureAwait(false);
         var engine = RepoFolder(Path.Combine("Trax.StateMachine", "ts"));
-        var work = await OutsideProjectAsync(
-                engine,
-                $"react-dom@{await EngineDevDependencyAsync(engine, "react-dom").ConfigureAwait(false)}",
-                $"vitest@{await EngineDevDependencyAsync(engine, "vitest").ConfigureAwait(false)}",
-                $"jsdom@{await EngineDevDependencyAsync(engine, "jsdom").ConfigureAwait(false)}",
-                $"@testing-library/react@{await EngineDevDependencyAsync(engine, "@testing-library/react").ConfigureAwait(false)}"
-            )
-            .ConfigureAwait(false);
+        var work = await OutsideProjectAsync(engine, "Hooks").ConfigureAwait(false);
         await GenerateClientAsync(tool, work).ConfigureAwait(false);
         await File.WriteAllTextAsync(
                 Path.Combine(work, "vitest.config.mjs"),
@@ -737,9 +737,25 @@ public class MachineGenerateFromPackedToolTests
         });
         """;
 
-    // An empty project that installs the engine from its npm tarball, and what it needs to typecheck a client.
-    private async Task<string> OutsideProjectAsync(string engine, params string[] more)
+    // A project outside the repository with the engine installed from its npm tarball, beside the packages a client
+    // needs. Those come from a fixture under Fixtures/OutsideProject, whose committed lockfile pins them and whose
+    // node_modules `npm ci` filled before the run (CI and trax-test both do), so the test downloads nothing.
+    // OutsideProjectPinsTests holds the fixtures to the versions the engine is built and tested with.
+    private async Task<string> OutsideProjectAsync(string engine, string fixture)
     {
+        var installed = Path.Combine(
+            RepoFolder("Trax.Cli"),
+            "tests",
+            "Trax.Cli.Tests",
+            "Fixtures",
+            "OutsideProject",
+            fixture
+        );
+        if (!Directory.Exists(Path.Combine(installed, "node_modules")))
+            NodePrerequisite.Missing(
+                $"Fixtures/OutsideProject/{fixture} has no node_modules; run `npm ci --ignore-scripts` there."
+            );
+
         var (packed, packOutput) = await RunAsync(
                 "npm",
                 _root,
@@ -754,28 +770,34 @@ public class MachineGenerateFromPackedToolTests
 
         var work = Path.Combine(_root, "outside");
         Directory.CreateDirectory(work);
-        await File.WriteAllTextAsync(
-                Path.Combine(work, "package.json"),
-                """{ "name": "outside", "private": true, "type": "module" }"""
+        // cp -a keeps node_modules/.bin's links, which a managed copy would turn into files.
+        var (copied, copyOutput) = await RunAsync(
+                "cp",
+                _root,
+                "-a",
+                Path.Combine(installed, "node_modules"),
+                Path.Combine(installed, "package.json"),
+                Path.Combine(installed, "package-lock.json"),
+                work
             )
             .ConfigureAwait(false);
-        var (installed, installOutput) = await RunAsync(
-                "npm",
-                work,
-                [
-                    "install",
-                    "--no-audit",
-                    "--no-fund",
-                    tarball,
-                    $"typescript@{await EngineDevDependencyAsync(engine, "typescript").ConfigureAwait(false)}",
-                    $"react@{await EngineDevDependencyAsync(engine, "react").ConfigureAwait(false)}",
-                    $"@types/react@{await EngineDevDependencyAsync(engine, "@types/react").ConfigureAwait(false)}",
-                    "graphql-ws@6",
-                    .. more,
-                ]
-            )
-            .ConfigureAwait(false);
-        installed.Should().Be(0, installOutput);
+        copied.Should().Be(0, copyOutput);
+
+        // What `npm install <tarball>` puts in place: the tarball's package/ folder, under the package's name. The
+        // engine has no dependencies of its own; its peers (react, graphql-ws) are in the fixture.
+        var scope = Path.Combine(work, "node_modules", "@traxsharp");
+        Directory.CreateDirectory(scope);
+        var unpacked = Path.Combine(_root, "engine");
+        var gzip = new GZipStream(File.OpenRead(tarball), CompressionMode.Decompress);
+        await using (gzip.ConfigureAwait(false))
+            await TarFile
+                .ExtractToDirectoryAsync(
+                    gzip,
+                    Directory.CreateDirectory(unpacked).FullName,
+                    overwriteFiles: false
+                )
+                .ConfigureAwait(false);
+        Directory.Move(Path.Combine(unpacked, "package"), Path.Combine(scope, "state-machine"));
         return work;
     }
 
@@ -814,20 +836,6 @@ public class MachineGenerateFromPackedToolTests
             .Should()
             .Be(0, "the client just generated is what the manifest generates: " + checkOutput);
     }
-
-    // A dev dependency's version as the engine pins it, so the outside project typechecks with the TypeScript the
-    // engine is built with.
-    private static async Task<string> EngineDevDependencyAsync(string engine, string name) =>
-        System
-            .Text.Json.JsonDocument.Parse(
-                await File.ReadAllTextAsync(Path.Combine(engine, "package.json"))
-                    .ConfigureAwait(false)
-            )
-            .RootElement.GetProperty("devDependencies")
-            .GetProperty(name)
-            .GetString()
-            .NotNull()
-            .TrimStart('^', '~');
 
     // The turnstile, shipping the corpus the tool just wrote, so SelfCheck replays it through the C# engine.
     // Its constructor takes the corpus, which keeps the CLI's machine loader from picking it up.

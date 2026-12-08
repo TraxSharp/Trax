@@ -16,7 +16,7 @@ namespace Trax.Samples.StateMachine;
 /// exporter writes out: each state's context record and rule, and each event's rule, input, guard and reduction. A
 /// client starts a checkout with the declared start, which mints its id on the server, fills the cart with
 /// <c>AddItem</c>, and moves it with <c>Next</c>, <c>Back</c> and <c>Reset</c>. <c>Paid</c> is committed and
-/// <c>Pay</c> runs <see cref="ICharge"/> exactly once: <c>Pay</c> is effect-bound, so only a send fires it, after the
+/// <c>Pay</c> runs <see cref="ICharge"/> once: <c>Pay</c> is effect-bound, so only a send fires it, after the
 /// charge ran, with the receipt the charge returned.
 ///
 /// <para><b>Version 2</b> adds a denormalised <c>total</c> (cents) to the context, so it is

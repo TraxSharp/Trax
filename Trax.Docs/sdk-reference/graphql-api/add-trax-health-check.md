@@ -63,7 +63,7 @@ The counts are read from the store on every call; nothing is cached.
 
 The check resolves `ITraxHealthService`, which `AddTraxApi` (on `ApiServiceExtensions`, `Trax.Api.Extensions`) registers; `AddTraxGraphQL` calls `AddTraxApi`. On a host with neither, the check fails when it runs because the service cannot be resolved. A data provider (`UsePostgres`, `UseSqlite` or `UseInMemory`) must be configured.
 
-`ITraxHealthService` (`Trax.Api.Services.HealthCheck`, one method: `Task<HealthStatus> GetHealthAsync(CancellationToken ct = default)`) is hidden from completion. To change how health is computed for both the check and the GraphQL query, register your own implementation after `AddTraxGraphQL`.
+`ITraxHealthService` (`Trax.Api.Services.HealthCheck`, one method: `Task<HealthStatus> GetHealthAsync(CancellationToken ct = default)`) is hidden from completion. To change how health is computed for both the check and the GraphQL query, register your own implementation, before or after `AddTraxGraphQL`; the default is added only when none is registered.
 
 ## Example
 

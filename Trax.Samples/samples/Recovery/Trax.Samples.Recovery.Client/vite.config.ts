@@ -5,6 +5,8 @@ import react from "@vitejs/plugin-react";
 // The state-machine engine, @traxsharp/state-machine, built from its source in this repository. The topic
 // map's generated twin imports it, and so do the draft's server and its React hook. The hook's source imports
 // react from beside it, so react is deduplicated: the page and the hook share one copy.
+// The alias, and the matching paths in tsconfig.json, exist only inside this repository. An app of your own
+// installs the package (npm install @traxsharp/state-machine) and needs neither.
 const engine = fileURLToPath(new URL("../../../../Trax.StateMachine/ts/src", import.meta.url));
 
 export default defineConfig({

@@ -19,7 +19,7 @@ namespace Trax.StateMachine.Persistence;
 
 /// <summary>
 /// Registers state-machine persistence as a first-class Trax subsystem inside <c>AddTrax</c>. One call
-/// discovers the machines, wires the store, the effect-claim ledger, the exactly-once runner, the registry,
+/// discovers the machines, wires the store, the effect-claim ledger, the run-once effect runner, the registry,
 /// and the six generic <c>stateMachine</c> mutations, and contributes the mutations to the mediator scan. The
 /// stores reach their tables through the <see cref="IDataContext"/> the host's data provider registers, so the
 /// host writes one call and nothing else: no <c>DbContext</c> of its own, no naming of the mutations' assembly.
@@ -122,7 +122,7 @@ public static class StateMachinesBuilderExtensions
             );
     }
 
-    // Discover the machines and wire the store, the effect-claim ledger, the exactly-once runner, the machine
+    // Discover the machines and wire the store, the effect-claim ledger, the run-once effect runner, the machine
     // registry, and the six generic stateMachine mutation routes.
     private static void RegisterMachinesAndStores(
         IServiceCollection services,
@@ -423,7 +423,7 @@ public static class StateMachinesBuilderExtensions
         (typeof(LoadSnapshot), "Load: resume the caller's stored draft."),
         (
             typeof(SendSnapshot),
-            "Send: run a machine's one irreversible effect exactly once (state-gated + idempotent)."
+            "Send: run a machine's one irreversible run-once effect (state-gated + idempotent)."
         ),
         (
             typeof(StartSnapshot),

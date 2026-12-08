@@ -27,13 +27,18 @@ public static class ApiServiceExtensions
     /// called first, the mediator's registration would win. <c>AddTraxGraphQL()</c> calls this for
     /// you, and its endpoint is mapped by <c>UseTraxGraphQL()</c>; call it directly only on a host
     /// that uses these services without the GraphQL schema. There is no <c>Use*</c> counterpart.
+    /// A host's own <see cref="ITrainAuthorizationService"/> or <see cref="ITraxHealthService"/>
+    /// is kept whether it is registered before or after this call; the defaults are added only
+    /// when none is registered.
     /// </remarks>
     public static IServiceCollection AddTraxApi(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<ITraxHealthService, TraxHealthService>();
-        services.AddScoped<ITrainAuthorizationService, TrainAuthorizationService>();
+        // TryAdd: a host's own health service or train authorization service, registered before
+        // or after this call, is the one resolved.
+        services.TryAddScoped<ITraxHealthService, TraxHealthService>();
+        services.TryAddScoped<ITrainAuthorizationService, TrainAuthorizationService>();
         // A state-machine event's Requires and RequiresPolicy rules are checked against the request's user.
         services.TryAddScoped<ICallerAuthorization, HttpCallerAuthorization>();
 

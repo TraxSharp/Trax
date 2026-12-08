@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using HotChocolate.Types;
 using Microsoft.EntityFrameworkCore;
@@ -391,6 +392,41 @@ public class MachineRequestIdE2ETests
         (await E2ESql.CountDraftsAsync(Database, WizardMachine.MachineId))
             .Should()
             .Be(draftsBefore + 1);
+    }
+
+    [Test]
+    public async Task A_start_says_whether_it_created_the_instance_and_a_replay_says_it_did_not()
+    {
+        var requestId = WizardOps.NewRequestId();
+        var start =
+            $"mutation {{ machines {{ wizard {{ start(input: {{ title: {WizardOps.Literal("Atlas")} }}, "
+            + $"requestId: {WizardOps.Literal(requestId)}) {{ id created problem {{ code message }} }} }} }} }}";
+
+        using var first = await A.PostAsync(start, apiKey: E2EHost.AliceKey);
+        using var replay = await _nodes.NotNull().B.PostAsync(start, apiKey: E2EHost.AliceKey);
+
+        var created = WizardOps.Result(first, "start");
+        var replayed = WizardOps.Result(replay, "start");
+        created.ProblemCode.Should().BeNull();
+        created.Raw.GetProperty("created").GetBoolean().Should().BeTrue("the first start made it");
+        replayed
+            .Id.Should()
+            .Be(created.Id, "a start replayed by its request id answers the same instance");
+        replayed
+            .Raw.GetProperty("created")
+            .GetBoolean()
+            .Should()
+            .BeFalse("a page resuming its draft by a fixed request id must not read it as new");
+
+        using var read = await A.PostAsync(
+            $"{{ machines {{ wizard {{ get(id: {WizardOps.Literal(created.Id.ToString())}) {{ id created }} }} }} }}",
+            apiKey: E2EHost.AliceKey
+        );
+        WizardOps
+            .ReadGet(read)
+            .GetProperty("created")
+            .ValueKind.Should()
+            .Be(JsonValueKind.Null, "only a start says whether it created the instance");
     }
 
     [Test]

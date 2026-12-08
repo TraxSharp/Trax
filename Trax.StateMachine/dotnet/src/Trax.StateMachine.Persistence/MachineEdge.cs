@@ -20,7 +20,7 @@ internal sealed record MachineEdge(string From, string Trigger, string To, Machi
     /// <summary>The name of the edge's reduction, or null when it keeps the context.</summary>
     public string? Reduce { get; init; }
 
-    /// <summary>The key prefix of the effect the edge runs exactly once, or null when it runs none.</summary>
+    /// <summary>The key prefix of the run-once effect the edge runs, or null when it runs none.</summary>
     public string? Effect { get; init; }
 
     /// <summary>

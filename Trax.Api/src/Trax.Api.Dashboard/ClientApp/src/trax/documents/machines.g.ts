@@ -57,7 +57,7 @@ export type MachinesResult = {
         kind: MachineTransitionKind;
         /** The guard's message, or the name of its rule; null when unguarded. */
         guard: string | null;
-        /** The key prefix of the effect the transition runs exactly once, or null. */
+        /** The key prefix of the run-once effect the transition runs, or null. */
         effect: string | null;
         /** For a timer, how long its state is held (ISO-8601, or a context field with its bounds); null otherwise. */
         after: string | null;

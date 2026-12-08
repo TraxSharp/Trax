@@ -10,7 +10,7 @@ namespace Trax.StateMachine;
 
 /// <summary>
 /// The fluent, self-contained way to author a machine (inspired by Stateless's <c>Configure</c>). Every
-/// rule, guards, reducers, per-state validators, committed states, and the exactly-once effect, is
+/// rule, guards, reducers, per-state validators, committed states, and the run-once effect, is
 /// declared here, on the transition it belongs to, and nothing leaks into the composition root. The result
 /// is the same <see cref="MachineDefinition{TState,TTrigger}"/> the engine already interprets.
 /// </summary>

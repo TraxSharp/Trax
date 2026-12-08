@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.IO.Compression;
-using System.Security;
 using System.Xml.Linq;
 using Trax.Core.Extensions;
 using static Trax.Samples.Templates.Tests.Utils.Dotnet;
@@ -48,33 +47,83 @@ internal static class ScaffoldFeed
 
     /// <summary>
     /// Writes a <c>nuget.config</c> into <paramref name="directory"/> that resolves Trax packages
-    /// from the feed and everything else from nuget.org, as a consumer with the packages
-    /// published would.
+    /// from the feed and everything else from the packages this repository's own restore already
+    /// downloaded: the global packages folder and any fallback folders. A scaffold pins the same
+    /// third-party versions the template projects restore here
+    /// (docs/adr/0004-the-template-package-carries-its-package-versions.md), so it needs nothing
+    /// else, and a test downloads nothing while it runs: trax-test runs it with no network. A
+    /// scaffold that asks for a package the repository does not restore fails here, on CI too,
+    /// instead of quietly fetching it.
     /// </summary>
-    public static async Task WriteNuGetConfig(string directory, Packed packed) =>
-        await File.WriteAllTextAsync(
-                Path.Combine(directory, "nuget.config"),
-                $"""
-                <?xml version="1.0" encoding="utf-8"?>
-                <configuration>
-                  <packageSources>
-                    <clear />
-                    <add key="scaffold" value="{SecurityElement.Escape(packed.Feed)}" />
-                    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-                  </packageSources>
-                  <packageSourceMapping>
-                    <clear />
-                    <packageSource key="scaffold">
-                      <package pattern="Trax.*" />
-                    </packageSource>
-                    <packageSource key="nuget.org">
-                      <package pattern="*" />
-                    </packageSource>
-                  </packageSourceMapping>
-                </configuration>
-                """
+    public static async Task WriteNuGetConfig(string directory, Packed packed)
+    {
+        var restored = (await RestoredPackageFolders(directory).ConfigureAwait(false))
+            .Select(
+                (folder, i) =>
+                    (Key: "restored-" + i.ToString(CultureInfo.InvariantCulture), Folder: folder)
             )
+            .ToList();
+        var config = new XDocument(
+            new XElement(
+                "configuration",
+                new XElement(
+                    "packageSources",
+                    new XElement("clear"),
+                    Source("scaffold", packed.Feed),
+                    restored.Select(r => Source(r.Key, r.Folder))
+                ),
+                new XElement(
+                    "packageSourceMapping",
+                    new XElement("clear"),
+                    Mapping("scaffold", "Trax.*"),
+                    restored.Select(r => Mapping(r.Key, "*"))
+                )
+            )
+        );
+        await File.WriteAllTextAsync(Path.Combine(directory, "nuget.config"), config.ToString())
             .ConfigureAwait(false);
+
+        static XElement Source(string key, string folder) =>
+            new("add", new XAttribute("key", key), new XAttribute("value", folder));
+
+        static XElement Mapping(string key, string pattern) =>
+            new(
+                "packageSource",
+                new XAttribute("key", key),
+                new XElement("package", new XAttribute("pattern", pattern))
+            );
+    }
+
+    /// <summary>
+    /// The global packages folder as NuGet resolves it in <paramref name="directory"/>
+    /// (<c>NUGET_PACKAGES</c>, a config's <c>globalPackagesFolder</c>, or the default).
+    /// </summary>
+    public static async Task<string> GlobalPackagesFolder(string directory)
+    {
+        var (_, output) = await Run(directory, "nuget", "locals", "global-packages", "--list")
+            .ConfigureAwait(false);
+        const string Prefix = "global-packages:";
+        return output
+            .Split('\n')
+            .Select(l => l.Trim())
+            .Single(l => l.StartsWith(Prefix, StringComparison.Ordinal))[Prefix.Length..]
+            .Trim();
+    }
+
+    // The global packages folder, then the fallback folders NUGET_FALLBACK_PACKAGES names.
+    private static async Task<List<string>> RestoredPackageFolders(string directory)
+    {
+        var global = await GlobalPackagesFolder(directory).ConfigureAwait(false);
+        var fallback = (Environment.GetEnvironmentVariable("NUGET_FALLBACK_PACKAGES") ?? "").Split(
+            Path.PathSeparator,
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+        );
+        return new[] { global }
+            .Concat(fallback)
+            .Where(Directory.Exists)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
 
     /// <summary>
     /// Deletes the feed, and the packages a run restored into the global packages folder under

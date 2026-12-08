@@ -31,7 +31,7 @@ public static class SnapshotLimits
     }
 
     /// <summary>
-    /// The default lease for an exactly-once effect claim. Long enough that a real effect completes
+    /// The default lease for a run-once effect claim. Long enough that a real effect completes
     /// within it; if a runner dies mid-effect, the next caller reclaims the key after the lease passes.
     /// </summary>
     public static readonly TimeSpan DefaultEffectLease = TimeSpan.FromMinutes(5);

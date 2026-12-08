@@ -4,7 +4,7 @@ using Trax.Core.Extensions;
 namespace Trax.Effect.Models.EffectClaim;
 
 /// <summary>
-/// Base model for <c>trax.effect_claim</c>: one idempotency claim for an exactly-once side effect. It holds the
+/// Base model for <c>trax.effect_claim</c>: one idempotency claim for a run-once side effect. It holds the
 /// intent <see cref="EffectKey"/>, the effect's <see cref="Receipt"/> once it has run, and a <b>lease + fence
 /// token</b> that make the claim safe against an abandoned runner. The primary key is the lock.
 /// </summary>

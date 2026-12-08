@@ -13,7 +13,7 @@ public interface IMachine
     /// <summary>The machine's stable id (from the fluent <c>Id(...)</c>).</summary>
     string Name { get; }
 
-    /// <summary>Whether the machine binds an irreversible exactly-once effect.</summary>
+    /// <summary>Whether the machine binds an irreversible run-once effect.</summary>
     bool HasEffect { get; }
 
     /// <summary>
@@ -93,7 +93,7 @@ public interface IMachine
         TimeSpan? draftTtl = null
     );
 
-    /// <summary>Build the exactly-once effect runner (resolving the effect from the container), or null if none.</summary>
+    /// <summary>Build the run-once effect runner (resolving the effect from the container), or null if none.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
     ISnapshotEffectRunner? CreateEffectRunner(
         ISnapshotDraftService service,

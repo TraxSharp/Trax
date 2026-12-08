@@ -6,7 +6,7 @@ using EffectClaim = Trax.Effect.Models.EffectClaim.EffectClaim;
 namespace Trax.StateMachine.Persistence;
 
 /// <summary>
-/// Durable claim ledger for exactly-once side effects. Machine-agnostic: the <c>effectKey</c> names the
+/// Durable claim ledger for run-once side effects. Machine-agnostic: the <c>effectKey</c> names the
 /// INTENT. The unique key is the lock; a <b>lease + fence token</b> make it safe against a claimant that
 /// wins and then dies without completing.
 /// </summary>

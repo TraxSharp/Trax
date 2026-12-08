@@ -9,7 +9,7 @@ namespace Trax.Samples.Hub.Trains.HelloWorld.Junctions;
 /// (the running junction, cancellation between junctions) only see EffectJunction. Plain
 /// Junction&lt;TIn, TOut&gt; works when no provider needs to.
 /// </summary>
-public class LogGreetingJunction(ILogger<LogGreetingJunction> logger, TimeProvider clock)
+internal sealed class LogGreetingJunction(ILogger<LogGreetingJunction> logger, TimeProvider clock)
     : EffectJunction<HelloWorldInput, Unit>
 {
     public override async Task<Unit> Run(HelloWorldInput input)

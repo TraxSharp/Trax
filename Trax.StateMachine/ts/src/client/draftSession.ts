@@ -88,7 +88,7 @@ export interface DraftSession {
   advance(trigger: string, options?: Omit<AdvanceOptions, 'schemaHash'>): Promise<DraftResult>;
   /** Resume: the stored snapshot, or `{ ok: true, snapshot: null }` when there is no draft yet. */
   load(): Promise<DraftResult>;
-  /** Run the bound effect exactly once. A retry with the same `requestId` replays the same receipt. */
+  /** Run the bound run-once effect. A retry with the same `requestId` replays the same receipt. */
   send(requestId?: string): Promise<DraftResult>;
   /** Delete the draft. Idempotent: a draft already gone is `{ ok: true, snapshot: null }`. */
   discard(requestId: string): Promise<DraftResult>;
@@ -96,7 +96,17 @@ export interface DraftSession {
 
 /** Total: the new draft's server-minted id and its first snapshot, or why not. */
 export type StartResult =
-  | { ok: true; id: string; snapshot: string; created: boolean; revision?: number | null }
+  | {
+      ok: true;
+      id: string;
+      snapshot: string;
+      /**
+       * True when this request created the draft, false when it answered the one an earlier start with the same
+       * `requestId` created. Absent when the server does not say.
+       */
+      created?: boolean;
+      revision?: number | null;
+    }
   | { ok: false; code: ProblemCode; message: string };
 
 export interface StartDraftOptions {
@@ -160,7 +170,13 @@ export async function startDraft(options: StartDraftOptions): Promise<StartResul
   const { id, snapshot, created, revision } = settled.output;
   if (!id || !snapshot)
     return { ok: false, code: TRANSPORT_ERROR, message: messages.startUnavailable };
-  return { ok: true, id, snapshot, created: created ?? true, ...(revision != null ? { revision } : {}) };
+  return {
+    ok: true,
+    id,
+    snapshot,
+    ...(typeof created === 'boolean' ? { created } : {}),
+    ...(revision != null ? { revision } : {}),
+  };
 }
 
 /**

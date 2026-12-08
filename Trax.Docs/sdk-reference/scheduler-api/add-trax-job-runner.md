@@ -94,7 +94,7 @@ See [Authorization Posture](/docs/scheduler/remote-execution#authorization-postu
 |---------|----------|-------------|
 | `SchedulerConfiguration` | Singleton | Empty configuration (no manifests, no polling) |
 | `ICancellationRegistry` → `CancellationRegistry` | Singleton | Process-local cancellation tracking |
-| `ITraxScheduler` → `TraxScheduler` | Scoped | Runtime scheduler interface |
+| `ITraxScheduler` → `TraxScheduler` | Scoped | Runtime scheduler interface, built as `AddScheduler` builds it: a trigger or dead-letter requeue from a train on the runner authorizes the caller for the manifest's train through the registered `ITrainAuthorizationService`, as on the scheduler host |
 | `IDormantDependentContext` → `DormantDependentContext` | Scoped | Dependent train context |
 | `IJobRunnerTrain` → `JobRunnerTrain` | Scoped | The train execution pipeline |
 | `ITraxRequestHandler` → `TraxRequestHandler` | Scoped | The execution step behind the runner's entry points: reads a request's input, resolves the train, authorizes a run's named train inside a trusted scope and runs it outside that scope. It checks no posture and verifies no signature, so call it only from an entry point that has already verified the request; the entry points Trax ships do. Hidden from IntelliSense |

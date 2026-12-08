@@ -6,7 +6,7 @@
 // client starts an instance with `start`, which mints its id from the machine's declared start, and moves it with
 // one mutation per event; the effect's event runs the charge on the server:
 //   turnstile  Locked ⇄ Unlocked                (no effect)
-//   checkout   Cart → Review → Paid             (Paid committed, one exactly-once charge on Pay)
+//   checkout   Cart → Review → Paid             (Paid committed, one run-once charge on Pay)
 //
 // Authentication: fake API key via X-Api-Key header (demonstration only)
 //   alice-key-do-not-use-in-production → user "alice"
@@ -60,7 +60,7 @@ builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
 
 // Trax + the state machine, in one builder chain. AddStateMachines discovers the machines in the sample
-// library, wires the store / effect-claim ledger / exactly-once runner / registry against the Postgres
+// library, wires the store / effect-claim ledger / run-once effect runner / registry against the Postgres
 // provider above, and contributes the trains every machine operation runs through to the mediator scan. Both
 // machines are marked [TraxMachine], so clients reach each through its own typed operations; a machine not marked
 // is not served to a client.

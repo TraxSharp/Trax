@@ -277,7 +277,7 @@ The machines are stored in four tables in the `trax` schema:
 | Table | Model | Holds |
 |---|---|---|
 | `snapshot_draft` | `Trax.Effect.Models.SnapshotDraft.SnapshotDraft` | One row per instance: its owner, machine, state, context, revision and the timers, runs and effects it is waiting on. |
-| `effect_claim` | `Trax.Effect.Models.EffectClaim.EffectClaim` | The ledger of exactly-once effects: one row per effect key, claimed before the effect runs and completed with its receipt. |
+| `effect_claim` | `Trax.Effect.Models.EffectClaim.EffectClaim` | The ledger of run-once effects: one row per effect key, claimed before the effect runs and completed with its receipt. |
 | `snapshot_transition` | `Trax.Effect.Models.SnapshotTransition.SnapshotTransition` | An instance's history: one row per snapshot the store writes, with the command, actor and states, never the context. |
 | `machine_policy_fire` | `Trax.Effect.Models.MachinePolicyFire.MachinePolicyFire` | The fires machine policies still owe: written with the transition that sets one off, deleted when it fires. |
 

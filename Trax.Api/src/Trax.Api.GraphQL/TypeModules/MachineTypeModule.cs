@@ -273,6 +273,13 @@ internal sealed class MachineTypeModule(
                         + "know that state's due time, so dueAt is null and means nothing. Treat dueAt as absent then."
                 )
                 .Resolve(ctx => ctx.Parent<MachineAnswer>().DueAtKnown);
+            d.Field("created")
+                .Type<BooleanType>()
+                .Description(
+                    "On start: true when this request created the instance, false when it answered the one an earlier "
+                        + "start with the same request id created. Null on every other operation."
+                )
+                .Resolve(ctx => ctx.Parent<MachineAnswer>().Created);
             MachineAvailableEventsField.Add<MachineAnswer>(d, machine, a => (a.State, a.Context));
             d.Field("problem")
                 .Type<ObjectType<SnapshotProblem>>()

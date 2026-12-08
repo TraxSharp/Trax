@@ -14,7 +14,7 @@ namespace Trax.Samples.StateMachine;
 // (trax.AddStateMachines(...) in the AddTrax chain), each is marked [TraxMachine] so the host serves it, and a client starts an instance and moves it
 // through each machine's own typed operations under the `machines` GraphQL root. Both are authored declaratively,
 // which is what lets them be served typed. The turnstile is the pure-structure proof (no effect); the checkout is
-// the effectful proof (a committed state and one irreversible charge, fired exactly once).
+// the effectful proof (a committed state and one irreversible charge, recorded once).
 
 public enum TurnstileState
 {

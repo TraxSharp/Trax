@@ -137,6 +137,10 @@ or set `ConnectionStrings__Trax` in the environment. The Postgres provider is al
 Trax creates and migrates its `trax` schema at startup, and keeps every run there across restarts. See
 [Data Persistence](https://traxsharp.net/docs/effect/effect-providers/data-persistence).
 
+For one process on one machine with no database server, a SQLite file works too. Give the
+application's own context a file of its own, not Trax's: see
+[Switch a template to SQLite](https://traxsharp.net/docs/reference/switch-a-template-to-sqlite).
+
 ## Before deploying
 
 The demo key exists only in Development. Started any other way

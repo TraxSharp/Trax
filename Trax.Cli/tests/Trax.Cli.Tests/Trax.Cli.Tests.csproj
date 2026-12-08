@@ -3,6 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- The outside-project fixtures' node_modules, which `npm ci` fills before a run: thousands of files
+         MSBuild would otherwise glob on every evaluation. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Fixtures/OutsideProject/*/node_modules/**</DefaultItemExcludes>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>

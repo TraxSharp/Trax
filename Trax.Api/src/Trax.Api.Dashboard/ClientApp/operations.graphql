@@ -4304,7 +4304,7 @@ type MachineDefinitionTransition {
   guard: String
 
   """
-  The key prefix of the effect the transition runs exactly once, or null.
+  The key prefix of the run-once effect the transition runs, or null.
   """
   effect: String
 

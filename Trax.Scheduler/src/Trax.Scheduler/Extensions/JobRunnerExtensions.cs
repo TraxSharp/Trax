@@ -106,8 +106,8 @@ public static class JobRunnerExtensions
         // The clock the runner stamps its rows from, unless the host registered its own.
         services.TryAddSingleton(TimeProvider.System);
 
-        // Runtime scheduler interface
-        services.TryAddScoped<ITraxScheduler, TraxScheduler>();
+        // Runtime scheduler interface, built as AddScheduler builds it so its callers are authorized.
+        TraxSchedulerRegistration.TryAdd(services);
 
         // Dependent train context
         services.TryAddScoped<DormantDependentContext>();

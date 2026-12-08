@@ -13,6 +13,53 @@
     <ProjectReference Include="..\..\templates\content\Trax.Samples.Api\Trax.Samples.Api.csproj" />
   </ItemGroup>
 
+  <!-- The templates' own test projects, for their packages only: a scaffold restores from the
+       packages this project's restore downloaded (ScaffoldFeed), and CI restores this project on
+       its own, so what a scaffold's test project needs has to be in this graph too. -->
+  <ItemGroup>
+    <ProjectReference
+      Include="..\..\templates\content\Trax.Samples.Hub\tests\Trax.Samples.Hub.Tests\Trax.Samples.Hub.Tests.csproj;..\..\templates\content\Trax.Samples.Scheduler\tests\Trax.Samples.Scheduler.Tests\Trax.Samples.Scheduler.Tests.csproj;..\..\templates\content\Trax.Samples.Api\tests\Trax.Samples.Api.Tests\Trax.Samples.Api.Tests.csproj"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+
+  <!-- The trax tool, built first and run as its own process by GenerateFromTemplateTests and
+       GeneratedHubBuildTests against the packed template, with the schemas Trax.Cli's own tests
+       generate from. Its output lands in TraxTool rather than the references. -->
+  <ItemGroup>
+    <ProjectReference
+      Include="..\..\..\Trax.Cli\src\Trax.Cli\Trax.Cli.csproj"
+      ReferenceOutputAssembly="false"
+      Private="false"
+      OutputItemType="TraxTool"
+    />
+    <None
+      Include="..\..\..\Trax.Cli\tests\Trax.Cli.Tests\Fixtures\Schemas\simple.graphql;..\..\..\Trax.Cli\tests\Trax.Cli.Tests\Fixtures\Schemas\petstore.json"
+      Link="Fixtures\Schemas\%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+
+  <!-- The path the reference was actually built to, not one guessed from this project's configuration: a solution
+       build gives a project outside the solution its own default configuration. -->
+  <Target
+    Name="AddTraxToolPath"
+    AfterTargets="ResolveProjectReferences"
+    BeforeTargets="GetAssemblyAttributes"
+  >
+    <Error
+      Condition="'@(TraxTool)' == ''"
+      Text="The trax tool's project reference produced no output."
+    />
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>TraxTool</_Parameter1>
+        <_Parameter2>@(TraxTool->'%(FullPath)')</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
   <!-- The scaffold feed packs Trax.Analyzers for the templates' strict option. Referencing its
        packaging project puts it, and the Roslyn builds it packs, in this project's restore graph,
        so the packages are restored before the tests run, which may not reach the network. -->

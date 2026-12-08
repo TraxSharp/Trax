@@ -196,6 +196,14 @@ lockfile you did not mean to change is a mistake; regenerate deliberately after 
 change with `dotnet restore <Folder>/<Folder>.slnx --use-lock-file --force-evaluate`
 (`Trax.StateMachine/dotnet/Trax.StateMachine.slnx` for the machines), for every folder whose graph moved (a root `Directory.Packages.props` change can move all of them).
 
+**A test downloads nothing while it runs that no lockfile pins.** The runner `trax-test` uses gives
+the test step no network at all, and the step before it fetches only the packages the checkout's
+lockfiles name. So a test that needs packages restores them from what the repository's restore
+already downloaded (the scaffold tests' `nuget.config` points at the global packages folder), or
+copies an npm folder with a committed `package-lock.json` that its row in
+`.github/ci/packages.json` lists under `npm`, which CI and `trax-test` install before the build.
+A test that installs a package by name at run time passes on CI's open network and fails there.
+
 A version you bump by hand is at least 7 days old, the same cooldown Dependabot keeps
 (`.github/dependabot.yml`), so a hijacked release is usually caught and pulled before it lands.
 Security fixes are the exception. The same goes for a new upstream tag of the analyzers

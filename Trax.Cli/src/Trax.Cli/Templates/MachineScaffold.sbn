@@ -39,8 +39,10 @@ public sealed record {{ Pascal }}SubmitInput
 }
 {{- if WithEffect }}
 
-// The irreversible, exactly-once effect this machine runs on Submit. Implement Run to perform the action and
-// return its receipt; the engine records it so a crash-and-redrive reuses the receipt instead of running twice.
+// The irreversible, run-once effect this machine runs on Submit. Implement Run to perform the action and
+// return its receipt; the engine records it once, so a retry replays the receipt. Run is called again under the
+// same key whenever its outcome is unknown (a crash or cancellation after the call, a lease that runs out during
+// it, or a throw), so the action must accept a repeated key.
 public interface I{{ Pascal }}Effect : ISnapshotEffect;
 
 public sealed class {{ Pascal }}Effect : I{{ Pascal }}Effect
