@@ -201,6 +201,52 @@ public class OperationsServiceLocalWorkerTests
         hosted.Dispose();
     }
 
+    // A refresh in flight when the host stops can fail with something other than a cancellation:
+    // Npgsql reports a name lookup that fails as its container goes down. Stopping must still
+    // finish quietly, or the host aborts.
+    [Test]
+    public async Task BootstrapHostedService_RefreshFailingAsItIsStopped_StopsWithoutThrowing()
+    {
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        var factory = Substitute.For<IDataContextProviderFactory>();
+        factory
+            .CreateDbContextAsync(Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                if (Interlocked.Increment(ref calls) == 1)
+                    throw new InvalidOperationException("startup read failed");
+                reading.TrySetResult();
+                var token = call.Arg<CancellationToken>();
+                var cancelled = new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously
+                );
+                await using (token.Register(() => cancelled.TrySetResult()).ConfigureAwait(false))
+                    await cancelled.Task.ConfigureAwait(false);
+                throw new InvalidOperationException("Name or service not known");
+            });
+        var cfg = new SchedulerConfiguration
+        {
+            IsSchedulerHost = true,
+            SettingsRefreshInterval = TimeSpan.FromMilliseconds(10),
+        };
+        var services = new ServiceCollection()
+            .AddSingleton(cfg)
+            .AddSingleton(factory)
+            .BuildServiceProvider();
+        var hosted = new SchedulerConfigBootstrapHostedService(
+            services,
+            NullLogger<SchedulerConfigBootstrapHostedService>.Instance
+        );
+        await hosted.StartAsync(CancellationToken.None);
+        await reading.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System);
+
+        var stop = () => hosted.StopAsync(CancellationToken.None);
+
+        await stop.Should().NotThrowAsync();
+        hosted.Dispose();
+    }
+
     /// <summary>
     /// Stores a settings row with <paramref name="workerCount"/> and starts the settings service
     /// on a host that runs four local workers.

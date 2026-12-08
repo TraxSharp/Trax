@@ -178,8 +178,10 @@ internal sealed class SchedulerConfigBootstrapHostedService : IHostedService, ID
                     );
                 _refreshFailing = true;
             }
-            catch (OperationCanceledException)
+            catch (Exception) when (stoppingToken.IsCancellationRequested)
             {
+                // Stopping: a read cut off by the stop can fail as anything (a socket or name
+                // lookup error while the container goes down), and none of it may reach the host.
                 return;
             }
         }
