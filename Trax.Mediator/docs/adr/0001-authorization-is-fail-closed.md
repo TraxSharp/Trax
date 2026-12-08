@@ -63,7 +63,10 @@ taken.
   service is missing, the pass when it is registered or the opt-out is taken, and the
   malformed-attribute cases.
 
-The runtime check and its trusted-scope exemption are exercised by unit tests in the
+- `StartupGateHostTests` pins that the startup gate refuses a real host before any other hosted
+  service starts, whether the host starts them one after another or all at once.
+
+The runtime check and its trusted-scope exemption are exercised by other unit tests in the
 memory-leak suite, which are not declared guards for this ADR.
 
 Not covered: nothing checks that the registered `ITrainAuthorizationService` actually
@@ -72,6 +75,7 @@ completely, which is by design, since the service is the consumer's to write.
 
 ## Changelog
 
+- **2026-12-08**: `StartupGateHostTests` named; it already cited this ADR.
 - **2026-09-27**: The runtime check throws `TrainAuthorizationNotConfiguredException`, so a surface
   reporting enqueue refusals can report this one as a server fault.
 - **2026-09-27**: Recorded that `PrepareAsync` exposes this check to surfaces that submit work

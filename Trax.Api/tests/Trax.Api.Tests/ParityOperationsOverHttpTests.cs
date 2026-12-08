@@ -361,7 +361,12 @@ public class ParityOperationsOverHttpTests
             !doc.RootElement.TryGetProperty("data", out var data)
             || data.ValueKind == JsonValueKind.Null
             || data.GetProperty("operations").ValueKind == JsonValueKind.Null;
-        noData.Should().BeTrue("a refused caller gets nothing from the namespace");
+        noData
+            .Should()
+            .BeTrue(
+                "a refused caller gets nothing from the namespace, "
+                    + "docs/adr/0004-the-operations-namespace-gates-independently-of-the-endpoint.md"
+            );
     }
 
     [TestCaseSource(nameof(Documents))]

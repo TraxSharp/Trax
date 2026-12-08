@@ -72,6 +72,10 @@ public static class GuardRunner
                 "exemplars/guards-cite-back",
                 () => ExemplarGuards.NamedGuardsCiteBackAsync(adrs, options)
             ),
+            (
+                "exemplars/guards-named",
+                () => ExemplarGuards.DeclaredGuardsAreNamedAsync(adrs, options)
+            ),
             ("index/exists", Now(() => IndexGuards.Exists(adrs, options))),
             (
                 "index/areas-table",

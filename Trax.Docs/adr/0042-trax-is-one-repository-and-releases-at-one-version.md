@@ -65,8 +65,9 @@ imports and the `trax` tool that generated it carry one number.
 
 **Enforced elsewhere:** `TraxReferencesAreProjectReferencesTests` (no `PackageReference` to a
 Trax package outside the template content) and `DependencyDirectionTests` (project and
-package references point upstream) in the `Tests.Meta` project of each of the eight code
-folders, Trax.Core through Trax.Samples.
+package references point upstream) in the `Tests.Meta` project of each .NET folder, Trax.Core
+through Trax.Samples and Trax.Docs; `DirectoryBuildPropsVersionTests` there holds each folder's
+`Directory.Build.props` to the 1.99.99 version a local build packs at.
 
 Not covered: nothing checks that every package still releases at the shared version. That
 is held by there being one release workflow that packs every folder with the same version,
@@ -74,5 +75,6 @@ not by a test.
 
 ## Changelog
 
+- **2026-12-08**: Trax.Docs runs the shared guards too; `DirectoryBuildPropsVersionTests` named.
 - **2026-10-13**: The TypeScript engine, `@traxsharp/state-machine`, publishes to npm at the shared version.
 - **2026-10-06**: Recorded.

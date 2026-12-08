@@ -68,6 +68,7 @@ public class GuardRunnerTests
         "exemplars/section",
         "exemplars/guards-resolve",
         "exemplars/guards-cite-back",
+        "exemplars/guards-named",
         "index/exists",
         "index/areas-table",
         "index/full-list",
@@ -77,8 +78,8 @@ public class GuardRunnerTests
 
     /// <summary>
     /// Every check must account for what it looked at: it inspected something, or it said it
-    /// had nothing to inspect. The three that legitimately inspect nothing over this corpus
-    /// are named, because AllowsEmpty switches off the vacuous-pass protection and a fourth
+    /// had nothing to inspect. The four that legitimately inspect nothing over this corpus
+    /// are named, because AllowsEmpty switches off the vacuous-pass protection and a fifth
     /// check quietly claiming it is exactly what this test is here to catch.
     /// </summary>
     [Test]
@@ -108,9 +109,10 @@ public class GuardRunnerTests
                     "lifecycle/supersessions",
                     "exemplars/guards-resolve",
                     "exemplars/guards-cite-back",
+                    "exemplars/guards-named",
                 ],
                 "the baseline corpus supersedes nothing and names no local guard, so those "
-                    + "three have nothing to look at. Any other check reaching zero here has "
+                    + "four have nothing to look at. Any other check reaching zero here has "
                     + "gone vacuous, and its AllowsEmpty would hide it."
             );
     }

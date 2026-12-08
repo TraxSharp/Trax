@@ -105,9 +105,11 @@ success that landed while the run was going was not seen by it, so it still earn
 - `FailureCountWindowTests` covers a failure 30 days ago (no backoff), three failures over 90
   days (no dead letter), failures inside the window (backoff and dead letter), a configured
   window, a manifest's own window overriding it either way, and no backoff after a success.
-- `DependentRunsAfterEachParentSuccessTests` (and its SQLite twin) covers a parent success during
-  a dependent's successful or cancelled run, and a dispatcher whose clock runs behind or ahead
-  of the database's; `DatabaseClockTests` pins that the stamp is read on the server.
+- `DependentRunsAfterEachParentSuccessTests` (and its SQLite twin,
+  `SqliteDependentRunsAfterEachParentSuccessTests`) covers a parent success during a dependent's
+  successful or cancelled run, and a dispatcher whose clock runs behind or ahead of the
+  database's; `DatabaseClockTests` and `SqliteDatabaseClockTests` pin that the stamp is read on
+  the server.
 - `MaxRetriesBoundaryTests` pins the boundary: dead-lettered on failure n + 1, never on n.
 - `CancelledOccurrenceIsNotRerunTests` covers interval, cron, `Once` and dependent manifests
   whose run was cancelled, and that the following occurrence still runs.
@@ -119,6 +121,7 @@ check) applies the same window, or that a new place deciding "due" consults the 
 
 ## Changelog
 
+- **2026-12-08**: The SQLite twins, `SqliteDependentRunsAfterEachParentSuccessTests` and `SqliteDatabaseClockTests`, named.
 - **2026-09-30**: Recorded.
 - **2026-09-30**: A manifest's own `FailureWindow` overrides `FailureCountWindow`, now that
   Trax.Effect 1.57.4 has the column.

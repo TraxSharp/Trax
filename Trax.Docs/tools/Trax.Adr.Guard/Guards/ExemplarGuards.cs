@@ -221,6 +221,65 @@ public static partial class ExemplarGuards
     }
 
     /// <summary>
+    /// The reverse of resolution: a class that claims an ADR of this corpus is named in that
+    /// ADR's '## Exemplars', as a claim or in the '**Enforced elsewhere:**' paragraph.
+    ///
+    /// <para>
+    /// Resolution checks only that what an ADR names still exists, so a guard added later that
+    /// cites the ADR left its Exemplars behind, and a reader of the ADR never learned it was
+    /// held up by more than the section said. A class citing an ADR outside this corpus (a
+    /// folder's guard citing a central ADR) is checked when the guard runs over that corpus.
+    /// </para>
+    /// </summary>
+    public static async Task<GuardResult> DeclaredGuardsAreNamedAsync(
+        IReadOnlyList<Adr> adrs,
+        GuardOptions options
+    )
+    {
+        var (_, declared) = await ScanAsync(options).ConfigureAwait(false);
+        var offenders = new List<string>();
+        var inspected = 0;
+
+        foreach (var (name, cited, file) in declared)
+        {
+            var adr = adrs.FirstOrDefault(a =>
+                string.Equals(cited, a.FileName, StringComparison.Ordinal)
+                || cited.EndsWith("/" + a.FileName, StringComparison.Ordinal)
+            );
+            if (adr is null)
+                continue;
+
+            inspected++;
+            var section = adr.Section(Heading);
+            if (section is null)
+                continue; // SectionPresent reports the missing section
+
+            // A test file named with its extension counts: an ADR cites an explicit stress
+            // fixture that way, as evidence rather than a claim, and that still names it.
+            var prose = Markdown.WithoutFences(section);
+            if (
+                !prose.Contains($"`{name}`", StringComparison.Ordinal)
+                && !prose.Contains($"`{name}.cs`", StringComparison.Ordinal)
+            )
+                offenders.Add(
+                    $"{AdrCorpus.Relative(file, options)}: '{name}' cites {adr.RelativePath}, which "
+                        + $"does not name it. Add `{name}` to its '## {Heading}', or to its "
+                        + $"'{ElsewhereMarker}' paragraph if the guard is not under "
+                        + $"{string.Join(" or ", options.TestRoots)}/."
+                );
+        }
+
+        return new GuardResult(
+            "exemplars/guards-named",
+            offenders,
+            inspected,
+            "A class carrying [Property(\"adr\", \"...\")] is named in that ADR's '## Exemplars', "
+                + "so the ADR lists every guard that holds it up, not only the ones it started with.",
+            AllowsEmpty: true
+        );
+    }
+
+    /// <summary>
     /// The offender for a claim that no single declaration answers: claimed back by several
     /// classes, named but not claiming the ADR back, or not a class at all.
     /// </summary>
