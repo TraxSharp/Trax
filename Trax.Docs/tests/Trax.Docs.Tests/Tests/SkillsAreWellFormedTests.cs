@@ -46,6 +46,31 @@ public class SkillsAreWellFormedTests
     }
 
     [Test]
+    public async Task Every_skill_is_routed()
+    {
+        var router = await File.ReadAllTextAsync(Path.Combine(SkillsRoot, Router, "SKILL.md"))
+            .ConfigureAwait(false);
+
+        Unrouted(SkillNames(), router)
+            .Should()
+            .BeEmpty(
+                $"an agent reaches a skill through the `{Router}` skill's table, so a skill it does "
+                    + $"not name in backticks is never loaded. Add a row to skills/{Router}/SKILL.md. "
+                    + $"See {Adr}. Not routed:\n  "
+                    + string.Join("\n  ", Unrouted(SkillNames(), router))
+            );
+    }
+
+    [Test]
+    public void Unrouted_NamesASkillTheRouterLeavesOut() =>
+        Unrouted(
+                ["trax-write-a-train", "trax-new-skill"],
+                "| Write a train | `trax-write-a-train` |"
+            )
+            .Should()
+            .Equal("trax-new-skill");
+
+    [Test]
     public async Task EveryDocsLink_InASkill_ResolvesToAPublishedPage()
     {
         var site = await DocsSite.LoadAsync().ConfigureAwait(false);
@@ -109,6 +134,24 @@ public class SkillsAreWellFormedTests
     [TestCase("#steps")]
     public async Task Check_AcceptsWhatAnAgentCanFollow(string target) =>
         Check(target, await DocsSite.LoadAsync().ConfigureAwait(false)).Should().BeNull();
+
+    /// <summary>The skill every other one is reached through.</summary>
+    private const string Router = "trax";
+
+    private static IEnumerable<string> SkillNames() =>
+        Directory
+            .EnumerateDirectories(SkillsRoot)
+            .Where(dir => File.Exists(Path.Combine(dir, "SKILL.md")))
+            .Select(dir => Path.GetFileName(dir))
+            .Order(StringComparer.Ordinal);
+
+    private static List<string> Unrouted(IEnumerable<string> skills, string router) =>
+        skills
+            .Where(name =>
+                !string.Equals(name, Router, StringComparison.Ordinal)
+                && !router.Contains($"`{name}`", StringComparison.Ordinal)
+            )
+            .ToList();
 
     private static IEnumerable<string> SkillFiles() =>
         Directory.Exists(SkillsRoot)
