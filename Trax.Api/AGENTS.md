@@ -85,6 +85,15 @@ not to record. The format is
 - `PublicApiSurfaceTests` keeps the published surface in a committed baseline (`docs/0010`).
 - `InfrastructureRecordsADeployFactTests`, shared with Trax.Effect and Trax.Scheduler: a project
   that references a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact` (`docs/0060`).
+- `SchemaHardeningSitesTests` refuses a GraphQL schema started outside
+  `GraphQLServiceExtensions.cs`, or started there without passing through
+  `TraxSchemaHardening.Apply`.
+- `HttpContextAssignmentSitesTests` refuses any assignment to `IHttpContextAccessor.HttpContext`
+  outside `DetachedTrainRun.cs`: the holder is shared by every operation on a socket.
+- `ReplayCacheTwinsTests` keeps `InvalidationReplayCache` the same code as Trax.Effect's
+  `BroadcastReplayCache`.
+- `SignatureComparisonTests` requires every file in this folder or upstream that computes an HMAC
+  to compare with `CryptographicOperations.FixedTimeEquals`.
 
 Runtime validators fail the host at startup rather than at request time: those under
 `src/Trax.Api.GraphQL/Startup/` and `src/Trax.Api.GraphQL.PersistedOperations/Startup/`,
