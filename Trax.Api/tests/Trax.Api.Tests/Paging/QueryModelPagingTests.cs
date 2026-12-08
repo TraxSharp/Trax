@@ -47,6 +47,31 @@ public class QueryModelPagingTests
         _connections.Clear();
     }
 
+    #region Fixture
+
+    // Sibling query-model fields resolve at once, each with its own context: a context built while
+    // another's reader is open must not touch that reader's connection.
+    [Test]
+    public async Task A_context_built_while_another_reads_opens_its_own_connection()
+    {
+        await using var provider = await BuildProviderAsync();
+        await using var reading = provider.CreateAsyncScope();
+        await using var rows = reading
+            .ServiceProvider.GetRequiredService<PagingDbContext>()
+            .Ledgers.AsAsyncEnumerable()
+            .GetAsyncEnumerator();
+        (await rows.MoveNextAsync()).Should().BeTrue();
+
+        await using var other = provider.CreateAsyncScope();
+        var count = await other
+            .ServiceProvider.GetRequiredService<PagingDbContext>()
+            .Notebooks.CountAsync();
+
+        count.Should().Be(Names.Length);
+    }
+
+    #endregion
+
     #region Offset
 
     [TestCase("", -1L)]
@@ -535,9 +560,31 @@ public class QueryModelPagingTests
         Action<TraxGraphQLBuilder>? configure = null
     )
     {
-        var connection = new SqliteConnection("DataSource=:memory:");
-        await connection.OpenAsync().ConfigureAwait(false);
-        _connections.Add(connection);
+        var provider = await BuildProviderAsync(configure).ConfigureAwait(false);
+        return await provider
+            .GetRequiredService<IRequestExecutorProvider>()
+            .GetExecutorAsync("trax")
+            .ConfigureAwait(false);
+    }
+
+    // One named in-memory database per fixture, shared by connection string: each context opens its
+    // own connection to it. HotChocolate resolves sibling query-model fields concurrently, each with its
+    // own context, and EF registers SQLite functions on a context's connection when it builds one; on a
+    // single shared open connection that fails with SQLite error 5 while another context's reader is
+    // open. The connection kept here only holds the database alive until TearDown.
+    private async Task<ServiceProvider> BuildProviderAsync(
+        Action<TraxGraphQLBuilder>? configure = null
+    )
+    {
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = $"paging-{Guid.NewGuid():N}",
+            Mode = SqliteOpenMode.Memory,
+            Cache = SqliteCacheMode.Shared,
+        }.ToString();
+        var keepAlive = new SqliteConnection(connectionString);
+        await keepAlive.OpenAsync().ConfigureAwait(false);
+        _connections.Add(keepAlive);
         _commands = new CommandCounter();
         var commands = _commands;
 
@@ -549,7 +596,7 @@ public class QueryModelPagingTests
         services.AddSingleton(Substitute.For<ITraxScheduler>());
         services.AddSingleton(Substitute.For<ITraxHealthService>());
         services.AddDbContext<PagingDbContext>(o =>
-            o.UseSqlite(connection).AddInterceptors(commands)
+            o.UseSqlite(connectionString).AddInterceptors(commands)
         );
 
         services.AddTraxGraphQL(g =>
@@ -576,10 +623,7 @@ public class QueryModelPagingTests
             await db.SaveChangesAsync().ConfigureAwait(false);
         }
 
-        return await provider
-            .GetRequiredService<IRequestExecutorProvider>()
-            .GetExecutorAsync("trax")
-            .ConfigureAwait(false);
+        return provider;
     }
 
     #endregion
