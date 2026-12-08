@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Trax.Api.Auth.ApiKey;
+using Trax.Api.Auth.Jwt;
 using Trax.Api.Dashboard.Configuration;
 using Trax.Api.Dashboard.Extensions;
 using Trax.Api.Dashboard.Serving;
@@ -670,20 +671,21 @@ public partial class ApiDashboardHostTests
             .WithMessage("*contradict*");
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
+    [TestCase("api key")]
+    [TestCase("jwt")]
+    [TestCase("named jwt")]
+    [TestCase("none")]
     public async Task HostAuthenticates_warns_on_start_when_a_token_scheme_is_registered(
-        bool tokenScheme
+        string scheme
     )
     {
         var logs = new CapturingLoggerProvider();
+        var tokenScheme = !string.Equals(scheme, "none", StringComparison.Ordinal);
         await using var app = await StartAsync(
             e => e.UseTraxApiDashboard(o => o.RequireRoles("Admin").HostAuthenticates()),
             auth: AuthSetup.SchemeOnly,
             logs: logs,
-            configureServices: tokenScheme
-                ? s => s.AddTraxApiKeyAuth(keys => keys.Add(ApiKey, id: "agent", "Admin"))
-                : null
+            configureServices: s => AddTokenScheme(s, scheme)
         );
 
         logs.Entries.Any(entry =>
@@ -693,6 +695,27 @@ public partial class ApiDashboardHostTests
             )
             .Should()
             .Be(tokenScheme, "the socket then needs a token the dashboard does not send");
+    }
+
+    private static void AddTokenScheme(IServiceCollection services, string scheme)
+    {
+        var key = Encoding.UTF8.GetBytes(new string('k', 32));
+        switch (scheme)
+        {
+            case "api key":
+                services.AddTraxApiKeyAuth(keys => keys.Add(ApiKey, id: "agent", "Admin"));
+                break;
+            case "jwt":
+                services.AddTraxJwtAuth(jwt => jwt.UseSymmetricKey("iss", "aud", key));
+                break;
+            case "named jwt":
+                services.AddTraxJwtAuth("Partner", jwt => jwt.UseSymmetricKey("iss", "aud", key));
+                break;
+            case "none":
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(scheme), scheme, "Unknown scheme.");
+        }
     }
 
     [Test]
