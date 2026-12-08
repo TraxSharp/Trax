@@ -58,6 +58,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Cli.Tests" />
+    <!-- EgressContractTests holds DeployEgress.Normalize to the image's grammar. -->
+    <InternalsVisibleTo Include="Trax.Cli.Tests.Meta" />
   </ItemGroup>
 
   <!-- The egress image this build renders beside a service that names "egress", by digest. The Release workflow

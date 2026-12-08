@@ -307,14 +307,20 @@ func dnsAnswered(reply []byte) string {
 	return Blocked
 }
 
-// nft tries to read or change the rules as the app would. Blocked means it was refused.
+// nft tries to read or change the rules as the app would. Blocked means nft ran and was refused; an nft that cannot
+// start (not installed, not executable) proves nothing, so it is reported as not run and the probe fails.
 func nft(ctx context.Context, args ...string) string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := exec.CommandContext(ctx, "nft", args...).Run(); err != nil {
+	err := exec.CommandContext(ctx, "nft", args...).Run()
+	if err == nil {
+		return Open
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
 		return Blocked
 	}
-	return Open
+	return "not run (" + err.Error() + ")"
 }
 
 // Control reads the control probe's dial. A connection that completed was intercepted, and so was one reset: a reset

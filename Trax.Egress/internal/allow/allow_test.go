@@ -3,6 +3,7 @@ package allow
 import (
 	"errors"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -185,5 +186,46 @@ func TestPinnedAndLookups(t *testing.T) {
 	}
 	if got := l.TCPFor(5432); len(got) != 1 || got[0].Host != "database" {
 		t.Errorf("TCPFor %+v", got)
+	}
+}
+
+// TestTheSharedCorpus holds ParseEntry to testdata/entries.txt, which EgressContractTests in Trax.Cli.Tests.Meta
+// holds the trax tool's own reading of the same entries to. An entry the tool accepts and the image refuses would
+// deploy a sidecar that refuses to start, which only a real cluster shows.
+func TestTheSharedCorpus(t *testing.T) {
+	data, err := os.ReadFile("testdata/entries.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for n, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
+			continue
+		}
+		seen++
+		where := "testdata/entries.txt:" + strconv.Itoa(n+1)
+		got, err := ParseEntry(fields[1])
+		switch {
+		case fields[0] == "accept" && len(fields) == 3:
+			if err != nil {
+				t.Errorf("%s: the tool accepts %q and the image refuses it: %v", where, fields[1], err)
+			} else if got.Kind != TLS || got.String() != fields[2] {
+				t.Errorf("%s: %q is %+v to the image, written %q; the tool writes %q", where, fields[1], got, got.String(), fields[2])
+			}
+		case fields[0] == "reject" && len(fields) == 2:
+			if err == nil {
+				t.Errorf("%s: the image accepts %q as %q, and the corpus says both refuse it", where, fields[1], got.String())
+			}
+		case fields[0] == "image-only" && len(fields) == 2:
+			if err != nil {
+				t.Errorf("%s: the image refuses %q, and the corpus says it accepts it: %v", where, fields[1], err)
+			}
+		default:
+			t.Errorf("%s: not '<accept|reject|image-only> <entry> [<written>]': %q", where, line)
+		}
+	}
+	if seen == 0 {
+		t.Fatal("testdata/entries.txt holds no entries")
 	}
 }
