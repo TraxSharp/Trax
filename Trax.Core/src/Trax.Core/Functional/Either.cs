@@ -11,8 +11,10 @@ namespace Trax.Core.Functional;
 /// <typeparam name="TRight">The right type; the train's output.</typeparam>
 /// <remarks>
 /// Either side converts implicitly, so a junction chain can return a value or an exception where an
-/// <c>Either</c> is expected. Neither side may be null. <c>default(Either&lt;TLeft, TRight&gt;)</c> is on
-/// neither side (<see cref="EitherStatus.IsBottom"/>).
+/// <c>Either</c> is expected. Neither side may be null, with one exception: the result of a train or a
+/// junction whose output type is declared nullable (<c>Item?</c>, <c>int?</c>) is on the right side with a
+/// null value when it answers null. <c>default(Either&lt;TLeft, TRight&gt;)</c> is on neither side
+/// (<see cref="EitherStatus.IsBottom"/>).
 /// </remarks>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/trains-and-junctions/either">SDK reference</seealso>
 public readonly struct Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
@@ -62,6 +64,13 @@ public readonly struct Either<TLeft, TRight> : IEquatable<Either<TLeft, TRight>>
                 "An Either cannot hold null on its right side."
             )
             : new(EitherStatus.IsRight, default, value);
+
+    /// <summary>
+    /// An <c>Either</c> on the right side that may hold null. Internal: Trax builds one only for a
+    /// train or junction whose output type is declared nullable, after checking that it is.
+    /// </summary>
+    internal static Either<TLeft, TRight> RightAllowingNull([AllowNull] TRight value) =>
+        new(EitherStatus.IsRight, default, value);
 
     /// <summary>Puts a value on the left side.</summary>
     public static implicit operator Either<TLeft, TRight>(TLeft value) => Left(value);

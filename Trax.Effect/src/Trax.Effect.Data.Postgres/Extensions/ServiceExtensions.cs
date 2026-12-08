@@ -75,8 +75,8 @@ public static class ServiceExtensions
 
     /// <summary>
     /// Lets <see cref="UsePostgres(TraxEffectBuilder, string)"/>, called after it, reach a Postgres
-    /// server that is not on this machine without a verified TLS connection (an SSL mode below
-    /// <c>VerifyCA</c>).
+    /// server that is not on this machine without a verified TLS connection (an SSL mode other than
+    /// <c>VerifyFull</c>, or <c>VerifyCA</c> without a root certificate).
     /// </summary>
     /// <remarks>
     /// Without it, <c>UsePostgres</c> refuses such a connection string, because the password and
@@ -141,8 +141,9 @@ public static class ServiceExtensions
     /// </param>
     /// <returns>The configuration builder for method chaining</returns>
     /// <exception cref="InvalidOperationException">
-    /// The connection string reaches a server that is not on this machine with an SSL mode below
-    /// <c>VerifyCA</c>, and neither <see cref="AllowInsecurePostgresTransport"/> nor
+    /// The connection string reaches a server that is not on this machine without a verified
+    /// certificate (an SSL mode other than <c>VerifyFull</c>, or <c>VerifyCA</c> without a root
+    /// certificate), and neither <see cref="AllowInsecurePostgresTransport"/> nor
     /// <see cref="PostgresTransport.Variable"/> allows it.
     /// </exception>
     public static TraxEffectBuilderWithData UsePostgres(
@@ -236,7 +237,7 @@ public static class ServiceExtensions
         );
     }
 
-    // Refuses a connection below VerifyCA to a server that is not on this machine, unless the host
+    // Refuses an unverified connection to a server that is not on this machine, unless the host
     // opted out; returns the hosts an opt-out let through, for the warning.
     // A process that only exports opens no database, so it checks nothing.
     private static IReadOnlyList<string> CheckTransport(

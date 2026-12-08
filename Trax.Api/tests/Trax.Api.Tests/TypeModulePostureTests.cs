@@ -39,7 +39,11 @@ public class TypeModulePostureTests
 
         (await PostAsync(host, "{ moduleSecret }"))
             .Should()
-            .Contain("TRAX_AUTHORIZATION")
+            .Contain(
+                "TRAX_AUTHORIZATION",
+                "a [TraxAuthorize] type extension gates every field it contributes, "
+                    + "docs/adr/0003-a-type-extension-field-declares-its-own-posture.md"
+            )
             .And.NotContain("module-secret");
     }
 

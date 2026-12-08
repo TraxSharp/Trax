@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Trax.Scheduler.Services.Text;
 
 namespace Trax.Scheduler.Services.LogLevels;
 
@@ -99,7 +100,7 @@ internal sealed class LogLevelService(
                 .Select(c => c.Key)
                 .ToList();
 
-        var message = $"{changes.Count} log level(s) set in this process.";
+        var message = $"{Plural.Of(changes.Count, "log level", "log levels")} set in this process.";
         if (notApplied.Count > 0)
             message +=
                 $" The host filters {string.Join(", ", notApplied)} at another level, so the change "

@@ -1,0 +1,259 @@
+namespace Trax.Core.Tests.Meta.Tests;
+
+/// <summary>
+/// The guards themselves are covered: every folder CI builds with .NET runs the shared convention
+/// guards, every Trax folder is one CI builds, and each folder's <c>AGENTS.md</c> names the
+/// guards that are its own and only guards that exist.
+///
+/// <para>
+/// A convention guard checks the folder it lives in, so a folder without a <c>Tests.Meta</c>
+/// project is checked by nothing, and nobody notices because no test fails. The prose about
+/// guards drifts the same way: a count in an <c>AGENTS.md</c> was right the day it was written
+/// and wrong after the next guard landed. This scans the whole repository, not only Trax.Core.
+/// </para>
+///
+/// <para>Enforces <c>Trax.Docs/adr/0001-architectural-rules-are-executable-guards.md</c>.</para>
+/// </summary>
+[Property("adr", "Trax.Docs/adr/0001-architectural-rules-are-executable-guards.md")]
+[TestFixture]
+public partial class SharedGuardsTests
+{
+    private const string Adr = "Trax.Docs/adr/0001-architectural-rules-are-executable-guards.md";
+
+    /// <summary>
+    /// The guards every .NET folder's <c>Tests.Meta</c> carries a copy of. A rule that binds every
+    /// folder goes here when its guard is added to all of them.
+    /// </summary>
+    internal static readonly string[] Shared =
+    [
+        "DependencyDirectionTests",
+        "DirectoryBuildPropsVersionTests",
+        "ExtensionMethodNamingTests",
+        "NoFixedTaskDelayTests",
+        "NoIgnoreAttributeTests",
+        "NoLegacyAssertTests",
+        "NoOrphanPackageVersionTests",
+        "NoTestFrameworkInSrcTests",
+        "NoUnsynchronisedAssertAfterStartTests",
+        "TestFolderLayoutTests",
+        "TraxReferencesAreProjectReferencesTests",
+    ];
+
+    /// <summary>
+    /// .NET folders with no <c>Tests.Meta</c>, each with <c>Exempt:</c> (the shared guards do not
+    /// fit it) or <c>Deferred:</c> (owed work) and the reason.
+    /// </summary>
+    private static readonly Dictionary<string, string> WithoutMetaProject = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["Trax.Analyzers"] =
+            "Exempt: most of the folder is a copy of Meziantou.Analyzer kept in upstream's style so a "
+            + "sync reads as a diff (Trax.Analyzers/AGENTS.md); ProfileTests and the pin projects "
+            + "hold the parts that are Trax's own.",
+    };
+
+    /// <summary>The .NET folders CI builds that are expected to carry a <c>Tests.Meta</c>.</summary>
+    internal static IEnumerable<string> GuardedFolders() =>
+        CiFolders.Dotnet.Where(folder => !WithoutMetaProject.ContainsKey(folder));
+
+    [TestCaseSource(nameof(GuardedFolders))]
+    public void EveryDotnetFolder_RunsTheSharedGuards(string folder)
+    {
+        var tests = Path.Combine(MetaProject(folder), "Tests");
+
+        var missing = Shared
+            .Where(name => !File.Exists(Path.Combine(tests, name + ".cs")))
+            .ToList();
+
+        Directory
+            .Exists(MetaProject(folder))
+            .Should()
+            .BeTrue(
+                $"{folder} is a .NET folder CI builds, so it needs "
+                    + $"{Relative(MetaProject(folder))} with the shared guards, or an entry with its "
+                    + $"reason in {nameof(SharedGuardsTests)}.{nameof(WithoutMetaProject)}. See {Adr}."
+            );
+
+        missing
+            .Should()
+            .BeEmpty(
+                $"every .NET folder runs the shared convention guards; copy the missing ones from "
+                    + $"Trax.Core/tests/Trax.Core.Tests.Meta/Tests. See {Adr}. Missing in {folder}:\n  "
+                    + string.Join("\n  ", missing)
+            );
+    }
+
+    [Test]
+    public void Exemptions_NameADotnetFolder_AndCarryAReason()
+    {
+        var dotnet = CiFolders.Dotnet.ToHashSet(StringComparer.Ordinal);
+
+        var problems = WithoutMetaProject
+            .Where(pair =>
+                !dotnet.Contains(pair.Key)
+                || !(
+                    pair.Value.StartsWith("Exempt: ", StringComparison.Ordinal)
+                    || pair.Value.StartsWith("Deferred: ", StringComparison.Ordinal)
+                )
+                || Directory.Exists(MetaProject(pair.Key))
+            )
+            .Select(pair => pair.Key)
+            .ToList();
+
+        problems
+            .Should()
+            .BeEmpty(
+                "an exemption names a .NET folder CI builds, has no Tests.Meta (or it is stale), and "
+                    + $"starts 'Exempt: ' or 'Deferred: ' with its reason. See {Adr}. Problems:\n  "
+                    + string.Join("\n  ", problems)
+            );
+    }
+
+    [Test]
+    public void EveryTraxFolder_IsOneCiBuilds()
+    {
+        var known = CiFolders.All.ToHashSet(StringComparer.Ordinal);
+
+        var unknown = Directory
+            .GetDirectories(MonorepoRoot.Path, "Trax.*")
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .Where(name => !known.Contains(name))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        unknown
+            .Should()
+            .BeEmpty(
+                "a folder with no entry in .github/ci/packages.json is built, tested and guarded by "
+                    + $"nothing. Give it an entry. See {Adr}. Folders:\n  "
+                    + string.Join("\n  ", unknown)
+            );
+    }
+
+    [TestCaseSource(nameof(GuardedFolders))]
+    public void AgentsMd_NamesEveryGuardOfTheFoldersOwn(string folder)
+    {
+        // A folder whose Meta holds only the shared guards (Trax.Docs) needs no AGENTS.md; one with
+        // guards of its own and no AGENTS.md has every one of them reported as unnamed.
+        var agents = File.Exists(AgentsMd(folder))
+            ? File.ReadAllText(AgentsMd(folder))
+            : string.Empty;
+
+        var unnamed = Directory
+            .GetFiles(Path.Combine(MetaProject(folder), "Tests"), "*Tests.cs")
+            .Select(Path.GetFileNameWithoutExtension)
+            .OfType<string>()
+            .Where(name =>
+                !Shared.Contains(name, StringComparer.Ordinal)
+                && !agents.Contains($"`{name}`", StringComparison.Ordinal)
+            )
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        unnamed
+            .Should()
+            .BeEmpty(
+                $"{Relative(AgentsMd(folder))} names, in backticks, every guard in its Tests.Meta "
+                    + "that is not one of the shared set, so a reader learns the folder's own rules "
+                    + $"from it. See {Adr}. Not named:\n  "
+                    + string.Join("\n  ", unnamed)
+            );
+    }
+
+    [Test]
+    public void AgentsMd_GuardSections_NameRealGuards_AndCountNone()
+    {
+        var known = Directory
+            .GetFiles(MonorepoRoot.Path, "*Tests.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(path))
+            .Select(Path.GetFileNameWithoutExtension)
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+
+        var problems = new List<string>();
+
+        foreach (
+            var file in Directory.GetFiles(
+                MonorepoRoot.Path,
+                "AGENTS.md",
+                SearchOption.AllDirectories
+            )
+        )
+        {
+            if (IsBuildOutput(file))
+                continue;
+
+            var section = GuardsSection(File.ReadAllText(file));
+            if (section.Length == 0)
+                continue;
+
+            foreach (
+                var name in GuardName.Matches(section).Select(match => match.Groups["name"].Value)
+            )
+            {
+                if (!known.Contains(name))
+                    problems.Add(
+                        $"{Relative(file)}: `{name}` names no test class in the repository"
+                    );
+            }
+
+            foreach (var count in Count.Matches(section).Select(match => match.Value))
+                problems.Add($"{Relative(file)}: '{count}' counts guards; name them instead");
+        }
+
+        problems
+            .Should()
+            .BeEmpty(
+                "the Guards section of an AGENTS.md names guards that exist, and never counts them: a "
+                    + $"count goes stale with the next guard and nothing notices. See {Adr}. Problems:\n  "
+                    + string.Join("\n  ", problems)
+            );
+    }
+
+    private static string MetaProject(string folder)
+    {
+        var name = folder.Split('/')[0];
+        return MonorepoRoot.Combine(folder, "tests", name + ".Tests.Meta");
+    }
+
+    private static string AgentsMd(string folder) =>
+        MonorepoRoot.Combine(folder.Split('/')[0], "AGENTS.md");
+
+    private static string Relative(string path) =>
+        Path.GetRelativePath(MonorepoRoot.Path, path).Replace('\\', '/');
+
+    private static bool IsBuildOutput(string path)
+    {
+        var parts = Relative(path).Split('/');
+        return parts.Any(part => part is "bin" or "obj" or "node_modules" or "target" or ".git");
+    }
+
+    // The text under a heading that starts "## Guards", up to the next "## " heading.
+    private static string GuardsSection(string markdown)
+    {
+        var start = markdown.IndexOf("\n## Guards", StringComparison.Ordinal);
+        if (start < 0)
+            return string.Empty;
+
+        var end = markdown.IndexOf("\n## ", start + 1, StringComparison.Ordinal);
+        return end < 0 ? markdown[start..] : markdown[start..end];
+    }
+
+    [GeneratedRegex(
+        @"`(?<name>[A-Z][A-Za-z0-9]*Tests)`",
+        RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        5_000
+    )]
+    private static partial Regex GuardName { get; }
+
+    // A number, or a number word, within three words before "guard(s)", or an ordinal used to
+    // enumerate them ("The twelfth, `X`, ...").
+    [GeneratedRegex(
+        @"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty(-\w+)?|thirty)\b(\s+[\w-]+){0,3}\s+guards?\b|\b(eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth)\b",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        5_000
+    )]
+    private static partial Regex Count { get; }
+}

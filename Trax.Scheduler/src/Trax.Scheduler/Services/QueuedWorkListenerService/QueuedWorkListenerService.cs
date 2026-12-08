@@ -18,9 +18,10 @@ namespace Trax.Scheduler.Services.QueuedWorkListenerService;
 ///
 /// <para>The poll stays the fallback. When the subscription is lost (the connection is closed or
 /// the database restarts) this logs it, waits a backoff that grows to <see cref="MaxBackoff"/>, and
-/// subscribes again, while the dispatcher carries on polling. A fresh subscription signals one wake
-/// itself, because anything committed while it was down was not heard. Nothing here stops the
-/// host.</para>
+/// subscribes again, while the dispatcher carries on polling. The first subscription that opens
+/// after a failed or lost one signals one wake itself, because anything committed while nothing
+/// was listening was not heard; that includes a first subscribe that failed at startup. Nothing
+/// here stops the host.</para>
 /// </remarks>
 internal sealed class QueuedWorkListenerService(
     IServiceProvider serviceProvider,
@@ -30,6 +31,9 @@ internal sealed class QueuedWorkListenerService(
 {
     internal static readonly TimeSpan FirstBackoff = TimeSpan.FromSeconds(1);
     internal static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
+
+    /// <summary>The clock the backoff between subscribe attempts waits on. A test replaces it.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     private int _subscriptions;
     private int _notices;
@@ -58,6 +62,7 @@ internal sealed class QueuedWorkListenerService(
         }
 
         var backoff = FirstBackoff;
+        var missedNotices = false;
         while (!stoppingToken.IsCancellationRequested)
         {
             IQueuedWorkSubscription? subscription = null;
@@ -65,11 +70,8 @@ internal sealed class QueuedWorkListenerService(
             {
                 subscription = await listener.SubscribeAsync(stoppingToken).ConfigureAwait(false);
 
-                if (Interlocked.Increment(ref _subscriptions) > 1)
-                {
-                    logger.LogInformation("Listening for queued work again");
-                    wake.Signal();
-                }
+                OnSubscribed(missedNotices);
+                missedNotices = false;
                 backoff = FirstBackoff;
                 Subscribed?.Invoke(this, EventArgs.Empty);
 
@@ -81,6 +83,7 @@ internal sealed class QueuedWorkListenerService(
             }
             catch (Exception ex)
             {
+                missedNotices = true;
                 logger.LogWarning(
                     ex,
                     "Lost the notice of queued work; the job dispatcher polls until it is back. "
@@ -96,7 +99,7 @@ internal sealed class QueuedWorkListenerService(
 
             try
             {
-                await Task.Delay(backoff, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(backoff, Clock, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -105,6 +108,19 @@ internal sealed class QueuedWorkListenerService(
 
             backoff = backoff * 2 < MaxBackoff ? backoff * 2 : MaxBackoff;
         }
+    }
+
+    /// <summary>
+    /// Counts the subscription, and wakes the dispatcher once when notices may have been missed
+    /// while nothing was listening.
+    /// </summary>
+    private void OnSubscribed(bool missedNotices)
+    {
+        Interlocked.Increment(ref _subscriptions);
+        if (!missedNotices)
+            return;
+        logger.LogInformation("Listening for queued work again");
+        wake.Signal();
     }
 
     private async Task SignalEachNoticeAsync(

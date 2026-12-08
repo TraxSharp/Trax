@@ -2,8 +2,9 @@
 
 A project board for bug tickets, worked by clients the server does not trust. Four scripted agents and one person
 each have a key and a lane. An agent claims a ticket, sends its evidence on an assignment of its own, and the server
-runs that evidence itself before the ticket moves. The full walk-through is at
-[traxsharp.net/docs/samples/board](https://traxsharp.net/docs/samples/board).
+runs that evidence itself before the ticket moves. A worker's key can claim any free ticket in its lane until it is
+revoked; the walk-through's "What a key is good for" says how a host scopes a credential to one claim. The full
+walk-through is at [traxsharp.net/docs/samples/board](https://traxsharp.net/docs/samples/board).
 
 ## Run
 

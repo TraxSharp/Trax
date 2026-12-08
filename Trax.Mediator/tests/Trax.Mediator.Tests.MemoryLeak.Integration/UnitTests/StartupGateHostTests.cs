@@ -122,7 +122,12 @@ public class StartupGateHostTests
             .Should()
             .ThrowAsync<Exception>()
             .Where(ex => ex.ToString().Contains("no ITrainAuthorizationService is registered"));
-        worker.Started.Should().BeFalse("authorization is fail-closed at startup too");
+        worker
+            .Started.Should()
+            .BeFalse(
+                "authorization is fail-closed at startup too, "
+                    + "docs/adr/0001-authorization-is-fail-closed.md"
+            );
     }
 
     [Test]

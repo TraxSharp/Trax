@@ -18,6 +18,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Trax.Api.Auth.ApiKey;
+using Trax.Api.Auth.Jwt;
 using Trax.Api.Dashboard.Configuration;
 using Trax.Api.Dashboard.Extensions;
 using Trax.Api.Dashboard.Serving;
@@ -50,6 +52,8 @@ namespace Trax.Api.Tests.Dashboard;
 [Property("adr", "docs/adr/0039-the-api-dashboard-requires-an-authorization-posture.md")]
 public partial class ApiDashboardHostTests
 {
+    private const string ApiKey = "dashboard-agent-key-0123456789abcdefghij";
+
     private const string Adr =
         "docs/adr/0039-the-api-dashboard-requires-an-authorization-posture.md";
 
@@ -667,6 +671,53 @@ public partial class ApiDashboardHostTests
             .WithMessage("*contradict*");
     }
 
+    [TestCase("api key")]
+    [TestCase("jwt")]
+    [TestCase("named jwt")]
+    [TestCase("none")]
+    public async Task HostAuthenticates_warns_on_start_when_a_token_scheme_is_registered(
+        string scheme
+    )
+    {
+        var logs = new CapturingLoggerProvider();
+        var tokenScheme = !string.Equals(scheme, "none", StringComparison.Ordinal);
+        await using var app = await StartAsync(
+            e => e.UseTraxApiDashboard(o => o.RequireRoles("Admin").HostAuthenticates()),
+            auth: AuthSetup.SchemeOnly,
+            logs: logs,
+            configureServices: s => AddTokenScheme(s, scheme)
+        );
+
+        logs.Entries.Any(entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("HostAuthenticates()", StringComparison.Ordinal)
+                && entry.Message.Contains("/trax/dashboard", StringComparison.Ordinal)
+            )
+            .Should()
+            .Be(tokenScheme, "the socket then needs a token the dashboard does not send");
+    }
+
+    private static void AddTokenScheme(IServiceCollection services, string scheme)
+    {
+        var key = Encoding.UTF8.GetBytes(new string('k', 32));
+        switch (scheme)
+        {
+            case "api key":
+                services.AddTraxApiKeyAuth(keys => keys.Add(ApiKey, id: "agent", "Admin"));
+                break;
+            case "jwt":
+                services.AddTraxJwtAuth(jwt => jwt.UseSymmetricKey("iss", "aud", key));
+                break;
+            case "named jwt":
+                services.AddTraxJwtAuth("Partner", jwt => jwt.UseSymmetricKey("iss", "aud", key));
+                break;
+            case "none":
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(scheme), scheme, "Unknown scheme.");
+        }
+    }
+
     [Test]
     public void AllowAnonymousShell_and_a_policy_contradict_each_other()
     {
@@ -894,7 +945,8 @@ public partial class ApiDashboardHostTests
         DashboardAssets? assets = null,
         bool addGraphQL = true,
         bool exposeOperations = true,
-        CapturingLoggerProvider? logs = null
+        CapturingLoggerProvider? logs = null,
+        Action<IServiceCollection>? configureServices = null
     )
     {
         var builder = WebApplication.CreateBuilder(
@@ -911,6 +963,7 @@ public partial class ApiDashboardHostTests
             AddGraphQLServices(services, exposeOperations);
 
         AddAuthServices(services, auth);
+        configureServices?.Invoke(services);
 
         var app = builder.Build();
         try

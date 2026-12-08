@@ -8,10 +8,10 @@ describe("ConfirmHost", () => {
     render(<ConfirmHost />);
     let answer: Promise<boolean>;
     act(() => {
-      answer = confirmAction({ title: "Cancel runs", message: "Request cancellation of 3 run(s)?" });
+      answer = confirmAction({ title: "Cancel runs", message: "Request cancellation of 3 runs?" });
     });
     expect(screen.getByRole("heading", { name: "Cancel runs" })).toBeInTheDocument();
-    expect(screen.getByText("Request cancellation of 3 run(s)?")).toBeInTheDocument();
+    expect(screen.getByText("Request cancellation of 3 runs?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel runs" }));
     await expect(answer!).resolves.toBe(true);
     expect(screen.queryByRole("heading", { name: "Cancel runs" })).toBeNull();

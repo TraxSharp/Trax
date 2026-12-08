@@ -67,7 +67,7 @@ export const EditDurationAndSave: Story = {
     await userEvent.clear(num);
     await userEvent.type(num, "30");
     await userEvent.selectOptions(unit, "m"); // 30 minutes
-    expect(polling.getByText("1 unsaved change(s)")).toBeInTheDocument();
+    expect(polling.getByText("1 unsaved change")).toBeInTheDocument();
     // Another section is untouched and stays disabled.
     expect(c.getByRole("button", { name: "Save retry" })).toBeDisabled();
     await userEvent.click(save);
@@ -194,9 +194,9 @@ export const SaveLogLevel: Story = {
     const c = within(canvasElement);
     const select = await c.findByLabelText("Microsoft.AspNetCore level");
     await userEvent.selectOptions(select, "Error");
-    expect(c.getByText("1 unsaved change(s)")).toBeInTheDocument();
+    expect(c.getByText("1 unsaved change")).toBeInTheDocument();
     await userEvent.click(c.getByRole("button", { name: "Save log levels" }));
-    expect(await c.findByText("1 log level(s) set in this process.")).toBeInTheDocument();
+    expect(await c.findByText("1 log level set in this process.")).toBeInTheDocument();
     const row = c.getByText("Microsoft.AspNetCore").closest("tr") as HTMLElement;
     await waitFor(() => expect(within(row).getByText("Runtime override")).toBeInTheDocument());
     expect(within(row).getByRole("combobox")).toHaveValue("Error");
@@ -242,7 +242,7 @@ export const LogLevelsRefused: Story = {
     await userEvent.click(c.getByRole("button", { name: "Save log levels" }));
     expect(await c.findByRole("alert")).toHaveTextContent(/Log levels not saved\. This host registers no log level service/);
     expect(select).toHaveValue("Warning");
-    expect(c.getByText("1 unsaved change(s)")).toBeInTheDocument();
+    expect(c.getByText("1 unsaved change")).toBeInTheDocument();
   },
 };
 

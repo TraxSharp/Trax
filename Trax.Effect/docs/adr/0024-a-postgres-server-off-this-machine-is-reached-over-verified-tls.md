@@ -6,8 +6,10 @@ status: accepted
 
 # A Postgres server off this machine is reached over verified TLS
 
-`UsePostgres` refuses a connection string whose SSL mode is below `VerifyCA` when any of its hosts
-is not on this machine (loopback, or a Unix socket), before it migrates or opens anything. A host
+`UsePostgres` refuses a connection string that does not verify the server's certificate when any
+of its hosts is not on this machine (loopback, or a Unix socket), before it migrates or opens
+anything. `VerifyFull` verifies it; `VerifyCA` does only with a root certificate (`Root
+Certificate`, or `PGSSLROOTCERT`), because it checks the chain and not the name. A host
 reaches such a server only by saying so by name: `AllowInsecurePostgresTransport()` in code, or
 `TRAX_POSTGRES_INSECURE_TRANSPORT=allow` in its environment. It is the rule
 [0023](./0023-a-broadcast-message-is-signed-with-a-key-every-process-shares.md) applies to plain
@@ -40,6 +42,12 @@ nobody. A developer's database is on loopback, which needs nothing.
 cannot tell a private network from any other by the name. The deploy tool that put the database
 there can, which is what the environment variable is for.
 
+**Accept `VerifyCA` as `VerifyFull` is accepted.** `VerifyCA` checks that the certificate chains to
+a trusted CA, not that it was issued for the host. Against the system's trusted CAs that is any
+publicly issued certificate, for any name. Against a root certificate the host named (its own CA,
+or RDS's bundle) it is the server's CA, which is the reason to use the mode. So `VerifyCA` counts
+only with a root certificate.
+
 **A code opt-out only, as 0023 has.** Every app `trax deploy` runs on compose, podman or
 Kubernetes reaches the Postgres it runs beside by name (`Host=database`), on the app's own network,
 without TLS. A code-only opt-out would have made every such app change its `Program.cs` to read a
@@ -49,12 +57,15 @@ nothing.
 
 ## Consequences
 
-- Upgrading a host whose connection string reaches a remote server without `VerifyCA` or
-  `VerifyFull` stops it at startup until it sets the mode or opts out. A managed Postgres that
+- Upgrading a host whose connection string reaches a remote server without `VerifyFull`, or
+  `VerifyCA` with a root certificate, stops it at startup until it sets the mode or opts out. A
+  host that used `VerifyCA` with no root certificate (accepted up to 1.73.0) moves to `VerifyFull`
+  or names its CA. A managed Postgres that
   gives no CA to verify against (`Require` with `Trust Server Certificate`) needs the opt-out.
 - The check reads the connection string only. A mode set in `configureDataSource` is not seen,
   because the migration runs on the connection string before any data source is built.
-- `PGHOST` is read when the connection string names no host. `PGSSLMODE` is not, so a mode set
+- `PGHOST` is read when the connection string names no host, and `PGSSLROOTCERT` when it names no
+  root certificate; Npgsql reads both. `PGSSLMODE` is not, so a mode set
   only there is refused rather than trusted on a version of Npgsql that might ignore it.
 - `DatabaseMigrator.Migrate` and `ModelBuilderExtensions.BuildDataSource`, called directly, are not
   checked: they are the host's own calls, with the host's own connection string.
@@ -70,4 +81,5 @@ Not covered: nothing checks that the network an opted-out host uses is in fact p
 
 ## Changelog
 
+- **2026-12-08**: `VerifyCA` counts only with a root certificate.
 - **2026-12-04**: Recorded.

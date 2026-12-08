@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using AwesomeAssertions;
 using Trax.Core.Extensions;
@@ -93,6 +94,59 @@ public class StoredJsonOptionsTests
 
         read.Keys.Should()
             .BeEquivalentTo(["Ada", "bo"], "a dictionary's keys are data, not member names");
+    }
+
+    /// <summary>
+    /// Every public static options object on <see cref="TraxJsonSerializationOptions"/>, found by
+    /// reflection so a new one is checked without being listed here.
+    /// </summary>
+    private static IEnumerable<TestCaseData> EveryOptionsObject()
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static;
+        var type = typeof(TraxJsonSerializationOptions);
+        var properties = type.GetProperties(flags)
+            .Where(p => p.PropertyType == typeof(JsonSerializerOptions))
+            .Select(p => (p.Name, Value: p.GetValue(null)));
+        var fields = type.GetFields(flags)
+            .Where(f => f.FieldType == typeof(JsonSerializerOptions))
+            .Select(f => (f.Name, Value: f.GetValue(null)));
+        foreach (var (name, value) in properties.Concat(fields))
+            yield return new TestCaseData(name, value).SetArgDisplayNames(name);
+    }
+
+    [Test]
+    public void The_reflection_finds_every_options_object()
+    {
+        EveryOptionsObject()
+            .Select(c => (string)c.Arguments[0].NotNull())
+            .Should()
+            .Contain(["Default", "ManifestProperties", "JunctionLogging"]);
+    }
+
+    [TestCaseSource(nameof(EveryOptionsObject))]
+    public void Every_options_object_keeps_dictionary_keys(
+        string name,
+        JsonSerializerOptions options
+    )
+    {
+        options
+            .DictionaryKeyPolicy.Should()
+            .BeNull(
+                $"{name} writes a dictionary's keys as they are: they are data, and a key policy "
+                    + "renames them on write and never back on read"
+            );
+
+        var json = JsonSerializer.Serialize(
+            new Dictionary<string, int>(StringComparer.Ordinal) { ["Ada"] = 1 },
+            options
+        );
+
+        JsonDocument
+            .Parse(json)
+            .RootElement.EnumerateObject()
+            .Select(p => p.Name)
+            .Should()
+            .Equal(["Ada"], $"{name} must keep the key the caller gave");
     }
 
     [Test]

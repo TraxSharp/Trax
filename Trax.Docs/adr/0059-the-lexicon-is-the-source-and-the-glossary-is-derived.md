@@ -46,8 +46,9 @@ the IRs and `host.json`. This amends 0058: where it says a team writes the gloss
   the lines become optional, and one that disagrees with the record is a problem at its line.
   - *Rejected:* a manifest of trains exported by the hub. Exporting starts the host, which refuses to start until
     `machines/` is valid, which is circular.
-- **The lexicon is a .NET-only format.** It has no JSON Schema and no TypeScript reader: every engine reads the
-  glossary, and only the .NET tooling writes it.
+- **The lexicon is a .NET-only format.** It has no JSON Schema and no TypeScript reader. The glossary is read by the
+  .NET tooling only, and TypeScript checks it against its JSON Schema (`formatSchemas.conformance.test.ts`); only the
+  .NET tooling writes it.
 
 ## Exemplars
 
@@ -61,12 +62,13 @@ input read from the records, a renamed output field refused at the `Stores:` lin
 `Trax.Cli.Tests`, `FromGherkinCommandTests` holds the commands (`glossary.json` written to `--out` and checked, refused
 beside a lexicon and for two lexicons, a `--glossary` inside `--out` refused, `--trains` read) and
 `LexiconFormatCommandTests` holds `trax lexicon format` (a second run changes nothing, the glossary is the same before
-and after, build output left alone). `InMemoryRunTests` (CheckIn) and `ReturnFeaturesTests` (Shopfront) gate each
-sample's committed glossary, with the train's records checked against the lexicon's `Returns:` line.
+and after, build output left alone). `InMemoryRunTests` (CheckIn and SupportDesk) and `ReturnFeaturesTests` (Shopfront) gate
+each sample's committed glossary, with the train's records checked against the lexicon's `Returns:` line.
 
 Not covered: the website (its feature walk and the home prompt) still teaches the JSON until a release carries the
 CLI that reads lexicons.
 
 ## Changelog
 
+- **2026-12-08**: The SupportDesk sample's `InMemoryRunTests` named beside the other gates; the glossary's readers stated as they are.
 - **2026-11-09**: Recorded.

@@ -58,11 +58,21 @@ is now enforced, which is what the startup log line always said.
 **Each entry of a batched request is decided on its own.** The ASP.NET middleware refused the
 whole batch when any entry was refused. Batching is off in HotChocolate by default.
 
+**A contract schema can opt out.** A contract's client belongs to its owner and sends documents
+as text, so it cannot register ids with every host that serves the contract. `AllowInlineOperations()`
+on the contract's builder lets that schema's inline documents through the middleware; the `trax`
+schema and other contracts keep the rule, and the startup report warns once per contract that
+opted out.
+
 ## Exemplars
 
 - `PersistedOperationTransportTests` runs the decision over a real `TestServer` for JSON POST,
   GET, multipart, WebSocket and in-process requests, with the carve-outs on each.
 - `PersistedOperationPolicyTests.cs` covers the decision case by case, without a transport.
+- The contract-schema test for `AllowInlineOperations()` runs a contract's inline document on a
+  persisted-only host, with the `trax` schema and a contract that did not opt out still refused,
+  and the enforcement reporter's test checks the startup warning names the contract. Neither is
+  a guard: they pin the opt-out's behaviour, not this decision.
 - [Persisted Operations](/docs/persisted-operations) is the rule this produces.
 
 Not covered: nothing checks that a new transport HotChocolate adds routes through the request
@@ -70,4 +80,5 @@ pipeline; every transport it ships today does.
 
 ## Changelog
 
+- **2026-12-08**: A contract schema can take inline documents with `AllowInlineOperations()`.
 - **2026-09-27**: Recorded.

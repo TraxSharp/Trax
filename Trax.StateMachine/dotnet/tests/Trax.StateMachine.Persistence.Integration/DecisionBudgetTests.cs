@@ -154,6 +154,56 @@ public class DecisionBudgetTests(StoreProvider provider)
         act.Should().Throw<ArgumentException>().WithMessage("*'ticket-rout'*");
     }
 
+    private static IEnumerable<TestCaseData> Unworkable()
+    {
+        yield return new TestCaseData(
+            (Action<DecisionBudgetOptions>)(b => b.PerOwner = -1),
+            typeof(ArgumentOutOfRangeException),
+            "*PerOwner cannot be negative*"
+        ).SetArgDisplayNames("a negative budget per owner");
+        yield return new TestCaseData(
+            (Action<DecisionBudgetOptions>)(b => b.SystemOwned = -1),
+            typeof(ArgumentOutOfRangeException),
+            "*SystemOwned cannot be negative*"
+        ).SetArgDisplayNames("a negative system-owned budget");
+        yield return new TestCaseData(
+            (Action<DecisionBudgetOptions>)(b => b.Window = TimeSpan.Zero),
+            typeof(ArgumentOutOfRangeException),
+            "*Window must be more than zero*"
+        ).SetArgDisplayNames("a zero window");
+        yield return new TestCaseData(
+            (Action<DecisionBudgetOptions>)(
+                b => b.Window = DecisionBudgetOptions.MaxWindow + TimeSpan.FromSeconds(1)
+            ),
+            typeof(ArgumentOutOfRangeException),
+            "*Window must be more than zero and at most*"
+        ).SetArgDisplayNames("a window past the longest");
+        yield return new TestCaseData(
+            (Action<DecisionBudgetOptions>)(b => b.RefusalMessage = " "),
+            typeof(ArgumentException),
+            "*RefusalMessage cannot be empty*"
+        ).SetArgDisplayNames("an empty refusal message");
+    }
+
+    [TestCaseSource(nameof(Unworkable))]
+    public void A_budget_the_check_cannot_work_with_is_refused_at_registration(
+        Action<DecisionBudgetOptions> budget,
+        Type refusal,
+        string message
+    )
+    {
+        var act = () => Host(new RecordingLauncher(), budget).Dispose();
+
+        act.Should()
+            .Throw<ArgumentException>(
+                "a negative budget, a window that counts nothing or reaches past the run history, or a "
+                    + "message that tells the client nothing would leave the budget unenforced"
+            )
+            .WithMessage(message)
+            .Which.Should()
+            .BeOfType(refusal);
+    }
+
     private InstanceHost Host(RecordingLauncher launcher, Action<DecisionBudgetOptions> budget) =>
         InstanceHost.Create(
             provider,

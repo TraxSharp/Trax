@@ -117,6 +117,10 @@ types has to keep re-deriving a second type's posture to answer a question about
 - `ResolverAuthorizationTests` proves the emitted directive is a real gate over HTTP:
   `[TraxAuthorize(Roles = ...)]` on a resolver refuses an anonymous caller and a caller without
   the role, serves the role holder, and leaves a `[TraxAllowAnonymous]` sibling open.
+- `TypeExtensionPropertyPostureTests` pins that a class-level `[TraxAuthorize]` gates every field
+  the extension contributes, whether built from a method or a property, and
+  `TypeModulePostureTests` that the posture holds however the extension arrived:
+  `AddTypeExtension`, `ConfigureSchema` or a consumer `AddTypeModule`.
 **Enforced elsewhere:** NoForeignAuthorizationAttributesTests keeps HotChocolate's attributes out
 of this repo's own code, allowlisting the translation layer that emits the directive. It enforces
 the vocabulary decision rather than this one, which is recorded centrally as
@@ -136,6 +140,7 @@ Not covered:
 
 ## Changelog
 
+- **2026-12-08**: `TypeExtensionPropertyPostureTests` and `TypeModulePostureTests` named; both already cited this ADR.
 - **2026-10-01**: An extension of a query model's navigation target inherits the posture the
   target declares, and an extension of an operations type under `AllowAnonymousOperations()`
   inherits nothing and declares, as on a root type. Trax's own persisted-operations namespace

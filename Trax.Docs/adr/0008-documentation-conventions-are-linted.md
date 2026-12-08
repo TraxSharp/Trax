@@ -56,6 +56,8 @@ these lints the moment they touch a page.
 - `InternalLinksResolveTests` fails on a `/docs/` link with no target, which is the one that
   would otherwise ship a 404, on an anchor with no heading, and on a relative link, which the
   site resolves against the page URL.
+- `ImagesResolveTests` requires every image on a published page to be a figure in `images/` that
+  exists and has alt text, and every figure there to be shown somewhere.
 - `SdkReferenceBlockTests` requires the reference block on concept pages with code, and owns
   the exempt-folder list.
 - `NoEmDashesTests` and `NoJekyllSyntaxTests` pin the house style and the migration away
@@ -79,6 +81,10 @@ these lints the moment they touch a page.
 - `MigrationsAreDocumentedTests` requires every Postgres and SQLite migration to be named in the
   database migrations guide, or recorded in its `NotInTheGuide` set with the reason it changes
   nothing an upgrader sees.
+- `ErrorCodesAreDocumentedTests` requires every error code Trax.Api's source raises on the error-code
+  page, and keeps `tests/Trax.Docs.Tests/KnownErrorCodes.txt`, which may only grow, so a code is never
+  renamed silently. `StartupRefusalsAreDocumentedTests` requires every startup gate on the
+  startup-refusals page.
 
 Not covered: most fences are marked `fragment` or not yet marked, and neither compiles; which
 marker a fence must carry is [0050](./0050-docs-pages-are-typed-and-their-code-is-checked-against-the-code.md). The public API guard checks
@@ -90,6 +96,8 @@ exists in the checkout, not that the example behaves as the page says.
 
 ## Changelog
 
+- **2026-12-08**: `ErrorCodesAreDocumentedTests` and `StartupRefusalsAreDocumentedTests` named.
+- **2026-12-08**: `ImagesResolveTests` named; it already cited this ADR.
 - **2026-10-16**: The npm package's exports are held to the documented-API rule too.
 - **2026-10-13**: Snippets compile against the projects of the same checkout, not pinned packages,
   and every C# fence now carries a marker, recorded in 0050.

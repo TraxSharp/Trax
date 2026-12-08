@@ -176,7 +176,7 @@ public class GroupController(ITraxScheduler scheduler)
     public async Task<string> RunGroupNow(long groupId, CancellationToken ct)
     {
         var queued = await scheduler.TriggerGroupAsync(groupId, ct);
-        return $"{queued} manifest(s) queued.";
+        return queued == 1 ? "1 manifest queued." : $"{queued} manifests queued.";
     }
 
     public Task<BatchDeadLetterResult> RetryEverything(CancellationToken ct) =>

@@ -366,13 +366,16 @@ public class SubscriptionAuthorizationTests
     }
 
     [Test]
-    public async Task DataChanged_WithoutOperations_RequiresAnAuthenticatedSubscriber()
+    public async Task DataChanged_WithoutOperations_RefusesEverySubscriber()
     {
         var executor = await BuildAsync(g => g, Broadcast<IPublicTrain>(anonymous: true));
 
         (await SubscribeAsync(executor, DataChangedQuery, Anonymous())).Refused.Should().BeTrue();
-        await using var member = await SubscribeAsync(executor, DataChangedQuery, User("Player"));
-        member.Refused.Should().BeFalse();
+        (await SubscribeAsync(executor, DataChangedQuery, User("Player")))
+            .Refused.Should()
+            .BeTrue(
+                "data-change signals belong to the operations view, which this host does not serve"
+            );
     }
 
     [Test]

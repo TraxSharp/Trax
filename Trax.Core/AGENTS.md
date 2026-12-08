@@ -57,10 +57,22 @@ not to record. The format is
 
 ## Guards
 
-`tests/Trax.Core.Tests.Meta/` holds twelve convention guards. Eleven are shared with the other
-folders: the conventions they enforce are repository-wide, and the engines behind several of them
-ship from here in `Trax.Core.Testing` for consumers to subclass. The twelfth,
-`InteractionMatrixTests`, is this folder's own: a new `ChainStepKind` member needs a row in
+`tests/Trax.Core.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta). The engines behind several of them ship from here in
+`Trax.Core.Testing` for consumers to subclass. `PublicApiSurfaceTests` keeps the published surface
+in a committed baseline (`docs/0010`). These scan the whole repository, not only this
+folder:
+
+- `SharedGuardsTests` checks that every .NET folder CI builds (`.github/ci/packages.json`) has a
+  `Tests.Meta` with the shared guards, or an exemption with its reason; that every `Trax.*` folder
+  has a CI entry; and that each folder's `AGENTS.md` names the guards that are its own, names only
+  guards that exist, and counts none of them (`docs/0001`).
+- `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
+  a rule off only where the root `AGENTS.md` says (`docs/0061`).
+- `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s
+  in `.github/ci/deploy/Dockerfile` is the one exception, with its reason), that every folder
+  holding a `Dockerfile` has a Dependabot `docker` entry, and that every Postgres and RabbitMQ in
+  a compose file is the one `.github/ci/services/Dockerfile` pins for CI.
+- `InteractionMatrixTests`: a new `ChainStepKind` member needs a row in
 [`docs/interaction-matrix.md`](./docs/interaction-matrix.md) naming the test that covers it with
 each existing feature (requeue, cancel, junction events and the rest), and so does each
 state-machine feature the test lists in `MachineFeatures`, in the file's machine-features table.

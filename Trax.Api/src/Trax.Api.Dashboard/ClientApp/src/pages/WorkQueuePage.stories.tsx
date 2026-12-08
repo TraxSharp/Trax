@@ -79,7 +79,7 @@ export const CancelSelectedSkipsUserDraftEntries: Story = {
       await userEvent.click(c.getByLabelText("Select #602"));
       await userEvent.click(c.getByText("Cancel selected"));
       expect(
-        await c.findByText(`1 of 2 work queue entry(s) cancelled. 1 skipped: ${USER_OWNED_RUN_CANCEL_REFUSAL}`),
+        await c.findByText(`1 of 2 work queue entries cancelled. 1 skipped: ${USER_OWNED_RUN_CANCEL_REFUSAL}`),
       ).toBeInTheDocument();
       await waitFor(() => expect(c.getAllByText("Cancelled", badge)).toHaveLength(2));
     } finally {

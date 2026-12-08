@@ -12,6 +12,7 @@ import {
   setLogLevelsDocument,
   updateSchedulerDocument,
 } from "../trax/index.g";
+import { plural } from "../lib/plural";
 
 type Patch = Record<string, unknown>;
 type Save = (patch: Patch) => Promise<string | null>;
@@ -366,7 +367,7 @@ function SettingsSection({
         </p>
       )}
       <div className="mt-4 flex items-center justify-end gap-2">
-        {changed.length > 0 && <span className="text-xs text-warn-fg mr-auto">{changed.length} unsaved change(s)</span>}
+        {changed.length > 0 && <span className="text-xs text-warn-fg mr-auto">{plural(changed.length, "unsaved change", "unsaved changes")}</span>}
         <button
           onClick={() => {
             setForm(start);
@@ -500,7 +501,7 @@ function LogLevelsPanel() {
       )}
       {levels && levels.length > 0 && (
         <div className="mt-4 flex items-center justify-end gap-2">
-          {changed.length > 0 && <span className="text-xs text-warn-fg mr-auto">{changed.length} unsaved change(s)</span>}
+          {changed.length > 0 && <span className="text-xs text-warn-fg mr-auto">{plural(changed.length, "unsaved change", "unsaved changes")}</span>}
           <button
             onClick={discard}
             disabled={busy}

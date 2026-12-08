@@ -31,16 +31,10 @@ public partial class Monad<TInput, TReturn>
 
         var result = await junction.RailwayJunction(previousJunction, Train).ConfigureAwait(false);
 
-        // We skip the Left for Short Circuiting - only process Right results
-        if (result.IsRight)
-        {
-            var outValue = result.Unwrap().NotNull();
-
-            if (typeof(TOut).IsTuple())
-                this.AddTupleToMemory(outValue);
-            else
-                Memory[typeof(TOut)] = outValue;
-        }
+        // A Left is skipped, and so is a null a nullable output answered: a short circuit that
+        // found nothing lets the chain carry on.
+        if (result.IsRight && result.ValueUnsafe() is not null)
+            Remember(result.ValueUnsafe());
 
         return (this, result);
     }
@@ -133,9 +127,12 @@ public partial class Monad<TInput, TReturn>
         var tupleItem2Field = tuple.GetType().GetField("Item2").NotNull();
         var eitherResult = tupleItem2Field.GetValue(tuple).NotNull();
 
-        if (ReflectionHelpers.TryGetRightFromEither(eitherResult, out var rightValue))
+        // A null right, a nullable output that found nothing, is skipped like a Left.
+        if (
+            ReflectionHelpers.TryGetRightFromEither(eitherResult, out var rightValue)
+            && rightValue is not null
+        )
         {
-            FunctionalExtensions.AssertLoaded(rightValue);
             ShortCircuitValue = (TReturn)rightValue;
             ShortCircuitValueSet = true;
         }

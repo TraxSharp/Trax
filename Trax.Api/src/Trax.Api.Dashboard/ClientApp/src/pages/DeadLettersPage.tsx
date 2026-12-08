@@ -37,6 +37,7 @@ import {
   requeueDeadLettersDocument,
   type RequeueAllJobResult,
 } from "../trax/index.g";
+import { plural } from "../lib/plural";
 
 const PAGE_SIZE = 25;
 // How many of the newest dead letters the grouped view reads: the largest page the API serves.
@@ -162,8 +163,8 @@ export function DeadLettersPage() {
       !(await confirmAction({
         title: askAfresh ? "Requeue, asking afresh" : "Requeue dead letters",
         message: askAfresh
-          ? `Requeue ${selectedIds.length} dead letter(s), asking afresh?`
-          : `Requeue ${selectedIds.length} dead letter(s)?`,
+          ? `Requeue ${plural(selectedIds.length, "dead letter", "dead letters")}, asking afresh?`
+          : `Requeue ${plural(selectedIds.length, "dead letter", "dead letters")}?`,
       }))
     )
       return;
@@ -174,7 +175,7 @@ export function DeadLettersPage() {
     else {
       const c = r.data?.operations?.deadLetters.requeueDeadLetters.count ?? 0;
       toast(
-        c > 0 ? `${c} dead letter(s) requeued.` : "Nothing to requeue.",
+        c > 0 ? `${plural(c, "dead letter", "dead letters")} requeued.` : "Nothing to requeue.",
         c > 0 ? "success" : "info",
       );
     }
@@ -215,14 +216,14 @@ export function DeadLettersPage() {
     if (!job)
       toast(
         started?.awaitingAtStart != null
-          ? `Requeuing ${started.awaitingAtStart} dead letter(s) on the server; the list refreshes as it goes.`
+          ? `Requeuing ${plural(started.awaitingAtStart, "dead letter", "dead letters")} on the server; the list refreshes as it goes.`
           : "Requeue all is running on the server; the list refreshes as it goes.",
         "info",
       );
     else if (job.status === "SUCCEEDED") {
       const c = job.count ?? 0;
       toast(
-        c > 0 ? `${c} dead letter(s) requeued.` : "No unresolved dead letters to requeue.",
+        c > 0 ? `${plural(c, "dead letter", "dead letters")} requeued.` : "No unresolved dead letters to requeue.",
         c > 0 ? "success" : "info",
       );
     } else if (job.status === "RUNNING") toast(job.message, "info");
@@ -241,7 +242,7 @@ export function DeadLettersPage() {
         const c = r.data?.operations?.deadLetters.acknowledgeAllDeadLetters.count ?? 0;
         toast(
           c > 0
-            ? `${c} dead letter(s) acknowledged.`
+            ? `${plural(c, "dead letter", "dead letters")} acknowledged.`
             : "No unresolved dead letters to acknowledge.",
           c > 0 ? "success" : "info",
         );
@@ -254,7 +255,7 @@ export function DeadLettersPage() {
       else {
         const c = r.data?.operations?.deadLetters.acknowledgeDeadLetters.count ?? 0;
         toast(
-          c > 0 ? `${c} dead letter(s) acknowledged.` : "Nothing acknowledged.",
+          c > 0 ? `${plural(c, "dead letter", "dead letters")} acknowledged.` : "Nothing acknowledged.",
           c > 0 ? "success" : "info",
         );
       }
@@ -493,7 +494,7 @@ export function DeadLettersPage() {
             ackTarget === "all"
               ? "Acknowledge every unresolved dead letter"
               : ackTarget === "bulk"
-                ? `Acknowledge ${selectedIds.length} dead letter(s)`
+                ? `Acknowledge ${plural(selectedIds.length, "dead letter", "dead letters")}`
                 : `Acknowledge dead letter #${ackTarget}`
           }
           label="Resolution note (why is this being closed without retry?)"

@@ -156,12 +156,17 @@ document run by its id, the read rule still applied). `ProvenanceDerivationTests
 held by `ScenarioRunnerTests` (in memory, answering as the host does), `GapStubTests` (a gap's stub green when pasted),
 `FeatureMachinesTests` (the package's public calls), `ScenarioDriverParityTests` in Trax.Api (the same scenarios answer
 the same in memory and against a host) and `FromGherkinCommandTests` in Trax.Cli (the directory the command owns).
-`ServeFeaturesTests` in `Trax.StateMachine.Persistence.Integration` holds a host serving that directory with one option.
+`ServeFeaturesTests` in `Trax.StateMachine.Persistence.Integration` holds a host serving that directory with one option. `LexiconsAreCheckedTests` in Trax.Samples.Tests.Meta holds every sample's and the book's committed `machines/`, `access.txt` included, to what its features derive.
 The decision train is held by `IrMachineHostTests` (the input the server builds, a decider key with nothing registered
 refusing the host, a host with no decision unchanged) and `InvokedRunLimitTests` (the owner's cap) there, and by
 `DecideTrainTests` in `Trax.Scheduler.Tests.Integration` (an answer over its bar, an unsure one, a decider that throws
 asked again, one that keeps failing, an answer that is no option, every answer recorded, the decider shown the judged
 field alone, a worker that does not serve the machines never running it).
+The decision rules a lexicon states are held by `DecisionDerivationTests` in `Trax.StateMachine.Tests` (rewording a
+decision leaves the IR alone, a `costly` decision needs a guard, no URL in a decision), `DecisionBudgetTests` in
+`Trax.StateMachine.Persistence.Integration` (the budget per owner), `MachineEvalCommandTests` in Trax.Cli (answers
+recorded as a hash, a remote endpoint only with `--allow-remote`) and `AnswersTests` in the SupportDesk sample (its
+committed answers fresh and over the floor).
 Ownership and keys are held by `MultiActorOwnershipTests` (each trigger to the owning actors shown firing it, no rule
 widened) and `KeyedSystemMachineTests` (one instance per key, no person, view or policy on one) in
 `Trax.StateMachine.Tests`, `MachineInstancesByIdTests` in `Trax.StateMachine.Persistence.Integration` (host code
@@ -176,6 +181,8 @@ hand, so nothing checks that a page tells the same story as its features.
 
 ## Changelog
 
+- **2026-12-08**: Every lexicon in Trax.Samples has a test that checks all of its derived files, `access.txt` included; `LexiconsAreCheckedTests` named in Exemplars.
+- **2026-12-08**: Named the tests that hold the decision rules added on 2026-12-02.
 - **2026-12-02**: A decision a lexicon declares runs as the library train `IDecideTrain`, the one train name a host file
   may give with no type in the host's assemblies.
 - **2026-11-09**: Amended by [0059](./0059-the-lexicon-is-the-source-and-the-glossary-is-derived.md): a team writes the lexicon, and the

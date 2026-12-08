@@ -64,17 +64,42 @@ public partial class Monad<TInput, TReturn>
         {
             Exception ??= result.Swap().ValueUnsafe();
         }
+        else if (result.IsRight)
+            Remember(result.ValueUnsafe());
         else
         {
-            var outValue = result.Unwrap().NotNull();
-
-            if (typeof(TOut).IsTuple())
-                this.AddTupleToMemory(outValue);
-            else
-                Memory[typeof(TOut)] = outValue;
+            // default(Either) holds no value. Only Junction's own check may put a null on the
+            // right, so an empty result is a failure, not a null answer.
+            var empty = new TrainException(
+                $"Junction '{typeof(TJunction).ReadableName()}' returned an empty Either, on "
+                    + "neither track. Return a value or an exception."
+            );
+            Exception ??= empty;
+            return (this, empty);
         }
 
         return (this, result);
+    }
+
+    /// <summary>
+    /// Puts a junction's output in Memory, or, for a null a nullable output answered, takes its
+    /// type out of Memory and notes it in <see cref="NullAnswers"/>.
+    /// </summary>
+    internal void Remember<TOut>(TOut? output)
+    {
+        if (output is null)
+        {
+            Memory.Remove(typeof(TOut));
+            NullAnswers.Add(typeof(TOut));
+            return;
+        }
+
+        NullAnswers.Remove(typeof(TOut));
+
+        if (typeof(TOut).IsTuple())
+            this.AddTupleToMemory(output);
+        else
+            Memory[typeof(TOut)] = output;
     }
 
     /// <summary>

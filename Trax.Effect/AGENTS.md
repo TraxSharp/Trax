@@ -80,12 +80,15 @@ not to record. The format is
 
 ## Guards
 
-`tests/Trax.Effect.Tests.Meta/` holds the convention guards. Thirteen of the eighteen are
-shared with other folders and enforce repository-wide rules: ten appear in all nine code
-folders, `PublicApiSurfaceTests` in the eight that publish an API surface,
-`BuilderPartialSplitTests` in three and `BuilderOrderDiagnosticsTests` in two. Five are unique to
-this folder: `MigrationsIntegrityTests`, `ModelPersistentPairingTests`,
-`PostgresMigrationRerunTests`, `ServiceTrainRunIsSealedTests` (`0009`), and
+`tests/Trax.Effect.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta), `PublicApiSurfaceTests` (`docs/0010`), and the
+builder checks this folder shares with Trax.Mediator and Trax.Scheduler: `BuilderPartialSplitTests`
+(each builder's `Build()` lives in its `.Build` partial) and `BuilderOrderDiagnosticsTests` (a
+builder call in the wrong order fails to compile with an error naming the call that comes first).
+These are this folder's own: `MigrationsIntegrityTests`, `ModelPersistentPairingTests`,
+`PostgresMigrationRerunTests`, `ServiceTrainRunIsSealedTests` (`0009`),
+`NoDictionaryKeyPolicyTests` (no source sets `DictionaryKeyPolicy`, central `docs/0023`),
+`InfrastructureRecordsADeployFactTests` (shared with Trax.Scheduler and Trax.Api: a project that references
+a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact`, central `docs/0060`), and
 `PostgresEnumVocabularyTests`, which checks that the three Postgres enum mappings name the same
 enums and that each enum's members match its migrations (`0006`).
 

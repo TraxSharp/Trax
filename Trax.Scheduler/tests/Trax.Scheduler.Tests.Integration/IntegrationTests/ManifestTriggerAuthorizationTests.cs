@@ -15,11 +15,13 @@ using Trax.Effect.Models.Manifest;
 using Trax.Effect.Models.Manifest.DTOs;
 using Trax.Effect.Models.ManifestGroup;
 using Trax.Effect.Models.WorkQueue;
+using Trax.Mediator.Exceptions;
 using Trax.Mediator.Extensions;
 using Trax.Mediator.Services.TrainAuthorization;
 using Trax.Mediator.Services.TrainDiscovery;
 using Trax.Mediator.Services.TrustedExecution;
 using Trax.Scheduler.Extensions;
+using Trax.Scheduler.Services.CancellationRegistry;
 using Trax.Scheduler.Services.DeadLetterRequeue;
 using Trax.Scheduler.Services.Operations;
 using Trax.Scheduler.Services.TraxScheduler;
@@ -167,6 +169,124 @@ public class ManifestTriggerAuthorizationTests
         _authorization.AllowGuarded = true;
         await scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
         (await QueuedForAsync(guarded.Id)).Should().Be(1);
+    }
+
+    [Test]
+    public async Task A_scheduler_resolved_as_its_concrete_type_refuses_a_guarded_train()
+    {
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
+        var open = await SeedManifestAsync(typeof(IOpenTrain));
+        _authorization.AllowGuarded = true;
+        var scope = _serviceProvider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
+
+        var act = () => scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+
+        await act.Should()
+            .ThrowAsync<TrainAuthorizationNotConfiguredException>(
+                "without the services ITraxScheduler hands it, there is no caller to authorize"
+            );
+        (await QueuedForAsync(guarded.Id)).Should().Be(0, "a refused trigger queues nothing");
+
+        await scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
+        (await QueuedForAsync(open.Id))
+            .Should()
+            .Be(1, "a train with no [TraxAuthorize] is not checked");
+    }
+
+    [Test]
+    public async Task A_concrete_scheduler_group_trigger_leaves_a_guarded_member()
+    {
+        var group = await SeedGroupAsync();
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain), group);
+        var open = await SeedManifestAsync(typeof(IOpenTrain), group);
+        _authorization.AllowGuarded = true;
+        var scope = _serviceProvider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
+
+        (await scheduler.TriggerGroupAsync(group.Id, CancellationToken.None)).Should().Be(1);
+        (await QueuedForAsync(guarded.Id)).Should().Be(0);
+        (await QueuedForAsync(open.Id)).Should().Be(1);
+    }
+
+    [Test]
+    public async Task A_concrete_scheduler_dead_letter_requeue_refuses_a_guarded_train()
+    {
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
+        var open = await SeedManifestAsync(typeof(IOpenTrain));
+        var single = await SeedDeadLetterAsync(guarded);
+        var refused = await SeedDeadLetterAsync(guarded);
+        var requeued = await SeedDeadLetterAsync(open);
+        _authorization.AllowGuarded = true;
+        var scope = _serviceProvider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
+
+        var act = () => scheduler.RequeueDeadLetterAsync(single, CancellationToken.None);
+        await act.Should().ThrowAsync<TrainAuthorizationNotConfiguredException>();
+        (await StatusOfAsync(single)).Should().Be(DeadLetterStatus.AwaitingIntervention);
+
+        var result = await scheduler.RequeueDeadLettersAsync(
+            [refused, requeued],
+            CancellationToken.None
+        );
+        result.Count.Should().Be(1, result.Message);
+        (await StatusOfAsync(refused)).Should().Be(DeadLetterStatus.AwaitingIntervention);
+        (await StatusOfAsync(requeued)).Should().Be(DeadLetterStatus.Retried);
+    }
+
+    [Test]
+    public async Task A_concrete_scheduler_under_a_grant_runs_what_it_permits_and_refuses_a_train_it_cannot_find()
+    {
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
+        var unknown = await SeedManifestAsync(
+            typeof(SharedInputTypeDispatchTests.IUnregisteredSharedInputTrain)
+        );
+        _authorization.AllowGuarded = true;
+        var grant = await TrainAuthorizationGrant.CaptureAsync(_scope.ServiceProvider);
+        var scope = _serviceProvider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
+
+        using (grant.Apply())
+        {
+            await scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+
+            var act = () => scheduler.TriggerAsync(unknown.ExternalId, CancellationToken.None);
+            await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        }
+
+        (await QueuedForAsync(guarded.Id)).Should().Be(1, "the grant permits the guarded train");
+        (await QueuedForAsync(unknown.Id)).Should().Be(0, "a grant cannot vouch for it");
+    }
+
+    [Test]
+    public async Task A_scheduler_built_without_discovery_refuses_every_train_under_a_grant()
+    {
+        var open = await SeedManifestAsync(typeof(IOpenTrain));
+        var grant = await TrainAuthorizationGrant.CaptureAsync(_scope.ServiceProvider);
+        var services = _serviceProvider.NotNull();
+        var scheduler = new TraxScheduler(
+            services.GetRequiredService<IDataContextProviderFactory>(),
+            services.GetRequiredService<Trax.Mediator.Services.TrainRegistry.ITrainRegistry>(),
+            services.GetRequiredService<ICancellationRegistry>(),
+            NullLogger<TraxScheduler>.Instance
+        );
+
+        using (grant.Apply())
+        {
+            var act = () => scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
+            await act.Should()
+                .ThrowAsync<UnauthorizedAccessException>(
+                    "without the discovery service the grant has no train to decide on"
+                );
+        }
+        (await QueuedForAsync(open.Id)).Should().Be(0);
+
+        await scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
+        (await QueuedForAsync(open.Id)).Should().Be(1, "outside a grant it checks nothing");
     }
 
     [Test]

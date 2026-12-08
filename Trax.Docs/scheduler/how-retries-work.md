@@ -178,7 +178,7 @@ does. Where operators manage the flag at runtime, leave it out of code. Left uns
 manifest replays and an existing one keeps its value. [`IOperationsService.SetManifestsReplayDecisionsOnRetryAsync`](/docs/sdk-reference/scheduler-api/i-operations-service#batch-actions)
 sets it at runtime. Turning it off reaches a retry already queued: the write clears the link on the
 manifest's queued entry in the same transaction as the flag, its message counts the retries it
-cleared (`"2 queued retry(s) no longer replay a failed run's decisions."`), and the dispatcher
+cleared (`"2 queued retries no longer replay a failed run's decisions."`), and the dispatcher
 checks the flag again when it claims an entry. An
 opt-out committed in the instant between that check and the run's start still lets that one run
 replay.

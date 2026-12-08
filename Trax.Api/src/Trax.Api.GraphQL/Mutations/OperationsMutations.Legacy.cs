@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Trax.Api.DTOs;
+using Trax.Api.Text;
 using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Effect.Enums;
 using Trax.Effect.Services.ChangeSignal;
@@ -98,7 +99,7 @@ public partial class OperationsMutations
         return new OperationResponse(
             Success: true,
             Count: count,
-            Message: string.Create(CultureInfo.InvariantCulture, $"{count} manifest(s) triggered")
+            Message: $"{Plural.Of(count, "manifest", "manifests")} triggered"
         );
     }
 
@@ -215,10 +216,8 @@ public partial class OperationsMutations
                 return "a CRON schedule needs a cronExpression.";
             var fields = cron.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
             if (fields is not (5 or 6))
-                return string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"cronExpression '{cron}' has {fields} field(s); a cron expression has 5 "
-                    ) + "or 6 (with seconds).";
+                return $"cronExpression '{cron}' has {Plural.Of(fields, "field", "fields")}; a cron expression has 5 "
+                    + "or 6 (with seconds).";
         }
 
         if (type == ScheduleType.Interval && (input.IntervalSeconds ?? currentInterval) is null)

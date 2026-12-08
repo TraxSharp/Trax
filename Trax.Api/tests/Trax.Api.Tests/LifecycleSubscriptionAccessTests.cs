@@ -98,6 +98,16 @@ public class LifecycleSubscriptionAccessTests
         (await access.DataChangesFor(User(roles: "Admin"))).Should().BeFalse();
     }
 
+    [Test]
+    public async Task OperationsNotExposed_DataChangesRefuseASignedInCaller()
+    {
+        var access = Access(b => b);
+
+        (await access.DataChangesFor(User(roles: "Admin")))
+            .Should()
+            .BeFalse("data-change signals follow the operations gate, per " + Adr);
+    }
+
     #endregion
 
     #region A broadcast train's own posture

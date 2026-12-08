@@ -70,15 +70,23 @@ not to record. The format is
 
 ## Guards
 
-`tests/Trax.Scheduler.Tests.Meta/` holds fifteen convention guards. Twelve are the
-repository-wide conventions shared with the other folders. The thirteenth,
-`SchedulerBuilderOrderDiagnosticsTests`, is this folder's form of the builder-order check that
-Trax.Effect and Trax.Mediator run as `BuilderOrderDiagnosticsTests`. The fourteenth,
-`WorkQueueCreationSitesTests`, also runs in Trax.Api with a different
-allow-list in each; here it permits only the ManifestManager's enqueue, dormant dependents, and
-`TraxScheduler`'s manifest trigger and dead-letter requeue (`docs/0017`). The fifteenth,
-`TestProjectsAreNotPackedTests`, keeps every project under `tests/` unpackable, since the helper
-library `Trax.Scheduler.Tests.ArrayLogger` once reached nuget.org. The guards this folder's own ADRs name live with the suites they
+`tests/Trax.Scheduler.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta), and these:
+
+- `PublicApiSurfaceTests` keeps the published surface in a committed baseline (`docs/0010`).
+- `BuilderPartialSplitTests`, shared with Trax.Effect and Trax.Mediator: each builder's `Build()`
+  lives in its `.Build` partial.
+- `SchedulerBuilderOrderDiagnosticsTests` is this folder's form of the builder-order check that
+  Trax.Effect and Trax.Mediator run as `BuilderOrderDiagnosticsTests`.
+- `NoHandBuiltClockOrLoweringTests`, shared with Trax.Api: no clock or lowering built as an
+  expression node by reflection, which the analyzer profile cannot see.
+- `WorkQueueCreationSitesTests` also runs in Trax.Api with a different allow-list in each; here it
+  permits only the methods that build the ManifestManager's enqueue, a dormant dependent's entry,
+  and `TraxScheduler`'s manifest trigger and dead-letter requeue, and walks every path in
+  Trax.Scheduler to the last two to check it authorizes the caller per train (`docs/0017`).
+- `InfrastructureRecordsADeployFactTests`, shared with Trax.Effect and Trax.Api: a project that
+  references a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact` (`docs/0060`).
+- `TestProjectsAreNotPackedTests` keeps every project under `tests/` unpackable, since the helper
+  library `Trax.Scheduler.Tests.ArrayLogger` once reached nuget.org. The guards this folder's own ADRs name live with the suites they
 belong to rather than in `Tests.Meta`: `RemoteRunContractTests`, `HttpRunExecutorTests` and
 `LambdaRunExecutorTests` for the wire contract, `ProviderConsistencyTests` and
 `SqliteSchedulerBuilderTests` for the provider swap.

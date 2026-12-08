@@ -230,7 +230,10 @@ public class MachineInstanceQueriesOverHttpTests
             .BeTrue(doc.RootElement.GetRawText());
         NoOperationsData(doc)
             .Should()
-            .BeTrue("a user's own draft is not listed to them, or anyone, without the role");
+            .BeTrue(
+                "a user's own draft is not listed to them, or anyone, without the role, "
+                    + "docs/adr/0004-the-operations-namespace-gates-independently-of-the-endpoint.md"
+            );
         doc.RootElement.GetRawText().Should().NotContain(InstanceId.ToString());
     }
 

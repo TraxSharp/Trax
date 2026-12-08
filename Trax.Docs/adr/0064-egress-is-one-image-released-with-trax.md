@@ -111,8 +111,10 @@ domains, which is what an app that calls one model API and one package feed need
 runs the image in real network namespaces and proves what it allows and refuses, with a positive control on every
 run, and that the sidecar stops beside a process of its uid in another container while its own probes do not stop
 it. In Trax.Cli, `EgressContractTests` holds the uid, ports and commands the CLI renders to the ones the image
-uses, and `DeployEgressTests` holds every target to its answer: the sidecar on compose and Kubernetes, the policy
-beside it, the refusal on ECS. The `deploy-cluster` job's `.github/ci/deploy/cluster.sh` deploys a held hub to k3s
+uses, and the entries the CLI accepts to the image's grammar through the corpus both sides read
+(`internal/allow/testdata/entries.txt`); in the image, `TestEveryBlockedProbeHasAPositiveControl` fails a check probe
+that must be blocked with no probe of its kind that must open, unless it says why. `DeployEgressTests` holds every
+target to its answer: the sidecar on compose and Kubernetes, the policy beside it, the refusal on ECS. The `deploy-cluster` job's `.github/ci/deploy/cluster.sh` deploys a held hub to k3s
 (with `hostUsers: false` and the namespace's network policies) and runs the check inside its pod, and tries the
 admission policy with NET_ADMIN on an app container, a rules container of another image, a `kubectl debug`
 container adding `SYS_PTRACE`, and, in a held pod, an app container and a `kubectl debug` container that keep
@@ -120,6 +122,8 @@ container adding `SYS_PTRACE`, and, in a held pod, an app container and a `kubec
 
 ## Changelog
 
+- **2026-12-08**: The entry grammar is held by a corpus the CLI and the image both read, and every blocked check
+  probe by a positive control or a stated reason; nft probes that cannot start fail instead of reporting blocked.
 - **2026-12-03**: The rules let an established connection out only in the direction that answers one made to the pod,
   or where the egress uid opened it under them (a conntrack mark), so one the app opened before they were applied,
   as under `podman pod restart`, is refused once they are.

@@ -27,6 +27,14 @@ public partial class Monad<TInput, TReturn>
     internal Dictionary<Type, object> Memory { get; private set; }
 
     /// <summary>
+    /// The output types a junction answered null for, where its output is declared nullable. A
+    /// null is never put in <see cref="Memory"/>: the type is taken out of it and noted here, so a
+    /// later junction that needs it finds it missing and <see cref="Resolve()"/> answers null,
+    /// unless a value of the type has been put back in Memory since.
+    /// </summary>
+    internal HashSet<Type> NullAnswers { get; } = [];
+
+    /// <summary>
     /// Gets or sets the exception that occurred during chain execution.
     /// If set, this exception will be returned by Resolve() and will short-circuit further execution.
     /// </summary>

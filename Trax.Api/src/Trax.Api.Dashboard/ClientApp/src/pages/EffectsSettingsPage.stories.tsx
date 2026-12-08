@@ -65,7 +65,7 @@ export const ToggleAndSave: Story = {
     expect(param).not.toBeChecked();
     expect(c.getByRole("button", { name: "Save" })).toBeDisabled();
     await userEvent.click(param);
-    expect(c.getByText("1 unsaved change(s)")).toBeInTheDocument();
+    expect(c.getByText("1 unsaved change")).toBeInTheDocument();
     expect(c.getByText("edited")).toBeInTheDocument();
     await userEvent.click(c.getByRole("button", { name: "Save" }));
     expect(await c.findByText("Effect settings updated.")).toBeInTheDocument();
@@ -82,7 +82,7 @@ export const DisableAllThenDiscard: Story = {
     await c.findByRole("switch", { name: "JsonEffectProviderFactory enabled" });
     await userEvent.click(c.getByRole("button", { name: "Disable all" }));
     expect(c.getByRole("switch", { name: "JsonEffectProviderFactory enabled" })).not.toBeChecked();
-    expect(c.getByText("1 unsaved change(s)")).toBeInTheDocument(); // Parameter was already off
+    expect(c.getByText("1 unsaved change")).toBeInTheDocument(); // Parameter was already off
     expect(c.getByText("Always on")).toBeInTheDocument();
     await userEvent.click(c.getByRole("button", { name: "Discard changes" }));
     await waitFor(() =>

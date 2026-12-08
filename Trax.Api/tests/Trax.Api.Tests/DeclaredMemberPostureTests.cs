@@ -133,16 +133,20 @@ public class DeclaredMemberPostureTests
             .Schema.Types.OfType<ObjectType>()
             .Single(t => t.RuntimeType == typeof(MemberPostureOutput));
 
-        var gate = output
+        var gates = output
             .Fields["secret"]
             .Directives.Where(d =>
                 string.Equals(d.Type.Name, "authorize", StringComparison.Ordinal)
             )
             .Select(d => d.ToValue<HotChocolate.Authorization.AuthorizeDirective>())
+            .ToList();
+        gates.Should().ContainSingle(d => d.Roles != null).Which.Roles.Should().Equal("Admin");
+        gates
             .Should()
-            .ContainSingle()
-            .Which;
-        gate.Roles.Should().Equal("Admin");
+            .Contain(
+                d => d.Roles == null && d.Policy == null,
+                "every Trax gate also requires an authenticated caller"
+            );
         output.Fields["value"].Directives.Should().NotContain(d => d.Type.Name == "authorize");
     }
 

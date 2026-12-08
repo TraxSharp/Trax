@@ -107,7 +107,7 @@ public class GroupBrowserTests : ConsoleTest
 
         var sent = Console.SendsAsync("TriggerGroups");
         await Console.Button("Queue selected").ClickAsync();
-        await Console.ConfirmAsync("Queue groups", "Queue every manifest in 1 group(s) now?");
+        await Console.ConfirmAsync("Queue groups", "Queue every manifest in 1 group now?");
         await sent;
 
         await Wait.UntilAsync(
@@ -152,7 +152,7 @@ public class GroupBrowserTests : ConsoleTest
 
         var sent = Console.SendsAsync("CancelGroups");
         await Console.Button("Cancel running").ClickAsync();
-        await Console.ConfirmAsync("Cancel running work", "in 1 group(s)?");
+        await Console.ConfirmAsync("Cancel running work", "in 1 group?");
         await sent;
 
         await Wait.UntilAsync(

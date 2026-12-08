@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using AwesomeAssertions;
+using Trax.Cli.Deploy;
 using Trax.Cli.Tests.Meta.Infrastructure;
 
 namespace Trax.Cli.Tests.Meta.Tests;
@@ -7,8 +9,10 @@ namespace Trax.Cli.Tests.Meta.Tests;
 /// <summary>
 /// The egress image and the trax tool that renders it are built apart (Go in <c>Trax.Egress</c>, C# here) but must
 /// agree on the numbers between them: the uid the rules let out, the loopback ports of the resolver and the proxy,
-/// the commands, and the variables the list is read from. A drift on either side would deploy a sidecar the rules
-/// do not let out, or one the app's traffic is not sent to, and both fail only on a real cluster. This reads the
+/// the commands, the variables the list is read from, and which entries a list may hold (the corpus in
+/// <c>Trax.Egress/internal/allow/testdata/entries.txt</c>, which the image's own tests read too). A drift on either side would deploy a sidecar the rules
+/// do not let out, one the app's traffic is not sent to, or one that refuses the list the tool accepted, and each
+/// fails only on a real cluster. This reads the
 /// constants from both sources and fails on any difference.
 ///
 /// <para>Enforces <c>Trax.Docs/adr/0064-egress-is-one-image-released-with-trax.md</c>.</para>
@@ -114,5 +118,52 @@ public class EgressContractTests
                 "/usr/local/bin/trax-egress",
                 $"the startup probe and the healthcheck call it there, because {Because}"
             );
+    }
+
+    /// <summary>
+    /// Every entry in the shared corpus reads to the trax tool as the corpus says: an <c>accept</c> line is accepted
+    /// and written as the image writes it, and a <c>reject</c> or <c>image-only</c> line is refused. The image's
+    /// <c>allow_test.go</c> holds the image to the same lines, so an entry the tool accepts and the image refuses
+    /// fails one side or the other.
+    /// </summary>
+    [Test]
+    public async Task Allow_grammar_matches_the_image()
+    {
+        var lines = await File.ReadAllLinesAsync(
+                MonorepoRoot.Combine("Trax.Egress", "internal", "allow", "testdata", "entries.txt")
+            )
+            .ConfigureAwait(false);
+        var seen = 0;
+        for (var n = 0; n < lines.Length; n++)
+        {
+            var fields = lines[n].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length == 0 || fields[0].StartsWith('#'))
+                continue;
+            seen++;
+            var where = string.Create(CultureInfo.InvariantCulture, $"entries.txt:{n + 1}");
+            var normal = DeployEgress.Normalize(fields[1]);
+            switch (fields[0])
+            {
+                case "accept" when fields.Length == 3:
+                    normal
+                        .Should()
+                        .Be(
+                            fields[2],
+                            $"{where}: the image accepts '{fields[1]}' as {fields[2]}, because {Because}"
+                        );
+                    break;
+                case "reject" or "image-only" when fields.Length == 2:
+                    normal
+                        .Should()
+                        .BeNull(
+                            $"{where}: the tool must refuse '{fields[1]}' ({fields[0]}), because {Because}"
+                        );
+                    break;
+                default:
+                    Assert.Fail($"{where} is not '<accept|reject|image-only> <entry> [<written>]'");
+                    break;
+            }
+        }
+        seen.Should().BePositive("the corpus holds entries");
     }
 }

@@ -87,7 +87,7 @@ export default function OrderReplay() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
-      <ReplayToolbar caption={view?.note} hint="Place the order and watch the machine run its train, or step through it with Back and Next.">
+      <ReplayToolbar caption={view?.note} hint="Place the order and watch the machine run its workflow, or step through it with Back and Next.">
         <span className="flex items-baseline gap-3 rounded-md border border-border bg-bg-primary px-3 py-2">
           <span className="text-text-primary">{ORDER.item}</span>
           <span className="text-text-muted">{ORDER.price}</span>
@@ -354,7 +354,7 @@ function TimelinePanel({ track, train }: { track: Track; train: string }) {
                 <div className="col-start-2 relative">
                   {track.starts && (
                     <Connector lit={track.starts.lit} side="left" tone="done">
-                      starts the train
+                      starts the workflow
                     </Connector>
                   )}
                 </div>
@@ -401,7 +401,7 @@ function StackedTimeline({ track, train }: { track: Track; train: string }) {
       {ordered && <SlotBox slot={ordered} />}
       {track.train && (
         <div className="ml-3 flex flex-col gap-1.5 border-l border-border pl-3">
-          {track.starts && <StackedLink lit={track.starts.lit} tone="done">starts the train</StackedLink>}
+          {track.starts && <StackedLink lit={track.starts.lit} tone="done">starts the workflow</StackedLink>}
           <span className="font-medium text-text-secondary">{train}</span>
           {track.train.map((s) => (
             <SlotBox key={s.key} slot={s} />

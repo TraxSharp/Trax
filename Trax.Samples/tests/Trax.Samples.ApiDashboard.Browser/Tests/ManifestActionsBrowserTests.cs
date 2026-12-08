@@ -239,7 +239,7 @@ public class ManifestActionsBrowserTests : ConsoleTest
 
         var sent = Console.SendsAsync("TriggerManifests");
         await Console.Button("Queue selected").ClickAsync();
-        await Console.ConfirmAsync("Queue manifests", "Queue 2 manifest(s) now?");
+        await Console.ConfirmAsync("Queue manifests", "Queue 2 manifests now?");
         await sent;
 
         foreach (var m in new[] { first, second })

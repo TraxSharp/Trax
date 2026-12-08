@@ -77,8 +77,11 @@ dependency bumped by hand, the tag must be at least 7 days old.
 ## Exemplars
 
 **Enforced elsewhere:** `AnalyzerProfileTests` in Trax.Core's Tests.Meta project requires every
-.NET folder to import the profile, holds each `.globalconfig` line to a reason and a rule
-`rules.txt` lists, and refuses every other way to turn a rule off, across the whole repository.
+.NET folder to import the profile and every project to reach it through its
+`Directory.Build.props` chain (the Rider plugin, built by Gradle against .NET Framework, is
+exempt by name), holds each `.globalconfig` line to a reason and a rule `rules.txt` lists, and
+refuses every other way to turn a rule off, across the whole repository: MSBuild properties and
+items included, and a file marked or named as generated outside the places a generator writes.
 `ProfileTests` and `BanTests` in `Trax.Analyzers/tests/Trax.Analyzers.Package.Tests` hold the
 generated configuration to `rules.txt` and require each ban to report.
 `NoHandBuiltClockOrLoweringTests` in Trax.Api's and Trax.Scheduler's Tests.Meta projects refuse a
@@ -87,6 +90,7 @@ profile cannot see. The build itself fails on any rule the profile reports.
 
 ## Changelog
 
+- **2026-12-08**: The guard also refuses the MSBuild item forms of an opt-out, a nearer `Directory.Build.props` that cuts a project off, and generated-code markers outside the generators' folders.
 - **2026-11-21**: Rewritten as the decision stands: the rules are a Trax-owned copy shipped as
   Trax.Analyzers, the profile is `rules.txt`, the rules Trax adds are marked there, and every
   folder, sample, template and the book is under it.
