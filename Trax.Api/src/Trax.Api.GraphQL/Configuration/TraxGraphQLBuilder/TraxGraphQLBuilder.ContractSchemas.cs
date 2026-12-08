@@ -24,7 +24,8 @@ public partial class TraxGraphQLBuilder
     /// The schema inherits the depth and cost limits, the operation cap, the introspection decision,
     /// the error filter, the GET rule, the socket origins, the socket interceptor and its re-check,
     /// and persisted operations (its documents under the id prefix <c>{name}:</c>), as this builder
-    /// sets them; the contract's own builder overrides some. The endpoint policy is the one thing
+    /// sets them; the contract's own builder overrides some, and its <c>AllowInlineOperations</c>
+    /// lets its inline documents through where the host requires persisted operations. The endpoint policy is the one thing
     /// not inherited: <c>RequireAuthorization</c> on this builder gates the trax schema, and the
     /// contract's <c>RequireAuthorization</c> gates the contract, since a contract often has a field
     /// anyone may read. A caller refused for not being signed in is told so with the code
@@ -61,6 +62,8 @@ public partial class TraxGraphQLBuilder
             );
 
         Services.TryAddSingleton(TimeProvider.System);
+        if (contract.InlineOperationsAllowed)
+            Services.AddSingleton(new InlineOperationsSchema(name));
         Services.TryAddSingleton<IContractIdempotencyStore>(
             sp => new InMemoryContractIdempotencyStore(sp.GetRequiredService<TimeProvider>())
         );

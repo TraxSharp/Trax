@@ -60,6 +60,8 @@ public sealed class ContractSchemaBuilder
 
     internal string? AuthorizationPolicy { get; private set; }
 
+    internal bool InlineOperationsAllowed { get; private set; }
+
     /// <summary>
     /// Reads the schema from a file, once, when this is called. A relative path is read from the
     /// application's base directory, where a file copied to the output lands.
@@ -176,6 +178,20 @@ public sealed class ContractSchemaBuilder
     {
         ArgumentNullException.ThrowIfNull(predicate);
         IntrospectionPredicate = predicate;
+        return this;
+    }
+
+    /// <summary>
+    /// Accepts inline documents on this schema when the host requires persisted operations. A
+    /// contract's client usually belongs to another party and sends its documents as text, so it
+    /// cannot register ids with every server it talks to. The trax schema and every other contract
+    /// keep the host's rule; this schema keeps every other protection (depth, cost, operation cap,
+    /// introspection, authorization), and a persisted id sent to it still runs its stored
+    /// document. The startup report names each contract that calls this.
+    /// </summary>
+    public ContractSchemaBuilder AllowInlineOperations()
+    {
+        InlineOperationsAllowed = true;
         return this;
     }
 

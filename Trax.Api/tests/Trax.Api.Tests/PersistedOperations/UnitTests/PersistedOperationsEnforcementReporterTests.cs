@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
+using Trax.Api.GraphQL.Contracts;
 using Trax.Api.GraphQL.PersistedOperations.Configuration;
 using Trax.Api.GraphQL.PersistedOperations.Startup;
 
@@ -16,7 +17,8 @@ public class PersistedOperationsEnforcementReporterTests
     private static async Task<List<(LogLevel Level, string Message)>> ReportAsync(
         bool requirePersisted,
         bool shadowLogging = false,
-        bool introspection = true
+        bool introspection = true,
+        params string[] inlineSchemas
     )
     {
         var builder = new PersistedOperationsBuilder().SingleNode();
@@ -37,7 +39,11 @@ public class PersistedOperationsEnforcementReporterTests
             b.AddProvider(recorder).SetMinimumLevel(LogLevel.Trace)
         );
 
-        await new PersistedOperationsEnforcementReporter(options, factory)
+        await new PersistedOperationsEnforcementReporter(
+            options,
+            factory,
+            inlineSchemas.Select(name => new InlineOperationsSchema(name))
+        )
             .StartAsync(CancellationToken.None)
             .ConfigureAwait(false);
 
@@ -110,6 +116,19 @@ public class PersistedOperationsEnforcementReporterTests
         var entries = await ReportAsync(requirePersisted: false, shadowLogging: true);
 
         entries.Should().ContainSingle().Which.Message.Should().Contain("shadow logging on");
+    }
+
+    [Test]
+    public async Task EnforcementOn_NamesEachContractThatTakesInlineDocuments()
+    {
+        var entries = await ReportAsync(requirePersisted: true, inlineSchemas: "ollo");
+
+        entries.Should().HaveCount(2);
+        entries
+            .Should()
+            .ContainSingle(e => e.Level == LogLevel.Warning)
+            .Which.Message.Should()
+            .Contain("'ollo' accepts inline documents");
     }
 
     private sealed class RecordingLoggerProvider : ILoggerProvider

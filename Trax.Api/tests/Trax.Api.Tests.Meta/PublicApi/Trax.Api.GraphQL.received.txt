@@ -91,6 +91,7 @@ namespace Trax.Api.GraphQL.Contracts
     }
     public sealed class ContractSchemaBuilder
     {
+        public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder AllowInlineOperations() { }
         public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder AllowIntrospection(System.Predicate<Microsoft.AspNetCore.Http.HttpContext> predicate) { }
         public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder At(string path) { }
         public Trax.Api.GraphQL.Contracts.ContractSchemaBuilder Field(string coordinate, System.Func<Trax.Api.GraphQL.Contracts.ContractFieldBuilder, Trax.Api.GraphQL.Contracts.ContractFieldBuilder> map) { }

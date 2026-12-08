@@ -114,6 +114,7 @@ a record with one property per argument.
 | `MaxExecutionDepth(int depth)` | A depth limit for this schema alone. |
 | `MaxOperationsPerRequest(int maxOperations)` | An operation cap for this schema alone. |
 | `AllowIntrospection(Predicate<HttpContext> predicate)` | The introspection decision for this schema alone. |
+| `AllowInlineOperations()` | Runs inline documents on this schema when the host requires persisted operations. The `trax` schema and every other contract keep the rule; this schema keeps every other protection. The startup report names each contract that calls it. |
 
 Every other protection, and these when not set, come from the `AddTraxGraphQL` builder.
 [AddAudit](/docs/sdk-reference/api-audit/add-audit) on that builder audits the contract's requests too, each entry
