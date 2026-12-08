@@ -43,9 +43,11 @@ These steps use `trax-hub`; `trax-api` and `trax-scheduler` change the same line
    effects => (traxDatabase is null ? effects.UseInMemory() : effects.UseSqlite(traxDatabase))
    ```
 
-4. Run the host. `UseSqlite` creates the file, readable by your user only, migrates Trax's tables into it at startup,
-   and switches it to WAL mode ([UseSqlite](/docs/sdk-reference/configuration/use-sqlite)). Runs now survive a
-   restart, and a `[TraxMutation]` called with `mode: QUEUE` runs on the scheduler's local workers.
+4. Run the host. `UseSqlite` creates the file (on Linux and macOS, readable by your user only), migrates Trax's
+   tables into it at startup, and switches it to WAL mode
+   ([UseSqlite](/docs/sdk-reference/configuration/use-sqlite)). Runs now survive a restart. In `trax-hub` and
+   `trax-scheduler`, a `[TraxMutation]` called with `mode: QUEUE` runs on the scheduler's local workers; `trax-api`
+   has no scheduler.
 
 SQLite takes one write at a time, so the scheduler starts one local worker on it: a long job holds up every other
 until it ends. Set `ConfigureLocalWorkers(o => o.WorkerCount = ...)` on `AddScheduler` to run more at once
