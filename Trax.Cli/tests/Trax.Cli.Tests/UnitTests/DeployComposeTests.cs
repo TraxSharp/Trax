@@ -4,6 +4,7 @@ using Trax.Cli.Commands;
 using Trax.Cli.Deploy;
 using Trax.Core.Extensions;
 using Trax.Effect.Configuration.Deploy;
+using YamlDotNet.RepresentationModel;
 
 namespace Trax.Cli.Tests.UnitTests;
 
@@ -875,21 +876,79 @@ public partial class DeployComposeTests
         }
     }
 
+    /// <summary>
+    /// Every service the renderer writes, read back from the YAML rather than named here, drops every capability,
+    /// runs in a user namespace of its own, and is held to a pids and a memory limit. The stack is rendered with
+    /// everything on (an egress sidecar beside each service, drain and resume, the broker, a memory for each
+    /// service), so a service added without <c>Hardened</c> fails here by name.
+    /// </summary>
     [Test]
-    public void Every_service_drops_every_capability_and_adds_back_only_its_own()
+    public void Every_rendered_service_is_hardened()
     {
-        var compose = ComposeTarget.Render(File_(), Exports())[0].Content.ReplaceLineEndings("\n");
-
-        foreach (var service in new[] { "database", "rabbitmq", "migrate", "hub", "worker" })
+        var file = File_();
+        file.EgressImage = DeployEgressTests.Image;
+        foreach (var service in file.Services.Values)
         {
-            var block = Block(compose, service);
-            block.Should().Contain("    cap_drop:\n      - ALL\n", service);
-            block.Should().Contain("    userns_mode: nomap\n", service);
-            block.Should().Contain("    pids_limit: 512\n", service);
+            service.Egress = ["api.example.com"];
+            service.Count = 1;
+            service.Memory = 512;
         }
-        Block(compose, "hub").Should().NotContain("cap_add");
-        Block(compose, "worker").Should().NotContain("cap_add");
+
+        var services = Services(ComposeTarget.Render(file, Exports())[0].Content);
+
+        services
+            .Keys.Should()
+            .Contain([
+                "database",
+                "rabbitmq",
+                "migrate",
+                "drain",
+                "resume",
+                "hub-egress",
+                "worker-egress",
+            ]);
+        foreach (var (name, service) in services)
+        {
+            Scalars(service, "cap_drop").Should().Equal(["ALL"], name);
+            Scalar(service, "userns_mode").Should().Be("nomap", name);
+            Scalar(service, "pids_limit").Should().NotBeNull(name);
+            Scalar(service, "mem_limit").Should().NotBeNull(name);
+            Scalar(service, "memswap_limit").Should().Be(Scalar(service, "mem_limit"), name);
+            Scalars(service, "security_opt").Should().Contain("no-new-privileges:true", name);
+        }
+        // Only the backing services and the egress sidecars add a capability back; a Trax host adds none.
+        services
+            .Where(s => s.Value.Children.ContainsKey(new YamlScalarNode("cap_add")))
+            .Select(s => s.Key)
+            .Should()
+            .BeEquivalentTo(["database", "rabbitmq", "hub-egress", "worker-egress"]);
     }
+
+    private static Dictionary<string, YamlMappingNode> Services(string compose)
+    {
+        var yaml = new YamlStream();
+        using (var reader = new StringReader(compose))
+            yaml.Load(reader);
+        var root = (YamlMappingNode)yaml.Documents[0].RootNode;
+        return (
+            (YamlMappingNode)root.Children[new YamlScalarNode("services")]
+        ).Children.ToDictionary(
+            c => ((YamlScalarNode)c.Key).Value ?? "",
+            c => (YamlMappingNode)c.Value,
+            StringComparer.Ordinal
+        );
+    }
+
+    private static string? Scalar(YamlMappingNode service, string key) =>
+        service.Children.TryGetValue(new YamlScalarNode(key), out var node)
+            ? (node as YamlScalarNode)?.Value
+            : null;
+
+    private static string[] Scalars(YamlMappingNode service, string key) =>
+        service.Children.TryGetValue(new YamlScalarNode(key), out var node)
+        && node is YamlSequenceNode sequence
+            ? [.. sequence.Children.OfType<YamlScalarNode>().Select(n => n.Value ?? "")]
+            : [];
 
     /// <summary>The lines of one service in a rendered compose file, up to the next service.</summary>
     private static string Block(string compose, string service)
