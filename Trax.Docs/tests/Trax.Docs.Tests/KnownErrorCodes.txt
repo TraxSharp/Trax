@@ -1,0 +1,22 @@
+# Every TRAX_* and PERSISTED_OPERATION_* code Trax.Api has shipped, one per line, in ordinal order.
+# ErrorCodesAreDocumentedTests holds the source to it. It only grows: clients branch on these
+# codes, so one is never renamed or dropped by accident. A new code goes here and on
+# sdk-reference/graphql-api/error-codes.md in the same change.
+PERSISTED_OPERATION_ID_MISMATCH
+PERSISTED_OPERATION_REQUIRED
+TRAX_AMBIGUOUS_TRAIN
+TRAX_AUTHORIZATION
+TRAX_HOST_CONFIGURATION
+TRAX_INVALID_ARGUMENT
+TRAX_INVALID_INPUT
+TRAX_INVALID_PAGE
+TRAX_METRICS_SERIES_ARGUMENT
+TRAX_ONE_MACHINE_EVENT
+TRAX_QUEUE_UNAVAILABLE
+TRAX_ROW_ID_REQUIRED
+TRAX_SKIP_TOO_DEEP
+TRAX_SOCKET_OPERATION_LIMIT
+TRAX_TOO_MANY_IDS
+TRAX_TOO_MANY_OPERATIONS
+TRAX_TRAIN_ERROR
+TRAX_TRAIN_NOT_FOUND
