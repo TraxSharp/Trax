@@ -55,6 +55,9 @@ work. `HelloWorldTrain` exposes `Run` only; change its `[TraxMutation(GraphQLOpe
 The schema changes each release applies are listed in
 [Schema migrations](/docs/reference/schema-migrations).
 
+For one process on one machine with no database server, [Switch a template to SQLite](/docs/reference/switch-a-template-to-sqlite)
+does the same with a file.
+
 ## Move the application context
 
 In the `trax-hub` and `trax-api` templates the application context, `AppDbContext`, is separate

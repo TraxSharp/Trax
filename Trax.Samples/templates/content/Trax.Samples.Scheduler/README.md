@@ -122,6 +122,9 @@ survive a restart, changes made from the console are kept, and several scheduler
 share the work. See
 [Data Persistence](https://traxsharp.net/docs/effect/effect-providers/data-persistence).
 
+For one process on one machine with no database server, a SQLite file works too: see
+[Switch a template to SQLite](https://traxsharp.net/docs/reference/switch-a-template-to-sqlite).
+
 ## Before deploying
 
 Two things exist only in Development: the operator key and the console. Started any other way

@@ -25,7 +25,8 @@ Development they refuse to start without it, unless `Trax:AllowInMemory` is `tru
 
 A [state machine that invokes trains](/docs/statemachine/invoking-trains) needs a scheduler, `AddJunctionProgress()`
 and a database. Start it from `trax-hub`, which has the first two, and give it a database with `ConnectionStrings:Trax`
-([Switch a template to Postgres](/docs/reference/switch-a-template-to-postgres)). `trax-api` has
+([Switch a template to Postgres](/docs/reference/switch-a-template-to-postgres), or
+[to SQLite](/docs/reference/switch-a-template-to-sqlite) for one process). `trax-api` has
 no scheduler.
 
 Machines [written as features](/docs/statemachine/write-machines-as-features) are served from `trax-hub` too, after

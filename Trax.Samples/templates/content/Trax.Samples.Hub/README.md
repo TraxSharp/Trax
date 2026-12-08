@@ -139,6 +139,10 @@ the database and runs it on local workers, so `[TraxMutation]` without `GraphQLO
 adds `mode: QUEUE`) works too, and several processes can share one database. See
 [Data Persistence](https://traxsharp.net/docs/effect/effect-providers/data-persistence).
 
+For one process on one machine with no database server, a SQLite file works too. Give the
+application's own context a file of its own, not Trax's: see
+[Switch a template to SQLite](https://traxsharp.net/docs/reference/switch-a-template-to-sqlite).
+
 ## Before deploying
 
 Two things exist only in Development: the demo keys and the console. Started any other way
