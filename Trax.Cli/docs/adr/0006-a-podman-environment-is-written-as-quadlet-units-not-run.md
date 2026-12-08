@@ -56,11 +56,12 @@ own processes, as the `.env` it comes from already is.
   at 0600 under the config folder, and a missing `.env` key refused before anything is built or written.
 - [CLI](/docs/reference/cli#on-one-host-under-podman) states what differs from a cluster.
 
-Not covered: a real `podman kube play` and systemd run; no CI job runs one yet. The unit and pod files were checked
-once by hand on podman 6.2.0 (Quadlet's dry run, the Postgres pod with its Secret, the migration gate on a stand-in).
+- `.github/ci/deploy/podman.sh`, in CI's `deploy-cluster` job, runs a real environment under systemd's Quadlet:
+  DistributedWorkers' home environment deployed, then released again with only the images changed.
 
 ## Changelog
 
+- **2026-12-08**: CI runs a real podman environment (`deploy-cluster`), so it is no longer listed as not covered.
 - **2026-12-03**: Below netavark 1.7 a `production` environment refuses unless `acceptUnenforced` names
   `network-isolation`; `plan` renders the network the deploy would; a changed network file is removed and created
   again by the install lines, since Quadlet never changes a network that exists.

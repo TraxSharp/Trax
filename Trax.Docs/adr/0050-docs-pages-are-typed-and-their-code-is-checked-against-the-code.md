@@ -72,16 +72,18 @@ is the point; the fix is to re-copy the lines or move the `#region` markers.
   leaves the reader with, so the sample's suite runs the book's own tests.
 - `SdkReferenceFrontMatterTests` checks an SDK reference page's package, namespace and source, and
   the names its signatures declare, against the checkout and the baselines.
+  `SdkReferenceSignatureTests` checks the parameter types and order of each signature, and
+  `SourcePathsExistTests` that every `source:` path a page names exists.
 - `RedirectsTests` checks `redirect_from` claims; `CodeLinksToDocsResolveTests` resolves every
   docs link in shipped code; `SourceLinksBackTests` requires a page's source to link back to it.
 
 Not covered: the type is declared, not verified, so a page marked `how-to` that teaches passes. A
 `fragment` fence is checked by nothing, and `compile` proves an example builds, not that it does
-what the page says. The signature check reads declared names only, so a wrong parameter type or
-order passes, and it runs only for packages with a baseline. A page's `namespace` is checked to
+what the page says. The signature checks run only for packages with a baseline. A page's `namespace` is checked to
 exist in its package, not to be the one the documented type is in.
 
 ## Changelog
 
+- **2026-12-08**: `SdkReferenceSignatureTests` and `SourcePathsExistTests` named; a wrong parameter type or order no longer passes.
 - **2026-10-19**: `BookSampleIsTheBookTests` added, with the book's project as a sample.
 - **2026-10-13**: Recorded.

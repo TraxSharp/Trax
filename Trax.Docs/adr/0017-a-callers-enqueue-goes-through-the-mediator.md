@@ -82,8 +82,8 @@ that was itself authorized or scheduled, which is why it may build its own row.
 
 **Enforced elsewhere:** `WorkQueueCreationSitesTests` in the `Tests.Meta` projects of
 Trax.Scheduler (allow-list: the ManifestManager's scheduled enqueue, dormant dependents, and
-`TraxScheduler`'s manifest trigger and dead-letter requeue), Trax.Api and Trax.Dashboard (no
-allowed sites). `OperationsServiceAuthorizationTests` in Trax.Scheduler pins the refusal itself, running the
+`TraxScheduler`'s manifest trigger and dead-letter requeue), and Trax.Api (no allowed
+sites). `OperationsServiceAuthorizationTests` in Trax.Scheduler pins the refusal itself, running the
 operations service against the real mediator. `ManifestTriggerAuthorizationTests` in Trax.Scheduler
 pins the trigger and dead-letter requeue checks, the batch skips, the trusted scope and the grant,
 and the same checks on a scheduler with no caller to ask;
@@ -97,10 +97,10 @@ manifest whose name no registration matches is refused rather than checked.
 
 ## Changelog
 
+- **2026-12-08**: The Trax.Dashboard guard is gone with its folder; the exemplars no longer name it.
 - **2026-12-08**: A `TraxScheduler` with no caller to ask (built by hand, or resolved as its
   concrete type) refuses a `[TraxAuthorize]` train unless a captured grant permits it, and under a
   grant refuses a train it cannot find.
-
 - **2026-12-04**: Manifest triggers (single, batch, group) and dead-letter requeues (single,
   batch, requeue-all, bulk) now authorize the caller for the manifest's train on top of the admin
   gate. A support role past `GateOperations` could otherwise run a train it may not queue. Host
