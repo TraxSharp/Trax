@@ -6,10 +6,11 @@ namespace Trax.Cli.Tests.UnitTests;
 
 /// <summary>
 /// The outside projects <c>MachineGenerateFromPackedToolTests</c> installs the engine's tarball into
-/// (<c>Fixtures/OutsideProject</c>) pin each package at the version the engine's own lockfile resolves, so a client
-/// is typechecked and its hooks are run with the TypeScript, React and vitest the engine is built and tested with.
-/// The fixtures are committed with lockfiles so the tests download nothing while they run; this keeps those pins
-/// from drifting away from the engine's when one of the two is bumped alone.
+/// (<c>Fixtures/OutsideProject</c>) pin each direct package at the version the engine's own lockfile resolves, so a
+/// client is typechecked and its hooks are run with the TypeScript, React and vitest the engine is built and tested
+/// with. The fixtures are committed with lockfiles so the tests download nothing while they run; this keeps those
+/// direct pins from drifting away from the engine's when one of the two is bumped alone. Packages they pull in
+/// transitively resolve on their own and may differ from the engine's.
 /// </summary>
 [TestFixture]
 public class OutsideProjectPinsTests
