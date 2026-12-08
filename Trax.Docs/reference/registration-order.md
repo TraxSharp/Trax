@@ -75,6 +75,9 @@ Everything else, and deliberately so:
 - Auth schemes (`AddTraxJwtAuth`, `AddTraxApiKeyAuth`, `AddTraxJwtDispatcher`) may come before or
   after `AddTraxGraphQL()`. The subscription interceptor reads them from the finished container
   on the first connection.
+- A host's own `ITrainAuthorizationService` or `ITraxHealthService` may be registered before or
+  after `AddTraxGraphQL()` (or `AddTraxApi()`). Those add the defaults only when none is
+  registered, and a later registration wins over an earlier one.
 - `app.UseTraxGraphQL()` before or after `app.UseAuthentication()` and `app.UseAuthorization()`.
   It maps an endpoint, and a `WebApplication` runs endpoints after all of its middleware, so the
   caller is authenticated either way. Calling the two `Use` methods first is still the
