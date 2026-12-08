@@ -80,8 +80,9 @@ not to record. The format is
 - `NoHandBuiltClockOrLoweringTests`, shared with Trax.Api: no clock or lowering built as an
   expression node by reflection, which the analyzer profile cannot see.
 - `WorkQueueCreationSitesTests` also runs in Trax.Api with a different allow-list in each; here it
-  permits only the ManifestManager's enqueue, dormant dependents, and `TraxScheduler`'s manifest
-  trigger and dead-letter requeue (`docs/0017`).
+  permits only the methods that build the ManifestManager's enqueue, a dormant dependent's entry,
+  and `TraxScheduler`'s manifest trigger and dead-letter requeue, and walks every path in
+  Trax.Scheduler to the last two to check it authorizes the caller per train (`docs/0017`).
 - `TestProjectsAreNotPackedTests` keeps every project under `tests/` unpackable, since the helper
   library `Trax.Scheduler.Tests.ArrayLogger` once reached nuget.org. The guards this folder's own ADRs name live with the suites they
 belong to rather than in `Tests.Meta`: `RemoteRunContractTests`, `HttpRunExecutorTests` and
