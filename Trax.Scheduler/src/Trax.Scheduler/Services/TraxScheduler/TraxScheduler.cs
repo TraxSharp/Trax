@@ -2360,8 +2360,11 @@ public class TraxScheduler(
     /// <summary>
     /// The services a trigger and a dead-letter requeue authorize the caller with, for the
     /// manifest's train, as a queue of it would be (central ADR 0017). Set when the container
-    /// builds the scheduler; a scheduler built by hand has no authorization service to ask, and
-    /// checks nothing.
+    /// builds the scheduler through <see cref="ITraxScheduler"/>. Without them (a scheduler built
+    /// by hand, or the concrete type resolved directly) there is no caller to ask about: a train
+    /// that declares <c>[TraxAuthorize]</c> is refused, unless a captured
+    /// <see cref="TrainAuthorizationGrant"/> permits it,
+    /// and every other train is not checked.
     /// </summary>
     internal IServiceProvider? CallerServices { get; set; }
 
@@ -2371,18 +2374,43 @@ public class TraxScheduler(
     private Task AuthorizeCallerAsync(string trainName, CancellationToken ct) =>
         CallerServices is { } services
             ? CallerTrainAuthorization.AuthorizeAsync(services, trainDiscovery, trainName, ct)
-            : Task.CompletedTask;
+        : GuardedRegistration(trainName) is { } registration
+            ? CallerTrainAuthorization.AuthorizeAsync(services: null, registration, ct)
+        : Task.CompletedTask;
 
     /// <summary>The train names among <paramref name="trainNames"/> the caller may not run.</summary>
     private async Task<HashSet<string>> RefusedTrainsAsync(
         IEnumerable<string> trainNames,
         CancellationToken ct
-    ) =>
-        CallerServices is { } services
-            ? await CallerTrainAuthorization
+    )
+    {
+        if (CallerServices is { } services)
+            return await CallerTrainAuthorization
                 .RefusedAsync(services, trainDiscovery, trainNames, ct)
-                .ConfigureAwait(false)
-            : [];
+                .ConfigureAwait(false);
+
+        var refused = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in trainNames.Distinct(StringComparer.Ordinal))
+            if (
+                GuardedRegistration(name) is not null
+                && !await CallerTrainAuthorization
+                    .MayRunAsync(services: null, trainDiscovery, name, ct)
+                    .ConfigureAwait(false)
+            )
+                refused.Add(name);
+        return refused;
+    }
+
+    /// <summary>
+    /// The registration of <paramref name="trainName"/> when it declares <c>[TraxAuthorize]</c>,
+    /// or when a captured grant is in force and so decides every train; otherwise null, and a
+    /// scheduler without <see cref="CallerServices"/> does not check the train.
+    /// </summary>
+    private TrainRegistration? GuardedRegistration(string trainName) =>
+        CallerTrainAuthorization.Find(trainDiscovery, trainName) is { } registration
+        && (registration.HasAuthorizeAttribute || TrainAuthorizationGrant.Current is not null)
+            ? registration
+            : null;
 
     // ── Private helpers ──────────────────────────────────────────────────
 
