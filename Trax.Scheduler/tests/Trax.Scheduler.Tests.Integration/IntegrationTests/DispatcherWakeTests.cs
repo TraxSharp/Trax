@@ -57,9 +57,13 @@ public class DispatcherWakeTests
     private ServiceProvider? _dispatcherHost;
     private List<IHostedService> _running = [];
     private ServiceProvider? _apiHost;
-    private readonly SignalCounter _cycles = new();
-    private readonly SignalCounter _subscriptions = new();
-    private readonly SignalCounter _notices = new();
+
+    // NUnit runs every test on one fixture instance, so the counters are made fresh in SetUp:
+    // carried over from an earlier test, a wait such as "the listener is listening" or "it has
+    // subscribed again" would pass on that test's counts before this one's host did anything.
+    private SignalCounter _cycles = new();
+    private SignalCounter _subscriptions = new();
+    private SignalCounter _notices = new();
 
     /// <summary>The dispatcher host's listener, which the host owns and disposes.</summary>
     private QueuedWorkListenerService Listener =>
@@ -75,6 +79,9 @@ public class DispatcherWakeTests
                 scope.ServiceProvider.GetRequiredService<IDataContext>()
             );
 
+        _cycles = new SignalCounter();
+        _subscriptions = new SignalCounter();
+        _notices = new SignalCounter();
         _dispatcherHost = BuildDispatcherHost(_cycles);
         Listener.Subscribed += (_, _) => _subscriptions.Increment();
         Listener.NoticeReceived += (_, _) => _notices.Increment();
