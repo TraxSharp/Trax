@@ -148,6 +148,21 @@ contract often has a field anyone may read. Gate the whole contract on its build
     /* fields */)
 ```
 
+A client generated with `trax client --schema` sends its documents as text, since it belongs to the contract's owner
+and has no ids registered with your host. If the host requires persisted operations, let this contract take inline
+documents; `/trax/graphql` and every other contract still require persisted ones:
+
+```csharp fragment
+.AddContractSchema("tracker", contract => contract
+    .FromFile("contracts/tracker.graphql")
+    .At("/tracker/graphql")
+    .AllowInlineOperations()
+    /* fields */)
+```
+
+The depth and cost limits, the operation cap, the introspection decision and authorization still apply to it, and
+the startup log names each contract that takes inline documents.
+
 A caller who is not signed in is refused with `UNAUTHENTICATED`, which the owner's client reads as "sign in again".
 A signed-in caller who may not is refused with `TRAX_AUTHORIZATION`.
 

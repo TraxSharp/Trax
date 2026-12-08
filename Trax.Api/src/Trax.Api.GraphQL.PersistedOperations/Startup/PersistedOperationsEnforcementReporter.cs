@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Trax.Api.GraphQL.Contracts;
 using Trax.Api.GraphQL.PersistedOperations.Configuration;
 
 namespace Trax.Api.GraphQL.PersistedOperations.Startup;
@@ -21,7 +22,8 @@ namespace Trax.Api.GraphQL.PersistedOperations.Startup;
 /// </remarks>
 internal sealed class PersistedOperationsEnforcementReporter(
     PersistedOperationsOptions options,
-    ILoggerFactory loggerFactory
+    ILoggerFactory loggerFactory,
+    IEnumerable<InlineOperationsSchema> inlineSchemas
 ) : IHostedService
 {
     internal const string LoggerCategory = "Trax.Api.GraphQL.PersistedOperations";
@@ -38,6 +40,16 @@ internal sealed class PersistedOperationsEnforcementReporter(
                     + "[TraxAuthorize] still decides who may run what.",
                 Exceptions(options)
             );
+
+            // A contract that takes inline documents is a hole in the rule above, on purpose.
+            // Name each one, so the line above is never read as covering it.
+            foreach (var schema in inlineSchemas)
+                logger.LogWarning(
+                    "The contract schema '{Schema}' accepts inline documents "
+                        + "(AllowInlineOperations): persisted-operation enforcement does not apply "
+                        + "to it. Its limits and authorization still do.",
+                    schema.Name
+                );
 
             return Task.CompletedTask;
         }

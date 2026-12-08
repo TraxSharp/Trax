@@ -1,8 +1,10 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using HotChocolate;
 using HotChocolate.Execution;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Trax.Api.GraphQL.Contracts;
 using Trax.Core.Extensions;
 
 namespace Trax.Api.GraphQL.PersistedOperations.Middleware;
@@ -19,6 +21,10 @@ namespace Trax.Api.GraphQL.PersistedOperations.Middleware;
 /// Anything else is inline, and <see cref="PersistedOperationPolicy"/> decides it from the
 /// operation name, the document id and the parsed document. A refusal is the
 /// <c>PERSISTED_OPERATION_REQUIRED</c> error with HTTP status 400.
+/// </para>
+/// <para>
+/// A contract schema that called <c>AllowInlineOperations()</c> takes inline documents: they skip
+/// the policy, and every other protection still applies to them.
 /// </para>
 /// <para>
 /// Host code that builds a request itself can exempt it with HotChocolate's own
@@ -40,6 +46,10 @@ internal static class PersistedOperationEnforcementMiddleware
     )
     {
         var policy = factory.Services.GetRequiredService<PersistedOperationPolicy>();
+        var inlineSchemas = factory
+            .Services.GetServices<InlineOperationsSchema>()
+            .Select(s => s.Name)
+            .ToFrozenSet(StringComparer.Ordinal);
         var logger = factory
             .Services.GetRequiredService<ILoggerFactory>()
             .CreateLogger(typeof(PersistedOperationEnforcementMiddleware).FullName.NotNull());
@@ -58,6 +68,9 @@ internal static class PersistedOperationEnforcementMiddleware
                     .Features.Get<PersistedOperationRequestOverrides>()
                     ?.AllowNonPersistedOperation == true
             )
+                return next(context);
+
+            if (inlineSchemas.Contains(context.Schema.Name))
                 return next(context);
 
             var operationName = context.Request.OperationName;

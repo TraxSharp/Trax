@@ -58,6 +58,12 @@ is now enforced, which is what the startup log line always said.
 **Each entry of a batched request is decided on its own.** The ASP.NET middleware refused the
 whole batch when any entry was refused. Batching is off in HotChocolate by default.
 
+**A contract schema can opt out.** A contract's client belongs to its owner and sends documents
+as text, so it cannot register ids with every host that serves the contract. `AllowInlineOperations()`
+on the contract's builder lets that schema's inline documents through the middleware; the `trax`
+schema and other contracts keep the rule, and the startup report warns once per contract that
+opted out.
+
 ## Exemplars
 
 - `PersistedOperationTransportTests` runs the decision over a real `TestServer` for JSON POST,
@@ -71,3 +77,4 @@ pipeline; every transport it ships today does.
 ## Changelog
 
 - **2026-09-27**: Recorded.
+- **2026-12-08**: A contract schema can take inline documents with `AllowInlineOperations()`.
