@@ -76,5 +76,5 @@ pipeline; every transport it ships today does.
 
 ## Changelog
 
-- **2026-09-27**: Recorded.
 - **2026-12-08**: A contract schema can take inline documents with `AllowInlineOperations()`.
+- **2026-09-27**: Recorded.

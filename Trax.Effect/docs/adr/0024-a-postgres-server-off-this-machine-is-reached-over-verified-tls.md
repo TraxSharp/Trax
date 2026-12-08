@@ -81,5 +81,5 @@ Not covered: nothing checks that the network an opted-out host uses is in fact p
 
 ## Changelog
 
-- **2026-12-04**: Recorded.
 - **2026-12-08**: `VerifyCA` counts only with a root certificate.
+- **2026-12-04**: Recorded.

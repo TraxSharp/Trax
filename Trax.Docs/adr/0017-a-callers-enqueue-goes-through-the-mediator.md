@@ -94,6 +94,9 @@ manifest whose name no registration matches is refused rather than checked.
 
 ## Changelog
 
+- **2026-12-08**: A `TraxScheduler` with no caller to ask (built by hand, or resolved as its
+  concrete type) refuses a `[TraxAuthorize]` train unless a captured grant permits it.
+
 - **2026-12-04**: Manifest triggers (single, batch, group) and dead-letter requeues (single,
   batch, requeue-all, bulk) now authorize the caller for the manifest's train on top of the admin
   gate. A support role past `GateOperations` could otherwise run a train it may not queue. Host
