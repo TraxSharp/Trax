@@ -403,8 +403,19 @@ public partial class Monad<TInput, TReturn>
     /// </summary>
     private void Merge(IReadOnlyList<Monad<TInput, TReturn>> children)
     {
-        foreach (var (type, value) in BranchMerge.Added(Memory, children.Select(c => c.Memory)))
-            Memory[type] = value;
+        // A branch's null answer joins like a value it added, so the same collision rule applies.
+        var branches = children.Select(c => BranchMerge.WithNullAnswers(c.Memory, c.NullAnswers));
+
+        foreach (var (type, value) in BranchMerge.Added(Memory, branches))
+        {
+            if (ReferenceEquals(value, BranchMerge.NullAnswer))
+            {
+                Memory.Remove(type);
+                NullAnswers.Add(type);
+            }
+            else
+                Memory[type] = value;
+        }
     }
 
     private sealed record BranchOutcome(Exception Failure, int Order, bool SiblingsCancelled);
