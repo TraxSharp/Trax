@@ -7,7 +7,7 @@ namespace Trax.Cli.Machines;
 
 /// <summary>
 /// Scaffolds a new Tier-1 machine: one C# file authored with the declarative surface (states, triggers, a
-/// context, one guarded transition, and the differential wiring), optionally with an exactly-once effect stub.
+/// context, one guarded transition, and the differential wiring), optionally with a run-once effect stub.
 /// The output uses the same idioms as a real machine, so `trax machine generate` runs on it as-is.
 /// </summary>
 internal static class MachineScaffolder

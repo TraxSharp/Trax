@@ -52,8 +52,7 @@ internal static class MachineCommand
         };
         var withEffectOption = new Option<bool>("--with-effect")
         {
-            Description =
-                "Include an exactly-once effect stub and mark the terminal state committed.",
+            Description = "Include a run-once effect stub and mark the terminal state committed.",
         };
         var forceOption = new Option<bool>("--force")
         {

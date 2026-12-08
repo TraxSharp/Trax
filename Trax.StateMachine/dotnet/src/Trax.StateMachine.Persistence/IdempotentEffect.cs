@@ -1,7 +1,8 @@
 namespace Trax.StateMachine.Persistence;
 
 /// <summary>
-/// Runs an irreversible effect EXACTLY ONCE per <c>effectKey</c>. Claims the key (with a lease) BEFORE
+/// Runs an irreversible effect once per <c>effectKey</c>: the effect is recorded once, and called again only under
+/// the same key if a runner dies after the call and before the receipt is written. Claims the key (with a lease) BEFORE
 /// running — the claim is the lock a bare optimistic-concurrency token can't be, because the effect
 /// happens before the state write. A concurrent or retried call replays the stored receipt; a call that
 /// finds the claim actively in flight returns <see cref="EffectOutcome.InProgress"/>.
@@ -145,7 +146,7 @@ public sealed class IdempotentEffect(IEffectClaimStore claims)
 
         // Record the receipt against OUR claim. If this returns false our lease expired and the
         // claim was reclaimed mid-effect; the fence stops us corrupting the new owner's row. The
-        // effect still ran exactly once here, so we hand back its receipt. The effect has happened, so
+        // effect still ran here, so we hand back its receipt. The effect has happened, so
         // the caller's token no longer applies: a cancelled write here would leave the claim in flight
         // and let the next caller run the effect again. The same rule as a train's outcome, in
         // docs/adr/0005-a-trains-outcome-is-recorded-on-an-uncancellable-token.md.

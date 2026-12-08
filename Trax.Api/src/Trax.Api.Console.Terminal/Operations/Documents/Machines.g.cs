@@ -110,7 +110,7 @@ internal sealed record MachinesResultOperationsMachinesTransitions
     [global::System.Text.Json.Serialization.JsonPropertyName("guard")]
     public string? Guard { get; init; }
 
-    /// <summary>The key prefix of the effect the transition runs exactly once, or null.</summary>
+    /// <summary>The key prefix of the run-once effect the transition runs, or null.</summary>
     [global::System.Text.Json.Serialization.JsonPropertyName("effect")]
     public string? Effect { get; init; }
 

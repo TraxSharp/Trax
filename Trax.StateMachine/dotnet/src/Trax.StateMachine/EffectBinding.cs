@@ -9,7 +9,7 @@ namespace Trax.StateMachine;
 /// <summary>
 /// One irreversible effect bound to a transition, declared inline on the machine (never wired in DI by
 /// hand). The persistence layer resolves <see cref="EffectType"/> from the container and runs it
-/// exactly-once when the transition fires.
+/// once when the transition fires: recorded once, called again only under the same key after a crash.
 /// </summary>
 public sealed record EffectBinding<TState, TTrigger>(
     TState From,

@@ -10,7 +10,7 @@ namespace Trax.StateMachine;
 /// <summary>
 /// The compiled result of <see cref="MachineBuilder{TState,TTrigger}.Build"/>: the engine-ready
 /// <see cref="MachineDefinition{TState,TTrigger}"/> plus the metadata a host needs (committed states and
-/// the exactly-once effect bindings). This keeps the fluent authoring surface separate from the engine.
+/// the run-once effect bindings). This keeps the fluent authoring surface separate from the engine.
 /// </summary>
 public sealed record BuiltMachine<TState, TTrigger>(
     MachineDefinition<TState, TTrigger> Definition,

@@ -19,7 +19,7 @@ public record MachineTransitionDescription(
     public string? Guard { get; init; }
 
     /// <summary>
-    /// The key prefix of the effect the transition runs exactly once, or null when it runs none.
+    /// The key prefix of the run-once effect the transition runs, or null when it runs none.
     /// </summary>
     public string? Effect { get; init; }
 

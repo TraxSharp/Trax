@@ -88,7 +88,7 @@ export interface DraftSession {
   advance(trigger: string, options?: Omit<AdvanceOptions, 'schemaHash'>): Promise<DraftResult>;
   /** Resume: the stored snapshot, or `{ ok: true, snapshot: null }` when there is no draft yet. */
   load(): Promise<DraftResult>;
-  /** Run the bound effect exactly once. A retry with the same `requestId` replays the same receipt. */
+  /** Run the bound run-once effect. A retry with the same `requestId` replays the same receipt. */
   send(requestId?: string): Promise<DraftResult>;
   /** Delete the draft. Idempotent: a draft already gone is `{ ok: true, snapshot: null }`. */
   discard(requestId: string): Promise<DraftResult>;

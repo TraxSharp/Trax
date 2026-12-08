@@ -29,7 +29,7 @@ internal sealed class SnapshotMachineRegistry : ISnapshotMachineRegistry
     /// </param>
     /// <param name="store">The draft store the services read and write.</param>
     /// <param name="claims">The effect-claim ledger, cleared on reset and used by the effect runners.</param>
-    /// <param name="idempotent">The exactly-once primitive handed to effect runners.</param>
+    /// <param name="idempotent">The run-once primitive handed to effect runners.</param>
     /// <param name="services">The container effect implementations are resolved from.</param>
     /// <param name="options">
     /// Supplies the per-user draft cap and the TTL it counts with. Null (a registry built by hand) applies no cap.

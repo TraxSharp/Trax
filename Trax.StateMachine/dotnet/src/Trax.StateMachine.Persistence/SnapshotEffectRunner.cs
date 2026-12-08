@@ -5,7 +5,7 @@ using Trax.StateMachine;
 namespace Trax.StateMachine.Persistence;
 
 /// <summary>
-/// The generic exactly-once orchestration for the ONE irreversible transition of a machine (place an
+/// The generic run-once orchestration for the ONE irreversible transition of a machine (place an
 /// order, send a letter, charge a card). It closes the residual a bare concurrency token cannot: the
 /// effect fires BEFORE the state write, so N truly-simultaneous requests would each deliver unless the
 /// effect itself is claim-gated. This claims the intent (via <see cref="IdempotentEffect"/>) BEFORE
@@ -42,7 +42,7 @@ internal sealed class SnapshotEffectRunner<TState, TTrigger>
 
     /// <param name="drafts">The draft service that loads the draft and commits the effect's result to it.</param>
     /// <param name="effect">The side effect to run once per intent; its receipt is recorded on the draft.</param>
-    /// <param name="idempotent">The exactly-once primitive that leases and fences the effect key.</param>
+    /// <param name="idempotent">The run-once primitive that leases and fences the effect key.</param>
     /// <param name="fromState">The only state the effect may run from (e.g. Review/Preview) — enforced before the effect.</param>
     /// <param name="trigger">The trigger that commits the result (e.g. Place/Send).</param>
     /// <param name="toState">The terminal state the trigger lands in (e.g. Placed/Sent) — a draft already there replays.</param>
@@ -644,7 +644,7 @@ internal sealed class SnapshotEffectRunner<TState, TTrigger>
                 $"Only a {_fromState} draft can run this effect."
             );
 
-        // Exactly-once DELIVERY: claim the effect key BEFORE running. Two concurrent runs (or a
+        // Run-once: claim the effect key BEFORE running. Two concurrent runs (or a
         // crash-retry) run the effect once and replay the receipt. The claim records the fingerprint of the
         // content the effect runs on, so its receipt is only ever replayed onto that content.
         var fingerprint = SnapshotFingerprint.Of(_drafts.Serialize(loaded.Snapshot));

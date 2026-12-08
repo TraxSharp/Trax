@@ -1,7 +1,7 @@
 namespace Trax.StateMachine.Persistence.Mutations;
 
 /// <summary>
-/// Input of the <c>stateMachine.sendSnapshot</c> mutation (<see cref="SendSnapshot"/>): run the machine's one irreversible effect exactly once and advance the draft with its receipt.
+/// Input of the <c>stateMachine.sendSnapshot</c> mutation (<see cref="SendSnapshot"/>): run the machine's one irreversible run-once effect and advance the draft with its receipt.
 /// </summary>
 public record SendSnapshotInput
 {

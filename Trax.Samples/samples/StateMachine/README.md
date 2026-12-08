@@ -12,7 +12,7 @@ and a run-once effect.
 | Machine | Shape | Notes |
 |---|---|---|
 | `turnstile` | `Locked ⇄ Unlocked` | No effect, no committed state. The structure proof: `coin(input: { coin })` and `push`. |
-| `checkout` | `Cart → Review → Paid` (v2), declarative | A declared start and a rule on every event and read. `AddItem` fills the cart and the server prices it; `Paid` is committed; `Pay` runs one irreversible charge exactly once. v2 adds a `total` that every state requires to equal 999 cents per item, backfilled from v1 drafts by a forward migration (see below). |
+| `checkout` | `Cart → Review → Paid` (v2), declarative | A declared start and a rule on every event and read. `AddItem` fills the cart and the server prices it; `Paid` is committed; `Pay` runs one irreversible charge, recorded once. v2 adds a `total` that every state requires to equal 999 cents per item, backfilled from v1 drafts by a forward migration (see below). |
 
 Both live in `Trax.Samples.StateMachine` as `Machine<TState, TTrigger>` subclasses. Each is marked
 `[TraxMachine]`, so the host (`Trax.Samples.StateMachine.Api`) serves both, and wires them with one line:

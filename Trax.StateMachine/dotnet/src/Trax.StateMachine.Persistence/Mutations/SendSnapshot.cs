@@ -5,7 +5,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Trax.StateMachine.Persistence.Mutations;
 
-/// <summary>Send mutation train (<c>stateMachine.sendSnapshot</c>): runs the machine's one irreversible effect exactly once through its <see cref="ISnapshotEffectRunner"/>. Registered once by <c>AddStateMachines</c> and shared by every machine; requires an authenticated caller. Served in GraphQL only behind <c>ExposeGenericStateMachineMutations</c>.</summary>
+/// <summary>Send mutation train (<c>stateMachine.sendSnapshot</c>): runs the machine's one irreversible run-once effect through its <see cref="ISnapshotEffectRunner"/>. Registered once by <c>AddStateMachines</c> and shared by every machine; requires an authenticated caller. Served in GraphQL only behind <c>ExposeGenericStateMachineMutations</c>.</summary>
 [TraxAuthorize]
 [OutputWithheldFromLifecycleHooks]
 public class SendSnapshot : ServiceTrain<SendSnapshotInput, SendSnapshotOutput>, ISendSnapshot

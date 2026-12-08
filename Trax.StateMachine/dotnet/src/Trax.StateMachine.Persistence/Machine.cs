@@ -463,7 +463,7 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
     }
 
     /// <summary>
-    /// Builds the exactly-once runner for the machine's first bound effect, resolving the effect type from
+    /// Builds the run-once effect runner for the machine's first bound effect, resolving the effect type from
     /// <paramref name="services"/>; returns null when the machine binds no effect. Infrastructure used by
     /// <see cref="ISnapshotMachineRegistry"/>; not intended to be called directly.
     /// </summary>
@@ -471,7 +471,7 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
     /// The draft service from this machine's <see cref="CreateService"/>. Any other implementation throws
     /// <see cref="ArgumentException"/>.
     /// </param>
-    /// <param name="idempotent">The exactly-once primitive the runner claims the effect key through.</param>
+    /// <param name="idempotent">The run-once primitive the runner claims the effect key through.</param>
     /// <param name="services">The container the effect is resolved from; the effect must be registered.</param>
     /// <exception cref="ArgumentException"><paramref name="service"/> was not created by this machine's <see cref="CreateService"/>.</exception>
     /// <exception cref="InvalidOperationException">The effect type is not registered in <paramref name="services"/>.</exception>

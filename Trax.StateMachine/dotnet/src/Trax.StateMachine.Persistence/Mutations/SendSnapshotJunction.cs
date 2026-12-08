@@ -7,7 +7,7 @@ using Trax.Core.Junction;
 
 namespace Trax.StateMachine.Persistence.Mutations;
 
-/// <summary>Run a machine's one irreversible effect exactly once (state-gated, idempotent). Infrastructure chained by <see cref="SendSnapshot"/>; not intended to be called directly.</summary>
+/// <summary>Run a machine's one irreversible run-once effect (state-gated, idempotent). Infrastructure chained by <see cref="SendSnapshot"/>; not intended to be called directly.</summary>
 internal sealed class SendSnapshotJunction(
     ISnapshotMachineRegistry registry,
     ISnapshotPrincipal principal,

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Trax.StateMachine;
 
-/// <summary>A single transition: its guard, message, reducer, optional exactly-once effect, and destination.</summary>
+/// <summary>A single transition: its guard, message, reducer, optional run-once effect, and destination.</summary>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/statemachine-api/machine#itransitionbuilder">SDK reference</seealso>
 public interface ITransitionBuilder<TState, TTrigger>
     where TState : struct, Enum
@@ -42,9 +42,9 @@ public interface ITransitionBuilder<TState, TTrigger>
     ITransitionBuilder<TState, TTrigger> Reduce(Reduction reduce);
 
     /// <summary>
-    /// Bind the one irreversible effect to this transition. It runs exactly-once (claim before the effect,
-    /// lease + fence, crash-retry replays) and its receipt is available to the reducer as
-    /// <c>input["receipt"]</c>. The effect implementation is resolved from DI by <typeparamref name="TEffect"/>.
+    /// Bind the one irreversible effect to this transition. It is recorded once (claim before the effect,
+    /// lease + fence, a retry replays the receipt) and called again only under the same key after a crash.
+    /// Its receipt is available to the reducer as <c>input["receipt"]</c>. The effect implementation is resolved from DI by <typeparamref name="TEffect"/>.
     /// A machine binds at most one effect: <see cref="MachineBuilder{TState,TTrigger}.Build"/> refuses a second.
     /// </summary>
     ITransitionBuilder<TState, TTrigger> RunsOnce<TEffect>(string? keyPrefix = null);
