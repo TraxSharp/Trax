@@ -231,12 +231,16 @@ host starts. Each train the page calls is reached through the page's own documen
 `Trax.Samples.Recovery.Client/src/graphql/`, which `trax client --documents` writes into `trax.documents.json`; the
 host's build copies that file beside it and registers every document in it at startup (`trax_client_...`). The page
 holds every id in its generated client, `src/trax/`, written by `trax client` from the manifest the host exports.
-After changing a machine, a train or a document, write both again from the repository root:
+After changing a machine, a train or a document, write both again from the repository root. The host embeds the
+operations console, which needs `npm ci --ignore-scripts` in `Trax.Api/src/Trax.Api.Dashboard/ClientApp` once, and
+the `trax` built from source has no client generators of its own, so it takes the engine bundled from
+`Trax.StateMachine/ts` (after `npm ci` there), as CI does:
 
 ```bash
+node Trax.StateMachine/ts/tools/bundle-cli.mjs --out /tmp/trax-engine
 (cd Trax.Samples/samples/Recovery/Trax.Samples.Recovery.Api && dotnet run -- --trax-export-client ../Trax.Samples.Recovery.Client/src/trax/manifest.json)
 (cd Trax.Samples/samples/Recovery/Trax.Samples.Recovery.Client && dotnet run --project ../../../../Trax.Cli/src/Trax.Cli -- client \
-  --manifest src/trax/manifest.json --out src/trax --documents 'src/graphql/*.graphql')
+  --manifest src/trax/manifest.json --out src/trax --documents 'src/graphql/*.graphql' --tools-dir /tmp/trax-engine)
 ```
 
 CI does the same and fails when the committed client differs. A page built before a deploy that changed the machine

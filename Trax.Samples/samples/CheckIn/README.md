@@ -62,12 +62,15 @@ dotnet run --project Trax.Cli/src/Trax.Cli -- machine missing --features Trax.Sa
 ```
 
 `from-gherkin` refuses features that contradict each other, or that would derive a machine the host refuses, and says
-where; a problem with the lexicon is reported at its line. `access.txt` changes whenever who may do what does. Then write the page's client again from the host:
+where; a problem with the lexicon is reported at its line. `access.txt` changes whenever who may do what does. Then write the page's client again from the host. The host embeds the operations console, which needs
+`npm ci --ignore-scripts` in `Trax.Api/src/Trax.Api.Dashboard/ClientApp` once, and the `trax` built from source has no client generators of its own,
+so it takes the engine bundled from `Trax.StateMachine/ts` (after `npm ci` there), as CI does:
 
 ```bash
+node Trax.StateMachine/ts/tools/bundle-cli.mjs --out /tmp/trax-engine
 (cd Trax.Samples/samples/CheckIn/Trax.Samples.CheckIn.Api && dotnet run -- --trax-export-client ../Trax.Samples.CheckIn.Web/src/trax/manifest.json)
 (cd Trax.Samples/samples/CheckIn/Trax.Samples.CheckIn.Web && dotnet run --project ../../../../Trax.Cli/src/Trax.Cli -- client \
-  --manifest src/trax/manifest.json --out src/trax)
+  --manifest src/trax/manifest.json --out src/trax --tools-dir /tmp/trax-engine)
 ```
 
 CI runs `trax client --check` and fails when the committed client is out of date. The committed machines are checked
