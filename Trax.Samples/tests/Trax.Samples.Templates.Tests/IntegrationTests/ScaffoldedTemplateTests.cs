@@ -63,9 +63,7 @@ public class ScaffoldedTemplateTests
             Directory.Delete(_workDir.NotNull(), recursive: true);
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_Build_HasNoWarnings(string shortName)
     {
         var dir = await Scaffold(shortName);
@@ -75,9 +73,7 @@ public class ScaffoldedTemplateTests
         build.ExitCode.Should().Be(0, $"a scaffolded {shortName} builds clean:\n{build.Output}");
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_PublishesAContainerImageNamedAfterItselfOn8080(string shortName)
     {
         var dir = await Scaffold(shortName);
@@ -144,9 +140,7 @@ public class ScaffoldedTemplateTests
         (await File.ReadAllTextAsync(bundle)).Should().StartWith("-----BEGIN CERTIFICATE-----");
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_TestProject_Passes(string shortName)
     {
         var dir = await Scaffold(shortName);
@@ -158,9 +152,7 @@ public class ScaffoldedTemplateTests
         test.Output.Should().Contain("Passed!", "the test project has tests to run");
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_ByDefault_DoesNotReferenceTheAnalyzers(string shortName)
     {
         var dir = await Scaffold(shortName);
@@ -174,9 +166,7 @@ public class ScaffoldedTemplateTests
                 );
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_Strict_BuildsUnderTheAnalyzerProfile(string shortName)
     {
         var dir = Path.Combine(_workDir.NotNull(), shortName, "Strict", "App");
@@ -219,9 +209,7 @@ public class ScaffoldedTemplateTests
             Path.Combine(dir, "tests", "App.Tests", "App.Tests.csproj"),
         ];
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_Readme_LinksToTheDocs(string shortName)
     {
         var dir = await Scaffold(shortName);
@@ -357,9 +345,7 @@ public class ScaffoldedTemplateTests
         app.Output.Should().Contain("Hosting environment: Production");
     }
 
-    [TestCase("trax-hub")]
-    [TestCase("trax-scheduler")]
-    [TestCase("trax-api")]
+    [TestCaseSource(typeof(TemplateShortNames), nameof(TemplateShortNames.All))]
     public async Task Scaffold_InProduction_SendsStrictTransportSecurityOverHttpsFromItsProxy(
         string shortName
     )
