@@ -141,6 +141,7 @@ tagged `statemachine` bind this folder.
 `dotnet/tests/Trax.StateMachine.Tests.Meta/` holds the convention guards every .NET folder runs,
 among them `DependencyDirectionTests`: a machine project may reference Trax.Core and Trax.Effect,
 never the mediator or anything below it, and no Effect project may reference a machine project.
+`PublicApiSurfaceTests` keeps the published surface in a committed baseline (`Trax.Docs/adr/0010`).
 The census is on, as in every folder. `ClientSurfaceTests` there holds the C# client to the client surface
 table, as `ts/src/clientSurface.test.ts` and `rust/client/tests/client_surface.rs` hold the other two.
 

@@ -53,8 +53,10 @@ not to record. The format is
 
 ## Guards
 
-`tests/Trax.Samples.Tests.Meta/` holds twenty-three convention guards. Eleven are shared with other
-folders, and twelve are this folder's own. `E2EDatabaseProvisioningTests` reads the root CI workflow
+`tests/Trax.Samples.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta), and
+`NoForeignAuthorizationAttributesTests`, which it shares with Trax.Api: no HotChocolate
+`[Authorize]` or `[AllowAnonymous]` in a sample (`docs/0013`). The rest are this folder's own.
+`E2EDatabaseProvisioningTests` reads the root CI workflow
 and `.github/ci/packages.json`, checking every sample factory's *default* connection string
 against the ports and databases CI actually creates; a factory that declares none, because its sample runs on SQLite or the
 in-memory provider or reads the connection from configuration, gives it nothing to check.

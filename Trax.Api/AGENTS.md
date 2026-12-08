@@ -72,15 +72,22 @@ not to record. The format is
 
 ## Guards and validators
 
-`tests/Trax.Api.Tests.Meta/` holds fourteen convention guards. Thirteen are shared with other
-folders and enforce repository-wide rules, among them `WorkQueueCreationSitesTests`, which allows
-no site in this folder to build a work queue row (`docs/0017`);
-`NoSilentRegistrationOrderDependenceTests` is unique to this folder and is the census behind
-[0002](./docs/adr/0002-reading-the-service-collection-is-order-dependent.md).
+`tests/Trax.Api.Tests.Meta/` holds the shared convention guards every .NET folder runs (the list is `SharedGuardsTests.Shared` in Trax.Core.Tests.Meta), and these:
 
-Ten runtime validators fail the host at startup rather than at request time: nine under
-`src/Trax.Api.GraphQL/Startup/` and `TraxGraphQLAuthPolicyValidator` alongside the
-authorization code. They derive from `StartupGate` and check in `StartingAsync`, after the
+- `WorkQueueCreationSitesTests` allows no site in this folder to build a work queue row
+  (`docs/0017`). Trax.Scheduler runs its own copy with its own allow-list.
+- `NoSilentRegistrationOrderDependenceTests` is the census behind
+  [0002](./docs/adr/0002-reading-the-service-collection-is-order-dependent.md).
+- `NoForeignAuthorizationAttributesTests` keeps HotChocolate's `[Authorize]` and `[AllowAnonymous]`
+  out of Trax's own code (`docs/0013`). Trax.Samples runs it too.
+- `NoHandBuiltClockOrLoweringTests` refuses a clock or a lowering built as an expression node by
+  reflection, which the analyzer profile cannot see. Trax.Scheduler runs it too.
+- `PublicApiSurfaceTests` keeps the published surface in a committed baseline (`docs/0010`).
+
+Runtime validators fail the host at startup rather than at request time: those under
+`src/Trax.Api.GraphQL/Startup/` and `src/Trax.Api.GraphQL.PersistedOperations/Startup/`,
+`TraxGraphQLAuthPolicyValidator` alongside the authorization code, and the environment checks in
+the auth packages (`*EnvironmentValidator`, `TailscaleTrustValidator`). They derive from `StartupGate` and check in `StartingAsync`, after the
 container is complete and before Kestrel or any worker starts (Api ADR 0001).
 `QueryModelScalarCollectionIndexValidator` sits beside them and is advisory: it logs a
 missing-index warning and never blocks startup.

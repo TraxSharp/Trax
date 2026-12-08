@@ -27,19 +27,12 @@ public partial class AnalyzerProfileTests
     private const string Adr =
         "Trax.Docs/adr/0061-analyzer-rules-are-a-vendors-default-set-every-one-an-error.md";
 
-    // The .NET folders, each of which must build under the profile.
-    private static readonly string[] Folders =
-    [
-        "Trax.Core",
-        "Trax.Effect",
-        "Trax.StateMachine/dotnet",
-        "Trax.Mediator",
-        "Trax.Scheduler",
-        "Trax.Api",
-        "Trax.Cli",
-        "Trax.Samples",
-        "Trax.Docs",
-    ];
+    // The .NET folders CI builds, each of which must build under the profile. Trax.Analyzers is
+    // the profile: its rules are built before it exists, and its copied code keeps upstream's style.
+    private static IEnumerable<string> Folders() =>
+        CiFolders.Dotnet.Where(folder =>
+            !string.Equals(folder, "Trax.Analyzers", StringComparison.Ordinal)
+        );
 
     [TestCaseSource(nameof(Folders))]
     public void EveryFolder_BuildsUnderTheProfile(string folder)
