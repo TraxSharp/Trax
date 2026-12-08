@@ -179,8 +179,11 @@ the null-forgiving operator (`x!`, and `null!`/`default!` as TRX0191).
   (`TraxBanConsole=false` and the like) in its own `Directory.Build.props`, with the reason in a
   comment; only Trax.Cli does, for the console. `AnalyzerProfileTests` in Trax.Core.Tests.Meta
   refuses everything else: `#pragma warning disable`, `[SuppressMessage]`, `NoWarn` or
-  `WarningsNotAsErrors` naming a rule, `RunAnalyzers=false`, and nearer `.editorconfig`,
-  `.globalconfig` or ban files.
+  `WarningsNotAsErrors` naming a rule, `RunAnalyzers=false`, `ImportDirectoryBuildProps=false`,
+  `GlobalAnalyzerConfigFiles` or `EditorConfigFiles` items, `Analyzer` or `AdditionalFiles`
+  removed, nearer `.editorconfig`, `.globalconfig` or ban files, a nearer `Directory.Build.props`
+  that cuts a project off the profile, and a file marked or named as generated outside the places
+  a generator writes.
 - **One type per file** (TRX0048). When you split a file, add the new file to the `source:` list of
   any SDK reference page that named the old one.
 
