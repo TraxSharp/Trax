@@ -12,14 +12,28 @@ namespace Trax.Scheduler.Services.TraxScheduler;
 internal static class TraxSchedulerRegistration
 {
     /// <summary>
-    /// Registers <see cref="ITraxScheduler"/> through <see cref="Create"/> unless one is already
-    /// registered, so a train on a runner-only host that triggers a manifest or requeues a dead
-    /// letter is authorized for the manifest's train.
+    /// The key the runner-only registration builds its <see cref="TraxScheduler"/> under. Private,
+    /// so the concrete type is not resolvable on a host that only called <c>AddTraxJobRunner</c>;
+    /// a scheduler resolved there always comes through the factory <see cref="TryAdd"/> registers.
+    /// </summary>
+    private static readonly object RunnerKey = new();
+
+    /// <summary>
+    /// Registers <see cref="ITraxScheduler"/> unless one is already registered, so a train on a
+    /// runner-only host that triggers a manifest or requeues a dead letter is authorized for the
+    /// manifest's train. The <see cref="TraxScheduler"/> it wraps is the host's own registration
+    /// when <c>AddScheduler</c> made one, otherwise one built under a private key.
     /// </summary>
     public static void TryAdd(IServiceCollection services)
     {
-        services.TryAddScoped<TraxScheduler>();
-        services.TryAddScoped<ITraxScheduler>(Create);
+        services.TryAddKeyedScoped<TraxScheduler>(RunnerKey);
+        services.TryAddScoped<ITraxScheduler>(sp =>
+            Configure(
+                sp.GetService<TraxScheduler>()
+                    ?? sp.GetRequiredKeyedService<TraxScheduler>(RunnerKey),
+                sp
+            )
+        );
     }
 
     /// <summary>
@@ -27,9 +41,11 @@ internal static class TraxSchedulerRegistration
     /// runs with (when the host registered it) and the services a trigger or a requeue authorizes
     /// its caller with, for the manifest's train (central ADR 0017).
     /// </summary>
-    public static ITraxScheduler Create(IServiceProvider services)
+    public static ITraxScheduler Create(IServiceProvider services) =>
+        Configure(services.GetRequiredService<TraxScheduler>(), services);
+
+    private static TraxScheduler Configure(TraxScheduler scheduler, IServiceProvider services)
     {
-        var scheduler = services.GetRequiredService<TraxScheduler>();
         scheduler.RetryResume ??= services.GetService<RetryResume>();
         scheduler.CallerServices ??= services;
         return scheduler;

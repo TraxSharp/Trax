@@ -74,9 +74,7 @@ public class JobRunnerExtensionsTests
             );
         services
             .Should()
-            .Contain(d =>
-                d.ServiceType == typeof(TraxScheduler) && d.Lifetime == ServiceLifetime.Scoped
-            );
+            .NotContain(d => d.ServiceType == typeof(TraxScheduler) && !d.IsKeyedService);
     }
 
     [Test]
