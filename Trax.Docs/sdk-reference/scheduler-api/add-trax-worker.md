@@ -101,6 +101,7 @@ A worker process:
 - References the train assemblies the scheduler passes to `AddMediator()`. Train types are resolved by fully-qualified name.
 - Connects to the scheduler's Postgres database. Metadata, manifests, and state are shared across all processes.
 - Registers the effects with `AddTrax()` and `UsePostgres()`.
+- Registers the same [broadcaster](/docs/sdk-reference/configuration/use-broadcaster) as the hub when anything on the hub watches runs live: `runProgress`, the lifecycle subscriptions and the operations console's live views. A run's events start in the process that runs it, and without `UseBroadcaster(b => b.UseRabbitMq(...))` in both processes the hub's subscribers hear nothing from the worker's runs. The runs are still recorded, so a read shows them. Machine changes do not need it: they reach the hub through the database. See [Deployment topologies](/docs/reference/deployment-topologies#a-hub-and-distributed-workers).
 
 ## Examples
 

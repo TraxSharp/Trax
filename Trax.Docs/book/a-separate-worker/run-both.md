@@ -60,9 +60,17 @@ The supplier switch from chapter 10 is still on the hub, and the restock now run
 whose fake supplier never hears about it. A fake's state lives in one process; the supplier a real
 shop uses does not.
 
+One thing stops working live. A run's events start in the process that runs it, and fulfilment now
+runs on the worker, so nothing on the hub hears them: `runProgress` for a fulfilment run, and the
+console's live views of the worker's runs, stay quiet until you read them again. The runs are all
+recorded; only the push is missing. Both processes need the same
+[broadcaster](/docs/sdk-reference/configuration/use-broadcaster) for it, a RabbitMQ exchange each
+registers with `UseBroadcaster(b => b.UseRabbitMq(...))`, and
+[chapter 19](/docs/book/deploy/the-worker) adds one when Shopfront is deployed.
+
 ## SDK Reference
 
-> [AddTraxWorker](/docs/sdk-reference/scheduler-api/add-trax-worker) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Queued work](/docs/mediator/queued-work) | [Job submission](/docs/scheduler/job-submission) | [Structuring your application](/docs/reference/project-layout) | [Host tracking](/docs/effect/host-tracking)
+> [AddTraxWorker](/docs/sdk-reference/scheduler-api/add-trax-worker) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Queued work](/docs/mediator/queued-work) | [Job submission](/docs/scheduler/job-submission) | [Structuring your application](/docs/reference/project-layout) | [Host tracking](/docs/effect/host-tracking) | [UseBroadcaster](/docs/sdk-reference/configuration/use-broadcaster)
 
 ---
 
