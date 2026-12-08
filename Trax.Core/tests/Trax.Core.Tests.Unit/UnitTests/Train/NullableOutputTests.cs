@@ -112,6 +112,14 @@ public class NullableOutputTests : TestSetup
     }
 
     [Test]
+    public async Task AShortCircuitThatAnswersNull_IsSkipped() =>
+        (await new ShortCircuitMissTrain().Run("id")).Should().Be(new Item("loaded"));
+
+    [Test]
+    public async Task AShortCircuitThatAnswersNull_IsSkippedByANonNullTrain() =>
+        (await new StrictShortCircuitMissTrain().Run("id")).Should().Be(new Item("loaded"));
+
+    [Test]
     public void Either_Right_StillRefusesNull() =>
         FluentActions
             .Invoking(() => Either<Exception, string?>.Right(value: null))
@@ -216,6 +224,23 @@ public class NullableOutputTests : TestSetup
     {
         protected override Task<Either<Exception, Item?>> Junctions() =>
             Chain<EmptyJunction>().Resolve();
+    }
+
+    private sealed class LoadItem : Junction<string, Item>
+    {
+        public override Task<Item> Run(string input) => Task.FromResult(new Item("loaded"));
+    }
+
+    private sealed class ShortCircuitMissTrain : Train<string, Item?>
+    {
+        protected override Task<Either<Exception, Item?>> Junctions() =>
+            ShortCircuit<NoItem>().Chain<LoadItem>().Resolve();
+    }
+
+    private sealed class StrictShortCircuitMissTrain : Train<string, Item>
+    {
+        protected override Task<Either<Exception, Item>> Junctions() =>
+            ShortCircuit<NoItem>().Chain<LoadItem>().Resolve();
     }
 
     private sealed class MaybeTrain : Train<string, string?>
