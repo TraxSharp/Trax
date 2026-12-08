@@ -1,8 +1,9 @@
 namespace Trax.StateMachine.Persistence;
 
 /// <summary>
-/// Runs an irreversible effect once per <c>effectKey</c>: the effect is recorded once, and called again only under
-/// the same key if a runner dies after the call and before the receipt is written. Claims the key (with a lease) BEFORE
+/// Runs an irreversible effect once per <c>effectKey</c>: the effect is recorded once, and called again under the
+/// same key whenever its outcome is unknown: a runner that dies or is cancelled after the call and before the receipt
+/// is written, a lease that runs out during the call, or an effect that throws. Claims the key (with a lease) BEFORE
 /// running — the claim is the lock a bare optimistic-concurrency token can't be, because the effect
 /// happens before the state write. A concurrent or retried call replays the stored receipt; a call that
 /// finds the claim actively in flight returns <see cref="EffectOutcome.InProgress"/>.

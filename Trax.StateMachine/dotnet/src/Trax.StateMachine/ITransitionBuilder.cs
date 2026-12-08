@@ -43,7 +43,8 @@ public interface ITransitionBuilder<TState, TTrigger>
 
     /// <summary>
     /// Bind the one irreversible effect to this transition. It is recorded once (claim before the effect,
-    /// lease + fence, a retry replays the receipt) and called again only under the same key after a crash.
+    /// lease + fence, a retry replays the receipt), and called again under the same key when its outcome is
+    /// unknown: a crash or cancellation after the call, a lease that runs out during it, or a throw.
     /// Its receipt is available to the reducer as <c>input["receipt"]</c>. The effect implementation is resolved from DI by <typeparamref name="TEffect"/>.
     /// A machine binds at most one effect: <see cref="MachineBuilder{TState,TTrigger}.Build"/> refuses a second.
     /// </summary>
