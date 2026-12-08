@@ -160,7 +160,7 @@ public class DeadLetterRequeueJobsTests
         job.Count.Should().BeNull();
         job.FinishedAt.Should().BeNull();
         job.StartedAt.Should().Be(_time.NotNull().GetUtcNow().UtcDateTime);
-        job.Message.Should().Be("Requeueing 3 dead letter(s) awaiting intervention.");
+        job.Message.Should().Be("Requeueing 3 dead letters awaiting intervention.");
         Jobs.Get(job.Id).Should().Be(job);
     }
 
@@ -187,15 +187,13 @@ public class DeadLetterRequeueJobsTests
     {
         var id = (await Jobs.StartAsync(ct: CancellationToken.None)).Id;
 
-        _fold
-            .NotNull()
-            .SetResult(new BatchDeadLetterResult(Awaiting, "3 dead letter(s) requeued."));
+        _fold.NotNull().SetResult(new BatchDeadLetterResult(Awaiting, "3 dead letters requeued."));
         await Jobs.Current;
 
         var job = Jobs.Get(id).NotNull();
         job.Status.Should().Be(DeadLetterRequeueJobStatus.Succeeded);
         job.Count.Should().Be(Awaiting);
-        job.Message.Should().Be("3 dead letter(s) requeued.");
+        job.Message.Should().Be("3 dead letters requeued.");
         job.FinishedAt.Should().NotBeNull();
     }
 
@@ -271,7 +269,7 @@ public class DeadLetterRequeueJobsTests
         var running = Jobs.Get(id).NotNull();
         running.Status.Should().Be(DeadLetterRequeueJobStatus.Running);
         running.Processed.Should().Be(2);
-        running.Message.Should().Be("Requeued 2 of 3 dead letter(s) awaiting intervention so far.");
+        running.Message.Should().Be("Requeued 2 of 3 dead letters awaiting intervention so far.");
 
         _fold.NotNull().SetResult(new BatchDeadLetterResult(Awaiting, "done"));
         await Jobs.Current;

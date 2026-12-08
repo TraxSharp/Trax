@@ -177,7 +177,7 @@ export const BulkEnableSelected: Story = {
     await userEvent.click(c.getByLabelText("Select #804"));
     await userEvent.click(c.getByText("Enable selected"));
     await waitFor(() => expect(c.getAllByText("Enabled", badge)).toHaveLength(4));
-    expect(await c.findByText(/2 manifest\(s\) enabled/)).toBeInTheDocument();
+    expect(await c.findByText(/2 manifests enabled/)).toBeInTheDocument();
     expect(c.queryByText(/selected$/)).not.toBeInTheDocument();
   },
 };
@@ -235,12 +235,12 @@ export const TriggerSelected: Story = {
       await userEvent.click(c.getByLabelText("Select #801"));
       await userEvent.click(c.getByLabelText("Select #802"));
       await userEvent.click(c.getByRole("button", { name: "Queue selected" }));
-      expect(await c.findByText("2 queued across 2 of 2 manifest(s).")).toBeInTheDocument();
+      expect(await c.findByText("2 queued across 2 of 2 manifests.")).toBeInTheDocument();
       await waitFor(() => expect(c.queryByText(/selected$/)).not.toBeInTheDocument());
       await userEvent.click(c.getByLabelText("Select #801"));
       await userEvent.click(c.getByRole("button", { name: "Queue selected" }));
       expect(
-        await c.findByText("0 queued, 1 already queued (that entry now runs as the trigger) across 1 of 1 manifest(s)."),
+        await c.findByText("0 queued, 1 already queued (that entry now runs as the trigger) across 1 of 1 manifest."),
       ).toBeInTheDocument();
       expect(c.queryByRole("alert")).not.toBeInTheDocument(); // nothing noted
     } finally {
@@ -258,7 +258,7 @@ export const TriggerSelectedAskAfresh: Story = {
       await waitFor(() => expect(c.getByText("OrderManifest")).toBeInTheDocument());
       await userEvent.click(c.getByLabelText("Select #803"));
       await userEvent.click(c.getByRole("button", { name: "Queue selected, ask afresh" }));
-      expect(await c.findByText("1 queued across 1 of 1 manifest(s), asking afresh.")).toBeInTheDocument();
+      expect(await c.findByText("1 queued across 1 of 1 manifest, asking afresh.")).toBeInTheDocument();
     } finally {
       restore();
     }
@@ -294,7 +294,7 @@ export const TriggerSelectedNotes: Story = {
       await userEvent.click(c.getByLabelText("Select #1000001"));
       await userEvent.click(c.getByRole("button", { name: "Queue selected" }));
       expect(await c.findByRole("alert")).toHaveTextContent("Manifest 1000001 not found.");
-      expect(c.getByText("1 queued, 1 not found across 1 of 2 manifest(s).")).toBeInTheDocument();
+      expect(c.getByText("1 queued, 1 not found across 1 of 2 manifests.")).toBeInTheDocument();
     } finally {
       restore();
     }

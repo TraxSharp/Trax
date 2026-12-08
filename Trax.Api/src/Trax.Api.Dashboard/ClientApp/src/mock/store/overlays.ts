@@ -1,5 +1,6 @@
 import { machineInstanceDocument, type TraxDocument } from "../../trax/index.g";
 import type { MockStore } from "./mock-store";
+import { plural } from "../../lib/plural";
 
 // An overlay teaches the mock how a slice of data is written by mutations and read back by
 // queries, both routed through the MockStore delta. The store and the exchange stay generic;
@@ -117,7 +118,7 @@ const cancelWorkQueueEntries: MutationOverlay = (variables, store) => {
   return wrap("operations.workQueue.cancelWorkQueueEntries", {
     success: true,
     count: ids.length,
-    message: `${ids.length} work queue entry(s) cancelled.`,
+    message: `${plural(ids.length, "work queue entry", "work queue entries")} cancelled.`,
   });
 };
 
@@ -323,7 +324,7 @@ const requeueDeadLetters: MutationOverlay = (variables, store) => {
   patchDeadLetters(store, "RequeueDeadLetters", ids, { status: "RETRIED", resolvedAt: nowIso() });
   return wrap("operations.deadLetters.requeueDeadLetters", {
     count: ids.length,
-    message: `${ids.length} dead letter(s) requeued.`,
+    message: `${plural(ids.length, "dead letter", "dead letters")} requeued.`,
   });
 };
 
@@ -337,7 +338,7 @@ const acknowledgeDeadLetters: MutationOverlay = (variables, store) => {
   });
   return wrap("operations.deadLetters.acknowledgeDeadLetters", {
     count: ids.length,
-    message: `${ids.length} dead letter(s) acknowledged.`,
+    message: `${plural(ids.length, "dead letter", "dead letters")} acknowledged.`,
   });
 };
 
@@ -355,7 +356,7 @@ const requeueAllDeadLetters: MutationOverlay = (_variables, store) => {
     startedAt: nowIso(),
     finishedAt: nowIso(),
     count: 3,
-    message: "Requeued 3 dead letter(s).",
+    message: "Requeued 3 dead letters.",
   });
 };
 
@@ -559,7 +560,7 @@ const setManifestsEnabled: MutationOverlay = (variables, store) => {
   return wrap("operations.setManifestsEnabled", {
     success: true,
     count: ids.length,
-    message: `${ids.length} manifest(s) ${enabled ? "enabled" : "disabled"}.`,
+    message: `${plural(ids.length, "manifest", "manifests")} ${enabled ? "enabled" : "disabled"}.`,
   });
 };
 
@@ -571,8 +572,8 @@ const setManifestsReplayDecisionsOnRetry: MutationOverlay = (variables, store) =
     success: true,
     count: ids.length,
     message: replay
-      ? `Retries of ${ids.length} manifest(s) replay decisions.`
-      : `Retries of ${ids.length} manifest(s) ask afresh.`,
+      ? `Retries of ${plural(ids.length, "manifest", "manifests")} replay decisions.`
+      : `Retries of ${plural(ids.length, "manifest", "manifests")} ask afresh.`,
   });
 };
 
@@ -664,7 +665,7 @@ function batchMessage(queued: number, alreadyQueued: number, skipped: number, ma
   const parts = [`${queued} queued`];
   if (alreadyQueued) parts.push(`${alreadyQueued} already queued (that entry now runs as the trigger)`);
   if (skipped) parts.push(`${skipped} not found`);
-  return `${parts.join(", ")} across ${matched} of ${of} ${noun}(s)${askAfresh ? ", asking afresh" : ""}.`;
+  return `${parts.join(", ")} across ${matched} of ${plural(of, noun, `${noun}s`)}${askAfresh ? ", asking afresh" : ""}.`;
 }
 
 const triggerManifests: MutationOverlay = (variables, store) => {
@@ -741,7 +742,7 @@ const cancelGroups: MutationOverlay = (variables, store) => {
   return wrap(path, {
     success: true,
     count: found.length,
-    message: `Cancellation requested for ${found.length === 1 ? "1 run" : `${found.length} runs`} across ${found.length} of ${ids.length} manifest group(s).`,
+    message: `Cancellation requested for ${plural(found.length, "run", "runs")} across ${found.length} of ${plural(ids.length, "manifest group", "manifest groups")}.`,
   });
 };
 
@@ -759,7 +760,7 @@ const setManifestGroupsEnabled: MutationOverlay = (variables, store) => {
   return wrap("operations.manifestGroups.setManifestGroupsEnabled", {
     success: true,
     count: ids.length,
-    message: `${ids.length} group(s) ${enabled ? "enabled" : "disabled"}.`,
+    message: `${plural(ids.length, "group", "groups")} ${enabled ? "enabled" : "disabled"}.`,
   });
 };
 
@@ -1037,7 +1038,7 @@ const setLogLevels: MutationOverlay = (variables, store) => {
     success: true,
     count: byCategory.size,
     notApplied: [...byCategory.keys()].filter((c) => HOST_SET_CATEGORIES.has(c.toLowerCase())),
-    message: `${byCategory.size} log level(s) set in this process.`,
+    message: `${plural(byCategory.size, "log level", "log levels")} set in this process.`,
   });
 };
 
@@ -1386,7 +1387,7 @@ export function userDraftRunsOverlay(runIds: number[], entryIds: number[] = []):
         return wrap("operations.workQueue.cancelWorkQueueEntries", {
           success: true,
           count: rest.length,
-          message: skippedUserOwned(`${rest.length} of ${ids.length} work queue entry(s) cancelled.`, skipped),
+          message: skippedUserOwned(`${rest.length} of ${plural(ids.length, "work queue entry", "work queue entries")} cancelled.`, skipped),
         });
       },
     },

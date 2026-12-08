@@ -121,7 +121,7 @@ public partial class DeadLetterBrowserTests : ConsoleTest
 
         var sent = Console.SendsAsync("RequeueDeadLetters");
         await Console.Button("Requeue selected").ClickAsync();
-        await Console.ConfirmAsync("Requeue dead letters", "Requeue 2 dead letter(s)?");
+        await Console.ConfirmAsync("Requeue dead letters", "Requeue 2 dead letters?");
         var ids = (await sent)
             .PostDataJSON()
             .NotNull()
@@ -133,7 +133,7 @@ public partial class DeadLetterBrowserTests : ConsoleTest
             .BeEquivalentTo([first.Id, second.Id]);
 
         await Assertions
-            .Expect(Console.Toast("2 dead letter(s) requeued."))
+            .Expect(Console.Toast("2 dead letters requeued."))
             .ToBeVisibleAsync(new() { Timeout = Render });
         foreach (var d in new[] { first, second })
         {
@@ -164,14 +164,14 @@ public partial class DeadLetterBrowserTests : ConsoleTest
         var sent = Console.SendsAsync("AcknowledgeDeadLetters");
         await Console.Button("Acknowledge selected").ClickAsync();
         await Console.NoteAsync(
-            "Acknowledge 2 dead letter(s)",
+            "Acknowledge 2 dead letters",
             "Both feeds were retired.",
             "Acknowledge"
         );
         await sent;
 
         await Assertions
-            .Expect(Console.Toast("2 dead letter(s) acknowledged."))
+            .Expect(Console.Toast("2 dead letters acknowledged."))
             .ToBeVisibleAsync(new() { Timeout = Render });
         foreach (var d in new[] { first, second })
         {
@@ -201,7 +201,7 @@ public partial class DeadLetterBrowserTests : ConsoleTest
 
         // The server requeues in the background; the page follows the job until it ends.
         await Assertions
-            .Expect(Console.Toast("dead letter(s) requeued."))
+            .Expect(Console.Toast(" requeued."))
             .ToBeVisibleAsync(new() { Timeout = BrowserTimeouts.Server.Ms() });
         (await DeadLetter(deadLetter.Id)).Status.Should().Be(DeadLetterStatus.Retried);
         (await QueuedFor(deadLetter.Id)).Should().BeTrue();
@@ -236,7 +236,7 @@ public partial class DeadLetterBrowserTests : ConsoleTest
         await sent;
 
         await Assertions
-            .Expect(Console.Toast("dead letter(s) acknowledged."))
+            .Expect(Console.Toast("dead letters acknowledged."))
             .ToBeVisibleAsync(new() { Timeout = Render });
         foreach (var d in new[] { first, second })
             (await DeadLetter(d.Id)).ResolutionNote.Should().Be("The supplier was replaced.");

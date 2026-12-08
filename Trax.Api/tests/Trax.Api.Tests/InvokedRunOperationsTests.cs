@@ -470,7 +470,7 @@ public class InvokedRunOperationsTests
         bulk.Count.Should().Be(1);
         bulk.Message.Should()
             .Be(
-                "1 of 2 work queue entry(s) cancelled. 1 skipped: "
+                "1 of 2 work queue entries cancelled. 1 skipped: "
                     + OperationsService.UserOwnedRunCancelRefusal
             );
 

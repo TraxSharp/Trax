@@ -25,6 +25,7 @@ import {
   setManifestGroupsEnabledDocument,
   triggerGroupsDocument,
 } from "../trax/index.g";
+import { plural } from "../lib/plural";
 
 const PAGE_SIZE = 25;
 
@@ -86,7 +87,7 @@ export function ManifestGroupsPage() {
     if (
       !(await confirmAction({
         title: "Queue groups",
-        message: `Queue every manifest in ${selectedIds.length} group(s) now?`,
+        message: `Queue every manifest in ${plural(selectedIds.length, "group", "groups")} now?`,
       }))
     )
       return;
@@ -112,7 +113,7 @@ export function ManifestGroupsPage() {
     if (
       !(await confirmAction({
         title: "Cancel running work",
-        message: `Request cancellation of every pending and running run in ${selectedIds.length} group(s)?`,
+        message: `Request cancellation of every pending and running run in ${plural(selectedIds.length, "group", "groups")}?`,
         danger: true,
       }))
     )

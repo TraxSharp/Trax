@@ -9,7 +9,7 @@ const base: BatchTriggerResponse = {
   alreadyQueued: 0,
   tooLateToAskAfresh: 0,
   skipped: 0,
-  message: "2 queued across 2 of 2 manifest(s).",
+  message: "2 queued across 2 of 2 manifests.",
   notes: [],
 };
 

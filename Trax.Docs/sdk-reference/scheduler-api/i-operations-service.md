@@ -291,7 +291,7 @@ Manifests whose `IsEnabled` differs
 
 ### SetManifestsReplayDecisionsOnRetryAsync
 
-Manifests whose `ReplayDecisionsOnRetry` differs. Turning it off also clears the replay link of each manifest's queued entry, in the same transaction as the flag, so a retry waiting out its backoff asks afresh; the message then adds `{n} queued retry(s) no longer replay a failed run's decisions.` See [Retries replay decisions](/docs/scheduler/how-retries-work#retries-replay-decisions).
+Manifests whose `ReplayDecisionsOnRetry` differs. Turning it off also clears the replay link of each manifest's queued entry, in the same transaction as the flag, so a retry waiting out its backoff asks afresh; the message then adds `{n} queued retries no longer replay a failed run's decisions.` See [Retries replay decisions](/docs/scheduler/how-retries-work#retries-replay-decisions).
 
 ### SetManifestGroupsEnabledAsync
 
@@ -365,7 +365,7 @@ the manifests one at a time in the order given, each with its own save, and sign
 | `AlreadyQueued` | Manifests that already had a queued entry, which became the triggered run; also one the dispatcher had already claimed, which is running |
 | `TooLateToAskAfresh` | Manifests triggered with `askAfresh: true` whose queued retry the dispatcher claimed first, so the run replays the failed run's decisions anyway; each has a note naming that run. Always zero for a group trigger |
 | `Skipped` | Ids that named no manifest or group, and manifests whose train the caller may not run (note: `OperationsService.CallerMayNotRunTrainNote`; for a group, under the group's id, prefixed with the manifest's external id); each has a note |
-| `Message` | One line for an operator, such as `2 queued, 1 already queued (that entry now runs as the trigger) across 3 of 3 manifest(s).` |
+| `Message` | One line for an operator, such as `2 queued, 1 already queued (that entry now runs as the trigger) across 3 of 3 manifests.` |
 | `Notes` | One line per id that did not get what the trigger asked for |
 
 With `askAfresh: true` a released retry that would replay a failed run's decisions asks its

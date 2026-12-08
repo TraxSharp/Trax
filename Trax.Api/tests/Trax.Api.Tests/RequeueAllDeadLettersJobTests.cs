@@ -258,15 +258,13 @@ public class RequeueAllDeadLettersJobTests
             .GetString()
             .NotNull();
 
-        _fold
-            .NotNull()
-            .SetResult(new BatchDeadLetterResult(Awaiting, "3 dead letter(s) requeued."));
+        _fold.NotNull().SetResult(new BatchDeadLetterResult(Awaiting, "3 dead letters requeued."));
         await FinishedAsync(id);
 
         var read = await ReadAsync(id);
         read.GetProperty("status").GetString().Should().Be("SUCCEEDED");
         read.GetProperty("count").GetInt32().Should().Be(Awaiting);
-        read.GetProperty("message").GetString().Should().Be("3 dead letter(s) requeued.");
+        read.GetProperty("message").GetString().Should().Be("3 dead letters requeued.");
         read.GetProperty("finishedAt").ValueKind.Should().Be(JsonValueKind.String);
     }
 

@@ -161,7 +161,7 @@ mutation {
 
 It goes through `IOperationsService.TriggerManifestGroupsAsync`, the call the dashboard's **Run Group** makes, with the one group.
 
-**Returns**: `OperationResponse`. `count` is the number of manifests a new run was queued for; the message also counts the members that already had a queued run, which now runs as the trigger, for example `2 queued, 1 already queued (that entry now runs as the trigger) across 1 of 1 manifest group(s).` An unknown group id is counted as not found, with `count` 0.
+**Returns**: `OperationResponse`. `count` is the number of manifests a new run was queued for; the message also counts the members that already had a queued run, which now runs as the trigger, for example `2 queued, 1 already queued (that entry now runs as the trigger) across 1 of 1 manifest group.` An unknown group id is counted as not found, with `count` 0.
 
 ## cancelGroup
 
@@ -287,7 +287,7 @@ Sets whether retries of many manifests replay the decisions of the run they retr
 whose flag differs are written. It calls `IOperationsService.SetManifestsReplayDecisionsOnRetryAsync`,
 the call the dashboard makes. Turning it off also clears the replay link of each manifest's queued
 entry, in the same transaction as the flag, so a retry waiting out its backoff asks afresh, and the
-message counts them (`"2 queued retry(s) no longer replay a failed run's decisions."`). See
+message counts them (`"2 queued retries no longer replay a failed run's decisions."`). See
 [Retries replay decisions](/docs/scheduler/how-retries-work#retries-replay-decisions).
 
 ```graphql

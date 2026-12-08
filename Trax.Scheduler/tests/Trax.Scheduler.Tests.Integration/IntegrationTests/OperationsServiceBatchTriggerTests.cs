@@ -436,7 +436,7 @@ public class OperationsServiceBatchTriggerTests : TestSetup
 
         result.Queued.Should().Be(3);
         result.Matched.Should().Be(1);
-        result.Message.Should().Be("3 queued across 1 of 1 manifest group(s).");
+        result.Message.Should().Be("3 queued across 1 of 1 manifest group.");
     }
 
     [Test]
@@ -479,7 +479,7 @@ public class OperationsServiceBatchTriggerTests : TestSetup
 
         result.Success.Should().BeTrue(result.Message);
         result.Count.Should().Be(2);
-        result.Message.Should().Contain("2 of 3 manifest group(s)");
+        result.Message.Should().Contain("2 of 3 manifest groups");
         var flagged = await DataContext
             .Metadatas.AsNoTracking()
             .Where(m => m.CancellationRequested)
@@ -511,7 +511,7 @@ public class OperationsServiceBatchTriggerTests : TestSetup
         result.Count.Should().Be(3);
         result
             .Message.Should()
-            .Be("Cancellation requested for 3 runs across 1 of 2 manifest group(s).");
+            .Be("Cancellation requested for 3 runs across 1 of 2 manifest groups.");
     }
 
     [LeavesStuckRuns("Seeds in-progress runs that no host is running; the cancel only flags them.")]

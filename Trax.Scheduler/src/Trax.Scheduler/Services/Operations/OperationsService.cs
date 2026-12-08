@@ -37,6 +37,7 @@ using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.CancellationRegistry;
 using Trax.Scheduler.Services.JobSubmitter;
 using Trax.Scheduler.Services.RunOutcomes;
+using Trax.Scheduler.Services.Text;
 using Trax.Scheduler.Trains.JobDispatcher;
 using Trax.Scheduler.Trains.ManifestManager.Utilities;
 using SchedulerTrigger = Trax.Scheduler.Services.TraxScheduler.TraxScheduler;
@@ -2149,7 +2150,7 @@ public partial class OperationsService : IOperationsService
             Message: ReportSkippedUserOwned(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{cancelled} of {distinct.Count} work queue entry(s) cancelled."
+                    $"{cancelled} of {Plural.Of(distinct.Count, "work queue entry", "work queue entries")} cancelled."
                 ),
                 skipped
             )
@@ -2186,7 +2187,7 @@ public partial class OperationsService : IOperationsService
             Count: changed,
             Message: string.Create(
                 CultureInfo.InvariantCulture,
-                $"{changed} of {distinct.Count} manifest(s) {(enabled ? "enabled" : "disabled")}."
+                $"{changed} of {Plural.Of(distinct.Count, "manifest", "manifests")} {(enabled ? "enabled" : "disabled")}."
             )
         );
     }
@@ -2242,13 +2243,11 @@ public partial class OperationsService : IOperationsService
         var message =
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"{changed} of {distinct.Count} manifest(s) set to "
+                $"{changed} of {Plural.Of(distinct.Count, "manifest", "manifests")} set to "
             ) + $"{(replay ? "replay decisions" : "ask afresh")} on retry.";
         if (cleared > 0)
-            message += string.Create(
-                CultureInfo.InvariantCulture,
-                $" {cleared} queued retry(s) no longer replay a failed run's decisions."
-            );
+            message +=
+                $" {Plural.Of(cleared, "queued retry no longer replays", "queued retries no longer replay")} a failed run's decisions.";
 
         return new OperationResult(Success: true, Count: changed, Message: message);
     }
@@ -2300,7 +2299,7 @@ public partial class OperationsService : IOperationsService
             Count: changed,
             Message: string.Create(
                 CultureInfo.InvariantCulture,
-                $"{changed} of {distinct.Count} manifest group(s) {(enabled ? "enabled" : "disabled")}."
+                $"{changed} of {Plural.Of(distinct.Count, "manifest group", "manifest groups")} {(enabled ? "enabled" : "disabled")}."
             )
         );
     }
@@ -2319,10 +2318,7 @@ public partial class OperationsService : IOperationsService
         return new OperationResult(
             Success: true,
             Count: changed,
-            Message: string.Create(
-                CultureInfo.InvariantCulture,
-                $"{changed} manifest group(s) {(enabled ? "enabled" : "disabled")}."
-            )
+            Message: $"{Plural.Of(changed, "manifest group", "manifest groups")} {(enabled ? "enabled" : "disabled")}."
         );
     }
 
@@ -2500,7 +2496,7 @@ public partial class OperationsService : IOperationsService
         var message =
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"{tally.Describe()} across {tally.Matched} of {distinct.Count} manifest(s)"
+                $"{tally.Describe()} across {tally.Matched} of {Plural.Of(distinct.Count, "manifest", "manifests")}"
             ) + (askAfresh ? ", asking afresh." : ".");
         _logger?.LogInformation("Batch trigger of manifests: {Message}", message);
         return tally.ToResult(message);
@@ -2565,7 +2561,7 @@ public partial class OperationsService : IOperationsService
         await TriggerEachAsync(db, ordered, tally, ct).ConfigureAwait(false);
 
         var message =
-            $"{tally.Describe()} across {existing.Count} of {distinct.Count} manifest group(s).";
+            $"{tally.Describe()} across {existing.Count} of {Plural.Of(distinct.Count, "manifest group", "manifest groups")}.";
         _logger?.LogInformation("Batch trigger of manifest groups: {Message}", message);
         return tally.ToResult(message, matched: existing.Count);
     }
@@ -2747,7 +2743,7 @@ public partial class OperationsService : IOperationsService
             Message: string.Create(
                 CultureInfo.InvariantCulture,
                 $"Cancellation requested for {flaggedRuns} across {groups} of "
-            ) + $"{distinct.Count} manifest group(s)."
+            ) + $"{Plural.Of(distinct.Count, "manifest group", "manifest groups")}."
         );
     }
 
@@ -3168,7 +3164,7 @@ public partial class OperationsService : IOperationsService
             Count: changed,
             Message: string.Create(
                 CultureInfo.InvariantCulture,
-                $"Manifest group {id}: {changed} field(s) updated."
+                $"Manifest group {id}: {Plural.Of(changed, "field", "fields")} updated."
             )
         );
     }
@@ -4008,10 +4004,7 @@ public partial class OperationsService : IOperationsService
             Count: changes,
             Message: changes == 0
                 ? "Scheduler config: no changes."
-                : string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Scheduler config: {changes} field(s) updated."
-                )
+                : $"Scheduler config: {Plural.Of(changes, "field", "fields")} updated."
         );
     }
 

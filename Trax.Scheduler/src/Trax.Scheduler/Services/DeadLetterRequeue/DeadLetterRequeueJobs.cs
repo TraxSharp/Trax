@@ -7,6 +7,7 @@ using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Effect.Enums;
 using Trax.Scheduler.Services.Operations;
+using Trax.Scheduler.Services.Text;
 using Trax.Scheduler.Services.TraxScheduler;
 
 namespace Trax.Scheduler.Services.DeadLetterRequeue;
@@ -151,10 +152,7 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
                 _time.GetUtcNow().UtcDateTime,
                 FinishedAt: null,
                 Count: null,
-                Message: string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Requeueing {awaitingAtStart} dead letter(s) awaiting intervention."
-                ),
+                Message: $"Requeueing {Plural.Of(awaitingAtStart, "dead letter", "dead letters")} awaiting intervention.",
                 AskAfresh: askAfresh
             );
             _jobs[job.Id] = job;
@@ -240,7 +238,7 @@ public sealed class DeadLetterRequeueJobs : IDeadLetterRequeueJobs
                         Message =
                             string.Create(
                                 CultureInfo.InvariantCulture,
-                                $"Requeued {value} of {job.AwaitingAtStart} dead letter(s) awaiting "
+                                $"Requeued {value} of {Plural.Of(job.AwaitingAtStart, "dead letter", "dead letters")} awaiting "
                             ) + "intervention so far.",
                     };
             }

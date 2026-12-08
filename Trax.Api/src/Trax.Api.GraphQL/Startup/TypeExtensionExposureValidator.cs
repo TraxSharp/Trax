@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Trax.Api.Auth;
 using Trax.Api.GraphQL.Configuration;
+using Trax.Api.Text;
 
 namespace Trax.Api.GraphQL.Startup;
 
@@ -41,7 +42,7 @@ internal sealed class TypeExtensionExposureValidator(
             return;
 
         throw new InvalidOperationException(
-            $"{violations.Count} GraphQL field(s) or type extension(s) cannot be served as declared:"
+            $"{Plural.Of(violations.Count, "GraphQL field or type extension", "GraphQL fields or type extensions")} cannot be served as declared:"
                 + Environment.NewLine
                 + Environment.NewLine
                 + string.Join(

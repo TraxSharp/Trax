@@ -693,7 +693,7 @@ public class OperationsBatchMutationsTests
             .BeFalse($"the snapshot must match the confirmed count ({BulkAdr})");
         response.Matched.Should().Be(5);
         response.Operation.Should().BeNull();
-        response.Message.Should().Contain("matches 5 run(s) now, not the 4 confirmed");
+        response.Message.Should().Contain("matches 5 runs now, not the 4 confirmed");
         host.GetRequiredService<BulkOperationJobs>().List().Should().BeEmpty();
         await using var db = await _factory.NotNull().CreateDbContextAsync(default);
         (await db.Metadatas.AnyAsync(m => m.CancellationRequested)).Should().BeFalse();
