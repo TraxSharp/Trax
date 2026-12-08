@@ -155,6 +155,13 @@ is the control. A health probe that selects only `__typename` needs neither, sin
 introspection unless `DisableIntrospection()` is called. Per-type `[TraxAuthorize]` still applies to allowlisted requests, as to every
 request, because enforcement shapes which documents run and is not the authorization boundary.
 
+A contract schema can opt out as a whole with `AllowInlineOperations()` on its builder, in any
+environment: its owner's client sends documents as text and has no ids registered with this host.
+Only that contract's endpoint takes inline documents; `/trax/graphql` and every other contract keep
+the rule, the contract keeps its depth, cost and authorization checks, and the startup log names
+each contract that opted out. See
+[Serve a schema someone else owns](/docs/api/serve-a-schema-someone-else-owns).
+
 Introspection is let through by default. A request counts as introspection when its document
 parses and every top-level selection is `__schema`, `__type` or `__typename`.
 `DisableIntrospection()` refuses it too.

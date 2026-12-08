@@ -69,6 +69,10 @@ opted out.
 - `PersistedOperationTransportTests` runs the decision over a real `TestServer` for JSON POST,
   GET, multipart, WebSocket and in-process requests, with the carve-outs on each.
 - `PersistedOperationPolicyTests.cs` covers the decision case by case, without a transport.
+- The contract-schema test for `AllowInlineOperations()` runs a contract's inline document on a
+  persisted-only host, with the `trax` schema and a contract that did not opt out still refused,
+  and the enforcement reporter's test checks the startup warning names the contract. Neither is
+  a guard: they pin the opt-out's behaviour, not this decision.
 - [Persisted Operations](/docs/persisted-operations) is the rule this produces.
 
 Not covered: nothing checks that a new transport HotChocolate adds routes through the request
