@@ -1,5 +1,5 @@
 title: Trax .NET
-description: A .NET framework for Railway Oriented Programming with Effects, Scheduling, and more
+description: "Trax .NET: one description of your app, for the whole team"
 remote_theme: just-the-docs/just-the-docs@v0.10.0
 
 # GitHub Pages settings
@@ -27,7 +27,7 @@ aux_links:
 aux_links_new_tab: true
 
 # Footer
-footer_content: "Trax - A .NET framework for Railway Oriented Programming with Effects, Scheduling, and more"
+footer_content: "Trax .NET: one description of your app, for the whole team"
 
 # Back to top link
 back_to_top: true
