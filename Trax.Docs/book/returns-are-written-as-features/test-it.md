@@ -34,8 +34,8 @@ returns.feature:55 A check called off leaves the return unchecked  passed
 
 It runs on the committed files, so it tests what the hub serves, and answers as the hub does,
 access included. The train is not run: each outcome answers with the output its `when` pins,
-`accepted` true or false. The test project runs the same, and checks that the committed machine and
-`glossary.json` are what the feature and the lexicon derive today. It reads the lexicon with the
+`accepted` true or false. The test project runs the same, and checks that the committed machine,
+`access.txt` and `glossary.json` are what the feature and the lexicon derive today. It reads the lexicon with the
 train's assembly, so the `Returns:` line is also checked against `ReturnOrderOutput`:
 
 `tests/Shopfront.Tests/UnitTests/ReturnFeaturesTests.cs`:
@@ -120,6 +120,9 @@ public class ReturnFeaturesTests
         (await ReadAsync("host.json").ConfigureAwait(false))
             .Should()
             .Be(derived.Host, "run trax machine from-gherkin again");
+        (await ReadAsync("access.txt").ConfigureAwait(false))
+            .Should()
+            .Be(derived.Access.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
         (await ReadAsync("glossary.json").ConfigureAwait(false))
             .Should()
             .Be(Lexicon.Json.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");

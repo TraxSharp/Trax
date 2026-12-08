@@ -77,6 +77,9 @@ public class ReturnFeaturesTests
         (await ReadAsync("host.json").ConfigureAwait(false))
             .Should()
             .Be(derived.Host, "run trax machine from-gherkin again");
+        (await ReadAsync("access.txt").ConfigureAwait(false))
+            .Should()
+            .Be(derived.Access.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
         (await ReadAsync("glossary.json").ConfigureAwait(false))
             .Should()
             .Be(Lexicon.Json.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
