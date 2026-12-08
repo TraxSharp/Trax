@@ -156,7 +156,7 @@ document run by its id, the read rule still applied). `ProvenanceDerivationTests
 held by `ScenarioRunnerTests` (in memory, answering as the host does), `GapStubTests` (a gap's stub green when pasted),
 `FeatureMachinesTests` (the package's public calls), `ScenarioDriverParityTests` in Trax.Api (the same scenarios answer
 the same in memory and against a host) and `FromGherkinCommandTests` in Trax.Cli (the directory the command owns).
-`ServeFeaturesTests` in `Trax.StateMachine.Persistence.Integration` holds a host serving that directory with one option.
+`ServeFeaturesTests` in `Trax.StateMachine.Persistence.Integration` holds a host serving that directory with one option. `LexiconsAreCheckedTests` in Trax.Samples.Tests.Meta holds every sample's and the book's committed `machines/`, `access.txt` included, to what its features derive.
 The decision train is held by `IrMachineHostTests` (the input the server builds, a decider key with nothing registered
 refusing the host, a host with no decision unchanged) and `InvokedRunLimitTests` (the owner's cap) there, and by
 `DecideTrainTests` in `Trax.Scheduler.Tests.Integration` (an answer over its bar, an unsure one, a decider that throws
@@ -181,6 +181,7 @@ hand, so nothing checks that a page tells the same story as its features.
 
 ## Changelog
 
+- **2026-12-08**: Every lexicon in Trax.Samples has a test that checks all of its derived files, `access.txt` included; `LexiconsAreCheckedTests` named in Exemplars.
 - **2026-12-08**: Named the tests that hold the decision rules added on 2026-12-02.
 - **2026-12-02**: A decision a lexicon declares runs as the library train `IDecideTrain`, the one train name a host file
   may give with no type in the host's assemblies.

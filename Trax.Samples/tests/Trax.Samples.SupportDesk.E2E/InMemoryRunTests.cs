@@ -1,6 +1,7 @@
 using System.Globalization;
 using AwesomeAssertions;
 using Trax.Core.Extensions;
+using Trax.Samples.Shared.Testing;
 using Trax.StateMachine.Gherkin;
 
 namespace Trax.Samples.SupportDesk.E2E;
@@ -68,25 +69,8 @@ public class InMemoryRunTests
     }
 
     [Test]
-    public async Task The_committed_machines_are_what_the_features_derive()
-    {
-        var derived = FeatureMachines.Derive(Glossary, await FilesAsync().ConfigureAwait(false));
-
-        derived.Succeeded.Should().BeTrue(string.Join('\n', derived.Problems));
-        foreach (var (id, ir) in derived.Irs)
-            Lf(await ReadAsync(Machines, id + ".ir.json").ConfigureAwait(false))
-                .Should()
-                .Be(ir + "\n", $"{id}.ir.json is stale: run trax machine from-gherkin");
-        Lf(await ReadAsync(Machines, "host.json").ConfigureAwait(false))
-            .Should()
-            .Be(derived.Host + "\n");
-        Lf(await ReadAsync(Machines, "access.txt").ConfigureAwait(false))
-            .Should()
-            .Be(derived.Access);
-        Lf(await ReadAsync(Machines, "glossary.json").ConfigureAwait(false))
-            .Should()
-            .Be(Lexicon.Json, "glossary.json is stale: run trax machine from-gherkin");
-    }
+    public Task The_committed_machines_are_what_the_features_derive() =>
+        CommittedMachines.AssertCurrentAsync(Features, Machines);
 
     [Test]
     public async Task Nothing_the_lexicon_names_is_left_out_of_the_features() =>
@@ -127,7 +111,4 @@ public class InMemoryRunTests
 
         run.Scenarios.Should().ContainSingle().Which.Status.Should().Be(status);
     }
-
-    // A checkout with CRLF line endings holds the same files, as trax machine from-gherkin --check reads them.
-    private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 }
