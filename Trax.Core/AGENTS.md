@@ -68,6 +68,10 @@ folder:
   guards that exist, and counts none of them (`docs/0001`).
 - `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
   a rule off only where the root `AGENTS.md` says (`docs/0061`).
+- `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s
+  in `.github/ci/deploy/Dockerfile` is the one exception, with its reason), that every folder
+  holding a `Dockerfile` has a Dependabot `docker` entry, and that every Postgres and RabbitMQ in
+  a compose file is the one `.github/ci/services/Dockerfile` pins for CI.
 - `InteractionMatrixTests`: a new `ChainStepKind` member needs a row in
 [`docs/interaction-matrix.md`](./docs/interaction-matrix.md) naming the test that covers it with
 each existing feature (requeue, cancel, junction events and the rest), and so does each
