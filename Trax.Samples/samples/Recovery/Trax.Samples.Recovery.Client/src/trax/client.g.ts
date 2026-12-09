@@ -201,7 +201,7 @@ async function withRequestTimeout<T>(
 export function requireSecureSocket(socketUrl: string, allowInsecure: boolean | undefined): void {
   const bare = withoutIgnored(socketUrl);
   const scheme = schemeOf(bare);
-  if (scheme === undefined) throw new Error(`The socket URL ${socketUrl} is not an absolute ws:// or wss:// URL.`);
+  if (scheme === undefined) throw new Error("The socket URL is not an absolute ws:// or wss:// URL.");
   if (scheme !== "ws" && scheme !== "wss")
     throw new Error(`The socket URL ${scheme}://${authorityOf(bare)} is not a ws:// or wss:// URL.`);
   if (allowInsecure || scheme === "wss" || namesLoopback(bare)) return;

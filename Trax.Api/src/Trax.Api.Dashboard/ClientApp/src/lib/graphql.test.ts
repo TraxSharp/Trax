@@ -136,6 +136,22 @@ describe("the generated transport's checks", () => {
       /^The endpoint http:\/\/ops\.example\.com is not over TLS/,
     ));
 
+  test.each([
+    ["url", "//ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+    ["socketUrl", "//ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+    ["socketUrl", "http://ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+    ["socketUrl", "ws://ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+  ])("refuses the %s %j without repeating its password or query", (field, value) => {
+    let message = "";
+    try {
+      httpTransport({ ...options, [field]: value });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toBe("");
+    expect(message).not.toMatch(/SECRET|TOKEN/);
+  });
+
   // React Native's URL builds, but every getter for a part of the address throws.
   test("checks the url and socket where URL cannot read an address", () => {
     vi.stubGlobal(

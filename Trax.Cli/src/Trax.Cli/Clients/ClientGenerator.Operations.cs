@@ -724,7 +724,7 @@ internal sealed partial class ClientGenerator
           const bare = withoutIgnored(endpoint);
           if (/^[\\/]{2}/.test(bare))
             throw new Error(
-              `The endpoint ${JSON.stringify(endpoint)} names a host but no scheme, so it is sent over whatever the page was served on. Use https://, a path on the page's own origin, or set allowInsecureTransport when the network is trusted.`,
+              `The endpoint names a host but no scheme, so it is sent over whatever the page was served on. Use https://, a path on the page's own origin, or set allowInsecureTransport when the network is trusted.`,
             );
           const scheme = schemeOf(bare);
           if (scheme === undefined || scheme === "https") return;
