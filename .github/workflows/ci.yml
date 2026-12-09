@@ -181,7 +181,7 @@ jobs:
         # bundles them into it, the browser tests build the page they drive with vite, and building
         # Trax.Api.Dashboard compiles its React app. Before the build for that last reason.
         if: matrix.package['state-machine'] || matrix.package.playwright || matrix.package['api-dashboard']
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -296,7 +296,7 @@ jobs:
         # The tests a folder's "current-node-tests" filter names drive node, and a consumer may run a newer one
         # than the build's: they run again on the newest release line, after the run on Node 24 above.
         if: matrix.package['current-node-tests']
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '26'
       - name: Test on the current Node
@@ -442,7 +442,7 @@ jobs:
         run: '"$GITHUB_WORKSPACE/.github/scripts/check-deprecated-packages.sh"'
       - name: Setup Node
         if: matrix.suite['api-dashboard'] || matrix.suite.web || matrix.suite['state-machine']
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -652,7 +652,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install (locked, no install scripts)
@@ -720,7 +720,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: The committed client matches the documents
@@ -798,7 +798,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -905,7 +905,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -985,7 +985,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -1073,7 +1073,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -1154,7 +1154,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ matrix.node }}
       - name: Install (locked, no install scripts)
@@ -1217,7 +1217,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install the pinned toolchain
@@ -1595,7 +1595,7 @@ jobs:
           persist-credentials: false
       - name: Setup Node
         # The version release.yml runs semantic-release on.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '22'
       - name: Install (locked, no install scripts)
