@@ -120,6 +120,45 @@ describe("the generated transport's checks", () => {
     expect(() => httpTransport({ ...options, socketUrl: "ws://other.lan:8080/trax/graphql" })).toThrow("is not over TLS");
   });
 
+  test.each([
+    ["url", "http://localhost@ops.example.com/trax/graphql"],
+    ["url", "http://127.1/trax/graphql"],
+    ["url", "HTTP://ops.example.com/trax/graphql"],
+    ["socketUrl", "ws://localhost@ops.example.com/trax/graphql"],
+    ["socketUrl", "ws://localhost\\@ops.example.com/trax/graphql"],
+    ["socketUrl", "\tws://ops.example.com/trax/graphql"],
+  ])("refuses the %s %j, which is cleartext to a host that is not loopback as written", (field, value) =>
+    expect(() => httpTransport({ ...options, [field]: value })).toThrow("is not over TLS"),
+  );
+
+  test("names the host of a refused url without its user or password", () =>
+    expect(() => httpTransport({ ...options, url: "http://ops:SECRET@ops.example.com/trax/graphql" })).toThrow(
+      /^The endpoint http:\/\/ops\.example\.com is not over TLS/,
+    ));
+
+  // React Native's URL builds, but every getter for a part of the address throws.
+  test("checks the url and socket where URL cannot read an address", () => {
+    vi.stubGlobal(
+      "URL",
+      class {
+        get protocol(): string {
+          throw new Error("URL.protocol is not implemented");
+        }
+        get hostname(): string {
+          throw new Error("URL.hostname is not implemented");
+        }
+        get host(): string {
+          throw new Error("URL.host is not implemented");
+        }
+      },
+    );
+
+    expect(() => httpTransport({ url: "https://ops.example.com/trax/graphql", socketUrl: "wss://ops.example.com/trax/graphql" })).not.toThrow();
+    expect(() => httpTransport({ url: "http://localhost:5310/trax/graphql", socketUrl: "ws://localhost:5310/trax/graphql" })).not.toThrow();
+    expect(() => httpTransport({ ...options, url: "http://ops.example.com/trax/graphql" })).toThrow("is not over TLS");
+    expect(() => httpTransport({ ...options, socketUrl: "ws://ops.example.com/trax/graphql" })).toThrow("is not over TLS");
+  });
+
   test("allowInsecureTransport lifts both refusals", () =>
     expect(() =>
       httpTransport({

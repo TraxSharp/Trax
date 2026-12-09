@@ -328,26 +328,21 @@ function withoutUndefined(values: unknown): Readonly<Record<string, unknown>> {
  * headers would travel in cleartext; a relative path is the page's own origin and is accepted. A url starting
  * with two slashes either way round (`//host/...`, `\\host\...`) is not a path: fetch sends it to that host
  * over the page's scheme, so it is refused too. `allowInsecure` lifts the refusals, for a network you trust.
+ * The url is read as text, not through `URL`, whose getters throw on React Native; a cleartext url to a
+ * loopback host spelled any way but the plain one (a user before the host, `127.1`, a percent-escape) is refused.
  */
 export function requireSecureEndpoint(endpoint: string, allowInsecure: boolean | undefined): void {
   if (allowInsecure) return;
-  // A URL parser drops leading spaces and controls, and tabs and newlines anywhere, before it reads the slashes.
-  const bare = endpoint.replace(/[\t\n\r]/g, "");
-  let start = 0;
-  while (start < bare.length && bare.charCodeAt(start) <= 0x20) start += 1;
-  if (/^[\\/]{2}/.test(bare.slice(start)))
+  const bare = withoutIgnored(endpoint);
+  if (/^[\\/]{2}/.test(bare))
     throw new Error(
       `The endpoint ${JSON.stringify(endpoint)} names a host but no scheme, so it is sent over whatever the page was served on. Use https://, a path on the page's own origin, or set allowInsecureTransport when the network is trusted.`,
     );
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return;
-  }
-  if (url.protocol === "https:" || isLoopbackHost(url.hostname)) return;
+  const scheme = schemeOf(bare);
+  if (scheme === undefined || scheme === "https") return;
+  if (scheme === "http" && namesLoopback(bare)) return;
   throw new Error(
-    `The endpoint ${url.protocol}//${url.host} is not over TLS, so whatever authenticates the client would travel in cleartext. Use https://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
+    `The endpoint ${scheme}://${authorityOf(bare)} is not over TLS, so whatever authenticates the client would travel in cleartext. Use https://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
   );
 }
 
@@ -394,23 +389,22 @@ async function withRequestTimeout<T>(
  * Refuses a socket URL whose traffic would be in cleartext: `wss:` is accepted, `ws:` only to a loopback host
  * (`localhost`, `127.0.0.0/8`, `::1`) or to the origin of a page that was itself served over `http:`, and anything
  * that is not an absolute `ws:` or `wss:` URL is refused. `allowInsecure` lifts the refusal, for a network you
- * trust. A page that builds its own graphql-ws client calls it on the URL first.
+ * trust. A page that builds its own graphql-ws client calls it on the URL first. The URL is read as text, not
+ * through `URL`, whose getters throw on React Native; a `ws:` host spelled any way but the plain one is refused.
  */
 export function requireSecureSocket(socketUrl: string, allowInsecure: boolean | undefined): void {
-  let url: URL;
-  try {
-    url = new URL(socketUrl);
-  } catch {
-    throw new Error(`The socket URL ${socketUrl} is not an absolute ws:// or wss:// URL.`);
-  }
-  if (url.protocol !== "ws:" && url.protocol !== "wss:")
-    throw new Error(`The socket URL ${url.protocol}//${url.host} is not a ws:// or wss:// URL.`);
-  if (allowInsecure || url.protocol === "wss:" || isLoopbackHost(url.hostname)) return;
+  const bare = withoutIgnored(socketUrl);
+  const scheme = schemeOf(bare);
+  if (scheme === undefined) throw new Error(`The socket URL ${socketUrl} is not an absolute ws:// or wss:// URL.`);
+  if (scheme !== "ws" && scheme !== "wss")
+    throw new Error(`The socket URL ${scheme}://${authorityOf(bare)} is not a ws:// or wss:// URL.`);
+  if (allowInsecure || scheme === "wss" || namesLoopback(bare)) return;
   // A page's own origin is trusted as a relative url is; outside a browser there is no page.
   const page = (globalThis as { location?: { protocol: string; host: string } }).location;
-  if (page?.protocol === "http:" && page.host === url.host) return;
+  const host = /^ws:\/\/([^/\\?#@]+)([/?#]|$)/i.exec(bare)?.[1].toLowerCase();
+  if (page?.protocol === "http:" && host !== undefined && host === page.host.toLowerCase()) return;
   throw new Error(
-    `The socket ${url.protocol}//${url.host} is not over TLS, so whatever authenticates the client would travel in cleartext. Use wss://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
+    `The socket ${scheme}://${authorityOf(bare)} is not over TLS, so whatever authenticates the client would travel in cleartext. Use wss://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
   );
 }
 
@@ -424,8 +418,28 @@ function retryClosedSocket(error: unknown): boolean {
   return typeof code === "number" && code !== 4401 && code !== 4403;
 }
 
-function isLoopbackHost(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "[::1]" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname);
+/** What a URL parser drops before it reads an address: every tab and newline, and the spaces and controls in front. */
+function withoutIgnored(url: string): string {
+  const bare = url.replace(/[\t\n\r]/g, "");
+  let start = 0;
+  while (start < bare.length && bare.charCodeAt(start) <= 0x20) start += 1;
+  return bare.slice(start);
+}
+
+/** The address's scheme, lowercased, or undefined when it is relative. */
+function schemeOf(bare: string): string | undefined {
+  return /^([a-z][a-z0-9+.-]*):/i.exec(bare)?.[1].toLowerCase();
+}
+
+/** Whether the address is `scheme://`, a loopback host as written, an optional port, then a path, query, fragment or nothing. */
+function namesLoopback(bare: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:\/\/(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(bare);
+}
+
+/** The host and port as written, without a user or password, for a message only. */
+function authorityOf(bare: string): string {
+  const authority = bare.replace(/^[a-z][a-z0-9+.-]*:[\\/]*/i, "").split(/[/\\?#]/)[0];
+  return authority.slice(authority.lastIndexOf("@") + 1);
 }
 
 /**

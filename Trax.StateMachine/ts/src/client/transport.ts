@@ -322,36 +322,46 @@ const cancel = async (body: unknown): Promise<void> => {
 };
 
 /**
- * Throws unless `endpoint` may carry credentials: an absolute one must be https unless its host is this machine
+ * Throws unless `endpoint` may carry credentials: an absolute one must be https unless it is http to this machine
  * (localhost, 127.0.0.0/8, ::1) or `allowInsecure` is set. A relative one goes to the page's own origin, whatever its
  * scheme, except a scheme-relative one (`//host/...`, or `\\host\...`, which a browser reads the same way), which goes
  * to the host it names and is refused unless `allowInsecure` is set. Every machine executor and server runs it; the
  * generated client runs it before each train request too.
+ *
+ * It reads the endpoint's text rather than a parsed `URL`, since React Native's `URL` throws on every part of an
+ * address, and it accepts only the plain spellings: a cleartext endpoint written any other way (a user before the
+ * host, `127.1`, a percent-escape, a backslash after the host) is refused even where a URL parser reads it as loopback.
  */
 export function requireSecureEndpoint(endpoint: string, allowInsecure: boolean | undefined): void {
   if (allowInsecure) return;
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    if (isSchemeRelative(endpoint))
-      throw new Error(
-        'The endpoint is scheme-relative, so it goes to another host than the page\'s own. Give an absolute https:// endpoint, a path on this origin, or set allowInsecureTransport when the network is trusted.',
-      );
-    return;
-  }
-  if (url.protocol === 'https:' || isLoopback(url.hostname)) return;
+  const bare = withoutIgnored(endpoint);
+  if (/^[\\/]{2}/.test(bare))
+    throw new Error(
+      'The endpoint is scheme-relative, so it goes to another host than the page\'s own. Give an absolute https:// endpoint, a path on this origin, or set allowInsecureTransport when the network is trusted.',
+    );
+  const scheme = schemeOf(bare);
+  if (scheme === undefined || scheme === 'https') return;
+  if (scheme === 'http' && namesLoopback(bare)) return;
   throw new Error(
-    `The endpoint ${url.protocol}//${url.host} is not over TLS, so whatever authenticates the client would travel in cleartext. Use https://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
+    `The endpoint ${scheme}://${authorityOf(bare)} is not over TLS, so whatever authenticates the client would travel in cleartext. Use https://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
   );
 }
 
-// Whether a relative URL names a host of its own. A URL parser drops every tab and newline and the spaces and control
-// characters around it, and reads a backslash as a slash in an http or https URL, so `/\t/host` and `\\host` are
-// `//host` too.
-const isSchemeRelative = (endpoint: string): boolean =>
-  /^[\\/]{2}/.test(endpoint.replace(/[\t\n\r]/g, '').replace(/^[\u0000-\u0020]+/, ''));
+// What a URL parser drops before it reads an address: every tab and newline, and the spaces and control characters in
+// front.
+const withoutIgnored = (url: string): string => url.replace(/[\t\n\r]/g, '').replace(/^[\x00-\x20]+/, '');
 
-const isLoopback = (hostname: string): boolean =>
-  hostname === 'localhost' || hostname === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname);
+// The scheme, lowercased, or undefined for a relative address.
+const schemeOf = (bare: string): string | undefined => /^([a-z][a-z0-9+.-]*):/i.exec(bare)?.[1].toLowerCase();
+
+// Whether the address is `scheme://` and a loopback host as written, an optional port, then nothing or a path, query
+// or fragment.
+const namesLoopback = (bare: string): boolean =>
+  /^[a-z][a-z0-9+.-]*:\/\/(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(bare);
+
+// The host and port as written, without a user or password, for a message only.
+const authorityOf = (bare: string): string => {
+  const authority = bare.replace(/^[a-z][a-z0-9+.-]*:[\\/]*/i, '').split(/[/\\?#]/)[0];
+  return authority.slice(authority.lastIndexOf('@') + 1);
+};
 

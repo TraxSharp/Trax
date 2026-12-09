@@ -79,6 +79,89 @@ describe('createMachineExecutor', () => {
     expect(build('http://api.example.com/graphql', true)).not.toThrow();
   });
 
+  it('accepts only the plain spelling of a loopback host over cleartext', () => {
+    const { fetch } = recording();
+    const build = (endpoint: string) => () => createMachineExecutor(endpoint, { fetch, machines: [{ machine: checkout, documents }] });
+
+    for (const endpoint of ['HTTPS://api.example.com/graphql', 'HTTP://LOCALHOST:5000/graphql', 'http://localhost', 'http://localhost?x=1', ' https://api.example.com'])
+      expect(build(endpoint)).not.toThrow();
+    for (const endpoint of [
+      'HTTP://api.example.com/graphql',
+      '\thttp://api.example.com/graphql',
+      'http://localhost@api.example.com/graphql',
+      'http://localhost\\@api.example.com/graphql',
+      'http://localhost.api.example.com/graphql',
+      'http://127.0.0.1.api.example.com/graphql',
+      'http://127.1/graphql',
+      'http://localhost./graphql',
+      'http://%6cocalhost/graphql',
+      'http:localhost/graphql',
+      'http://exa mple.com/graphql',
+      'ftp://localhost/graphql',
+    ])
+      expect(build(endpoint), endpoint).toThrow(/not over TLS/);
+  });
+
+  it('names the host of a refused endpoint without its user or password', () => {
+    const { fetch } = recording();
+
+    expect(() =>
+      createMachineExecutor('http://user:SECRET@api.example.com:8080/graphql', { fetch, machines: [{ machine: checkout, documents }] }),
+    ).toThrow(/^The endpoint http:\/\/api\.example\.com:8080 is not over TLS/);
+  });
+
+  // React Native's URL builds, but every getter for a part of the address throws.
+  describe('where URL cannot read an address', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('still accepts TLS and refuses cleartext to another host', () => {
+      class ReactNativeUrl {
+        constructor(readonly href: string) {}
+        get protocol(): string {
+          throw new Error('URL.protocol is not implemented');
+        }
+        get hostname(): string {
+          throw new Error('URL.hostname is not implemented');
+        }
+        get host(): string {
+          throw new Error('URL.host is not implemented');
+        }
+      }
+      vi.stubGlobal('URL', ReactNativeUrl);
+      const { fetch } = recording();
+      const build = (endpoint: string) => () => createMachineExecutor(endpoint, { fetch, machines: [{ machine: checkout, documents }] });
+
+      expect(build('https://api.example.com/graphql')).not.toThrow();
+      expect(build('http://localhost:5000/graphql')).not.toThrow();
+      expect(build('/graphql')).not.toThrow();
+      expect(build('http://api.example.com/graphql')).toThrow(/http:\/\/api\.example\.com is not over TLS/);
+    });
+  });
+
+  // A URL parser is the oracle: the check may refuse an address the parser reads as loopback, but never accepts one
+  // the parser reads as cleartext to another host.
+  it('never accepts an address a URL parser reads as cleartext to another host', () => {
+    const { fetch } = recording();
+    const hosts = ['localhost', 'LOCALHOST', '127.0.0.1', '127.1', '0x7f.1', '[::1]', '[0:0:0:0:0:0:0:1]', 'api.example.com', '%6cocalhost'];
+    const between = ['', ':5000', ':5000@evil.example', '@evil.example', '\\@evil.example', '.evil.example', '%2f@evil.example', '#@evil.example', '?@evil.example', '/'];
+    const fronts = ['http://', 'HTTP://', 'http:', 'http:\\\\', 'http:/\\', ' http://', '\u0001http://', 'h\tttp://', 'http://user@', 'http://localhost@', 'https://'];
+    for (const front of fronts)
+      for (const host of hosts)
+        for (const rest of between) {
+          const endpoint = `${front}${host}${rest}/graphql`;
+          let accepted = true;
+          try {
+            createMachineExecutor(endpoint, { fetch, machines: [{ machine: checkout, documents }] });
+          } catch {
+            accepted = false;
+          }
+          if (!accepted || !URL.canParse(endpoint)) continue;
+          const url = new URL(endpoint);
+          const loopback = url.hostname === 'localhost' || url.hostname === '[::1]' || /^127\./.test(url.hostname);
+          expect(url.protocol === 'https:' || loopback, endpoint).toBe(true);
+        }
+  });
+
   it('refuses a scheme-relative endpoint, which names another host, unless the caller allowed it', () => {
     const { fetch } = recording();
     const build = (endpoint: string, allowInsecureTransport?: boolean) => () =>
