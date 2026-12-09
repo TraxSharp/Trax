@@ -162,13 +162,16 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   # The images the devcontainer and the compose files run, pinned by digest, so without
-  # these nothing ever moves them.
+  # these nothing ever moves them. The SDK image stays on global.json's major, so a major is taken by hand.
   - package-ecosystem: "docker"
     directory: "/Trax.Effect/.devcontainer"
     schedule: { interval: "weekly" }
     cooldown: { default-days: 7 }
     groups:
       docker: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   # The egress image's two base images, pinned by digest in its Dockerfile.
   - package-ecosystem: "docker"
     directory: "/Trax.Egress"
