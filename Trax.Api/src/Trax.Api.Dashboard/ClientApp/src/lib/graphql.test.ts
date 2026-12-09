@@ -121,6 +121,66 @@ describe("the generated transport's checks", () => {
   });
 
   test.each([
+    "ws://ops.lan:8080@evil.example/trax/graphql",
+    "ws://ops.lan:8080\\@evil.example/trax/graphql",
+    "ws://ops.lan:8080.evil.example/trax/graphql",
+    "ws://ops.lan:80800/trax/graphql",
+    "ws://ops.lan/trax/graphql",
+    "ws://x@ops.lan:8080/trax/graphql",
+  ])("refuses the socket %j, which is not the page's origin as written", (socketUrl) => {
+    vi.stubGlobal("location", { protocol: "http:", host: "ops.lan:8080" });
+
+    expect(() => httpTransport({ ...options, socketUrl })).toThrow("is not over TLS");
+  });
+
+  test("matches the page's origin whatever its case", () => {
+    vi.stubGlobal("location", { protocol: "http:", host: "ops.lan:8080" });
+
+    expect(() => httpTransport({ ...options, socketUrl: "WS://OPS.LAN:8080/trax/graphql" })).not.toThrow();
+  });
+
+  test("refuses a cleartext socket to the page's host when the page itself is https", () => {
+    vi.stubGlobal("location", { protocol: "https:", host: "ops.lan:8080" });
+
+    expect(() => httpTransport({ ...options, socketUrl: "ws://ops.lan:8080/trax/graphql" })).toThrow("is not over TLS");
+  });
+
+  // A URL parser is the oracle: the generated checks may refuse what it reads as loopback or the page's origin, but
+  // never accept what it reads as cleartext to another host.
+  describe.each([undefined, { protocol: "http:", host: "ops.lan:8080" }])("against a URL parser, page %j", (page) => {
+    const hosts = ["localhost", "LOCALHOST", "127.0.0.1", "127.1", "127.300.0.1", "0x7f.1", "[::1]", "[0:0:0:0:0:0:0:1]", "ops.lan:8080", "ops.lan", "ops.example.com", "%6cocalhost"];
+    const between = ["", ":5000", ":5000@evil.example", "@evil.example", "\\@evil.example", ".evil.example", "%2f@evil.example", "#@evil.example", "?@evil.example", "/"];
+    const sweep = (fronts: string[], secure: string, field: "url" | "socketUrl") => {
+      for (const front of fronts)
+        for (const host of hosts)
+          for (const rest of between) {
+            const value = `${front}${host}${rest}/trax/graphql`;
+            let accepted = true;
+            try {
+              httpTransport({ ...options, [field]: value });
+            } catch {
+              accepted = false;
+            }
+            if (!accepted || !URL.canParse(value)) continue;
+            const url = new URL(value);
+            const loopback = url.hostname === "localhost" || url.hostname === "[::1]" || /^127\./.test(url.hostname);
+            const origin = field === "socketUrl" && page !== undefined && url.host === page.host;
+            expect(url.protocol === secure || loopback || origin, value).toBe(true);
+          }
+    };
+
+    test("url", () => {
+      if (page) vi.stubGlobal("location", page);
+      sweep(["http://", "HTTP://", "http:", "http:\\\\", "http:/\\", " http://", "\u0001http://", "h\tttp://", "http://user@", "http://localhost@", "https://"], "https:", "url");
+    });
+
+    test("socketUrl", () => {
+      if (page) vi.stubGlobal("location", page);
+      sweep(["ws://", "WS://", "ws:", "ws:\\\\", "ws:/\\", " ws://", "\u0001ws://", "w\ts://", "ws://user@", "ws://ops.lan:8080@", "wss://"], "wss:", "socketUrl");
+    });
+  });
+
+  test.each([
     ["url", "http://localhost@ops.example.com/trax/graphql"],
     ["url", "http://127.1/trax/graphql"],
     ["url", "http://127.300.0.1/trax/graphql"],
