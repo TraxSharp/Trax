@@ -521,6 +521,20 @@ jobs:
         run: |
           npm test
           npm run build
+      - name: The book's committed client matches its hub
+        # The samples' clients are checked in their own jobs; the book's project runs here, as a suite.
+        if: matrix.suite.name == 'book-sample'
+        run: |
+          (cd Trax.StateMachine/ts && npm ci --ignore-scripts)
+          hub=Trax.Samples/book/Shopfront/Shopfront.Hub
+          dotnet restore Trax.Cli/src/Trax.Cli --locked-mode
+          node Trax.StateMachine/ts/tools/bundle-cli.mjs --out "$RUNNER_TEMP/engine"
+          dotnet run --project "$hub" -- --trax-export-client "$RUNNER_TEMP/manifest.json"
+          cli="$PWD/Trax.Cli/src/Trax.Cli"
+          (cd Trax.Samples/book/Shopfront/web && dotnet run --project "$cli" --no-restore -- client \
+            --manifest "$RUNNER_TEMP/manifest.json" --out src/trax \
+            --tools-dir "$RUNNER_TEMP/engine" --documents 'src/graphql/*.graphql' --check) \
+            || { echo "::error::The book's generated client (Trax.Samples/book/Shopfront/web/src/trax) is out of date. Regenerate it with trax client and commit the result."; exit 1; }
 
   # The Codecov token is kept out of the jobs that run restore, build and tests, so
   # nothing those leave running can read it. This job runs no project code.
