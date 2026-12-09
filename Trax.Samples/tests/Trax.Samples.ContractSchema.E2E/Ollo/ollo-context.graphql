@@ -48,8 +48,10 @@ type Query {
   "The ways the server takes a meeting's work. Feature `filing`."
   filingOffers: [FilingOffer!]!
 
-  "One live session as the caller sees it now, targets included. Ollo reads it on join, after each contribution, on
-  refresh, and when the push is refused or lost. Feature `sessions`."
+  """
+  One live session as the caller sees it now, targets included. Ollo reads it on join, after each contribution, on
+  refresh, and when the push is refused or lost. Feature `sessions`.
+  """
   session(id: ID!): Session
 }
 
@@ -71,9 +73,11 @@ type Mutation {
 }
 
 type Subscription {
-  "Pushed when a session the caller has joined changes: its state, its targets, its actions, its people.
+  """
+  Pushed when a session the caller has joined changes: its state, its targets, its actions, its people.
   Refused for a session the caller hasn't joined. Ollo re-reads `session` when the socket is refused or drops,
-  and every 60 seconds while there is no socket."
+  and every 60 seconds while there is no socket.
+  """
   sessionChanged(id: ID!, participant: ID!): Session!
 }
 
@@ -259,8 +263,10 @@ type SessionSummary {
   actions: [SessionAction!]!
 }
 
-"The protocol's machine, the same on every server: LISTED, JOINED, LEFT. The server's own session states stay its
-own; `waitsOn` says them in words."
+"""
+The protocol's machine, the same on every server: LISTED, JOINED, LEFT. The server's own session states stay its
+own; `waitsOn` says them in words.
+"""
 enum Participation {
   LISTED
   JOINED
