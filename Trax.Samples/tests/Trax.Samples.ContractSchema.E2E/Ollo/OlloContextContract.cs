@@ -8,7 +8,7 @@ public static class OlloContextContract
 {
     /// <summary>The SHA-256 of contracts/ollo-context.graphql when these mappings were generated.</summary>
     public const string SchemaSha256 =
-        "0e9b4bda911d6007dcfb994a400f6794bbc251729bd5011c80052852dd1976bc";
+        "ff9713fc581e7404d6b3d4554ab26c602ddbf79815c20f5570068ae2e705b0d7";
 
     /// <summary>Adds the contract schema ollo-context, read from contracts/ollo-context.graphql beside the app.</summary>
     public static global::Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder AddOlloContextContract(
