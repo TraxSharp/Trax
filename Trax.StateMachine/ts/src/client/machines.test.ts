@@ -83,7 +83,7 @@ describe('createMachineExecutor', () => {
     const { fetch } = recording();
     const build = (endpoint: string) => () => createMachineExecutor(endpoint, { fetch, machines: [{ machine: checkout, documents }] });
 
-    for (const endpoint of ['HTTPS://api.example.com/graphql', 'HTTP://LOCALHOST:5000/graphql', 'http://localhost', 'http://localhost?x=1', ' https://api.example.com'])
+    for (const endpoint of ['HTTPS://api.example.com/graphql', 'HTTP://LOCALHOST:5000/graphql', 'http://localhost', 'http://localhost?x=1', 'http://127.255.200.1/graphql', ' https://api.example.com'])
       expect(build(endpoint)).not.toThrow();
     for (const endpoint of [
       'HTTP://api.example.com/graphql',
@@ -93,6 +93,9 @@ describe('createMachineExecutor', () => {
       'http://localhost.api.example.com/graphql',
       'http://127.0.0.1.api.example.com/graphql',
       'http://127.1/graphql',
+      'http://127.300.0.1/graphql',
+      'http://127.0.0.256/graphql',
+      'http://127.0.0.01/graphql',
       'http://localhost./graphql',
       'http://%6cocalhost/graphql',
       'http:localhost/graphql',

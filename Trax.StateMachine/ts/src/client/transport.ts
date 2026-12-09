@@ -357,7 +357,7 @@ const schemeOf = (bare: string): string | undefined => /^([a-z][a-z0-9+.-]*):/i.
 // Whether the address is `scheme://` and a loopback host as written, an optional port, then nothing or a path, query
 // or fragment.
 const namesLoopback = (bare: string): boolean =>
-  /^[a-z][a-z0-9+.-]*:\/\/(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(bare);
+  /^[a-z][a-z0-9+.-]*:\/\/(localhost|127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(bare);
 
 // The host and port as written, without a user or password, for a message only.
 const authorityOf = (bare: string): string => {

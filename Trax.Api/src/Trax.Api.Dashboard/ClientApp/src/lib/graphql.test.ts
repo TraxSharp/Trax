@@ -123,6 +123,8 @@ describe("the generated transport's checks", () => {
   test.each([
     ["url", "http://localhost@ops.example.com/trax/graphql"],
     ["url", "http://127.1/trax/graphql"],
+    ["url", "http://127.300.0.1/trax/graphql"],
+    ["socketUrl", "ws://127.0.0.256/trax/graphql"],
     ["url", "HTTP://ops.example.com/trax/graphql"],
     ["socketUrl", "ws://localhost@ops.example.com/trax/graphql"],
     ["socketUrl", "ws://localhost\\@ops.example.com/trax/graphql"],

@@ -1155,7 +1155,7 @@ internal sealed partial class ClientGenerator
 
         /** Whether the address is `scheme://`, a loopback host as written, an optional port, then a path, query, fragment or nothing. */
         function namesLoopback(bare: string): boolean {
-          return /^[a-z][a-z0-9+.-]*:\/\/(localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(bare);
+          return /^[a-z][a-z0-9+.-]*:\/\/(localhost|127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}|\[::1\])(:\d{1,5})?([/?#]|$)/i.test(bare);
         }
 
         /** The host and port as written, without a user or password, for a message only. */
