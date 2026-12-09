@@ -716,26 +716,21 @@ internal sealed partial class ClientGenerator
          * headers would travel in cleartext; a relative path is the page's own origin and is accepted. A url starting
          * with two slashes either way round (`//host/...`, `\\host\...`) is not a path: fetch sends it to that host
          * over the page's scheme, so it is refused too. `allowInsecure` lifts the refusals, for a network you trust.
+         * The url is read as text, not through `URL`, whose getters throw on React Native; a cleartext url to a
+         * loopback host spelled any way but the plain one (a user before the host, `127.1`, a percent-escape) is refused.
          */
         export function requireSecureEndpoint(endpoint: string, allowInsecure: boolean | undefined): void {
           if (allowInsecure) return;
-          // A URL parser drops leading spaces and controls, and tabs and newlines anywhere, before it reads the slashes.
-          const bare = endpoint.replace(/[\t\n\r]/g, "");
-          let start = 0;
-          while (start < bare.length && bare.charCodeAt(start) <= 0x20) start += 1;
-          if (/^[\\/]{2}/.test(bare.slice(start)))
+          const bare = withoutIgnored(endpoint);
+          if (/^[\\/]{2}/.test(bare))
             throw new Error(
-              `The endpoint ${JSON.stringify(endpoint)} names a host but no scheme, so it is sent over whatever the page was served on. Use https://, a path on the page's own origin, or set allowInsecureTransport when the network is trusted.`,
+              `The endpoint names a host but no scheme, so it is sent over whatever the page was served on. Use https://, a path on the page's own origin, or set allowInsecureTransport when the network is trusted.`,
             );
-          let url: URL;
-          try {
-            url = new URL(endpoint);
-          } catch {
-            return;
-          }
-          if (url.protocol === "https:" || isLoopbackHost(url.hostname)) return;
+          const scheme = schemeOf(bare);
+          if (scheme === undefined || scheme === "https") return;
+          if (scheme === "http" && namesLoopback(bare)) return;
           throw new Error(
-            `The endpoint ${url.protocol}//${url.host} is not over TLS, so whatever authenticates the client would travel in cleartext. Use https://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
+            `The endpoint ${scheme}://${authorityOf(bare)} is not over TLS, so whatever authenticates the client would travel in cleartext. Use https://, a loopback host, or set allowInsecureTransport when the network is trusted.`,
           );
         }
 

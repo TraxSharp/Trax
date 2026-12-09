@@ -95,6 +95,70 @@ public class RabbitMqReceiverShutdownTests
         await stop.Should().NotThrowAsync();
     }
 
+    // RabbitMQ.Client cancels an RPC still waiting for its answer when the channel shuts under it,
+    // so a queue delete racing a closing connection ends in a TaskCanceledException. Thrown out of
+    // the host's stop, it aborted the process (exit 134) instead of letting it stop.
+    [Test]
+    public async Task StopAsync_WhenTheChannelShutsDuringTheQueueDelete_DoesNotThrowAndStillCloses()
+    {
+        var receiver = ReceiverWhoseConnectionIsClosedUnderIt();
+        var channel = Get<IChannel>(receiver, "_channel");
+        var connection = Get<IConnection>(receiver, "_connection");
+        channel
+            .QueueDeleteAsync(
+                Arg.Any<string>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
+            .ThrowsAsync(new TaskCanceledException());
+
+        var stop = async () =>
+            await receiver.StopAsync(CancellationToken.None).ConfigureAwait(false);
+
+        await stop.Should().NotThrowAsync();
+        await connection
+            .Received(1)
+            .CloseAsync(
+                Arg.Any<ushort>(),
+                Arg.Any<string>(),
+                Arg.Any<TimeSpan>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Test]
+    public async Task StopAsync_WhenTheShutdownDeadlinePasses_DoesNotThrow()
+    {
+        var receiver = ReceiverWhoseConnectionIsClosedUnderIt();
+        using var elapsed = new CancellationTokenSource();
+        await elapsed.CancelAsync();
+        var channel = Get<IChannel>(receiver, "_channel");
+        channel
+            .QueueDeleteAsync(
+                Arg.Any<string>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>()
+            )
+            .ThrowsAsync(new OperationCanceledException(elapsed.Token));
+
+        var stop = async () => await receiver.StopAsync(elapsed.Token).ConfigureAwait(false);
+
+        await stop.Should().NotThrowAsync();
+    }
+
+    private static T Get<T>(object target, string field) =>
+        (T)
+            typeof(RabbitMqTrainEventReceiver)
+                .GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)
+                .NotNull()
+                .GetValue(target)
+                .NotNull();
+
     [Test]
     public async Task DisposeAsync_WhenTheBrokerClosedTheConnection_DoesNotThrow()
     {

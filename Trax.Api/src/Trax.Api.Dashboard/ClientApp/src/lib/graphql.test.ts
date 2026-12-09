@@ -120,6 +120,123 @@ describe("the generated transport's checks", () => {
     expect(() => httpTransport({ ...options, socketUrl: "ws://other.lan:8080/trax/graphql" })).toThrow("is not over TLS");
   });
 
+  test.each([
+    "ws://ops.lan:8080@evil.example/trax/graphql",
+    "ws://ops.lan:8080\\@evil.example/trax/graphql",
+    "ws://ops.lan:8080.evil.example/trax/graphql",
+    "ws://ops.lan:80800/trax/graphql",
+    "ws://ops.lan/trax/graphql",
+    "ws://x@ops.lan:8080/trax/graphql",
+  ])("refuses the socket %j, which is not the page's origin as written", (socketUrl) => {
+    vi.stubGlobal("location", { protocol: "http:", host: "ops.lan:8080" });
+
+    expect(() => httpTransport({ ...options, socketUrl })).toThrow("is not over TLS");
+  });
+
+  test("matches the page's origin whatever its case", () => {
+    vi.stubGlobal("location", { protocol: "http:", host: "ops.lan:8080" });
+
+    expect(() => httpTransport({ ...options, socketUrl: "WS://OPS.LAN:8080/trax/graphql" })).not.toThrow();
+  });
+
+  test("refuses a cleartext socket to the page's host when the page itself is https", () => {
+    vi.stubGlobal("location", { protocol: "https:", host: "ops.lan:8080" });
+
+    expect(() => httpTransport({ ...options, socketUrl: "ws://ops.lan:8080/trax/graphql" })).toThrow("is not over TLS");
+  });
+
+  // A URL parser is the oracle: the generated checks may refuse what it reads as loopback or the page's origin, but
+  // never accept what it reads as cleartext to another host.
+  describe.each([undefined, { protocol: "http:", host: "ops.lan:8080" }])("against a URL parser, page %j", (page) => {
+    const hosts = ["localhost", "LOCALHOST", "127.0.0.1", "127.1", "127.300.0.1", "0x7f.1", "[::1]", "[0:0:0:0:0:0:0:1]", "ops.lan:8080", "ops.lan", "ops.example.com", "%6cocalhost"];
+    const between = ["", ":5000", ":5000@evil.example", "@evil.example", "\\@evil.example", ".evil.example", "%2f@evil.example", "#@evil.example", "?@evil.example", "/"];
+    const sweep = (fronts: string[], secure: string, field: "url" | "socketUrl") => {
+      for (const front of fronts)
+        for (const host of hosts)
+          for (const rest of between) {
+            const value = `${front}${host}${rest}/trax/graphql`;
+            let accepted = true;
+            try {
+              httpTransport({ ...options, [field]: value });
+            } catch {
+              accepted = false;
+            }
+            if (!accepted || !URL.canParse(value)) continue;
+            const url = new URL(value);
+            const loopback = url.hostname === "localhost" || url.hostname === "[::1]" || /^127\./.test(url.hostname);
+            const origin = field === "socketUrl" && page !== undefined && url.host === page.host;
+            expect(url.protocol === secure || loopback || origin, value).toBe(true);
+          }
+    };
+
+    test("url", () => {
+      if (page) vi.stubGlobal("location", page);
+      sweep(["http://", "HTTP://", "http:", "http:\\\\", "http:/\\", " http://", "\u0001http://", "h\tttp://", "http://user@", "http://localhost@", "https://"], "https:", "url");
+    });
+
+    test("socketUrl", () => {
+      if (page) vi.stubGlobal("location", page);
+      sweep(["ws://", "WS://", "ws:", "ws:\\\\", "ws:/\\", " ws://", "\u0001ws://", "w\ts://", "ws://user@", "ws://ops.lan:8080@", "wss://"], "wss:", "socketUrl");
+    });
+  });
+
+  test.each([
+    ["url", "http://localhost@ops.example.com/trax/graphql"],
+    ["url", "http://127.1/trax/graphql"],
+    ["url", "http://127.300.0.1/trax/graphql"],
+    ["socketUrl", "ws://127.0.0.256/trax/graphql"],
+    ["url", "HTTP://ops.example.com/trax/graphql"],
+    ["socketUrl", "ws://localhost@ops.example.com/trax/graphql"],
+    ["socketUrl", "ws://localhost\\@ops.example.com/trax/graphql"],
+    ["socketUrl", "\tws://ops.example.com/trax/graphql"],
+  ])("refuses the %s %j, which is cleartext to a host that is not loopback as written", (field, value) =>
+    expect(() => httpTransport({ ...options, [field]: value })).toThrow("is not over TLS"),
+  );
+
+  test("names the host of a refused url without its user or password", () =>
+    expect(() => httpTransport({ ...options, url: "http://ops:SECRET@ops.example.com/trax/graphql" })).toThrow(
+      /^The endpoint http:\/\/ops\.example\.com is not over TLS/,
+    ));
+
+  test.each([
+    ["url", "//ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+    ["socketUrl", "//ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+    ["socketUrl", "http://ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+    ["socketUrl", "ws://ops:SECRET@ops.example.com/trax/graphql?access_token=TOKEN"],
+  ])("refuses the %s %j without repeating its password or query", (field, value) => {
+    let message = "";
+    try {
+      httpTransport({ ...options, [field]: value });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toBe("");
+    expect(message).not.toMatch(/SECRET|TOKEN/);
+  });
+
+  // React Native's URL builds, but every getter for a part of the address throws.
+  test("checks the url and socket where URL cannot read an address", () => {
+    vi.stubGlobal(
+      "URL",
+      class {
+        get protocol(): string {
+          throw new Error("URL.protocol is not implemented");
+        }
+        get hostname(): string {
+          throw new Error("URL.hostname is not implemented");
+        }
+        get host(): string {
+          throw new Error("URL.host is not implemented");
+        }
+      },
+    );
+
+    expect(() => httpTransport({ url: "https://ops.example.com/trax/graphql", socketUrl: "wss://ops.example.com/trax/graphql" })).not.toThrow();
+    expect(() => httpTransport({ url: "http://localhost:5310/trax/graphql", socketUrl: "ws://localhost:5310/trax/graphql" })).not.toThrow();
+    expect(() => httpTransport({ ...options, url: "http://ops.example.com/trax/graphql" })).toThrow("is not over TLS");
+    expect(() => httpTransport({ ...options, socketUrl: "ws://ops.example.com/trax/graphql" })).toThrow("is not over TLS");
+  });
+
   test("allowInsecureTransport lifts both refusals", () =>
     expect(() =>
       httpTransport({

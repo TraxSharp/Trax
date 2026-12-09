@@ -324,7 +324,9 @@ public class RabbitMqTrainEventReceiver : ITrainEventReceiver
     /// Deletes this receiver's queue and closes the channel and connection if they are open.
     /// Does not dispose them; <see cref="DisposeAsync"/> does. A channel or connection the broker
     /// has already closed, including one it closes while this runs, is left as it is: the queue
-    /// is exclusive and auto-delete, so the broker removes it with the connection.
+    /// is exclusive and auto-delete, so the broker removes it with the connection. A call the
+    /// client library cancels because its channel shut, or that <paramref name="ct"/> cancels, is
+    /// skipped too: a stop that throws aborts the host rather than stopping it.
     /// </summary>
     /// <param name="ct">Cancels the close calls.</param>
     public async Task StopAsync(CancellationToken ct)
@@ -389,14 +391,20 @@ public class RabbitMqTrainEventReceiver : ITrainEventReceiver
     }
 
     // IsOpen is only a snapshot: the broker can close the connection between the check and the
-    // call. Shutting down something already shut down is not an error.
+    // call, and the client library cancels an RPC still waiting when its channel shuts. Shutting
+    // down something already shut down is not an error, and neither is running out of time to.
     private async Task IgnoringClosed(Func<Task> close)
     {
         try
         {
             await close().ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is AlreadyClosedException or ObjectDisposedException)
+        catch (Exception ex)
+            when (ex
+                    is AlreadyClosedException
+                        or ObjectDisposedException
+                        or OperationCanceledException
+            )
         {
             _logger?.LogDebug(ex, "RabbitMQ receiver connection was already closed.");
         }
