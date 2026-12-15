@@ -11,7 +11,7 @@ COPY internal ./internal
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-trimpath GOPROXY=off
 RUN go build -ldflags="-s -w -buildid= -X main.version=${VERSION}" -o /out/trax-egress ./cmd/trax-egress
 
-FROM docker.io/library/alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM docker.io/library/alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # nftables applies the rules; ca-certificates lets the check verify the names it reaches. Every package is pinned,
 # its dependencies too, so the release installs what CI tested. Alpine keeps only a branch's newest build of a
 # package, so when it replaces one this step fails: test/apk-pins.sh prints the new set (the Egress pins workflow runs
