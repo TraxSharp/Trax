@@ -9,4 +9,4 @@ FROM docker.io/library/rabbitmq:4@sha256:081a2fa04e33290157429b45fd6ec58ac4ed400
 # The tailnet's edge, on a cluster and under podman.
 FROM docker.io/library/caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS caddy
 # The Tailscale sidecar under podman. On a cluster the Tailscale operator runs its own proxy image.
-FROM docker.io/tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4 AS tailscale
+FROM docker.io/tailscale/tailscale:v1.106.4@sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c AS tailscale
