@@ -137,6 +137,15 @@
       "dotnet": { "web": "book/ShopfrontPlain/web", "postgres": "shopfront_plain", "postgres-user": "postgres", "postgres-password": "shopfront", "rabbitmq": false, "databases": [], "timeout": 15, "test-args": "" }
     },
     {
+      "name": "book-recordings",
+      "ci": false,
+      "folder": "Trax.Samples",
+      "project": "book/ShopfrontRecordings/ShopfrontRecordings.slnx",
+      "upstream": [],
+      "paths": ["Trax.Samples/book/ShopfrontRecordings/"],
+      "dotnet": { "api-dashboard": true, "postgres": "shopfront_recordings", "postgres-user": "postgres", "postgres-password": "shopfront", "rabbitmq": true, "rabbitmq-user": "guest", "rabbitmq-password": "guest", "databases": [], "timeout": 20, "test-args": "--logger console;verbosity=detailed" }
+    },
+    {
       "name": "state-machine-dotnet",
       "folder": "Trax.StateMachine/dotnet",
       "project": "Trax.StateMachine.slnx",

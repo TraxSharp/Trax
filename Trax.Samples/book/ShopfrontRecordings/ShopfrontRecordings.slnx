@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/ShopfrontRecordings.Tests/ShopfrontRecordings.Tests.csproj" />
+  </Folder>
+</Solution>

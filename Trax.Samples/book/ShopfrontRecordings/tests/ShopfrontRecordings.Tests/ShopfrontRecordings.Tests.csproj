@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The client manifest the storefront is generated from: the persisted ids it sends. -->
+    <None
+      Include="..\..\..\Shopfront\web\src\trax\manifest.json"
+      Link="shop\manifest.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <!-- What the website shows beside the recording: the machine and the workflow it runs. -->
+    <None
+      Include="..\..\..\Shopfront\Shopfront.Core\Machines\Checkout\CheckoutMachine.cs"
+      Link="shop\CheckoutMachine.cs.txt"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="..\..\..\Shopfront\Shopfront.Core\Trains\PlaceOrder\PlaceOrderTrain.cs"
+      Link="shop\PlaceOrderTrain.cs.txt"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shopfront\Shopfront.Hub\Shopfront.Hub.csproj" />
+    <!-- The worker's Program would clash with the hub's: it is reached as worker::Program. -->
+    <ProjectReference
+      Include="..\..\..\Shopfront\Shopfront.Worker\Shopfront.Worker.csproj"
+      Aliases="worker"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit.Analyzers" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+</Project>
