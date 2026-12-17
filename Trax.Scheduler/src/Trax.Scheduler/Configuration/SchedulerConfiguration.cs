@@ -301,6 +301,24 @@ public class SchedulerConfiguration
     public TimeSpan StaleInProgressTimeout { get; internal set; } = TimeSpan.FromMinutes(60);
 
     /// <summary>
+    /// How long past its own timeout a run that was cancelled, and whose host shows no sign of
+    /// life, stays InProgress before it is failed.
+    /// </summary>
+    /// <remarks>
+    /// CancelTimedOutJobsJunction asks a run that overran its timeout to cancel, but only a
+    /// process still running it can act on that. When the process is gone (a Lambda killed at its
+    /// deadline, a crashed worker), the run would otherwise wait for
+    /// <see cref="StaleInProgressTimeout"/> and keep its manifest from running. The
+    /// ManifestManager's ReapStaleInProgressMetadataJunction fails such a run once it is this far
+    /// past its timeout and its host (<c>HostInstanceId</c>) has written no heartbeat within this
+    /// long. A run on a host that still beats is left to cancel cooperatively. A host that writes
+    /// no heartbeat (a Lambda runner builds no hosted services) is treated as gone, so the default,
+    /// 15 minutes, is AWS Lambda's longest invocation: a run this far past its timeout cannot still
+    /// be inside one.
+    /// </remarks>
+    public TimeSpan UnacknowledgedCancelGrace { get; internal set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>
     /// How long a work queue entry may stay unconfirmed before the ManifestManager resolves it.
     /// </summary>
     /// <remarks>

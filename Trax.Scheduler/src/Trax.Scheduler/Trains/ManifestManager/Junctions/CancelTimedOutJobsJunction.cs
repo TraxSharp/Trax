@@ -32,6 +32,11 @@ namespace Trax.Scheduler.Trains.ManifestManager.Junctions;
 /// does not create a dead letter: it consumes the occurrence it ran for, so a scheduled manifest
 /// next runs at its next scheduled occurrence.
 ///
+/// Only a process still running the job can act on the request. When none is (a Lambda killed at
+/// its deadline), ReapStaleInProgressMetadataJunction fails the run once it is
+/// <see cref="SchedulerConfiguration.UnacknowledgedCancelGrace"/> past its timeout on a host with no
+/// heartbeat.
+///
 /// This junction runs first in the ManifestManagerTrain chain, before the manifests are loaded.
 /// </remarks>
 internal sealed class CancelTimedOutJobsJunction(

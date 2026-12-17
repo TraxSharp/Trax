@@ -33,6 +33,12 @@ namespace Trax.Scheduler.Trains.ManifestManager.Junctions;
 /// CancelTimedOutJobsJunction and only then, once cancellation has had the same time to land,
 /// failed here.
 ///
+/// A cancelled run whose host shows no sign of life does not wait that long: once it is
+/// <see cref="SchedulerConfiguration.UnacknowledgedCancelGrace"/> past its own timeout and its host
+/// has written no heartbeat within that grace, nothing is left to act on the cancellation, so it is
+/// failed (<c>CancellationNotAcknowledged</c>) and its manifest can run again. A run on a host that
+/// still beats keeps the longer wait.
+///
 /// A run of a train in <see cref="SchedulerConfiguration.ExcludedTrainTypeNames"/> (the scheduler's
 /// own and every <c>ExcludeFromMaxActiveJobs</c> train) has no timeout, so it is judged by its host
 /// instead: it is failed once it started more than <see cref="ExcludedOrphanedAfter"/> ago and its
@@ -77,6 +83,7 @@ internal sealed class ReapStaleInProgressMetadataJunction(
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         await ReapOrphanedExcludedRunsAsync(now).ConfigureAwait(false);
+        await ReapUnacknowledgedCancelsAsync(now).ConfigureAwait(false);
         var staleMetadata = await FindStaleRunsAsync(now).ConfigureAwait(false);
 
         if (staleMetadata.Count == 0)
@@ -173,6 +180,115 @@ internal sealed class ReapStaleInProgressMetadataJunction(
             )
             .ConfigureAwait(false);
         await outcomeEvents.FailedAsync(dataContext, reaped).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Fails the cancelled runs nobody is left to cancel: InProgress, cancellation requested, more
+    /// than <see cref="SchedulerConfiguration.UnacknowledgedCancelGrace"/> past their own timeout,
+    /// and on a host that has not beaten within that grace (by the same process, as for the
+    /// excluded runs). A run on a timeout of 20 minutes and a grace of 15, started at 15:43:29 on a
+    /// Lambda that was killed at 15:58:29, is cancelled at 16:03:34 and failed at the first cycle
+    /// after 16:18:29, not at the stale timeout. The cancel is taken as requested when the run
+    /// passed its timeout, the earliest CancelTimedOutJobsJunction asks; no column records the
+    /// moment. What protects a run still working is its host's heartbeat, not that moment: a run
+    /// on a host that beats is left to cancel cooperatively and to the stale timeout.
+    /// </summary>
+    private async Task ReapUnacknowledgedCancelsAsync(DateTime now)
+    {
+        var grace = config.UnacknowledgedCancelGrace;
+        var beatCutoff = now - grace;
+        var unacknowledged = dataContext.Metadatas.Where(m =>
+            m.TrainState == TrainState.InProgress
+            && m.CancellationRequested
+            && m.StartTime < beatCutoff
+            && !config.ExcludedTrainTypeNames.Contains(m.Name)
+            && !dataContext.HostHeartbeats.Any(h =>
+                h.InstanceId == m.HostInstanceId
+                && h.LastHeartbeatAt >= beatCutoff
+                && h.StartedAt <= m.StartTime.AddSeconds(FirstBeatSlackSeconds)
+            )
+        );
+        var candidates = await unacknowledged
+            .Select(m => new TimedRun(
+                m.Id,
+                m.ParentId,
+                m.Name,
+                m.StartTime,
+                m.ManifestId,
+                m.Manifest != null ? m.Manifest.TimeoutSeconds : null
+            ))
+            .AsNoTracking()
+            .ToListAsync(CancellationToken)
+            .ConfigureAwait(false);
+        if (candidates.Count == 0)
+            return;
+
+        var bounds = await RunTimeouts
+            .ResolveAsync(dataContext, config, candidates, CancellationToken)
+            .ConfigureAwait(false);
+
+        var ids = UnacknowledgedIds(candidates, bounds, now, grace);
+        if (ids.Count == 0)
+            return;
+
+        var reaped = await ReapedRuns
+            .FailAsync(
+                dataContext,
+                unacknowledged.Where(m => ids.Contains(m.Id)),
+                ids,
+                "The run passed its timeout and was cancelled, and no live host acknowledged the "
+                    + "cancellation within the unacknowledged cancel grace",
+                "CancellationNotAcknowledged",
+                nameof(ReapStaleInProgressMetadataJunction),
+                timeProvider,
+                CancellationToken
+            )
+            .ConfigureAwait(false);
+
+        logger.LogInformation(
+            "ReapStaleInProgressMetadataJunction: {Count} cancelled job(s) with no live host marked as failed",
+            reaped.Count
+        );
+
+        await outcomeEvents.FailedAsync(dataContext, reaped).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The candidates more than <paramref name="grace"/> past their own timeout, each logged; a run
+    /// with no resolved timeout, or an excluded one, is left to the other paths.
+    /// </summary>
+    private List<long> UnacknowledgedIds(
+        List<TimedRun> candidates,
+        Dictionary<long, RunBound> bounds,
+        DateTime now,
+        TimeSpan grace
+    )
+    {
+        var ids = new List<long>();
+        foreach (var md in candidates)
+        {
+            var bound = bounds[md.Id];
+            if (bound.Excluded || bound.Timeout is not { } timeout)
+                continue;
+            var timedOutAt = md.StartTime + timeout;
+            if (now - timedOutAt <= grace)
+                continue;
+
+            ids.Add(md.Id);
+            logger.LogWarning(
+                "Metadata {MetadataId} (train: {TrainName}, manifest: {ManifestId}) passed its "
+                    + "timeout of {Timeout} at {TimedOutAt} and was cancelled, but no live host has "
+                    + "acknowledged it in the {Elapsed} since — marking as failed",
+                md.Id,
+                md.Name,
+                bound.RootManifestId,
+                timeout,
+                timedOutAt,
+                now - timedOutAt
+            );
+        }
+
+        return ids;
     }
 
     private List<long> StaleIds(List<TimedRun> staleMetadata)

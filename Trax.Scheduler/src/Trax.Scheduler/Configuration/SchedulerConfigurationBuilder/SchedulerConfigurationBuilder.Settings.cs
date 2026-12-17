@@ -364,6 +364,22 @@ public partial class SchedulerConfigurationBuilder
     }
 
     /// <summary>
+    /// Sets how long past its own timeout a cancelled run whose host shows no sign of life stays
+    /// InProgress before it is failed, rather than waiting for the stale in-progress timeout. A run
+    /// on a host that still writes heartbeats is never failed this way.
+    /// </summary>
+    /// <param name="grace">
+    /// The grace (default: 15 minutes, AWS Lambda's longest invocation). Must be between one second
+    /// and ten years; the scheduler refuses to build otherwise.
+    /// </param>
+    /// <returns>The builder for method chaining</returns>
+    public SchedulerConfigurationBuilder UnacknowledgedCancelGrace(TimeSpan grace)
+    {
+        _configuration.UnacknowledgedCancelGrace = grace;
+        return this;
+    }
+
+    /// <summary>
     /// Sets how long a work queue entry may stay unconfirmed, in the middle of a two-phase
     /// enqueue, before it is resolved.
     /// </summary>

@@ -27,6 +27,7 @@ public class ManifestTimeoutStaleReapTests : TestSetup
     private SchedulerConfiguration? _config;
     private TimeSpan _previousStale;
     private TimeSpan _previousDefault;
+    private TimeSpan _previousCancelGrace;
 
     public override async Task TestSetUp()
     {
@@ -36,6 +37,11 @@ public class ManifestTimeoutStaleReapTests : TestSetup
         _previousDefault = _config.NotNull().DefaultJobTimeout;
         _config.NotNull().StaleInProgressTimeout = TimeSpan.FromMinutes(60);
         _config.NotNull().DefaultJobTimeout = TimeSpan.FromMinutes(20);
+        // These runs have no host that beats, so a cancelled one past its timeout would be failed
+        // by the unacknowledged-cancel path (ReapStaleInProgressMetadataJunctionTests covers it);
+        // these tests are about the stale timeout's thresholds.
+        _previousCancelGrace = _config.NotNull().UnacknowledgedCancelGrace;
+        _config.NotNull().UnacknowledgedCancelGrace = TimeSpan.FromHours(24);
     }
 
     [TearDown]
@@ -43,6 +49,7 @@ public class ManifestTimeoutStaleReapTests : TestSetup
     {
         _config.NotNull().StaleInProgressTimeout = _previousStale;
         _config.NotNull().DefaultJobTimeout = _previousDefault;
+        _config.NotNull().UnacknowledgedCancelGrace = _previousCancelGrace;
     }
 
     [LeavesStuckRuns(

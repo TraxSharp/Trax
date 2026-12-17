@@ -70,6 +70,10 @@ public partial class SchedulerConfigurationBuilder
                 nameof(StaleInProgressTimeout)
             ),
             SchedulerConfigLimits.PositiveDuration(
+                _configuration.UnacknowledgedCancelGrace,
+                nameof(UnacknowledgedCancelGrace)
+            ),
+            SchedulerConfigLimits.PositiveDuration(
                 _configuration.StaleStagedEntryTimeout,
                 nameof(StaleStagedEntryTimeout)
             ),

@@ -25,6 +25,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
 {
     private IManifestManagerTrain? _train;
     private SchedulerConfiguration? _config;
+    private TimeSpan _previousCancelGrace;
 
     public override async Task TestSetUp()
     {
@@ -37,11 +38,17 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         // timeout: a longer DefaultJobTimeout would extend the reaper's threshold to match it.
         _config.NotNull().StalePendingTimeout = TimeSpan.FromHours(24);
         _config.NotNull().DefaultJobTimeout = TimeSpan.FromSeconds(1);
+        // A one-second job timeout gets every seeded run cancelled in the same cycle, and the
+        // seeded runs have no host that beats, so keep the unacknowledged-cancel path out of the
+        // stale timeout's tests; the region that tests it sets its own.
+        _previousCancelGrace = _config.NotNull().UnacknowledgedCancelGrace;
+        _config.NotNull().UnacknowledgedCancelGrace = TimeSpan.FromHours(24);
     }
 
     [TearDown]
     public async Task ReapStaleInProgressMetadataJunctionTestsTearDown()
     {
+        _config.NotNull().UnacknowledgedCancelGrace = _previousCancelGrace;
         if (_train is IDisposable disposable)
             disposable.Dispose();
     }
@@ -630,6 +637,135 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
             .Metadatas.AsNoTracking()
             .FirstAsync(m => m.Id == run.Id)
             .ConfigureAwait(false);
+    }
+
+    #endregion
+
+    #region Unacknowledged cancels
+
+    // A run past its 20-minute timeout was cancelled, but a Lambda killed at its deadline is not there
+    // to act on it. With a grace of 15 minutes it is failed 35 minutes after it started, not at the
+    // 60-minute stale timeout, unless its host still beats.
+
+    [Test]
+    public async Task Run_CancelledRunWithNoLiveHostPastTheGrace_IsFailed()
+    {
+        var run = await CancelledRun($"lambda-{Guid.NewGuid():N}", startedMinutesAgo: 36);
+
+        await RunWithCancelGrace();
+
+        var loaded = await Load(run);
+        loaded
+            .TrainState.Should()
+            .Be(TrainState.Failed, "nothing is left to act on its cancellation");
+        loaded.FailureException.Should().Be("CancellationNotAcknowledged");
+        loaded.FailureJunction.Should().Be("ReapStaleInProgressMetadataJunction");
+        loaded.EndTime.Should().NotBeNull();
+    }
+
+    [LeavesStuckRuns(
+        "Seeds a cancelled run with no live host, still inside the grace, which the reaper must leave alone."
+    )]
+    [Test]
+    public async Task Run_CancelledRunWithNoLiveHostInsideTheGrace_IsNotReaped()
+    {
+        var run = await CancelledRun($"lambda-{Guid.NewGuid():N}", startedMinutesAgo: 34);
+
+        await RunWithCancelGrace();
+
+        (await Load(run))
+            .TrainState.Should()
+            .Be(TrainState.InProgress, "it is 14 minutes past its timeout, inside the grace");
+    }
+
+    [LeavesStuckRuns(
+        "Seeds a cancelled run on a host that still beats, which the reaper must leave alone."
+    )]
+    [Test]
+    public async Task Run_CancelledRunOnALiveHost_IsNotReaped()
+    {
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var host = await Heartbeat(now, startedAt: now.AddMinutes(-120));
+        var run = await CancelledRun(host, startedMinutesAgo: 50);
+
+        await RunWithCancelGrace();
+
+        (await Load(run))
+            .TrainState.Should()
+            .Be(
+                TrainState.InProgress,
+                "its host still beats, so the run may still be cancelling cooperatively"
+            );
+    }
+
+    [LeavesStuckRuns(
+        "Seeds a run inside its own timeout, with no live host, which the reaper must leave alone."
+    )]
+    [Test]
+    public async Task Run_RunNotCancelledWithNoLiveHost_IsNotReaped()
+    {
+        // A manifest timeout of an hour: CancelTimedOutJobsJunction does not cancel it at 50
+        // minutes, so the new path, which only fails cancelled runs, leaves it alone.
+        var run = await CancelledRun(
+            $"lambda-{Guid.NewGuid():N}",
+            startedMinutesAgo: 50,
+            cancelRequested: false,
+            manifestTimeoutSeconds: 3600
+        );
+
+        await RunWithCancelGrace();
+
+        var loaded = await Load(run);
+        loaded.TrainState.Should().Be(TrainState.InProgress);
+        loaded.CancellationRequested.Should().BeFalse();
+    }
+
+    private async Task RunWithCancelGrace()
+    {
+        _config.NotNull().DefaultJobTimeout = TimeSpan.FromMinutes(20);
+        _config.NotNull().StaleInProgressTimeout = TimeSpan.FromMinutes(60);
+        _config.NotNull().UnacknowledgedCancelGrace = TimeSpan.FromMinutes(15);
+        await _train.NotNull().Run(Unit.Default).ConfigureAwait(false);
+    }
+
+    private async Task<Metadata> CancelledRun(
+        string host,
+        int startedMinutesAgo,
+        bool cancelRequested = true,
+        int? manifestTimeoutSeconds = null
+    )
+    {
+        var manifest = await CreateManifest().ConfigureAwait(false);
+        if (manifestTimeoutSeconds is { } seconds)
+        {
+            await DataContext
+                .Manifests.Where(m => m.Id == manifest.Id)
+                .ExecuteUpdateAsync(
+                    s => s.SetProperty(m => m.TimeoutSeconds, seconds),
+                    CancellationToken.None
+                )
+                .ConfigureAwait(false);
+        }
+
+        var metadata = await CreateMetadata(
+                manifest,
+                TrainState.InProgress,
+                startTime: TimeProvider
+                    .System.GetUtcNow()
+                    .UtcDateTime.AddMinutes(-startedMinutesAgo)
+            )
+            .ConfigureAwait(false);
+        await DataContext
+            .Metadatas.Where(m => m.Id == metadata.Id)
+            .ExecuteUpdateAsync(
+                s =>
+                    s.SetProperty(m => m.HostInstanceId, host)
+                        .SetProperty(m => m.CancellationRequested, cancelRequested),
+                CancellationToken.None
+            )
+            .ConfigureAwait(false);
+        DataContext.Reset();
+        return metadata;
     }
 
     #endregion

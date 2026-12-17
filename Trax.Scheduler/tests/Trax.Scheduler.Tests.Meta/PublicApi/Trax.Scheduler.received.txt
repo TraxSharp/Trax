@@ -161,6 +161,7 @@ namespace Trax.Scheduler.Configuration
         public System.TimeSpan StaleInProgressTimeout { get; }
         public System.TimeSpan StalePendingTimeout { get; }
         public System.TimeSpan StaleStagedEntryTimeout { get; }
+        public System.TimeSpan UnacknowledgedCancelGrace { get; }
     }
     public class SchedulerConfigurationBuilder
     {
@@ -271,6 +272,7 @@ namespace Trax.Scheduler.Configuration
                 "Input"})] System.Func<TSource, System.ValueTuple<string, TInput>> map, System.Func<TSource, string> dependsOn, System.Action<Trax.Scheduler.Configuration.ScheduleOptions>? options = null, System.Action<TSource, Trax.Scheduler.Configuration.ManifestOptions>? configureEach = null)
             where TTrain : Trax.Effect.Services.ServiceTrain.IServiceTrain<TInput, TOutput>
             where TInput : Trax.Effect.Models.Manifest.IManifestProperties { }
+        public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder UnacknowledgedCancelGrace(System.TimeSpan grace) { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder UseRemoteRun(System.Action<Trax.Scheduler.Configuration.RemoteRunOptions> configure) { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder UseRemoteWorkers(System.Action<Trax.Scheduler.Configuration.RemoteWorkerOptions> configure, System.Action<Trax.Scheduler.Configuration.SubmitterRouting>? routing = null) { }
     }
