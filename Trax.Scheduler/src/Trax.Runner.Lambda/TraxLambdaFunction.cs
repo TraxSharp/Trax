@@ -168,9 +168,11 @@ public abstract class TraxLambdaFunction
     /// <remarks>
     /// Cancelling at <c>RemainingTime</c> itself cancels at the instant Lambda freezes or kills the
     /// environment, so the uncancellable terminal write has nowhere to happen: the row stays
-    /// <c>InProgress</c> holding its subject until <c>StaleInProgressTimeout</c>, and the reaper
-    /// then records <c>Failed</c> rather than <c>Cancelled</c>, which a manifest counts toward
-    /// retries and dead letters. Widen this for a data provider with a slower write path.
+    /// <c>InProgress</c> holding its subject until the scheduler fails it. A Lambda writes no
+    /// heartbeat, so that is at the run's timeout plus <c>UnacknowledgedCancelGrace</c>, or at
+    /// <c>StaleInProgressTimeout</c> if that comes first, and the reaper records <c>Failed</c>
+    /// rather than <c>Cancelled</c>, which a manifest counts toward retries and dead letters.
+    /// Widen this for a data provider with a slower write path.
     /// <para>
     /// At most half of the time left is held back, so a function whose timeout is at or below
     /// the margin (AWS's default is three seconds) still runs its work, with a warning logged once

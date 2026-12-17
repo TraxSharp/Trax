@@ -153,7 +153,8 @@ reached a terminal state. `null` means no serialization.
 
 A subject is released when its run reaches any terminal state, including `Failed` written by a
 stale-run reaper (`StalePendingTimeout`, 20 minutes by default; `StaleInProgressTimeout`, 60 minutes
-by default) or by the scheduler's startup recovery (`RecoverStuckJobsOnStartup`, on by default).
+by default; or, for a run cancelled at its timeout whose host stopped beating, `UnacknowledgedCancelGrace`
+past that timeout, 15 minutes by default) or by the scheduler's startup recovery (`RecoverStuckJobsOnStartup`, on by default).
 [How queued work stays durable and serialized](/docs/mediator/queued-work#what-bounds-subject-serialization)
 explains what that means for the guarantee.
 

@@ -40,7 +40,7 @@ A cancelled run that nothing is left to cancel does not wait that long. `CancelT
 
 The scheduler's own trains and those left out with `ExcludeFromMaxActiveJobs<T>()` have no timeout, so their runs are judged by their host instead: such a run is failed, with `FailureException` `HostStoppedBeating`, once it started more than 20 minutes ago (a deploy's default drain timeout plus its margin) and the host named by its `HostInstanceId` has written no [heartbeat](/docs/sdk-reference/configuration/host-tracking) since. Only a heartbeat from a process that started before the run counts, so a replacement that reuses the instance id (a pod replaced under the same name) does not keep the run alive. A run on a host that still beats is never failed here, however long it runs. This is what fails such a run after a forced deploy killed its host, since a hub that starts while [drained](/docs/reference/drain-before-a-deploy) skips its startup recovery.
 
-Newly-failed metadata from both stale reapers is counted by `LoadManifestsJunction` in the same ManifestManager cycle, enabling dead-lettering if retries are exhausted.
+Newly-failed metadata from both stale reapers, the unacknowledged cancels included, is counted by `LoadManifestsJunction` in the same ManifestManager cycle, enabling dead-lettering if retries are exhausted.
 
 Failing a run, from either reaper, also releases its [subject key](/docs/mediator/queued-work#two-mutations-for-one-record), so a run still pending past `StalePendingTimeout` or still working past its stale threshold stops holding its subject.
 

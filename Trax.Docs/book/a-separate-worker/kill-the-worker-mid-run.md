@@ -44,8 +44,11 @@ default, is how long a run may stay in progress before the hub fails it. A run i
 later of the stale timeout and its own timeout plus the gap the defaults leave between the two
 (`StaleInProgressTimeout` minus `DefaultJobTimeout`, never less than zero), counted from when it
 started, so a run still inside its own timeout is never failed while it runs. With the defaults
-that is an hour. Development sets 30 seconds and a minute, so the fulfilment is failed a minute
-after it started. Shortening only the stale timeout to a minute would fail it after 20 minutes,
+that is an hour. A run whose host has stopped beating, as the killed worker has, is failed sooner:
+the hub cancels it at its timeout, and once `UnacknowledgedCancelGrace` (15 minutes by default)
+has passed since then with no heartbeat from its host, nothing is left to act on the cancel, so it
+is failed. With the defaults that is 35 minutes after it started. Development sets 30 seconds and
+a minute, so the stale timeout comes first and the fulfilment is failed a minute after it started. Shortening only the stale timeout to a minute would fail it after 20 minutes,
 when its own timeout runs out, rather than after an hour.
 
 The run is `Failed` now, and its reason says why. A fulfilment has no manifest, so nothing retries

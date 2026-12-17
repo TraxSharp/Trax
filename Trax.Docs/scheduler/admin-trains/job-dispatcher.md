@@ -142,7 +142,8 @@ A run that was delivered but never finished is not the dispatcher's to see. The 
 fails a run still `Pending` after `StalePendingTimeout` (a runner that received the job and died
 before starting it), and its
 [stale in-progress reaper](/docs/scheduler/admin-trains/manifest-manager#reapstaleinprogressmetadatajunction)
-fails one still `InProgress` long past its timeout (a Lambda hard kill, an out-of-memory crash).
+fails one still `InProgress` long past its timeout (a Lambda hard kill, an out-of-memory crash),
+or `UnacknowledgedCancelGrace` past it once its host has stopped beating.
 Both record ordinary failed runs, which count toward the manifest's retries and dead letter.
 
 #### Throttled backends
