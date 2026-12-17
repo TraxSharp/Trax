@@ -8,11 +8,17 @@ export default function LessCode() {
     <DemoSection
       title="With Trax and without"
       intro={
+        <>
         <p>
           The same online shop is in the repository twice, with the same behaviour and the same tests: once with Trax, and
           once by hand in plain ASP.NET Core. Both are built and tested on every change. Every number below is the line
           count of real files. Open a row to see them.
         </p>
+        <p>
+          The Trax shop shows both ways of writing it. The checkout is a C# class, CheckoutMachine.cs, and returns are
+          written as features with no class of their own. Either works, in the same app.
+        </p>
+        </>
       }
       links={[
         { href: "/docs/book", label: "How the shop is built, chapter by chapter" },
