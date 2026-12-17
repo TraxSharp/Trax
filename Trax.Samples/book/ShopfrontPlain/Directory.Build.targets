@@ -1,0 +1,28 @@
+<Project>
+  <!--
+    Nothing restores on a developer's machine here: builds run in the trax-test runner, and its
+    restore writes a missing lockfile there and not back into the checkout. So while a project's
+    lockfile is not yet tracked by git, the build prints it between markers, for save-lockfiles to
+    copy into the checkout. A committed lockfile prints nothing, here or in CI.
+  -->
+  <Target
+    Name="PrintUntrackedLockfile"
+    AfterTargets="Build"
+    Condition="Exists('$(MSBuildProjectDirectory)/packages.lock.json')"
+  >
+    <Exec
+      Command="git status --porcelain --untracked-files=all -- packages.lock.json"
+      WorkingDirectory="$(MSBuildProjectDirectory)"
+      ConsoleToMSBuild="true"
+      IgnoreExitCode="true"
+      StandardOutputImportance="low"
+    >
+      <Output TaskParameter="ConsoleOutput" PropertyName="_PlainLockStatus" />
+    </Exec>
+    <Message
+      Importance="high"
+      Condition="$(_PlainLockStatus.StartsWith('??'))"
+      Text="--- lockfile $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)/packages.lock.json')) ---%0A$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/packages.lock.json'))%0A--- end lockfile ---"
+    />
+  </Target>
+</Project>
