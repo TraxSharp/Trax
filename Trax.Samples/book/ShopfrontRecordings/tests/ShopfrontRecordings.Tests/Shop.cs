@@ -19,9 +19,9 @@ internal sealed class Shop : IAsyncDisposable
         "Host=localhost;Database=shopfront_recordings;Username=postgres;Password=shopfront";
 
     private readonly WebApplicationFactory<Program> _hub;
-    private readonly WebApplicationFactory<worker::Program> _worker;
+    private readonly WebApplicationFactory<worker::Program>? _worker;
 
-    private Shop(WebApplicationFactory<Program> hub, WebApplicationFactory<worker::Program> worker)
+    private Shop(WebApplicationFactory<Program> hub, WebApplicationFactory<worker::Program>? worker)
     {
         _hub = hub;
         _worker = worker;
@@ -29,7 +29,9 @@ internal sealed class Shop : IAsyncDisposable
 
     public TestServer Hub => _hub.Server;
 
-    public static async Task<Shop> Start()
+    // With withWorker false the hub runs alone, and the recording starts its worker as a process
+    // of its own (WorkerProcess), which it can kill.
+    public static async Task<Shop> Start(bool withWorker = true)
     {
         await Reset().ConfigureAwait(false);
         var hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
@@ -38,6 +40,8 @@ internal sealed class Shop : IAsyncDisposable
         );
         // The hub first: it migrates, and the worker finds the tables it made.
         _ = hub.Server;
+        if (!withWorker)
+            return new Shop(hub, worker: null);
         var worker = new WebApplicationFactory<worker::Program>().WithWebHostBuilder(host =>
             Quiet(host.UseEnvironment("Development"))
                 .UseSetting("ConnectionStrings:Shopfront", ConnectionString)
@@ -72,7 +76,8 @@ internal sealed class Shop : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _worker.DisposeAsync().ConfigureAwait(false);
+        if (_worker is not null)
+            await _worker.DisposeAsync().ConfigureAwait(false);
         await _hub.DisposeAsync().ConfigureAwait(false);
     }
 

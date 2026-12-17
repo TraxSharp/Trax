@@ -53,7 +53,17 @@ internal static class WebsiteCopy
     {
         var copy = new JsonObject();
         foreach (
-            var name in new[] { "key", "title", "caption", "end", "cart", "injected", "orders" }
+            var name in new[]
+            {
+                "key",
+                "title",
+                "caption",
+                "end",
+                "cart",
+                "injected",
+                "orders",
+                "decision",
+            }
         )
             copy[name] = recording[name]?.DeepClone();
         copy["recordedAt"] = recording["startedAt"]?.DeepClone();
@@ -122,7 +132,7 @@ internal static class WebsiteCopy
 
     // Shortens every idle stretch past IdleMs to CompressedGap, marking the event after it with
     // gap, the milliseconds taken out.
-    private static JsonArray Compress(JsonArray events)
+    internal static JsonArray Compress(JsonArray events)
     {
         long shift = 0;
         long? previous = null;
@@ -179,6 +189,6 @@ internal static class WebsiteCopy
         return found;
     }
 
-    private static Task<string> ShopFile(string file) =>
+    internal static Task<string> ShopFile(string file) =>
         File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "shop", file));
 }

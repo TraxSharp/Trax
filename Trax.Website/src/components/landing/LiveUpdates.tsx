@@ -1,8 +1,8 @@
-import ChatServiceReplay from "./ChatServiceReplay";
 import DemoSection from "./DemoSection";
+import LiveReplay from "./LiveReplay";
 
-// The ChatService sample, replayed from its recording along one path: two messages, Charlie refused, Charlie added,
-// and a message he now receives.
+// One checkout in the shop followed on the customer's laptop and phone, and another customer asking for it by its id
+// and getting nothing, recorded from the shop.
 export default function LiveUpdates() {
   return (
     <DemoSection
@@ -10,30 +10,31 @@ export default function LiveUpdates() {
       title="Changes reach the people allowed to see them"
       intro={
         <p>
-            In the ChatService sample, each message is a workflow, and when it finishes the server pushes it to everyone
-            in the room. Someone outside the room is refused until they are added.
+          A customer checks out on her laptop with the same checkout open on her phone. Each change she makes is pushed
+          to both screens as it happens. Another signed-in customer who has the checkout&apos;s id asks to follow it and
+          to read it. The shop answers him as if there were no such checkout, because it is not his.
         </p>
       }
       links={[
-        { href: "/docs/samples/chat-service", label: "Read the sample" },
-        { href: "/docs/security/secure-a-graphql-host", label: "Securing a GraphQL host" },
+        { href: "/docs/book/the-machine-places-the-order", label: "The checkout, step by step" },
+        { href: "/docs/security/authorization-rules", label: "Authorization rules" },
       ]}
       source={{
-        folder: "ChatService",
+        root: "book",
+        folder: "Shopfront",
         files: [
-          { path: "Trax.Samples.ChatService/Trains/SendMessage/SendMessageTrain.cs", label: "the workflow each message runs" },
-          { path: "Trax.Samples.ChatService/Hooks/ChatLifecycleHook.cs", label: "publishes each finished message to the room's topic" },
-          { path: "Trax.Samples.ChatService/Subscriptions/ChatSubscriptions.cs", label: "onChatEvent, admitting only the room's participants" },
-          { path: "Trax.Samples.ChatService.Api/Program.cs", label: "API keys, the hook and the subscription wired up" },
+          { path: "Shopfront.Core/Machines/Checkout/CheckoutMachine.cs", label: "the checkout, owned by the customer who starts it" },
+          { path: "Shopfront.Hub/Program.cs", label: "the hub that serves it and pushes each change" },
         ],
-        docs: "/docs/samples/chat-service",
+        docs: "/docs/book/the-machine-places-the-order",
         run: [
-          "dotnet run --project samples/ChatService/Trax.Samples.ChatService.Api",
-          "cd samples/ChatService/Trax.Samples.ChatService.Client && npm ci && npm run dev",
+          "cd book/Shopfront",
+          "# start Postgres and RabbitMQ as README.md shows, then",
+          "dotnet run --project Shopfront.Hub --urls http://localhost:5080",
         ],
       }}
     >
-      <ChatServiceReplay />
+      <LiveReplay />
     </DemoSection>
   );
 }

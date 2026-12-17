@@ -21,6 +21,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <None
+      Include="..\..\..\Shopfront\Shopfront.Core\Trains\FulfilOrder\FulfilOrderTrain.cs"
+      Link="shop\FulfilOrderTrain.cs.txt"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
       Include="..\..\..\Shopfront\Shopfront.Core\Trains\PlaceOrder\PlaceOrderTrain.cs"
       Link="shop\PlaceOrderTrain.cs.txt"
       CopyToOutputDirectory="PreserveNewest"

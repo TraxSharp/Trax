@@ -26,6 +26,9 @@ internal sealed class CheckoutTake : IAsyncDisposable
         "QueueFulfilmentJunction",
     ];
 
+    // The one step PlaceOrderTrain runs after its fraud check holds an order.
+    private static readonly string[] AfterAHold = ["RefuseOrderJunction"];
+
     // How far apart the two presses of a double click are.
     private static readonly TimeSpan DoubleClick = TimeSpan.FromMilliseconds(120);
 
@@ -41,6 +44,8 @@ internal sealed class CheckoutTake : IAsyncDisposable
     private readonly Dictionary<string, long?> _answered = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
     private int _requests;
+    private Storefront? _outsider;
+    private PushSocket? _outsiderSocket;
 
     private CheckoutTake(
         Shop shop,
@@ -83,6 +88,15 @@ internal sealed class CheckoutTake : IAsyncDisposable
         );
         await using (take.ConfigureAwait(false))
         {
+            if (scenario.Outsider)
+            {
+                take._outsider = await Storefront
+                    .SignIn(shop.Hub, $"outsider-{scenario.Key}")
+                    .ConfigureAwait(false);
+                take._outsiderSocket = await PushSocket
+                    .Open(shop.Hub, take._outsider.Token)
+                    .ConfigureAwait(false);
+            }
             var (instanceId, runId) = await take.Run(catalogue).ConfigureAwait(false);
             return await take.Written(catalogue, instanceId, runId).ConfigureAwait(false);
         }
@@ -92,6 +106,9 @@ internal sealed class CheckoutTake : IAsyncDisposable
     {
         await _laptopSocket.DisposeAsync().ConfigureAwait(false);
         await _phoneSocket.DisposeAsync().ConfigureAwait(false);
+        if (_outsiderSocket is not null)
+            await _outsiderSocket.DisposeAsync().ConfigureAwait(false);
+        _outsider?.Dispose();
         _laptop.Dispose();
         _phone.Dispose();
     }
@@ -103,6 +120,7 @@ internal sealed class CheckoutTake : IAsyncDisposable
         var started = await Send("start", "Open the checkout", Variables()).ConfigureAwait(false);
         var id = started.GetProperty("id").GetString().NotNull();
         await Follow(id).ConfigureAwait(false);
+        await TryAsAnOutsider(id).ConfigureAwait(false);
 
         await Task.Delay(Pace, Clock).ConfigureAwait(false);
         var lines = _scenario.Cart.Select(p => new { sku = p.Sku, quantity = p.Quantity }).ToList();
@@ -244,6 +262,58 @@ internal sealed class CheckoutTake : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
+    // Another customer, signed in as himself, asks to follow this checkout and to read it, by its
+    // id. Whatever the hub sends him goes on the timeline as it came.
+    private async Task TryAsAnOutsider(string id)
+    {
+        if (_outsider is null || _outsiderSocket is null)
+            return;
+        Timeline.Add(
+            "request",
+            new JsonObject
+            {
+                ["screen"] = "outsider",
+                ["operation"] = "changed",
+                ["label"] = "Follow her checkout",
+            }
+        );
+        await _outsiderSocket
+            .Subscribe(
+                _documents.Checkout("changed"),
+                new { id },
+                payload =>
+                    Timeline.Add(
+                        "outsider",
+                        new JsonObject
+                        {
+                            ["operation"] = "changed",
+                            ["payload"] = JsonNode.Parse(payload.GetRawText()),
+                        }
+                    )
+            )
+            .ConfigureAwait(false);
+        Timeline.Add(
+            "request",
+            new JsonObject
+            {
+                ["screen"] = "outsider",
+                ["operation"] = "get",
+                ["label"] = "Read her checkout",
+            }
+        );
+        var read = await _outsider
+            .Send(_documents.Checkout("get"), new { id })
+            .ConfigureAwait(false);
+        Timeline.Add(
+            "outsider",
+            new JsonObject
+            {
+                ["operation"] = "get",
+                ["payload"] = JsonNode.Parse(read.GetRawText()),
+            }
+        );
+    }
+
     private void Pushed(Screen screen, JsonElement payload)
     {
         var at = Timeline.Now;
@@ -333,24 +403,25 @@ internal sealed class CheckoutTake : IAsyncDisposable
         var read = await _laptop.Send(_documents.RunProgress, new { runId }).ConfigureAwait(false);
         var run = read.GetProperty("data").GetProperty("runProgress");
         var failure = run.TryGetProperty("failure", out var f) ? f.GetString() : null;
-        if (
+        var held =
             failure?.StartsWith(
                 "We could not take this order without a check",
                 StringComparison.Ordinal
             )
-            is true
-        )
+            is true;
+        if (held != _scenario.Held)
             throw new InvalidOperationException(
-                $"{_scenario.Key}: the fraud check held the order."
+                held
+                    ? $"{_scenario.Key}: the fraud check held the order."
+                    : $"{_scenario.Key}: the fraud check let the order through."
             );
+        var after = held ? AfterAHold : AfterTheCheck;
         var withheld = 0;
         foreach (var step in run.GetProperty("steps").EnumerateArray())
         {
             var hidden =
                 step.TryGetProperty("nameWithheld", out var w) && w.ValueKind == JsonValueKind.True;
-            var name = hidden
-                ? AfterTheCheck[withheld++]
-                : step.GetProperty("name").GetString() ?? "";
+            var name = hidden ? after[withheld++] : step.GetProperty("name").GetString() ?? "";
             StepEvents(step, name, hidden, failure);
         }
         Timeline.Add(
@@ -501,18 +572,20 @@ internal sealed class CheckoutTake : IAsyncDisposable
             throw new TimeoutException($"Timed out waiting for {what}.");
     }
 
-    // The recording: the scenario, the cart as the shop priced it, and the timeline.
-    private async Task<JsonObject> Written(
-        IReadOnlyDictionary<string, (string Name, decimal Price)> catalogue,
-        string instanceId,
-        string runId
-    )
+    // Waits for the last pushes, checks both screens ended at the same revision, and returns the
+    // timeline, failing on anything the hub refused the customer.
+    private async Task<JsonArray> Settled()
     {
         // Let the last pushes land before the screens are compared.
         await Task.Delay(TimeSpan.FromMilliseconds(800), Clock).ConfigureAwait(false);
         if (_laptopScreen.Revision != _phoneScreen.Revision)
             throw new InvalidOperationException(
                 $"{_scenario.Key}: the phone is at {_phoneScreen.Revision.ToString(CultureInfo.InvariantCulture)}, the laptop at {_laptopScreen.Revision.ToString(CultureInfo.InvariantCulture)}."
+            );
+        foreach (var refused in _outsiderSocket?.Problems ?? [])
+            Timeline.Add(
+                "outsider",
+                new JsonObject { ["operation"] = "changed", ["payload"] = JsonNode.Parse(refused) }
             );
         var events = Timeline.Events();
         var problems = _laptopSocket
@@ -531,6 +604,17 @@ internal sealed class CheckoutTake : IAsyncDisposable
             .ToList();
         if (problems.Count > 0)
             throw new InvalidOperationException($"{_scenario.Key}: {string.Join(" | ", problems)}");
+        return events;
+    }
+
+    // The recording: the scenario, the cart as the shop priced it, and the timeline.
+    private async Task<JsonObject> Written(
+        IReadOnlyDictionary<string, (string Name, decimal Price)> catalogue,
+        string instanceId,
+        string runId
+    )
+    {
+        var events = await Settled().ConfigureAwait(false);
 
         var lines = new JsonArray([
             .. _scenario.Cart.Select(p =>
@@ -559,10 +643,52 @@ internal sealed class CheckoutTake : IAsyncDisposable
             ["instanceId"] = instanceId,
             ["runId"] = runId,
             ["orders"] = await OrdersOf().ConfigureAwait(false),
+            ["decision"] = await DecisionOf(runId).ConfigureAwait(false),
             ["startedAt"] = Timeline.StartedAt.ToString("O", CultureInfo.InvariantCulture),
             ["events"] = events,
         };
     }
+
+    // The fraud check as the run recorded it: the live rule's answer, the way the gate went on
+    // it, and the candidate rule's answer beside it, with whether the two agreed.
+    private async Task<JsonObject> DecisionOf(string runId)
+    {
+        var db = Shop.Database();
+        await using (db.ConfigureAwait(false))
+        {
+            var rows = await db
+                .Database.SqlQuery<DecisionRow>(
+                    $"""
+                    select d.question_key as "QuestionKey", d.answer::text as "Answer",
+                           d.routes::text as "Routes", d.shadows::text as "Shadows"
+                    from trax.decision d join trax.metadata m on m.id = d.metadata_id
+                    where m.external_id = {runId}
+                    """
+                )
+                .ToListAsync()
+                .ConfigureAwait(false);
+            if (rows.Count != 1)
+                throw new InvalidOperationException(
+                    $"{_scenario.Key}: the run recorded {rows.Count.ToString(CultureInfo.InvariantCulture)} decisions, not one."
+                );
+            var row = rows[0];
+            var shadow = JsonNode.Parse(row.Shadows ?? "[]")?.AsArray().FirstOrDefault();
+            return new JsonObject
+            {
+                ["question"] = row.QuestionKey,
+                ["live"] = Probability(JsonNode.Parse(row.Answer ?? "null")),
+                ["took"] = JsonNode
+                    .Parse(row.Routes ?? "[]")
+                    ?.AsArray()
+                    .FirstOrDefault()
+                    ?["track"]?.DeepClone(),
+                ["candidate"] = Probability(shadow?["answer"]),
+                ["agrees"] = shadow?["agrees"]?.DeepClone(),
+            };
+        }
+    }
+
+    private static JsonNode? Probability(JsonNode? answer) => answer?["probability"]?.DeepClone();
 
     // How many orders the shop holds for this customer, each with the payment it took.
     private async Task<int> OrdersOf()

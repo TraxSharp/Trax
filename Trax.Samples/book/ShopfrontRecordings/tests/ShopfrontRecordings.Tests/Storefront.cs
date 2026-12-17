@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.TestHost;
 namespace ShopfrontRecordings;
 
 // One screen of the storefront, signed in as its customer the way the storefront signs in: a
-// Development token from the hub's /dev/token. Every request is a persisted id and its variables.
+// Development token from the hub's /dev/token. Staff sign in the same way, as staff. Every request is a persisted id and its variables.
 internal sealed class Storefront : IDisposable
 {
     private readonly HttpClient _http;
@@ -19,10 +19,11 @@ internal sealed class Storefront : IDisposable
 
     public string Token { get; }
 
-    public static async Task<Storefront> SignIn(TestServer hub, string user)
+    public static async Task<Storefront> SignIn(TestServer hub, string user, bool staff = false)
     {
         var http = hub.CreateClient();
-        var token = await http.GetStringAsync(new Uri($"/dev/token/{user}", UriKind.Relative))
+        var path = staff ? $"/dev/token/{user}?staff=true" : $"/dev/token/{user}";
+        var token = await http.GetStringAsync(new Uri(path, UriKind.Relative))
             .ConfigureAwait(false);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return new Storefront(http, token);
