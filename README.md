@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>One description of your app, for the whole team.</b><br>
-  Every part of the app has a place, so you only have to write what it does.
+  You write what your app does. Trax handles the parts that have to be right every time.
 </p>
 
 <p align="center">
@@ -26,15 +26,23 @@
 </p>
 
 <p align="center">
-  <img src="Trax.Docs/images/propose-decide.svg" width="768" alt="Outside Trax, a browser, a script and an AI agent each send a move, never the new state. Inside Trax, the move arrives through the API, which knows who is calling, and Trax checks it against the stored state: is the move allowed from here, may this caller make it, and do the data and evidence hold up. The last two run rules you write. All three pass and Trax saves the new state and runs the work you wrote; any one fails and the client gets a code such as GUARD_FAILED with your reason, and nothing changes.">
+  <img src="Trax.Docs/images/propose-decide.svg" width="768" alt="Outside Trax, a browser, a script and an AI agent each send a move, never the new state. Inside Trax, the move arrives through the API, which knows who is calling, and Trax checks it against the stored state: is the move allowed from here, may this caller make it, and do the data and evidence hold up. You write the rules for the last two. All three pass and Trax saves the new state, then runs your own code, such as charging the card or emailing the buyer; any one fails and the client gets a code such as GUARD_FAILED with your reason, and nothing changes.">
 </p>
 
-Trax is a set of NuGet packages for your ASP.NET Core app. You write a process once in C#: the
-states it can be in, the moves between them, who may make each move, and the work each step does.
-Trax serves it over GraphQL, checks every move on the server against the state it stored, and
-records every run in your own Postgres or SQLite database. A client sends a move, never the
-result, so a page that skips a step, a script that sends the wrong shape, or an agent that approves
-its own work gets a typed refusal instead of a corrupted order.
+Trax is a set of NuGet packages for ASP.NET Core with the safe defaults already chosen. You still
+write the code that runs your app, the handlers that charge a card, send an email or call a model.
+Trax decides how that code is reached. Nothing is served until a rule says who may call it, every
+request is checked on the server against the state it stored before your code runs, and every run
+is recorded in your own database.
+
+It is meant for teams where not everyone is a developer. A product manager can write how the app
+behaves as plain-English scenarios, alone or with an AI model, and Trax turns them into the rules
+the server applies and the tests CI runs. Code written in a hurry, by a person or a model, starts
+out closed instead of open.
+
+<p align="center">
+  <img src="Trax.Docs/images/one-sentence.svg" width="768" alt="One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers may send a return, and anyone else is turned away. Operations: each return's history, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.">
+</p>
 
 ## Quick start
 
@@ -45,29 +53,36 @@ cd MyApp && dotnet run            # http://localhost:5400/trax/graphql and /trax
 dotnet test tests/MyApp.Tests
 ```
 
-`trax-hub` gives you a GraphQL API, a scheduler and the operations console in one process, with
-runs stored in memory so it needs no database. Every Trax package releases at one version, so
-install the same version of each one you take.
+`trax-hub` is a GraphQL API, a scheduler and the operations console in one process, storing runs
+in memory so it needs no database. All Trax packages release at one version; install the same
+version of each.
 
-To build one up from an empty folder instead, follow the
-[Quick start](https://traxsharp.net/docs/getting-started). To learn it properly, [the
-book](https://traxsharp.net/docs/book) builds a shop one feature per chapter.
+[Getting started](https://traxsharp.net/docs/getting-started) builds one from an empty folder.
+[The book](https://traxsharp.net/docs/book) builds a shop, one feature per chapter.
 
 ## What you write, and what Trax does
 
 | You write | Trax does |
 |---|---|
-| The states, and the moves allowed from each | Stores the state, and refuses any move you did not list |
-| Who may send each move | Reads the caller from your app's sign-in, and refuses anyone your rule leaves out |
-| The guards, and the reason each one gives back | Runs them against the stored state, and returns your reason when one fails |
-| The trains: the work, as small steps called junctions | Runs them in order, stops at the first failure, and records every run |
-| A few lines in `Program.cs` that register Trax | Serves your machines and trains over GraphQL, and generates a typed TypeScript client |
-| When background work runs, and how often to retry it | Queues it, retries it, dead-letters it, and shows it in the operations console |
+| The work: small steps, each a plain C# class | Runs them in order, stops at the first failure, records the run |
+| The states and the moves between them, in C# or as plain-English scenarios | Stores the state, and refuses any move you did not list |
+| Who may make each move | Reads the caller from your app's sign-in, and refuses anyone else |
+| The checks a move must pass, and the reason each gives | Runs them on the server, and sends your reason back when one fails |
+| When background work runs, and how often to retry it | Queues it, retries it, and shows it in the operations console |
+
+The book's shop is in the repository twice with the same behaviour and the same tests: once with
+Trax, and once by hand in plain ASP.NET Core
+([`Trax.Samples/book/ShopfrontPlain`](Trax.Samples/book/ShopfrontPlain)). CI builds and tests both.
+Trax's side is 4572 lines and the hand-written side 7587, before counting what the plain side leaves
+out. The figure is counted from the files on every redraw.
+
+<p align="center">
+  <img src="Trax.Docs/images/with-and-without.svg" width="768" alt="The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 549 against 461. Returns: 482 against 163. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1096 against 694. Pages: 236 against 246. Calls from the page: 503 against 34. Tests: 2375 against 2116. In all, 7587 lines against 4572. Trax also writes 3231 lines for you, the TypeScript client, its schema and the migration, counted on neither side.">
+</p>
 
 ## Example
 
-A checkout, from [the book](https://traxsharp.net/docs/book). The rules are a state machine; this
-is part of it:
+A checkout, from [the book](https://traxsharp.net/docs/book). The rules are a state machine:
 
 ```csharp
 m.In(CheckoutState.Address)
@@ -89,8 +104,8 @@ m.In(CheckoutState.Placing)
     .OnFailed(CheckoutState.Failed);
 ```
 
-The work is a train, a chain of junctions. Each junction is a small class you write; a junction
-that throws stops the chain, so no card is charged for an order that cannot be filled:
+The work is yours. Trax calls it a train, and each step a junction; a step that throws stops the
+rest, so no card is charged for an order that cannot be filled:
 
 ```csharp
 public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, IPlaceOrderTrain
@@ -104,72 +119,28 @@ public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, 
 }
 ```
 
-From those, Trax serves `ChoosePayment` and `PlaceOrder` as GraphQL mutations and stores each
-checkout's state. A client that sends `PlaceOrder` from the Address state gets `NO_TRANSITION`; a
-caller who is not a customer gets `FORBIDDEN`; an empty payment token gets `GUARD_FAILED` with
-"Choose how to pay.". When the checkout reaches Placing, Trax starts the train and moves the
-checkout to Placed or Failed from its result. Both snippets are trimmed; the full machine is in
+Trax serves `ChoosePayment` and `PlaceOrder` as GraphQL mutations. Sending `PlaceOrder` from the
+Address state gets `NO_TRANSITION`, a caller who is not a customer gets `FORBIDDEN`, and an empty
+payment token gets `GUARD_FAILED` with "Choose how to pay.". The full machine is in
 [`CheckoutMachine.cs`](Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/CheckoutMachine.cs).
-
-## Run it anywhere
-
-One file, `trax.deploy.json`, says where the app runs. `trax deploy` reads it, asks each of your
-processes what it needs (a database, a broker, a health check), and deploys the same app to your
-own machine (podman, or k3s in a VM), to AWS (ECS or EKS) or to any Kubernetes cluster.
-
-```json
-"services": {
-  "hub":    { "project": "Orders/Orders.csproj", "memory": 1024 },
-  "worker": { "project": "Orders.Worker/Orders.Worker.csproj", "count": 2,
-              "memory": 2048, "egress": ["api.stripe.com"] }
-},
-"environments": {
-  "home": { "target": "kubernetes", "profile": "try", "registry": "localhost:5001",
-            "database": { "inCluster": true }, "exposure": "tailnet" }
-}
-```
-
-- **Releases without an outage.** Every process stops starting new work and the deploy waits for
-  what is running; on a cluster or AWS the new version then starts beside the old one.
-- **Rolls back on its own.** On a cluster or AWS, a release that never gets ready goes back to the
-  version before.
-- **Private.** Serve the API only on your tailnet, with sign-in by tailnet identity. Inside a
-  cluster, only the app's own services reach its database.
-- **Only where it needs to go.** Each service names the domains it may reach and nothing else gets
-  out, with memory and CPU per service and a read-only filesystem for all of them.
-- **Untrusted code in a sandbox.** Code a person or an agent wrote runs in a fresh sandbox per run,
-  with no network: a Kata virtual machine on Kubernetes (k3s on one machine will do), gVisor under
-  podman on one host.
-
-CI deploys a real app to a real cluster on every change to this code, measures a release for
-downtime and rolls a broken one back. [Deploy a Trax
-app](https://traxsharp.net/docs/reference/deploy-a-trax-app) is where to start;
-[DistributedWorkers](Trax.Samples/samples/DistributedWorkers) is a sample that deploys this way.
 
 ## Features
 
-- **Run it anywhere.** One file deploys the app to your own machine, AWS or any Kubernetes cluster,
-  privately, and on a cluster or AWS without an outage ([above](#run-it-anywhere)).
-- **State machines the server applies.** States, moves, roles and guards in C#. The client sends
-  a move and the server works out the result. A TypeScript twin,
-  [`@traxsharp/state-machine`](https://www.npmjs.com/package/@traxsharp/state-machine), runs the
-  same rules in the browser so a page can show what is allowed before it asks.
-- **Trains.** One operation as typed steps. Each step's output reaches later steps by its type,
-  with no wiring code, and a host whose chain can never run refuses to start.
-- **Closed by default.** Nothing is served until a rule says who may call it, and an unguarded
-  train stops the host at startup. Turn on persisted operations and the server runs only the
-  GraphQL documents you registered.
-- **GraphQL and a generated client.** Trains and machines become typed mutations and queries. The
-  `trax` tool generates a typed TypeScript client from the documents your frontend writes.
-- **Every run recorded.** Input, output, timing, and the step and exception that failed it, as
-  rows in your own database. A run can save a checkpoint and resume from it after a crash.
-- **Schedules and workers.** Cron, intervals, one-off delays and dependent runs, with retries,
-  backoff and dead letters. Run the same trains on workers in other processes, over HTTP, SQS or
+- State machines the server applies, with a TypeScript twin,
+  [`@traxsharp/state-machine`](https://www.npmjs.com/package/@traxsharp/state-machine), so a page
+  can show what is allowed before it asks.
+- Machines, access rules and tests derived from plain-English
+  [features](https://traxsharp.net/docs/statemachine/write-machines-as-features).
+- Closed by default: an unguarded train stops the host at startup, and with persisted operations
+  the server runs only the GraphQL documents you registered.
+- A GraphQL API from your trains and machines, and a typed TypeScript client generated from it.
+- A record of every run in Postgres or SQLite, with checkpoints a crashed run resumes from.
+- Cron and interval schedules, retries and dead letters, with workers in other processes or in
   AWS Lambda.
-- **The operations console.** Every run, schedule, dead letter and machine in one place, with
-  requeue and cancel, served by your host.
-- **AI agents as clients.** An agent gets only the moves you declared for its role, and the
-  evidence it submits is rerun by a check train you write before anything advances.
+- The operations console: every run, schedule, dead letter and machine, served by your host.
+- `trax deploy`: one short file deploys the app to your own machine, AWS or Kubernetes, with each
+  service limited to the domains it names. See [Deploy a Trax
+  app](https://traxsharp.net/docs/reference/deploy-a-trax-app).
 
 [What Trax does](https://traxsharp.net/docs/what-trax-does) lists every capability, with the book
 chapter that teaches it and the package that ships it.
@@ -187,8 +158,8 @@ chapter that teaches it and the package that ships it.
   </tr>
 </table>
 
-- [**Board**](Trax.Samples/samples/Board): agents and a person move bug tickets through lanes, and
-  only a server-side check moves a ticket.
+- [**Board**](Trax.Samples/samples/Board): AI agents work bug tickets under the same rules as a
+  person, and a ticket moves only when a check the server runs passes.
 - [**ChatService**](Trax.Samples/samples/ChatService): a chat server whose messages are trains,
   pushed to rooms over GraphQL subscriptions.
 - [**Scheduling**](Trax.Samples/samples/Scheduling): cron and interval schedules, retries, and a
@@ -200,8 +171,8 @@ Every sample is in [Trax.Samples](Trax.Samples), with how to run it.
 
 ## Where this fits
 
-Trax is split into layers, one folder each, and every package releases at one version from this repository. Each .NET
-folder depends only on folders above it in this table; take the layers you need, and the trains you wrote do not change.
+One folder per layer, all released at one version from this repository. Each .NET folder depends only on the folders
+above it, so you can take as few layers as you need.
 
 | Folder | What it adds |
 |---|---|

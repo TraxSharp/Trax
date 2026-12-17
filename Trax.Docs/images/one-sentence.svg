@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 400" width="768" height="400" role="img" aria-labelledby="title">
+  <title id="title">One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers may send a return, and anyone else is turned away. Operations: each return's history, Not sent, Being checked, Accepted, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.</title>
+  <defs><marker id="a686560" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#686560"/></marker></defs>
+<rect width="768" height="400" fill="#151515"/>
+  <text x="134" y="24" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;font-weight:400;fill:#a09d96">returns.feature</text>
+  <rect x="134" y="32" width="500" height="92" rx="10" fill="#13241d" stroke="#5fc9b5" stroke-width="1.2"/>
+  <text x="150" y="54" xml:space="preserve" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12.5px"><tspan fill="#a09d96">Scenario: A return with no reason is refused</tspan></text>
+  <text x="150" y="74" xml:space="preserve" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12.5px"><tspan fill="#e4e2de">  Given Ada's return </tspan><tspan fill="#f2c94c">has no reason</tspan></text>
+  <text x="150" y="94" xml:space="preserve" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12.5px"><tspan fill="#e4e2de">  When Ada </tspan><tspan fill="#b4a7f5">sends</tspan><tspan fill="#e4e2de"> her return</tspan></text>
+  <text x="150" y="114" xml:space="preserve" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12.5px"><tspan fill="#e4e2de">  Then Ada is told </tspan><tspan fill="#f2c94c">"Say why you are sending it back."</tspan></text>
+  <line x1="384" y1="124" x2="384" y2="146" stroke="#686560" stroke-width="1.5"/>
+  <line x1="86" y1="146" x2="682" y2="146" stroke="#686560" stroke-width="1.5"/>
+  <path d="M86,146 L86,166" fill="none" stroke="#686560" stroke-width="1.5" marker-end="url(#a686560)"/>
+  <rect x="16" y="168" width="140" height="220" rx="10" fill="#7a9ec2" fill-opacity="0.06" stroke="#7a9ec2" stroke-opacity="0.6" stroke-width="1.2"/>
+  <rect x="28" y="180" width="84" height="20" rx="10" fill="#7a9ec2" fill-opacity="0.16" stroke="#7a9ec2" stroke-opacity="0.7"/>
+  <text x="38" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:10.5px;font-weight:700;fill:#7a9ec2;letter-spacing:0.6px">FRONTEND</text>
+  <rect x="26" y="210" width="120" height="84" rx="6" fill="#181818" stroke="#2a2a28" stroke-width="1"/>
+  <text x="36" y="230" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#a09d96">Reason</tspan></text>
+  <line x1="36" y1="239" x2="128" y2="239" stroke="#686560" stroke-width="1" stroke-dasharray="3 3"/>
+  <text x="36" y="264" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#d97a7a">Say why you are</tspan></text>
+  <text x="36" y="281" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#d97a7a">sending it back.</tspan></text>
+  <text x="28" y="316" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">The calls to the</text>
+  <text x="28" y="333" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">server are written</text>
+  <text x="28" y="350" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">for you. The page</text>
+  <text x="28" y="367" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">is yours.</text>
+  <path d="M235,146 L235,166" fill="none" stroke="#686560" stroke-width="1.5" marker-end="url(#a686560)"/>
+  <rect x="165" y="168" width="140" height="220" rx="10" fill="#6cc596" fill-opacity="0.06" stroke="#6cc596" stroke-opacity="0.6" stroke-width="1.2"/>
+  <rect x="177" y="180" width="36" height="20" rx="10" fill="#6cc596" fill-opacity="0.16" stroke="#6cc596" stroke-opacity="0.7"/>
+  <text x="187" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:10.5px;font-weight:700;fill:#6cc596;letter-spacing:0.6px">QA</text>
+  <rect x="175" y="210" width="120" height="84" rx="6" fill="#181818" stroke="#2a2a28" stroke-width="1"/>
+  <text x="185" y="230" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#5fc9b5">✓ </tspan><tspan fill="#e4e2de">A return with no</tspan></text>
+  <text x="185" y="247" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#e4e2de">reason is refused</tspan></text>
+  <text x="177" y="316" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">Runs against the</text>
+  <text x="177" y="333" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">real server on</text>
+  <text x="177" y="350" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">every change.</text>
+  <path d="M384,146 L384,166" fill="none" stroke="#686560" stroke-width="1.5" marker-end="url(#a686560)"/>
+  <rect x="314" y="168" width="140" height="220" rx="10" fill="#f2a7c3" fill-opacity="0.06" stroke="#f2a7c3" stroke-opacity="0.6" stroke-width="1.2"/>
+  <rect x="326" y="180" width="84" height="20" rx="10" fill="#f2a7c3" fill-opacity="0.16" stroke="#f2a7c3" stroke-opacity="0.7"/>
+  <text x="336" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:10.5px;font-weight:700;fill:#f2a7c3;letter-spacing:0.6px">SECURITY</text>
+  <rect x="324" y="210" width="120" height="84" rx="6" fill="#181818" stroke="#2a2a28" stroke-width="1"/>
+  <text x="334" y="230" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#e4e2de">Send a return</tspan></text>
+  <text x="334" y="247" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#a09d96">customers only</tspan></text>
+  <text x="326" y="316" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">Anyone else is</text>
+  <text x="326" y="333" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">turned away.</text>
+  <path d="M533,146 L533,166" fill="none" stroke="#686560" stroke-width="1.5" marker-end="url(#a686560)"/>
+  <rect x="463" y="168" width="140" height="220" rx="10" fill="#5fb3a6" fill-opacity="0.06" stroke="#5fb3a6" stroke-opacity="0.6" stroke-width="1.2"/>
+  <rect x="475" y="180" width="100" height="20" rx="10" fill="#5fb3a6" fill-opacity="0.16" stroke="#5fb3a6" stroke-opacity="0.7"/>
+  <text x="485" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:10.5px;font-weight:700;fill:#5fb3a6;letter-spacing:0.6px">OPERATIONS</text>
+  <rect x="473" y="210" width="120" height="84" rx="6" fill="#181818" stroke="#2a2a28" stroke-width="1"/>
+  <text x="483" y="230" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#686560">● </tspan><tspan fill="#e4e2de">Not sent</tspan></text>
+  <text x="483" y="247" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#d4a24c">● </tspan><tspan fill="#e4e2de">Being checked</tspan></text>
+  <text x="483" y="264" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#5fc9b5">● </tspan><tspan fill="#e4e2de">Accepted</tspan></text>
+  <text x="475" y="316" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">Each return's</text>
+  <text x="475" y="333" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">history, in the</text>
+  <text x="475" y="350" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">dashboard Trax</text>
+  <text x="475" y="367" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">ships with.</text>
+  <path d="M682,146 L682,166" fill="none" stroke="#686560" stroke-width="1.5" marker-end="url(#a686560)"/>
+  <rect x="612" y="168" width="140" height="220" rx="10" fill="#d4a24c" fill-opacity="0.06" stroke="#d4a24c" stroke-opacity="0.6" stroke-width="1.2"/>
+  <rect x="624" y="180" width="92" height="20" rx="10" fill="#d4a24c" fill-opacity="0.16" stroke="#d4a24c" stroke-opacity="0.7"/>
+  <text x="634" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:10.5px;font-weight:700;fill:#d4a24c;letter-spacing:0.6px">AI AGENTS</text>
+  <rect x="622" y="210" width="120" height="84" rx="6" fill="#181818" stroke="#2a2a28" stroke-width="1"/>
+  <text x="632" y="230" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#a09d96">agent sends it</tspan></text>
+  <text x="632" y="247" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#d97a7a">Say why you are</tspan></text>
+  <text x="632" y="264" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#d97a7a">sending it back.</tspan></text>
+  <text x="624" y="316" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">Gets the same</text>
+  <text x="624" y="333" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">answer a person</text>
+  <text x="624" y="350" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">would.</text>
+</svg>

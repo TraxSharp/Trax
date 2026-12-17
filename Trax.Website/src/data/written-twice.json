@@ -1,0 +1,1635 @@
+{
+ "generator": "Trax.Docs/tools/figures/draw.py",
+ "rows": [
+  {
+   "job": "Checkout",
+   "covers": "nine states, who may move, two guards",
+   "plain": {
+    "note": "the rules, the endpoints",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/AbandonedCarts.cs",
+      "lines": 42
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/Checkout.cs",
+      "lines": 31
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs",
+      "lines": 192
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutServiceCollectionExtensions.cs",
+      "lines": 17
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutState.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutTransition.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutTrigger.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/PlaceOrderRunner.cs",
+      "lines": 73
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutContextDto.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutDto.cs",
+      "lines": 25
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutsEndpoints.cs",
+      "lines": 102
+     }
+    ]
+   },
+   "trax": {
+    "note": "one machine",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/CheckoutContext.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/CheckoutMachine.cs",
+      "lines": 202
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/CheckoutState.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/CheckoutTrigger.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/Models/AddressInput.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/Models/CartLine.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/Models/CheckoutStart.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/Models/LinesInput.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/Models/PaymentInput.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/PlacedContext.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/ShippingContext.cs",
+      "lines": 12
+     }
+    ]
+   }
+  },
+  {
+   "job": "Placing an order",
+   "covers": "price, stock, fraud, pay once",
+   "plain": {
+    "note": "a service per step, the endpoints",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/FraudCheck.cs",
+      "lines": 49
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/FraudDecision.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/FraudRules.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/ICandidateFraudDecider.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/IFraudDecider.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/OrderRisk.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/RuleFraudDecider.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fraud/StricterFraudRules.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/ChargeResult.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/FakePaymentProvider.cs",
+      "lines": 39
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/IPaymentProvider.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/PaymentDeclinedException.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/AssessRisk.cs",
+      "lines": 17
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/ConfirmOrder.cs",
+      "lines": 40
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/OrderLine.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/OrderRefusedException.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/Payment.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PlaceOrderInput.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PlaceOrderOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PlaceOrderService.cs",
+      "lines": 99
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PlaceOrderServiceCollectionExtensions.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PriceCart.cs",
+      "lines": 33
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PricedCart.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PricedLine.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/QueueFulfilment.cs",
+      "lines": 24
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/ReserveStock.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/TakePayment.cs",
+      "lines": 50
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Orders/OrderRow.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Orders/OrdersEndpoints.cs",
+      "lines": 60
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Orders/PlacedOrder.cs",
+      "lines": 6
+     }
+    ]
+   },
+   "trax": {
+    "note": "one workflow and its steps",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Fraud/FraudRules.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Fraud/ICandidateFraudDecider.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Fraud/LooksFraudulent.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Fraud/OrderRisk.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Fraud/StricterFraudRules.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/InvokedRuns.cs",
+      "lines": 19
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/ChargeResult.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/FakePaymentProvider.cs",
+      "lines": 38
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/IPaymentProvider.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/PaymentDeclinedException.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/IPlaceOrderTrain.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/AssessRiskJunction.cs",
+      "lines": 19
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/ConfirmOrderJunction.cs",
+      "lines": 41
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/IdentifyCustomerJunction.cs",
+      "lines": 17
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/PriceCartJunction.cs",
+      "lines": 35
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/QueueFulfilmentJunction.cs",
+      "lines": 38
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/RefuseOrderJunction.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/ReserveStockJunction.cs",
+      "lines": 25
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Junctions/TakePaymentJunction.cs",
+      "lines": 72
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Models/Customer.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Models/OrderLine.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Models/Payment.cs",
+      "lines": 9
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Models/PricedCart.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Models/PricedLine.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/Models/StockReservation.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/PlaceOrderInput.cs",
+      "lines": 9
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/PlaceOrderOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/PlaceOrderTrain.cs",
+      "lines": 30
+     }
+    ]
+   }
+  },
+  {
+   "job": "Returns",
+   "covers": "who may, the states, the reason",
+   "plain": {
+    "note": "the rules, a job, the endpoints",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/IOrderCheck.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/OrderCheck.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/OrderReturn.cs",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnCheckJob.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnCheckRun.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnCheckRunner.cs",
+      "lines": 105
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs",
+      "lines": 54
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnState.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnTransition.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnsServiceCollectionExtensions.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/DescribeReturn.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnDto.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnRow.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnsEndpoints.cs",
+      "lines": 183
+     }
+    ]
+   },
+   "trax": {
+    "note": "a feature file, one step",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/IReturnOrderTrain.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/Junctions/CheckTheOrderJunction.cs",
+      "lines": 25
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/ReturnOrderInput.cs",
+      "lines": 9
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/ReturnOrderOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/ReturnOrderTrain.cs",
+      "lines": 15
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/features/returns.feature",
+      "lines": 61
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/features/returns.lexicon",
+      "lines": 45
+     }
+    ]
+   }
+  },
+  {
+   "job": "Fulfilment",
+   "covers": "label, box, parcel",
+   "plain": {
+    "note": "a job runner, parcel timers",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Couriers/CourierRates.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Couriers/FakeCourier.cs",
+      "lines": 26
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Couriers/ICourier.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/BuyLabel.cs",
+      "lines": 21
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/FulfilOrderInput.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/FulfilOrderOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/FulfilOrderRunner.cs",
+      "lines": 106
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/FulfilmentServiceCollectionExtensions.cs",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/PackOrder.cs",
+      "lines": 24
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Fulfilment/ShippingLabel.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Parcels/Parcel.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Parcels/ParcelState.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Parcels/ParcelTimers.cs",
+      "lines": 56
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Warehouse/Box.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Warehouse/FakeWarehouse.cs",
+      "lines": 21
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Warehouse/IWarehouse.cs",
+      "lines": 10
+     }
+    ]
+   },
+   "trax": {
+    "note": "a workflow, a machine",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Couriers/CourierRates.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Couriers/FakeCourier.cs",
+      "lines": 26
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Couriers/ICourier.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Parcel/Models/ParcelResult.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Parcel/ParcelContext.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Parcel/ParcelMachine.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Parcel/ParcelState.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Parcel/ParcelTrigger.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/FulfilOrderInput.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/FulfilOrderOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/FulfilOrderTrain.cs",
+      "lines": 26
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/IFulfilOrderTrain.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/Junctions/BuyLabelJunction.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/Junctions/ChooseBoxJunction.cs",
+      "lines": 16
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/Junctions/GetCourierRatesJunction.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/Junctions/PackOrderJunction.cs",
+      "lines": 30
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/FulfilOrder/Models/ShippingLabel.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Warehouse/Box.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Warehouse/FakeWarehouse.cs",
+      "lines": 21
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Warehouse/IWarehouse.cs",
+      "lines": 10
+     }
+    ]
+   }
+  },
+  {
+   "job": "Scheduled work",
+   "covers": "restock, stock report, low stock",
+   "plain": {
+    "note": "a scheduler, backoff, the endpoints",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Restock/Delivery.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Restock/ReceiveDelivery.cs",
+      "lines": 28
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Restock/RestockInput.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Restock/RestockOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/DeadLetter.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/DeadLetterStatus.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/Schedule.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/ScheduleDefinition.cs",
+      "lines": 63
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/ScheduleRunner.cs",
+      "lines": 214
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/ScheduledWorkRunner.cs",
+      "lines": 113
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/SchedulingServiceCollectionExtensions.cs",
+      "lines": 33
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Scheduling/ShopSchedules.cs",
+      "lines": 35
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/StockReport/CountStock.cs",
+      "lines": 29
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/StockReport/LowStockCheckInput.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/StockReport/NotifyLowStock.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/StockReport/StockLine.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/StockReport/StockReportOutput.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Suppliers/FakeSupplier.cs",
+      "lines": 21
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Suppliers/ISupplier.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Suppliers/SupplierUnavailableException.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Scheduling/AcknowledgeInput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Scheduling/DeadLetterRow.cs",
+      "lines": 15
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Scheduling/Outcome.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Scheduling/ScheduleRow.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Scheduling/SchedulingEndpoints.cs",
+      "lines": 145
+     }
+    ]
+   },
+   "trax": {
+    "note": "three workflows, a schedule each",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/ManifestNames.cs",
+      "lines": 9
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Suppliers/FakeSupplier.cs",
+      "lines": 21
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Suppliers/ISupplier.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Suppliers/SupplierUnavailableException.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/LowStockCheck/ILowStockCheckTrain.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/LowStockCheck/Junctions/FindLowStockJunction.cs",
+      "lines": 19
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/LowStockCheck/Junctions/NotifyStaffJunction.cs",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/LowStockCheck/LowStockCheckInput.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/LowStockCheck/LowStockCheckOutput.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/LowStockCheck/LowStockCheckTrain.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/IRestockTrain.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/Junctions/FindShortProductsJunction.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/Junctions/ReceiveDeliveryJunction.cs",
+      "lines": 33
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/Models/Delivery.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/Models/ShortProducts.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/RestockInput.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/RestockOutput.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/Restock/RestockTrain.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/StockReport/IStockReportTrain.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/StockReport/Junctions/CountStockJunction.cs",
+      "lines": 34
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/StockReport/Models/StockLine.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/StockReport/StockReportInput.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/StockReport/StockReportOutput.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/StockReport/StockReportTrain.cs",
+      "lines": 11
+     }
+    ]
+   }
+  },
+  {
+   "job": "Runs and failures",
+   "covers": "every run kept, retries, dead letters",
+   "plain": {
+    "note": "a run log, a queue, staff endpoints",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Failures/FailureClass.cs",
+      "lines": 9
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Failures/FailureClassifier.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/Run.cs",
+      "lines": 77
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/RunJson.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/RunLog.cs",
+      "lines": 171
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/RunState.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/RunStep.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/RunTimings.cs",
+      "lines": 39
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Runs/StaleRuns.cs",
+      "lines": 66
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Staff/IStaffNotifier.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Staff/LoggingStaffNotifier.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Staff/StaffFailureHook.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Runs/RunDto.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Runs/RunOperationsEndpoints.cs",
+      "lines": 84
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Runs/RunRow.cs",
+      "lines": 24
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Runs/RunStepDto.cs",
+      "lines": 9
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Runs/RunsEndpoints.cs",
+      "lines": 61
+     }
+    ]
+   },
+   "trax": {
+    "note": "which failures retry, who is told",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Failures/ShopfrontFailureClassifier.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Staff/IStaffNotifier.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Staff/LoggingStaffNotifier.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Staff/StaffFailureHook.cs",
+      "lines": 14
+     }
+    ]
+   }
+  },
+  {
+   "job": "Data, sign-in, hosts",
+   "covers": "database, roles, the two processes",
+   "plain": {
+    "note": "SQL migrations, auth, both hosts",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/Roles.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/RunCaller.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Catalogue/Inventory.cs",
+      "lines": 73
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Catalogue/Product.cs",
+      "lines": 16
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/IShopCaller.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0001_catalogue_and_orders.sql",
+      "lines": 30
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0002_returns.sql",
+      "lines": 49
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0003_checkout_and_runs.sql",
+      "lines": 68
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0004_fulfilment_and_schedules.sql",
+      "lines": 51
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDatabase.cs",
+      "lines": 69
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs",
+      "lines": 104
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/IJobRunner.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/JobWorker.cs",
+      "lines": 49
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/JobWorkerLiveness.cs",
+      "lines": 19
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/ShopServiceCollectionExtensions.cs",
+      "lines": 38
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/WorkerIdentity.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Orders/Order.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Orders/OrderItem.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/AuthServiceCollectionExtensions.cs",
+      "lines": 42
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/Caller.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/DevJwt.cs",
+      "lines": 36
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/HttpShopCaller.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/StaffOnlyFilter.cs",
+      "lines": 21
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Catalogue/CatalogueEndpoints.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Catalogue/ProductRow.cs",
+      "lines": 3
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/DatabaseHealthCheck.cs",
+      "lines": 16
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/PersistedOperations.cs",
+      "lines": 93
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Http/Problem.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Http/Problems.cs",
+      "lines": 40
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Program.cs",
+      "lines": 106
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Worker/Program.cs",
+      "lines": 46
+     }
+    ]
+   },
+   "trax": {
+    "note": "the model, auth, both hosts",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Auth/Roles.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Auth/TraxShopfrontCaller.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontCaller.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontDbContext.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Models/IProductListing.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Models/Order.cs",
+      "lines": 15
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Models/OrderItem.cs",
+      "lines": 13
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Models/Product.cs",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/NoShopfrontCaller.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDatabase.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContext.cs",
+      "lines": 80
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContextFactory.cs",
+      "lines": 16
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs",
+      "lines": 45
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Inventory/Catalogue.cs",
+      "lines": 63
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Hub/Auth/DevJwt.cs",
+      "lines": 36
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Hub/Auth/TraxCallerSnapshotPrincipal.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Hub/Program.cs",
+      "lines": 249
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Worker/Program.cs",
+      "lines": 77
+     }
+    ]
+   }
+  },
+  {
+   "job": "Pages",
+   "covers": "the storefront",
+   "plain": {
+    "note": "the same pages",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/App.tsx",
+      "lines": 26
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/Catalogue.tsx",
+      "lines": 49
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx",
+      "lines": 94
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/MyOrders.tsx",
+      "lines": 24
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/OrderProgress.tsx",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/connection.ts",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/main.tsx",
+      "lines": 12
+     }
+    ]
+   },
+   "trax": {
+    "note": "the same pages",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/App.tsx",
+      "lines": 26
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/Catalogue.tsx",
+      "lines": 50
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/Checkout.tsx",
+      "lines": 95
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/MyOrders.tsx",
+      "lines": 25
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/OrderProgress.tsx",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/connection.ts",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/main.tsx",
+      "lines": 12
+     }
+    ]
+   }
+  },
+  {
+   "job": "Calls from the page",
+   "covers": "TypeScript for the frontend",
+   "plain": {
+    "note": "fetch, types, a copy of the rules",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/checkout.ts",
+      "lines": 145
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts",
+      "lines": 59
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/http.ts",
+      "lines": 58
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/returns.ts",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/shop.ts",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts",
+      "lines": 114
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/useRememberedCheckout.ts",
+      "lines": 59
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/useRunProgress.ts",
+      "lines": 39
+     }
+    ]
+   },
+   "trax": {
+    "note": "three queries, the rest written for you",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/graphql/Catalogue.graphql",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/graphql/MyOrders.graphql",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/graphql/PlaceOrder.graphql",
+      "lines": 11
+     }
+    ]
+   }
+  },
+  {
+   "job": "Tests",
+   "covers": "the same checks on both sides",
+   "plain": {
+    "note": "every test of the Trax shop, ported",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ArchitectureGuards.cs",
+      "lines": 39
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutRulesTests.cs",
+      "lines": 100
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs",
+      "lines": 207
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Failures/FailureClassifierTests.cs",
+      "lines": 31
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fraud/FraudRulesTests.cs",
+      "lines": 31
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/BuyLabelTests.cs",
+      "lines": 42
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/CountingCourier.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/FlakyWarehouse.cs",
+      "lines": 30
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/FulfilOrderRunnerTests.cs",
+      "lines": 130
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/FulfilmentTests.cs",
+      "lines": 52
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/OrderIds.cs",
+      "lines": 19
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Fulfilment/PackOrderTests.cs",
+      "lines": 26
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/GlobalUsings.cs",
+      "lines": 2
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Hosting/HostTests.cs",
+      "lines": 138
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Hosting/PersistedOperationsTests.cs",
+      "lines": 67
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Orders/OrderFilterTests.cs",
+      "lines": 70
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/AssessRiskTests.cs",
+      "lines": 48
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/ConfirmOrderTests.cs",
+      "lines": 35
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/PlaceOrderTests.cs",
+      "lines": 175
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/PriceCartTests.cs",
+      "lines": 72
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/ReserveStockTests.cs",
+      "lines": 63
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/ScriptedFraudDecider.cs",
+      "lines": 15
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/PlaceOrder/TakePaymentTests.cs",
+      "lines": 124
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Restock/RestockTests.cs",
+      "lines": 81
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/FakeOrderCheck.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/OrderCheckTests.cs",
+      "lines": 51
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.cs",
+      "lines": 137
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnsHost.cs",
+      "lines": 63
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Scheduling/ScheduleDefinitionTests.cs",
+      "lines": 70
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Scheduling/ScheduleTests.cs",
+      "lines": 64
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Scheduling/SchedulerTests.cs",
+      "lines": 155
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Staff/RecordingNotifier.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/StockReport/StockTests.cs",
+      "lines": 60
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestCaller.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestClock.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestDatabase.cs",
+      "lines": 57
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/checkout.test.ts",
+      "lines": 54
+     }
+    ]
+   },
+   "trax": {
+    "note": "",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/ArchitectureGuards.cs",
+      "lines": 62
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/FeatureHooks.cs",
+      "lines": 98
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/GlobalUsings.cs",
+      "lines": 2
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/CheckoutTests.cs",
+      "lines": 132
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/ConsoleTests.cs",
+      "lines": 99
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/DocumentsAsText.cs",
+      "lines": 15
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/FulfilOrderTrainTests.cs",
+      "lines": 69
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/FulfilmentTests.cs",
+      "lines": 63
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/GraphQL.cs",
+      "lines": 34
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/HostTests.cs",
+      "lines": 167
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/PersistedOperationsTests.cs",
+      "lines": 90
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/PlaceOrderTrainTests.cs",
+      "lines": 177
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/ScheduleTests.cs",
+      "lines": 62
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestDatabase.cs",
+      "lines": 45
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/AssessRiskJunctionTests.cs",
+      "lines": 48
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/BuyLabelJunctionTests.cs",
+      "lines": 61
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/CheckTheOrderJunctionTests.cs",
+      "lines": 53
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/CheckoutMachineTests.cs",
+      "lines": 32
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ConfirmOrderJunctionTests.cs",
+      "lines": 37
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/FraudRulesTests.cs",
+      "lines": 46
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/OrderFilterTests.cs",
+      "lines": 69
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/PackOrderJunctionTests.cs",
+      "lines": 43
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/PriceCartJunctionTests.cs",
+      "lines": 71
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ReserveStockJunctionTests.cs",
+      "lines": 61
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/RestockTests.cs",
+      "lines": 87
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ReturnFeaturesTests.cs",
+      "lines": 92
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ShopfrontFailureClassifierTests.cs",
+      "lines": 23
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/StockJunctionTests.cs",
+      "lines": 75
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/TakePaymentJunctionTests.cs",
+      "lines": 138
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/checkout.test.ts",
+      "lines": 55
+     }
+    ]
+   }
+  }
+ ],
+ "generated": [
+  {
+   "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Migrations/Initial.Designer.cs",
+   "lines": 155
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Migrations/Initial.cs",
+   "lines": 126
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Migrations/ShopfrontDbContextModelSnapshot.cs",
+   "lines": 152
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/checkout/checkout.client.g.ts",
+   "lines": 166
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/checkout/checkout.contexts.g.ts",
+   "lines": 116
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/checkout/checkout.machine.g.ts",
+   "lines": 540
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/client.g.ts",
+   "lines": 335
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/documents/catalogue.g.ts",
+   "lines": 22
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/documents/myOrders.g.ts",
+   "lines": 21
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/documents/placeOrder.g.ts",
+   "lines": 21
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/format.g.ts",
+   "lines": 7
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/index.g.ts",
+   "lines": 11
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.client.g.ts",
+   "lines": 124
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.contexts.g.ts",
+   "lines": 60
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.machine.g.ts",
+   "lines": 225
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/progress.g.ts",
+   "lines": 330
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/schema.graphql",
+   "lines": 728
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/types.g.ts",
+   "lines": 71
+  },
+  {
+   "path": "Trax.Samples/book/Shopfront/web/src/trax/views.g.ts",
+   "lines": 21
+  }
+ ],
+ "leftOut": [
+  "the operations console",
+  "the deploy tool",
+  "live updates to the page",
+  "safe repeats of the same request",
+  "checking the page's copy of the rules against the server's",
+  "recovering a check whose worker died"
+ ]
+}
