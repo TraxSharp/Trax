@@ -1122,11 +1122,11 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Hub/Program.cs",
-      "lines": 249
+      "lines": 237
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Worker/Program.cs",
-      "lines": 77
+      "lines": 92
      }
     ]
    }
