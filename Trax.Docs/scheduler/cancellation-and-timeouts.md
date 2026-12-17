@@ -8,6 +8,7 @@ source:
   - Trax.Scheduler/src/Trax.Scheduler/Services/LocalWorkerService/LocalWorkerService.cs
   - Trax.Scheduler/src/Trax.Scheduler/Services/CancellationRegistry
   - Trax.Scheduler/src/Trax.Scheduler/Trains/ManifestManager/Junctions/CancelTimedOutJobsJunction.cs
+  - Trax.Scheduler/src/Trax.Scheduler/Trains/ManifestManager/Junctions/ReapStaleInProgressMetadataJunction.cs
   - Trax.Scheduler/src/Trax.Scheduler/Services/JobSubmitter/IJobSubmitter.cs
 ---
 
@@ -135,7 +136,38 @@ retried, so an hourly job that always runs past its timeout runs once an hour, n
 Because the cancel uses the same layers, a timed-out run on another host stops only at an
 `EffectJunction`, and one made of plain junctions is not stopped by its timeout at all. The
 stale-run reaper, which fails a run whose worker died, is a separate safety net; see
-[ManifestManager](/docs/scheduler/admin-trains/manifest-manager).
+[ManifestManager](/docs/scheduler/admin-trains/manifest-manager) and
+[A run that ignores its token](#a-run-that-ignores-its-token).
+
+## A run that ignores its token
+
+A timeout asks a run to stop; it cannot make it. The run stops when an awaited call that took its
+token throws, or when the flag is read before its next `EffectJunction`. A junction waiting on a
+call that took neither never gets to either:
+
+```
+09:00  The run starts on a worker. Its timeout is 20 minutes.
+09:05  A junction awaits a read the token was never passed to. The server stops sending.
+09:20  CancelTimedOutJobsJunction sets cancel_requested and cancels the run's token.
+       Nothing that is waiting holds the token, and no EffectJunction comes next.
+09:20  The run stays InProgress. Its manifest has an active run, so no new run starts.
+```
+
+The ManifestManager then ends the record, though not the work:
+
+| Where the run is | What fails it | With the defaults |
+|---|---|---|
+| A host that still writes its [heartbeat](/docs/sdk-reference/configuration/host-tracking) | The stale-run reaper, at `StaleInProgressTimeout` or its own timeout plus the same grace, whichever is later | 60 minutes after it started |
+| A host that stopped beating, a Lambda that was killed at its deadline, or no recorded host | `UnacknowledgedCancelGrace` past its own timeout, failed `CancellationNotAcknowledged` | 35 minutes after it started |
+
+On a host that still beats, the run is recorded `Failed`, but its junction is still waiting,
+holding whatever it holds (a connection, a lock, the memory it read into) until the process
+restarts. A Lambda runner cancels the run's token a few seconds before the function's deadline; a
+junction that ignores it is killed with the invocation. Either way, the manifest runs nothing for
+that time, and nothing in Trax can interrupt a call that does not take the token. The fix is in the
+junction: [Make a junction cancellable](/docs/cross-cutting/make-a-junction-cancellable#pass-it-through-every-layer)
+shows the gaps a token falls through. A liveness probe does not see this either; see
+[Alert when a train stops completing](/docs/scheduler/health-and-liveness#alert-when-a-train-stops-completing).
 
 ## Job submitters
 

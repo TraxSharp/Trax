@@ -41,3 +41,23 @@ public interface IInvoiceSender
 {
     Task<InvoiceReceipt> SendAsync(Invoice invoice, CancellationToken ct);
 }
+
+public record FeedRequest(string Url);
+
+public record FeedRows(IReadOnlyList<string> Lines);
+
+public record RatesRequest(string Currency);
+
+public record Rates(decimal Value);
+
+public interface IRatesClient
+{
+    Task<Rates> GetAsync(RatesRequest request, CancellationToken ct);
+}
+
+public record PruneRequest(TimeSpan OlderThan);
+
+public interface ICacheStore
+{
+    Task PruneAsync(TimeSpan olderThan, CancellationToken ct);
+}

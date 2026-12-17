@@ -1,6 +1,6 @@
 ---
 title: Make a junction cancellable
-description: "How to pass a request's CancellationToken into a train, use it in a junction's async calls and loops, let a run stop from another host, and test it."
+description: "How to pass a CancellationToken into a train and through every call a junction makes, bound a slow call, let a run stop from another host, and test it."
 type: how-to
 area: trains
 nav_order: 4
@@ -71,6 +71,102 @@ public class LoadCustomerJunction(ShopDbContext db) : Junction<CustomerId, Custo
 }
 ```
 
+### Pass it through every layer
+
+The token stops only the calls it reaches. A service the junction calls has to pass it on as well,
+and the compiler does not hold it to that when its token parameter has a default:
+
+```csharp fragment
+public class ImportFeedJunction(IFeedService feed) : Junction<FeedRequest, FeedRows>
+{
+    public override Task<FeedRows> Run(FeedRequest input) =>
+        feed.FetchAsync(input, CancellationToken); // the junction passes it
+}
+
+public class FeedService(IFeedReader reader) : IFeedService
+{
+    public Task<FeedRows> FetchAsync(FeedRequest input, CancellationToken ct = default) =>
+        reader.ReadAsync(input.Url); // compiles, and ct goes no further
+}
+```
+
+Cancel that run while `ReadAsync` is waiting on a server that has stopped sending, and nothing
+reaches the wait. The junction's own call took the token, but the read never saw it, so the run
+lasts until the process ends. Two habits close the gap:
+
+- **Give a token parameter no default** on the services your junctions call, so every caller has
+  to pass one. A default belongs on a public API whose callers may have no token to give.
+- **Build under [Trax.Analyzers](/docs/reference/analyzers).** Its rule TRX0040, an error in the
+  profile, reports a call that passes no token while one is in scope, a junction's
+  `CancellationToken` property included, and a call that leaves an optional token parameter at its
+  default. The `ReadAsync` call above fails the build.
+
+### Pass it to a streamed body
+
+`HttpClient.Timeout` covers a request until its response headers arrive. With
+`HttpCompletionOption.ResponseHeadersRead`, which streams a large body rather than buffering it,
+the body is read after that, and no timeout covers the read: a server that sends its headers and
+then stops sending leaves it waiting for ever. Only the token ends it, so pass it to
+`ReadAsStreamAsync` and to every read of the stream:
+
+```csharp compile=cancel
+using Trax.Core.Junction;
+
+public class DownloadFeedJunction(IHttpClientFactory httpFactory) : Junction<FeedRequest, FeedRows>
+{
+    public override async Task<FeedRows> Run(FeedRequest input)
+    {
+        var client = httpFactory.CreateClient();
+        using var response = await client.GetAsync(
+            input.Url,
+            HttpCompletionOption.ResponseHeadersRead,
+            CancellationToken
+        );
+        response.EnsureSuccessStatusCode();
+
+        await using var body = await response.Content.ReadAsStreamAsync(CancellationToken);
+        using var reader = new StreamReader(body);
+        var lines = new List<string>();
+        while (await reader.ReadLineAsync(CancellationToken) is { } line)
+            lines.Add(line);
+
+        return new FeedRows(lines);
+    }
+}
+```
+
+### Give a call outside the process its own deadline
+
+A run's timeout is long (20 minutes unless the manifest sets one), and one call that hangs spends
+all of it. A call to another system can have a deadline of its own, shorter than the run's, on a
+token linked to the junction's:
+
+```csharp compile=cancel
+using Trax.Core.Junction;
+
+public class FetchRatesJunction(IRatesClient rates) : Junction<RatesRequest, Rates>
+{
+    public override async Task<Rates> Run(RatesRequest input)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            return await rates.GetAsync(input, deadline.Token);
+        }
+        catch (OperationCanceledException ex) when (!CancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("The rates service did not answer within two minutes.", ex);
+        }
+    }
+}
+```
+
+The linked token is cancelled when the run is, so the run's own cancel still gets through, and the
+filter lets it pass as a cancellation. When only the deadline fired, an `OperationCanceledException`
+would already be recorded as a failure, since nothing asked the run to stop, but its message would
+say only that an operation was cancelled. The `TimeoutException` says which call ran out of time.
+
 ## 3. Check the token in long loops
 
 A loop of work that takes no token, such as CPU-bound work or a call to a library without a token
@@ -99,6 +195,37 @@ public class ResizeImagesJunction(IImageResizer resizer) : Junction<ImageBatch, 
 Throw the `OperationCanceledException` that `ThrowIfCancellationRequested` raises; do not catch it.
 While the token is cancelled, the chain treats it as cancellation rather than as the junction's
 failure.
+
+A `catch (Exception)` catches it as well. A junction that carries on past other failures, such as
+a cleanup whose failure it only logs, lets the run's own cancellation through with a filter:
+
+```csharp compile=cancel
+using Microsoft.Extensions.Logging;
+using Trax.Core.Junction;
+
+public class PruneCacheJunction(ICacheStore cache, ILogger<PruneCacheJunction> logger)
+    : Junction<PruneRequest, PruneRequest>
+{
+    public override async Task<PruneRequest> Run(PruneRequest input)
+    {
+        try
+        {
+            await cache.PruneAsync(input.OlderThan, CancellationToken);
+        }
+        catch (Exception ex)
+            when (!(ex is OperationCanceledException && CancellationToken.IsCancellationRequested))
+        {
+            logger.LogWarning(ex, "Pruning the cache failed; the run carries on.");
+        }
+
+        return input;
+    }
+}
+```
+
+Without the filter, a cancel that lands during `PruneAsync` is logged as a failed prune and the
+junction returns normally. The chain stops the run before the next junction, but if this is the
+last one, the run is recorded `Completed` although it was cancelled.
 
 ## 4. Let a run stop from another host
 
@@ -204,6 +331,42 @@ public class TokenCapturingJunction : Junction<string, string>
 
 To test a cancel that arrives mid-junction, give the junction a `Task.Delay` on its token and
 cancel the source with `CancelAfter`; the run throws `OperationCanceledException`.
+
+### Test a dependency that stops answering
+
+To check that the token reaches the bottom layer, give the train a dependency that never answers
+unless it is cancelled, cancel the run, and check that it ends. Bound the wait in the test, so a
+token that does not get through fails the test instead of hanging it:
+
+```csharp fragment
+public class StalledFeedReader : IFeedReader
+{
+    public async Task<FeedRows> ReadAsync(string url, CancellationToken ct)
+    {
+        await Task.Delay(Timeout.Infinite, ct);
+        throw new UnreachableException();
+    }
+}
+
+[Test]
+public async Task A_cancel_ends_a_read_that_has_stopped()
+{
+    using var cts = new CancellationTokenSource();
+    var train = new ImportFeedTrain(new ImportFeedJunction(new FeedService(new StalledFeedReader())));
+
+    var run = train.Run(new FeedRequest("https://feed.example"), cts.Token);
+    cts.CancelAfter(TimeSpan.FromMilliseconds(100));
+
+    var first = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10)));
+    first.Should().BeSameAs(run, "the cancel has to reach the read, or the run never ends");
+    var act = () => run;
+    await act.Should().ThrowAsync<OperationCanceledException>();
+}
+```
+
+With the `FeedService` from [Pass it through every layer](#pass-it-through-every-layer), the test
+fails at the `BeSameAs`. For a streamed body, the stalled dependency is a `Stream` whose
+`ReadAsync` returns a few bytes and then waits on `Task.Delay(Timeout.Infinite, ct)`.
 
 ## SDK Reference
 

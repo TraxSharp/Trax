@@ -301,6 +301,22 @@ Possible causes:
 - A new cron schedule has not reached its first occurrence yet. It first runs at its first occurrence after it was scheduled, not on the next poll, and cron times are UTC: `Cron.Daily(hour: 3)` is 03:00 UTC. The manifest's `NextScheduledRun` shows when that is
 - `ManifestManagerPollingInterval` or `JobDispatcherPollingInterval` is set too high and the job hasn't been picked up yet
 
+## A run timed out but stays InProgress, or fails with "CancellationNotAcknowledged"
+
+The timeout cancelled the run, and a junction is waiting on a call its token never reached, such as
+a read from a server that stopped sending. Find the junction on the run's metadata row:
+`CurrentlyRunningJunction` names it and `JunctionStartedAt` says when it started, for an
+`EffectJunction` with `AddJunctionProgress()` registered. In that junction and every service it
+calls, look for an awaited call that is given no token: a token parameter left at its default, a
+`ReadAsStreamAsync` or a stream read without one. Building under
+[Trax.Analyzers](/docs/reference/analyzers) reports most of them (TRX0040).
+
+Until the junction is fixed, the run is failed, as stale or as `CancellationNotAcknowledged`,
+depending on whether its host still beats; see
+[A run that ignores its token](/docs/scheduler/cancellation-and-timeouts#a-run-that-ignores-its-token).
+Its manifest runs nothing until then. The fix is in
+[Make a junction cancellable](/docs/cross-cutting/make-a-junction-cancellable#pass-it-through-every-layer).
+
 ## SDK Reference
 
 > [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard) | [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory)

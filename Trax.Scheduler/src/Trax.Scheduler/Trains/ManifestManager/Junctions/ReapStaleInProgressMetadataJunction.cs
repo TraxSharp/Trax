@@ -186,9 +186,9 @@ internal sealed class ReapStaleInProgressMetadataJunction(
     /// Fails the cancelled runs nobody is left to cancel: InProgress, cancellation requested, more
     /// than <see cref="SchedulerConfiguration.UnacknowledgedCancelGrace"/> past their own timeout,
     /// and on a host that has not beaten within that grace (by the same process, as for the
-    /// excluded runs). A run on a timeout of 20 minutes and a grace of 15, started at 15:43:29 on a
-    /// Lambda that was killed at 15:58:29, is cancelled at 16:03:34 and failed at the first cycle
-    /// after 16:18:29, not at the stale timeout. The cancel is taken as requested when the run
+    /// excluded runs). A run on a timeout of 20 minutes and a grace of 15, started at 09:00 on a
+    /// Lambda that was killed at 09:15, is cancelled at the first cycle after 09:20 and failed at the
+    /// first cycle after 09:35, not at the stale timeout. The cancel is taken as requested when the run
     /// passed its timeout, the earliest CancelTimedOutJobsJunction asks; no column records the
     /// moment. What protects a run still working is its host's heartbeat, not that moment: a run
     /// on a host that beats is left to cancel cooperatively and to the stale timeout.

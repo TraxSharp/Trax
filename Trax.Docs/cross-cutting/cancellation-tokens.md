@@ -48,8 +48,11 @@ sibling branch fails.
 
 Keeping the token off the signature keeps a junction's contract to its input and output types, the
 two things the chain matches on, and a junction that has nothing to cancel carries no unused
-parameter. The cost is that the token is easy to forget: nothing makes a junction pass
-`this.CancellationToken` on to the calls it makes.
+parameter. The cost is that the token is easy to forget: the compiler does not make a junction
+pass `this.CancellationToken` on to the calls it makes, or a service pass on the token it was given.
+[Trax.Analyzers](/docs/reference/analyzers) does: its rule TRX0040 fails the build on a call that
+drops a token in scope. The gap, and the habits that close it, are in
+[Make a junction cancellable](/docs/cross-cutting/make-a-junction-cancellable#pass-it-through-every-layer).
 
 `Run` without a token runs with `CancellationToken.None`. `RunEither(input)` takes no token, and a
 train's `CancellationToken` cannot be set from outside the train, so a train that a host runs (the
@@ -66,6 +69,10 @@ A token cancelled while a junction is running stops it only if the junction is w
 that takes the token, such as an HTTP call, a query or a `Task.Delay`. The awaited call throws
 `OperationCanceledException`, and the chain treats it as cancellation. A junction that passes the
 token to nothing runs to its end, and the run stops before the next junction.
+
+A junction waiting on a call the token never reached, such as a read from a server that has stopped
+sending, does not reach its end, so the run does not stop at all. What the scheduler does with such
+a run is in [A run that ignores its token](/docs/scheduler/cancellation-and-timeouts#a-run-that-ignores-its-token).
 
 ## Cancellation is not a failure
 

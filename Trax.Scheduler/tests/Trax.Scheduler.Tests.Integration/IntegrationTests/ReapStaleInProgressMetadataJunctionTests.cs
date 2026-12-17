@@ -20,10 +20,16 @@ namespace Trax.Scheduler.Tests.Integration.IntegrationTests;
 /// <summary>
 /// Integration tests for ReapStaleInProgressMetadataJunction which runs in the ManifestManagerTrain
 /// chain to automatically fail InProgress metadata that has not completed within the configured timeout.
+///
+/// <para>Enforces <c>docs/adr/0023-a-cancelled-run-no-live-host-acknowledges-fails-after-a-grace.md</c>.</para>
 /// </summary>
 [TestFixture]
+[Property("adr", "docs/adr/0023-a-cancelled-run-no-live-host-acknowledges-fails-after-a-grace.md")]
 public class ReapStaleInProgressMetadataJunctionTests : TestSetup
 {
+    private const string Adr =
+        "docs/adr/0023-a-cancelled-run-no-live-host-acknowledges-fails-after-a-grace.md";
+
     private IManifestManagerTrain? _train;
     private SchedulerConfiguration? _config;
     private TimeSpan _previousCancelGrace;
@@ -658,7 +664,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         var loaded = await Load(run);
         loaded
             .TrainState.Should()
-            .Be(TrainState.Failed, "nothing is left to act on its cancellation");
+            .Be(TrainState.Failed, $"nothing is left to act on its cancellation. See {Adr}");
         loaded.FailureException.Should().Be("CancellationNotAcknowledged");
         loaded.FailureJunction.Should().Be("ReapStaleInProgressMetadataJunction");
         loaded.EndTime.Should().NotBeNull();
@@ -676,7 +682,10 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
 
         (await Load(run))
             .TrainState.Should()
-            .Be(TrainState.InProgress, "it is 14 minutes past its timeout, inside the grace");
+            .Be(
+                TrainState.InProgress,
+                $"it is 14 minutes past its timeout, inside the grace. See {Adr}"
+            );
     }
 
     [LeavesStuckRuns(
@@ -695,7 +704,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
             .TrainState.Should()
             .Be(
                 TrainState.InProgress,
-                "its host still beats, so the run may still be cancelling cooperatively"
+                $"its host still beats, so the run may still be cancelling cooperatively. See {Adr}"
             );
     }
 
@@ -712,7 +721,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         var loaded = await Load(run);
         loaded
             .TrainState.Should()
-            .Be(TrainState.Failed, "its host has not beaten for longer than the grace");
+            .Be(TrainState.Failed, $"its host has not beaten for longer than the grace. See {Adr}");
         loaded.FailureException.Should().Be("CancellationNotAcknowledged");
     }
 
@@ -745,7 +754,10 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         var loaded = await Load(run);
         loaded
             .TrainState.Should()
-            .Be(TrainState.Failed, "no host is recorded that could act on its cancellation");
+            .Be(
+                TrainState.Failed,
+                $"no host is recorded that could act on its cancellation. See {Adr}"
+            );
         loaded.FailureException.Should().Be("CancellationNotAcknowledged");
     }
 
@@ -775,7 +787,10 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
 
         (await Load(run))
             .TrainState.Should()
-            .Be(TrainState.InProgress, "an excluded train's run is left to the excluded-run path");
+            .Be(
+                TrainState.InProgress,
+                $"an excluded train's run is left to the excluded-run path. See {Adr}"
+            );
     }
 
     [LeavesStuckRuns(
@@ -804,7 +819,10 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
         var loaded = await Load(run).ConfigureAwait(false);
         loaded
             .TrainState.Should()
-            .Be(TrainState.InProgress, "only a run asked to cancel is failed by this path");
+            .Be(
+                TrainState.InProgress,
+                $"only a run asked to cancel is failed by this path. See {Adr}"
+            );
         loaded.CancellationRequested.Should().BeFalse();
     }
 

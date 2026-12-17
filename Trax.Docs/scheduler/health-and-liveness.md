@@ -74,6 +74,32 @@ services.AddTrax(trax =>
 The check's `data` payload carries the last dispatch time, the current age and the threshold, for
 dashboards and logs.
 
+## Alert when a train stops completing
+
+The probe watches the dispatcher, not the runs. A run hung inside a junction leaves every cycle
+completing and every other manifest dispatching, so the probe stays green while that one manifest
+runs nothing: it has a run `InProgress`, and the ManifestManager does not queue a manifest with an
+active run. The run is failed only when its timeout and the reaper reach it, which
+[A run that ignores its token](/docs/scheduler/cancellation-and-timeouts#a-run-that-ignores-its-token)
+times.
+
+For a train whose output something downstream depends on, alert on how long it has been since it
+last succeeded. The scheduler stamps that on the manifest, from the database's clock, each time a
+run of it completes:
+
+```sql
+SELECT external_id, last_successful_run
+FROM trax.manifest
+WHERE is_enabled
+  AND last_successful_run < now() - interval '30 minutes';
+```
+
+Choose the threshold from the manifest's schedule and timeout. For a train that runs every 5
+minutes with a 20-minute timeout, 30 minutes lets one run time out without an alert, and still
+alerts well before the reaper frees the manifest. A manifest that has never succeeded has no
+`last_successful_run`, and the query leaves it out. Failures are no substitute: a hung run fails
+nothing until it is reaped.
+
 ## How It Works
 
 The scheduler registers an `ISchedulerLivenessMonitor` singleton on startup. The JobDispatcher's polling loop stamps it after each successful `train.Run`, including no-op polls where the work queue was empty (a no-op cycle still proves the poll loop and database round-trip work). A failed cycle does not stamp, so the timestamp goes stale and the check flips unhealthy.
