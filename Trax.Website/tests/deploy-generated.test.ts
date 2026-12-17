@@ -60,21 +60,13 @@ test("the counts are the files' own: objects, kinds, lines and hardening add up"
   assert.ok(g.file.lines < k.lines && g.file.lines < p.lines);
 });
 
-test("what trax refused, it refused before writing anything, and the page quotes it", () => {
+test("what trax refused, it refused before writing anything", () => {
   assert.notEqual(g.targets.compose.exit, 0);
   assert.notEqual(g.targets.aws.exit, 0);
   assert.notEqual(g.targets.aws.bare.exit, 0);
   assert.match(refusalOf(g.targets.aws.bare.log), /connects to RabbitMQ, which an AWS stack does not provide yet/);
   assert.match(refusalOf(g.targets.aws.log), /names egress/);
   assert.match(refusalOf(g.targets.compose.log), /count 2/);
-  const page = readFileSync(new URL("../src/components/landing/WhatYouWrite.tsx", import.meta.url), "utf8");
-  assert.match(page, /refusalOf\(aws\.bare\.log\)/);
-  // No count is typed into the page: every number it shows is read from the data.
-  const prose = [...page.matchAll(/>([^<>{}\n]+)</g)]
-    .map((m) => m[1])
-    .filter((t) => !/&&|=>|===|\?\?/.test(t))
-    .join(" ");
-  assert.ok(!/\d/.test(prose.replace(/--trax-export-deploy/g, "")), `a number is typed into the page: ${prose.match(/[^.]*\d[^.]*/)?.[0]}`);
 });
 
 test("the hardening sentence counts capabilities and privilege escalation each on its own", () => {
@@ -100,10 +92,6 @@ test("the AWS card says refused only when the recorded run refused, in the run's
   const planned = awsOutcomeOf(aws);
   assert.ok(!planned.refused);
   assert.doesNotMatch(`${planned.headline} ${planned.detail}`, /Refused|RabbitMQ|wants something/);
-  const page = readFileSync(new URL("../src/components/landing/WhatYouWrite.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(page, /RabbitMQ, which ECS/, "the AWS card has its reason typed in");
-  assert.match(page, /awsOutcomeOf\(aws\)/);
-  assert.match(page, /hardeningOf\(k8s\)/);
 });
 
 test("the map's edges are the recorded checks: green where they opened, red where they were refused", () => {
@@ -131,7 +119,7 @@ test("the map's edges are the recorded checks: green where they opened, red wher
 });
 
 test("the new tabs' copy keeps to the home page's rules", () => {
-  for (const file of ["src/components/landing/WhatYouWrite.tsx", "src/components/landing/ReachMap.tsx", "src/components/landing/ShipItTabs.tsx", "src/lib/reach-map.ts", "src/lib/deploy-generated.ts"]) {
+  for (const file of ["src/components/landing/ReachMap.tsx", "src/components/landing/ShipItTabs.tsx", "src/lib/reach-map.ts", "src/lib/deploy-generated.ts"]) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     const prose = [...text.matchAll(/"([^"\n]{12,})"|>([^<>{}\n]{12,})</g)].map((m) => m[1] ?? m[2]).join("\n");
     assert.ok(!prose.includes("—"), `${file} has an em dash`);

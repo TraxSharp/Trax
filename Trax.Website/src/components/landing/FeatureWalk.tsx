@@ -6,13 +6,13 @@ import PhoneFrame from "./PhoneFrame";
 import ReplayToolbar, { PrimaryButton, ToolButton } from "./ReplayToolbar";
 import StepButtons from "./StepButtons";
 import data from "@/data/feature-walk.json";
-import { KINDS, WALK, accessLines, derivedOf, featureBlocks, inFeature, kindOf, type Kind, type Part, type Passenger, type WalkData, type WalkStep } from "@/lib/feature-walk";
-import { HUE, NEUTRAL, alpha } from "@/lib/hue";
+import { KINDS, WALK, accessLines, derivedOf, featureBlocks, inFeature, kindOf, scenarioCount, type Customer, type Kind, type Part, type WalkData, type WalkStep } from "@/lib/feature-walk";
+import { NEUTRAL, alpha } from "@/lib/hue";
 
-// A flight check-in feature acted out a moment at a time: Ada's phone and the departures board, as the scenarios
-// describe them, with the lines each moment acts out lit in the feature and the parts they became lit on
-// the two machines Trax derived from it. Each phrase is coloured by what it becomes. The machines and labels are the
-// ones `trax machine from-gherkin` wrote (see src/lib/feature-walk.ts); the screens are drawn from them, not recorded.
+// The online shop's returns feature acted out a moment at a time: Ada's phone, as the scenarios describe it, with the
+// lines each moment acts out lit in the feature and the parts they became lit on the return machine Trax derived from
+// it. Each phrase is coloured by what it becomes. The machine and labels are the ones `trax machine from-gherkin`
+// wrote (see src/lib/feature-walk.ts); the screens are drawn from them, not recorded.
 const walk = data as unknown as WalkData;
 const PACE_MS = 2800;
 const MUTED = NEUTRAL.lineStrong;
@@ -75,7 +75,7 @@ export default function FeatureWalk() {
     <div ref={root} className="flex flex-col gap-4">
       <ReplayToolbar
         caption={step?.says}
-        hint="Play acts the feature out a moment at a time, on the machines derived from it. Back and Next step by hand."
+        hint="Play steps through the returns scenarios a phrase at a time, and shows what each phrase becomes. Back and Next step by hand."
         reserve="min-h-[4.5em] lg:min-h-[3em]"
       >
         <PrimaryButton onClick={() => (at >= last ? (go(0), setPlaying(true)) : setPlaying(true))} disabled={running}>
@@ -85,16 +85,16 @@ export default function FeatureWalk() {
         <ToolButton onClick={() => go(0)} disabled={at === 0}>
           Start over
         </ToolButton>
-        <span className="text-xs text-text-muted sm:ml-auto">Ada, flight TX101</span>
+        <span className="text-xs text-text-muted sm:ml-auto">Ada returns an order</span>
       </ReplayToolbar>
 
-      {/* The phone beside the feature's scenarios, in the order the story reaches them, and the two machines drawn wide
-          across the full width under them, so their labels read at full size. Everything stacks on a phone. */}
+      {/* The phone beside the feature's scenarios, in the file's order, and the machine drawn wide across the full
+          width under them, so its labels read at full size. Everything stacks on a phone. */}
       <div className="grid items-stretch gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
-        <Phone passenger={step?.ada ?? null} step={step} />
+        <Phone customer={step?.ada ?? null} step={step} />
         <FeaturePanel at={at} />
       </div>
-      <MachinePanel lit={lit} ada={step?.ada.state ?? null} flight={step?.flight ?? "Scheduled"} step={step} />
+      <MachinePanel lit={lit} ada={step?.ada.state ?? null} />
 
       <CodeFold label="The derived files and what the colours mean, lit as it runs" pulse={at} color={step ? KINDS[kindOf(step)].color : undefined}>
         <div className="flex flex-col gap-4">
@@ -130,19 +130,24 @@ function PanelTitle({ children }: { children: React.ReactNode }) {
 
 const KEYWORDS = /^(\s*)(Feature:|Background:|Scenario:|Given|When|Then|And)(.*)$/;
 
-// The feature as written, every line the story uses, one card per scenario and the Background first, side by side.
-// Each phrase the story acts out is in its kind's colour; the card and lines of the current moment are marked.
+// The feature as written: the Background first, then every scenario the story uses, one card each, in the file's
+// order and with the file's line numbers. Each phrase the story acts out is in its kind's colour; the card and lines of
+// the current moment are marked.
 function FeaturePanel({ at }: { at: number }) {
   const step = at > 0 ? WALK[at - 1] : null;
   const current = step ? step.marks.map((m) => m.line) : [];
   const ring = step ? KINDS[kindOf(step)].color : null;
   const marks = new Map<number, { phrase: string; kind: Kind }>();
   for (const s of WALK) for (const m of s.marks) if (!marks.has(m.line)) marks.set(m.line, { phrase: inFeature(m.phrase), kind: m.kind });
+  const blocks = featureBlocks(walk);
   return (
     <div className="min-w-0 rounded-lg border border-border bg-bg-secondary">
-      <PanelTitle>{walk.feature.file}</PanelTitle>
+      <div className="border-b border-border px-3 py-2 text-[11px] text-text-muted">
+        <span className="font-mono">{walk.feature.file}</span>: the Background and {blocks.length - 1} of its {scenarioCount(walk)} scenarios.
+        The numbers are the file&apos;s own lines.
+      </div>
       <div className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
-        {featureBlocks(walk).map((block) => {
+        {blocks.map((block) => {
           const on = block.some((l) => current.includes(l.n));
           return (
             <div
@@ -164,16 +169,16 @@ function FeaturePanel({ at }: { at: number }) {
 function FeatureLine({ n, text, on, mark }: { n: number; text: string; on: boolean; mark?: { phrase: string; kind: Kind } }) {
   const m = KEYWORDS.exec(text);
   const body = (m ? m[3] : text).trimStart();
-  const color = mark ? KINDS[mark.kind].color : undefined;
   let rest: React.ReactNode = body;
   if (mark && body.includes(mark.phrase)) {
+    const color = KINDS[mark.kind].color;
     const i = body.indexOf(mark.phrase);
     rest = (
       <>
         {body.slice(0, i)}
         <span
           className="rounded-sm px-0.5 font-semibold"
-          style={{ color, background: on ? alpha(color!, 18) : undefined, boxShadow: on ? `0 0 0 1px ${alpha(color!, 53)}` : undefined }}
+          style={{ color, background: on ? alpha(color, 18) : undefined, boxShadow: on ? `0 0 0 1px ${alpha(color, 53)}` : undefined }}
         >
           {mark.phrase}
         </span>
@@ -196,31 +201,23 @@ function FeatureLine({ n, text, on, mark }: { n: number; text: string; on: boole
 }
 
 type Box = { x: number; y: number; w: number; h: number };
-// Drawn wide and short, so it spans the demo's width: the flight on top, Ada's booking in one row under it, and where
-// the booking can end up below that.
-// Only the parts of the two machines this walk lights, on one grid: the flight's first move on top, Ada's booking under
-// it with the flight's Open straight above the booking's, so the policy is an arrow down. The rest of each machine is
-// in its IR, in the fold below and in the sample.
-const C = [250, 490, 730, 970];
-const W = 130;
-const at = (col: number, y: number, h = 48): Box => ({ x: C[col] - W / 2, y, w: W, h });
-const FLIGHT: Record<string, Box> = {
-  Scheduled: at(0, 20),
-  Open: at(1, 20),
-};
-const BOOKING: Record<string, Box> = {
-  Booked: at(0, 128),
-  Open: at(1, 128),
-  Issuing: at(2, 122, 60),
-  CheckedIn: at(3, 128),
-};
-const L = (col: number) => C[col] - W / 2;
-const R = (col: number) => C[col] + W / 2;
-const mid = (a: number, b: number) => (R(a) + L(b)) / 2;
+// Drawn wide and short, so it spans the demo's width: the draft, the check, and the three ways a check ends, one above
+// the other. Every state of the derived machine is drawn; the walk lights the ones it reaches.
+const W = 150;
+const box = (cx: number, cy: number, h = 48): Box => ({ x: cx - W / 2, y: cy - h / 2, w: W, h });
+const MID = 122;
+const DRAFT = box(300, MID, 52);
+const CHECKING = box(600, MID, 64);
+const ENDS: { state: string; cy: number; part: Part; label: string }[] = [
+  { state: "Accepted", cy: 44, part: "edge:accepted", label: "yes" },
+  { state: "Refused", cy: MID, part: "edge:refused", label: "no" },
+  { state: "Unchecked", cy: 200, part: "edge:unchecked", label: "no answer" },
+];
+const END_X = 900 - W / 2;
+const BUS_X = 740;
 
-// The parts of flight.ir.json and booking.ir.json the walk reaches, and the policy from host.json between them.
-function MachinePanel({ lit, ada, flight, step }: { lit: Lit; ada: string | null; flight: string; step: WalkStep | null }) {
-  const who = (s: string) => (ada === s ? "Ada" : "");
+// order-return.ir.json drawn: its states, its two moves, and where the check's answer takes the return.
+function MachinePanel({ lit, ada }: { lit: Lit; ada: string | null }) {
   const color = (p: Part) => {
     const l = lit.get(p);
     return l ? KINDS[l.kind].color : MUTED;
@@ -228,78 +225,48 @@ function MachinePanel({ lit, ada, flight, step }: { lit: Lit; ada: string | null
   const strong = (p: Part) => lit.get(p)?.now ?? false;
   const text = (p: Part) => (lit.has(p) ? color(p) : MUTED_TEXT);
   const label = { fontSize: 14, textAnchor: "middle" as const };
-  const fy = 44;
-  const by = 152;
+  const right = (b: Box) => b.x + b.w;
+  const dcx = DRAFT.x + W / 2;
+  // Unlit routes first, so a lit one is drawn over the stretch they share.
+  const ends = [...ENDS].sort((a, b) => Number(lit.has(a.part)) - Number(lit.has(b.part)));
   return (
     <div className="min-w-0 rounded-lg border border-border bg-bg-secondary">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-3 py-1.5">
-        <span className="font-mono text-[11px] text-text-muted">
-          flight.ir.json, booking.ir.json · derived, not written · the parts this walk uses
-        </span>
-        <Departures flight={flight} step={step} />
+      <div className="border-b border-border px-3 py-1.5 text-[11px] text-text-muted">
+        <span className="font-mono">{walk.machine.file}</span>: the return&apos;s states and moves, derived from the scenarios, not written by hand
       </div>
-      <svg viewBox="0 0 1100 216" className="block h-auto w-full" role="img" aria-label="The flight opening check-in, and Ada's booking from Booked to CheckedIn">
-        <text x={24} y={fy + 5} fontSize="15" style={{ fill: MUTED_TEXT }}>the flight</text>
-        <text x={24} y={by + 5} fontSize="15" style={{ fill: MUTED_TEXT }}>Ada&apos;s booking</text>
+      <svg viewBox="0 0 1100 236" className="block h-auto w-full" role="img" aria-label="Ada's return: a draft, sent to be checked, then accepted, refused or not checked">
+        <text x={24} y={MID + 5} fontSize="15" style={{ fill: MUTED_TEXT }}>Ada&apos;s return</text>
 
-        <Edge x1={R(0)} y1={fy} x2={L(1)} y2={fy} color={color("edge:f:OpenCheckIn")} strong={strong("edge:f:OpenCheckIn")} />
-        <text {...label} x={mid(0, 1)} y={fy - 10} style={{ fill: text("edge:f:OpenCheckIn") }}>check-in opens</text>
+        {/* Describe: from Draft back to Draft, keeping the order and the reason. */}
+        <path d={`M${dcx - 30} ${DRAFT.y + DRAFT.h} C ${dcx - 30} ${MID + 66}, ${dcx + 30} ${MID + 66}, ${dcx + 30} ${DRAFT.y + DRAFT.h + 8}`} fill="none" style={{ stroke: color("edge:Describe") }} strokeWidth={strong("edge:Describe") ? 2.25 : 1.8} />
+        <Head x={dcx + 30} y={DRAFT.y + DRAFT.h} dx={0} dy={-1} color={color("edge:Describe")} />
+        <text x={dcx + 40} y={MID + 62} fontSize="13.5" style={{ fill: text("edge:Describe") }}>fills in</text>
 
-        {/* The policy: the flight entering Open opens every booking still Booked. */}
-        <Edge x1={C[1]} y1={68} x2={C[1]} y2={128} color={lit.has("policy:open") ? KINDS.policy.color : NEUTRAL.lineStrong} strong={strong("policy:open")} dashed />
-        <text x={C[1] + 14} y={103} fontSize="14" style={{ fill: lit.has("policy:open") ? KINDS.policy.color : MUTED_TEXT }}>
-          and opens every Booked booking
-        </text>
+        <Edge x1={right(DRAFT)} y1={MID} x2={CHECKING.x} y2={MID} color={color("edge:Send")} strong={strong("edge:Send")} />
+        <text {...label} x={(right(DRAFT) + CHECKING.x) / 2} y={MID - 10} fontWeight={600} style={{ fill: text("edge:Send") }}>sends</text>
+        <text {...label} x={(right(DRAFT) + CHECKING.x) / 2} y={MID + 22} fontSize={13.5} style={{ fill: text("guard:Send") }}>with a reason</text>
 
-        <Edge x1={R(0)} y1={by} x2={L(1)} y2={by} color={color("edge:b:OpenCheckIn")} strong={strong("edge:b:OpenCheckIn")} />
-        <text {...label} x={mid(0, 1)} y={by - 10} style={{ fill: text("edge:b:OpenCheckIn") }}>opens</text>
-        {/* GivePassport: from Open back to Open, storing the number. */}
-        <path d={`M${C[1] - 30} 176 C ${C[1] - 30} 206, ${C[1] + 30} 206, ${C[1] + 30} 184`} fill="none" style={{ stroke: color("edge:b:GivePassport") }} strokeWidth="1.8" />
-        <Head x={C[1] + 30} y={176} dx={0} dy={-1} color={color("edge:b:GivePassport")} />
-        <text x={C[1] + 40} y={204} fontSize="13.5" style={{ fill: text("edge:b:GivePassport") }}>gives passport</text>
-        <Edge x1={R(1)} y1={by} x2={L(2)} y2={by} color={color("edge:b:CheckIn")} strong={strong("edge:b:CheckIn")} />
-        <text {...label} x={mid(1, 2)} y={by - 10} fontWeight={600} style={{ fill: text("edge:b:CheckIn") }}>checks in</text>
-        <text {...label} x={mid(1, 2)} y={by + 22} fontSize={13.5} style={{ fill: text("guard:CheckIn") }}>passport in</text>
-        <Edge x1={R(2)} y1={by} x2={L(3)} y2={by} color={color("edge:b:issued")} strong={strong("edge:b:issued")} />
-        <text {...label} x={mid(2, 3)} y={by - 10} style={{ fill: text("edge:b:issued") }}>accepted</text>
-
-        {Object.entries(FLIGHT).map(([s, b]) => (
-          <State key={`f${s}`} name={s} box={b} part={`flight:${s}` as Part} marker={flight === s ? "TX101" : ""} lit={lit} />
+        {ends.map((e) => (
+          <g key={e.part}>
+            <path d={`M${right(CHECKING)} ${MID} H${BUS_X} V${e.cy} H${END_X - 6}`} fill="none" style={{ stroke: color(e.part) }} strokeWidth={strong(e.part) ? 2.25 : 1.5} />
+            <Head x={END_X} y={e.cy} dx={1} dy={0} color={color(e.part)} />
+            <text {...label} fontSize={13.5} x={(BUS_X + END_X) / 2} y={e.cy - 8} style={{ fill: text(e.part) }}>{e.label}</text>
+          </g>
         ))}
-        {Object.entries(BOOKING).map(([s, b]) => (
-          <State
-            key={`b${s}`}
-            name={s}
-            box={b}
-            part={`booking:${s}` as Part}
-            marker={who(s)}
-            lit={lit}
-            sub={s === "Issuing" ? { text: "runs IssueBoardingPass", color: text("invoke:Issuing") } : undefined}
-          />
+
+        <State name="Draft" box={DRAFT} ada={ada} lit={lit} />
+        <State name="Checking" box={CHECKING} ada={ada} lit={lit} sub={{ text: "runs the order check", color: text("work:Checking") }} />
+        {ENDS.map((e) => (
+          <State key={e.state} name={e.state} box={box(900, e.cy)} ada={ada} lit={lit} />
         ))}
       </svg>
     </div>
   );
 }
 
-function State({
-  name,
-  box: b,
-  part,
-  lit,
-  marker,
-  sub,
-}: {
-  name: string;
-  box: Box;
-  part: Part;
-  lit: Lit;
-  /** Who is in this state now, or "". */
-  marker: string;
-  sub?: { text: string; color: string };
-}) {
-  const here = marker !== "";
-  const l = lit.get(part);
+function State({ name, box: b, ada, lit, sub }: { name: string; box: Box; ada: string | null; lit: Lit; sub?: { text: string; color: string } }) {
+  const here = ada === name;
+  const l = lit.get(`state:${name}`);
   const c = l ? KINDS[l.kind].color : here ? KINDS.state.color : MUTED;
   return (
     <g>
@@ -314,20 +281,20 @@ function State({
       )}
       {here && (
         <text x={b.x + b.w / 2} y={b.y + b.h - 7} textAnchor="middle" fontSize="12" style={{ fill: KINDS.state.color }}>
-          {marker}
+          Ada
         </text>
       )}
     </g>
   );
 }
 
-function Edge({ x1, y1, x2, y2, color, strong, dashed }: { x1: number; y1: number; x2: number; y2: number; color: string; strong?: boolean; dashed?: boolean }) {
+function Edge({ x1, y1, x2, y2, color, strong }: { x1: number; y1: number; x2: number; y2: number; color: string; strong?: boolean }) {
   const len = Math.hypot(x2 - x1, y2 - y1);
   const dx = (x2 - x1) / len;
   const dy = (y2 - y1) / len;
   return (
     <>
-      <line x1={x1} y1={y1} x2={x2 - dx * 6} y2={y2 - dy * 6} style={{ stroke: color }} strokeWidth={strong ? 2.25 : 1.5} strokeDasharray={dashed ? "5 4" : undefined} />
+      <line x1={x1} y1={y1} x2={x2 - dx * 6} y2={y2 - dy * 6} style={{ stroke: color }} strokeWidth={strong ? 2.25 : 1.5} />
       <Head x={x2} y={y2} dx={dx} dy={dy} color={color} />
     </>
   );
@@ -339,7 +306,7 @@ function Head({ x, y, dx, dy, color }: { x: number; y: number; dx: number; dy: n
   return <polygon points={`${x},${y} ${bx - dy * 4},${by + dx * 4} ${bx + dy * 4},${by - dx * 4}`} style={{ fill: color }} />;
 }
 
-// Every line of access.txt: who may start, send each command and read, each derived from the scenarios.
+// Every line of access.txt: who may start, send each move and read, each derived from the scenarios.
 function AccessPanel({ lit }: { lit: Lit }) {
   return (
     <div className="min-w-0 rounded-lg border border-border bg-bg-primary">
@@ -349,7 +316,7 @@ function AccessPanel({ lit }: { lit: Lit }) {
           const on = lit.get(`access:${l}` as Part);
           const c = on ? KINDS[on.kind].color : undefined;
           return (
-            <li key={l} className="rounded-sm px-1" style={{ color: c ?? MUTED_TEXT, background: on?.now ? alpha(c!, 14) : undefined, fontWeight: on ? 600 : undefined }}>
+            <li key={l} className="rounded-sm px-1" style={{ color: c ?? MUTED_TEXT, background: on?.now && c ? alpha(c, 14) : undefined, fontWeight: on ? 600 : undefined }}>
               {l}
             </li>
           );
@@ -359,96 +326,77 @@ function AccessPanel({ lit }: { lit: Lit }) {
   );
 }
 
-// Ada's app, as the scenarios describe it, in a phone: the bookings view's status and seat, the passport field and
-// the Check in button the machine offers in the booking's state, and what the server last told her.
-function Phone({ passenger, step }: { passenger: Passenger | null; step: WalkStep | null }) {
-  const fields = walk.glossary.glossary.views.bookings?.fields;
-  const state = passenger?.state ?? null;
+// Ada's app, as the scenarios describe it, in a phone: the returns view's status and reason, the order and reason
+// fields and the Send button the machine offers in the return's state, and what the server last told her.
+function Phone({ customer, step }: { customer: Customer | null; step: WalkStep | null }) {
+  const fields = walk.glossary.glossary.views.returns?.fields;
+  const state = customer?.state ?? null;
   const label = state ? fields?.status.labels?.[state] : null;
-  // The moves the derived machine has from this state: the app offers Check in only where there is one.
-  const canCheckIn = state ? walk.machines.booking.ir.transitions.some((t) => t.from === state && t.trigger === "CheckIn") : false;
+  // The moves the derived machine has from this state: the app offers Send only where there is one.
+  const canSend = state ? walk.machine.ir.transitions.some((t) => t.from === state && t.trigger === "Send") : false;
   const acting = step?.actor === "Ada";
   const ring = acting && step ? KINDS[kindOf(step)].color : null;
-  const pressed = acting && step?.lit.includes("edge:b:CheckIn");
-  const seat = state === "CheckedIn" ? passenger?.seat ?? null : null;
-  const viewLit = acting && step?.lit.includes("view:bookings");
+  const pressed = acting && step?.lit.includes("edge:Send");
+  const filling = acting && step?.lit.includes("edge:Describe");
+  const viewLit = acting && step?.lit.includes("view:returns");
+  const order = customer?.orderId ? `${customer.orderId.slice(0, 8)}…` : "";
+  const fieldStyle = filling ? { borderColor: KINDS.command.color } : undefined;
   return (
     <PhoneFrame ring={ring} height="h-[440px] lg:h-full lg:min-h-[420px]">
-        <div className="flex flex-1 flex-col gap-4 px-4 pb-4 pt-3">
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm font-semibold text-text-primary">My trips</span>
-            <span className="font-mono text-xs text-text-muted">{state ? "Ada" : ""}</span>
-          </div>
-          {state === null ? (
-            <div className="flex flex-1 items-center justify-center text-sm text-text-muted">Not signed in</div>
-          ) : (
-            <div className="flex flex-col gap-3 rounded-xl border border-border bg-bg-primary p-3">
-              <div className="flex items-baseline justify-between">
-                <span className="font-mono text-sm text-text-primary">TX101</span>
-                <span className="text-[10px] uppercase tracking-wider text-text-muted">booking</span>
-              </div>
-              <div className="text-base font-semibold transition-colors" style={{ color: viewLit ? KINDS.view.color : NEUTRAL.text }}>
-                {label}
-              </div>
-              {seat ? (
-                <div className="rounded-lg border border-dashed px-3 py-3 text-center" style={{ borderColor: alpha(KINDS.view.color, 53) }}>
-                  <div className="text-[10px] uppercase tracking-wider text-text-muted">Boarding pass</div>
-                  <div className="mt-1 font-mono text-2xl font-semibold" style={{ color: KINDS.view.color }}>
-                    {seat}
-                  </div>
-                  <div className="text-[10px] text-text-muted">seat</div>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <div className={`rounded-md border border-border bg-bg-secondary px-3 py-1.5 font-mono text-sm ${canCheckIn ? "" : "opacity-40"}`}>
-                    {passenger?.passport ? <span className="text-text-primary">{passenger.passport}</span> : <span className="text-text-muted">Passport number</span>}
-                  </div>
-                  <div className={`rounded-md border border-border bg-bg-secondary px-3 py-1.5 font-mono text-sm ${canCheckIn ? "" : "opacity-40"}`}>
-                    <span className="text-text-muted">Seat </span>
-                    <span className="text-text-primary">{passenger?.seat ?? "14C"}</span>
-                  </div>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    disabled={!canCheckIn}
-                    className="rounded-md px-3 py-2 text-sm font-medium transition-colors disabled:opacity-30"
-                    style={{
-                      background: canCheckIn ? (pressed ? KINDS.command.color : "var(--accent-muted)") : "var(--bg-tertiary)",
-                      color: canCheckIn ? (pressed ? "var(--bg-primary)" : NEUTRAL.text) : MUTED_TEXT,
-                    }}
-                  >
-                    Check in
-                  </button>
-                </div>
-              )}
-              {passenger?.told ? (
-                <div className="rounded-md border px-3 py-1.5 text-xs" style={{ borderColor: alpha(KINDS.guard.color, 53), color: KINDS.guard.color }}>
-                  {passenger.told}
-                </div>
-              ) : null}
-            </div>
-          )}
+      <div className="flex flex-1 flex-col gap-4 px-4 pb-4 pt-3">
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-semibold text-text-primary">My returns</span>
+          <span className="font-mono text-xs text-text-muted">{state ? "Ada" : ""}</span>
         </div>
+        {state === null ? (
+          <div className="flex flex-1 items-center justify-center text-sm text-text-muted">Not signed in</div>
+        ) : (
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-bg-primary p-3">
+            <div className="flex items-baseline justify-between">
+              <span className="font-mono text-sm text-text-primary">{order || "New return"}</span>
+              <span className="text-[10px] uppercase tracking-wider text-text-muted">return</span>
+            </div>
+            <div className="text-base font-semibold transition-colors" style={{ color: viewLit ? KINDS.view.color : NEUTRAL.text }}>
+              {label}
+            </div>
+            {state === "Draft" ? (
+              <div className="flex flex-col gap-2">
+                <div className="rounded-md border border-border bg-bg-secondary px-3 py-1.5 font-mono text-sm transition-colors" style={fieldStyle}>
+                  {order ? <span className="text-text-primary">{order}</span> : <span className="text-text-muted">Order number</span>}
+                </div>
+                <div
+                  className="rounded-md border border-border bg-bg-secondary px-3 py-1.5 text-sm transition-colors"
+                  style={viewLit ? { borderColor: KINDS.view.color, color: KINDS.view.color } : fieldStyle}
+                >
+                  {customer?.reason ? <span>{customer.reason}</span> : <span className="text-text-muted">Why are you sending it back?</span>}
+                </div>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  disabled={!canSend}
+                  className="rounded-md px-3 py-2 text-sm font-medium transition-colors disabled:opacity-30"
+                  style={{
+                    background: pressed ? KINDS.command.color : "var(--accent-muted)",
+                    color: pressed ? "var(--bg-primary)" : NEUTRAL.text,
+                  }}
+                >
+                  Send
+                </button>
+              </div>
+            ) : (
+              <div className="text-sm text-text-secondary">
+                <span className="text-text-muted">Reason: </span>
+                {customer?.reason}
+              </div>
+            )}
+            {customer?.told ? (
+              <div className="rounded-md border px-3 py-1.5 text-xs" style={{ borderColor: alpha(KINDS.guard.color, 53), color: KINDS.guard.color }}>
+                {customer.told}
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
     </PhoneFrame>
-  );
-}
-
-// The departures board: the departures view of the one flight, which every passenger reads, in the machines' title bar.
-function Departures({ flight, step }: { flight: string; step: WalkStep | null }) {
-  const label = walk.glossary.glossary.views.departures?.fields.status.labels?.[flight] ?? flight;
-  const lit = step?.lit.includes("view:departures");
-  const moved = step?.actor === "server" && step.lit.some((p) => p.startsWith("flight:") || p.startsWith("edge:f:"));
-  const ring = lit || moved ? KINDS[kindOf(step as WalkStep)].color : null;
-  return (
-    <span
-      className="flex items-center gap-3 rounded-md border bg-bg-primary px-3 py-1 font-mono text-[12px] transition-colors"
-      style={{ borderColor: ring ?? NEUTRAL.line }}
-    >
-      <span className="font-sans text-[12px] font-semibold text-text-primary">Departures</span>
-      <span className="text-text-primary">TX101</span>
-      <span className="transition-colors" style={{ color: lit ? KINDS.view.color : HUE.butter }}>
-        {label}
-      </span>
-    </span>
   );
 }

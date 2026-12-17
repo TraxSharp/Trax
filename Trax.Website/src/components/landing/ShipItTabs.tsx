@@ -2,19 +2,16 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import WhatYouWrite from "./WhatYouWrite";
 
-// The second and third tabs read the deploy recordings, which are too big to load with the page; each loads when its
-// tab is first opened.
+// Both tabs read the deploy recordings, which are too big to load with the page; each loads when its tab is first
+// opened.
 const loading = () => <p className="text-sm text-text-muted">Loading the recording…</p>;
 const ReleaseStory = dynamic(() => import("./ReleaseStory"), { loading });
 const ReachMap = dynamic(() => import("./ReachMap"), { loading });
 
-// The deploy section's three tabs: what trax writes from your file, one release as it ran, and who can reach whom
-// once it is deployed. The first is open when the page loads; a tab is only drawn while it is open, so each one
-// starts its own motion when it is shown.
+// The deploy section's two tabs: one release as it ran, and who can reach whom once it is deployed. The first is open
+// when the page loads; a tab is only drawn while it is open, so each one starts its own motion when it is shown.
 const TABS = [
-  { key: "write", label: "What you write, what Trax writes", body: () => <WhatYouWrite /> },
   { key: "release", label: "A release", body: () => <ReleaseStory /> },
   { key: "reach", label: "Who can talk to whom", body: () => <ReachMap /> },
 ];

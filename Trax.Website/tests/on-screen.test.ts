@@ -85,7 +85,7 @@ test("the layout follows the media query as it changes", () => {
 });
 
 test("the deploy pictures pause off screen and draw one layout", () => {
-  for (const file of ["ReleaseStory.tsx", "WhatYouWrite.tsx", "ReachMap.tsx"]) {
+  for (const file of ["ReleaseStory.tsx", "ReachMap.tsx"]) {
     const text = readFileSync(new URL(`../src/components/landing/${file}`, import.meta.url), "utf8");
     assert.match(text, /useOnScreen\(/, `${file} does not pause off screen`);
     assert.doesNotMatch(text, /new IntersectionObserver/, `${file} watches the screen itself`);

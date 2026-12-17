@@ -10,11 +10,13 @@ const recordings = boardData as unknown as BoardRecordings;
 export default function AgentsOnTheBoard() {
   return (
     <DemoSection
-      title="Agents are checked like anyone else"
+      id="agents"
+      title="AI agents follow the same rules"
       intro={
         <p>
-            Agents never move a ticket: they send evidence, and the server checks it itself. Here an agent tries to skip
-            ahead and to approve its own fix, and the server refuses both.
+            In the Board sample, AI agents work bug tickets. Trax treats an agent like any other caller: it may send
+            only the moves its role allows, and a move that needs proof runs a check you wrote, on the server. Here an
+            agent tries to skip a step and to approve its own fix, and both are refused.
         </p>
       }
       links={[{ href: "/docs/samples/board", label: "Read the sample" }]}

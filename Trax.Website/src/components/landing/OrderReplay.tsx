@@ -3,27 +3,28 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import CodeFold from "./CodeFold";
 import PhoneFrame from "./PhoneFrame";
-import ReplayToolbar, { PrimaryButton, ToolButton, ToolbarPills } from "./ReplayToolbar";
+import ReplayToolbar, { PrimaryButton, ToolButton, ToolbarPills, ToolSelect } from "./ReplayToolbar";
 import StepButtons from "./StepButtons";
 import { alignChains, codeLineLayout, useFitCode } from "./useFitCode";
 import { replayNow } from "@/lib/replay-pace";
 import { nextStop, previousStop, stepIndex, stopsOf } from "@/lib/replay-steps";
 import data from "@/data/order-recordings.json";
-import { ORDER, STAGES, durationOf, eventsOf, trackAt, viewAt, type OrderRecordings, type Scenario, type Slot, type Stage, type Tone, type Track } from "@/lib/order-replay";
+import { STAGES, cartText, durationOf, eventsOf, money, slowedText, trackAt, viewAt, type OrderRecordings, type Scenario, type Slot, type Stage, type Tone, type Track } from "@/lib/order-replay";
 import { alpha } from "@/lib/hue";
 
-// A food order taken by the Recovery sample's OrderMachine: what its laptop page and the phone received from the
-// host, with the time each thing arrived. Re-record when the machine, its train or the page change.
+// The shop's checkout, taken by its CheckoutMachine: what the customer's laptop and phone received from the shop's
+// hub, with the time each thing arrived. Re-record (Trax.Samples/book/ShopfrontRecordings) when the machine, its
+// workflow or the storefront change.
 const recordings = data as unknown as OrderRecordings;
 const scenarios: Scenario[] = Array.isArray(recordings.scenarios) ? recordings.scenarios : [];
-// The recording holds four scenarios; the home page plays the plain order, start to the door.
+// The order that goes through plays first; the others are a choice away.
 const KEY = "order";
 
 // A stage's colour at a given strength: a quiet tint for fills, a stronger one for borders.
 const tint = (stage: Stage, strength: number) => alpha(STAGES[stage].color, Math.round(strength * 100));
 
 export default function OrderReplay() {
-  const key = KEY;
+  const [key, setKey] = useState(KEY);
   const [playing, setPlaying] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   // Back or Next stops the clock: from then on the replay moves only when the reader steps.
@@ -33,7 +34,8 @@ export default function OrderReplay() {
   const scenario = scenarios.find((s) => s.key === (playing ?? key));
   const duration = durationOf(scenario);
   const active = playing != null && elapsed < duration && !paused;
-  const stops = useMemo(() => stopsOf(eventsOf(scenario).map((e) => e.t)), [scenario]);
+  const stops = useMemo(() => stopsOf(eventsOf(scenario, recordings.train?.steps).map((e) => e.t)), [scenario]);
+  const chosen = scenarios.find((s) => s.key === key);
   const view = useMemo(() => (playing ? viewAt(recordings, scenario, elapsed) : null), [playing, scenario, elapsed]);
   // The timeline is drawn in full before anything plays, for the scenario chosen.
   const track = useMemo(() => trackAt(recordings, scenario, playing ? elapsed : -1), [scenario, playing, elapsed]);
@@ -55,6 +57,12 @@ export default function OrderReplay() {
     setPlaying(null);
     setElapsed(0);
     setPaused(false);
+  };
+
+  const choose = (k: string) => {
+    autoplayed.current = true;
+    setKey(k);
+    reset();
   };
 
   const step = (forward: boolean) => {
@@ -87,10 +95,24 @@ export default function OrderReplay() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
-      <ReplayToolbar caption={view?.note} hint="Place the order and watch the machine run its workflow, or step through it with Back and Next.">
+      <ReplayToolbar
+        caption={view?.note ?? (view?.run ? slowedText(scenario) : null)}
+        hint={
+          chosen
+            ? [chosen.caption, chosen.injected, "Place the order to watch it, or step through it with Back and Next."].filter(Boolean).join(" ")
+            : undefined
+        }
+      >
+        <ToolSelect label="What happens" value={key} onChange={(e) => choose(e.target.value)}>
+          {scenarios.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.title}
+            </option>
+          ))}
+        </ToolSelect>
         <span className="flex items-baseline gap-3 rounded-md border border-border bg-bg-primary px-3 py-2">
-          <span className="text-text-primary">{ORDER.item}</span>
-          <span className="text-text-muted">{ORDER.price}</span>
+          <span className="text-text-primary">{cartText(chosen?.cart)}</span>
+          <span className="text-text-muted">{money(chosen?.cart?.total)}</span>
         </span>
         <PrimaryButton onClick={() => run(key)} disabled={active}>
           Place order
@@ -106,9 +128,9 @@ export default function OrderReplay() {
         </ToolButton>
         <ToolbarPills>
           {(view?.progress ?? [
-            { label: "Ordered", tone: "idle" as Tone, stage: "sent" as Stage },
-            { label: "Cooking", tone: "idle" as Tone, stage: "cooking" as Stage },
-            { label: "Delivered", tone: "idle" as Tone, stage: "delivered" as Stage },
+            { label: "Checked out", tone: "idle" as Tone, stage: "shopping" as Stage },
+            { label: "Paid", tone: "idle" as Tone, stage: "payment" as Stage },
+            { label: "Placed", tone: "idle" as Tone, stage: "placed" as Stage },
           ]).map((p) => (
             <li
               key={p.label}
@@ -126,13 +148,13 @@ export default function OrderReplay() {
       </ReplayToolbar>
 
       <div className="grid gap-4 min-[1200px]:h-[420px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
-        <TimelinePanel track={track} train={recordings.train?.name ?? "DeliverOrderTrain"} />
+        <TimelinePanel track={track} train="Placing the order, a workflow" />
         <PhonePanel view={view} />
       </div>
 
       {/* The run is the demo; the code that drives it is folded below it, lit in step with it. */}
       <CodeFold label="The machine and the workflow, lit as it runs" pulse={`${JSON.stringify(view?.lit ?? null)}|${view?.trainLit?.step ?? ""}`}
-        color={STAGES[(view?.trainLit ?? view?.lit)?.stage ?? "sent"]?.color}
+        color={STAGES[(view?.trainLit ?? view?.lit)?.stage ?? "shopping"]?.color}
       >
         <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           {recordings.source && (
@@ -262,9 +284,11 @@ function PhonePanel({ view }: { view: ReturnType<typeof viewAt> | null }) {
   const lines = view?.phone.lines ?? [];
   const stage = view?.phone.stage ?? null;
   const machine = view?.phone.machine ?? [
-    { label: "Cart", stage: "cart" as Stage, at: "ahead" as const },
-    { label: "Ordered", stage: "sent" as Stage, at: "ahead" as const },
-    { label: "Delivered", stage: "delivered" as Stage, at: "ahead" as const },
+    { label: "Cart", stage: "shopping" as Stage, at: "ahead" as const },
+    { label: "Address", stage: "shopping" as Stage, at: "ahead" as const },
+    { label: "Payment", stage: "shopping" as Stage, at: "ahead" as const },
+    { label: "Placing", stage: "price" as Stage, at: "ahead" as const },
+    { label: "Placed", stage: "placed" as Stage, at: "ahead" as const },
   ];
   const box = useRef<HTMLDivElement>(null);
   // Scroll the list itself, never the page.
@@ -272,24 +296,24 @@ function PhonePanel({ view }: { view: ReturnType<typeof viewAt> | null }) {
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [lines.length]);
 
-  // The phone, showing a delivery app's screen.
+  // The phone, showing the shop's page for her order.
   return (
     <div className="flex min-w-0 justify-center">
       <PhoneFrame height="h-[420px]">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-bg-primary">
           <div className="border-b border-border px-4 pb-3 pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Your order</p>
-            <p className="text-xs text-text-secondary">{ORDER.restaurant}</p>
+            <p className="text-xs text-text-secondary">The shop</p>
             <p className="mt-3 text-xl font-semibold transition-colors" style={{ color: stage ? STAGES[stage].color : "var(--text-muted)" }}>
               {view?.phone.status ?? "Nothing yet"}
             </p>
             <p className="mt-0.5 min-h-[1.5em] text-xs leading-relaxed text-text-muted">
               {view?.phone.detail}
             </p>
-            <ol className="mt-3 flex items-center gap-1.5 text-[10px] text-text-muted" aria-label="The order's states">
+            <ol className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1 text-[10px] text-text-muted" aria-label="The order's states">
               {machine.map((m, i) => (
-                <li key={m.label} className="flex items-center gap-1.5">
-                  {i > 0 && <span className="h-px w-3 bg-border" />}
+                <li key={m.label} className="flex items-center gap-1">
+                  {i > 0 && <span className="h-px w-1.5 bg-border" />}
                   <span
                     className="h-2 w-2 rounded-full border border-border"
                     style={m.at === "ahead" ? undefined : { borderColor: STAGES[m.stage].color, background: m.at === "current" ? STAGES[m.stage].color : tint(m.stage, 0.3) }}
@@ -314,107 +338,90 @@ function PhonePanel({ view }: { view: ReturnType<typeof viewAt> | null }) {
   );
 }
 
-// The timeline is a fixed grid: Cart, the five junctions (under Ordered), then the outcomes. Each row's name sits
-// above it, so the steps get the width.
-const GRID = "grid grid-cols-[repeat(8,minmax(0,1fr))] gap-x-1.5";
+// The timeline is a fixed grid: the three states of checking out, Placing with the workflow's five steps under it,
+// then the two ends. Each row's name sits above it, so the steps get the width.
+const GRID = "grid grid-cols-[repeat(10,minmax(0,1fr))] gap-x-1.5";
 
 function TimelinePanel({ track, train }: { track: Track; train: string }) {
-  const [cart, ...rest] = track.machine;
-  const ordered = rest.find((s) => s.key === "Ordered");
-  const outcomes = rest.filter((s) => s.key !== "Ordered");
+  const shopping = track.machine.filter((s) => s.key === "Cart" || s.key === "Address" || s.key === "Payment");
+  const placing = track.machine.find((s) => s.key === "Placing");
+  const ends = track.machine.filter((s) => s.key === "Placed" || s.key === "Failed");
   return (
     <div className="@container flex min-w-0 flex-col rounded-lg border border-border bg-bg-secondary pb-3">
       <PanelTitle>Timeline</PanelTitle>
       <StackedTimeline track={track} train={train} />
       <div className="mx-3 mt-3 hidden flex-1 flex-col justify-center overflow-x-auto rounded-md border border-border bg-bg-primary/60 p-4 @3xl:flex">
-        <div className="min-w-[640px] text-[11.5px]">
-          <RowName>OrderMachine</RowName>
+        <div className="min-w-[760px] text-[11.5px]">
+          <RowName>The checkout, a state machine</RowName>
           <div className={GRID}>
-            <SlotBox slot={cart} />
-            {ordered ? (
+            {shopping.map((s) => (
+              <SlotBox key={s.key} slot={s} />
+            ))}
+            {placing && (
               <div className="col-span-5">
-                <SlotBox slot={ordered} />
-              </div>
-            ) : (
-              <div className="col-span-5 flex items-center">
-                {track.timer && (
-                  <div className={`relative flex w-full items-center justify-center border-t border-dashed ${track.timer.lit ? "border-text-secondary/70" : "border-border"}`}>
-                    <span className={`absolute bg-bg-primary px-1.5 text-[10px] ${track.timer.lit ? "text-text-secondary" : "text-text-muted"}`}>{track.timer.text}</span>
-                  </div>
-                )}
+                <SlotBox slot={placing} />
               </div>
             )}
-            {outcomes.map((s) => (
+            {ends.map((s) => (
               <SlotBox key={s.key} slot={s} />
             ))}
           </div>
-          {track.train && (
-            <>
-              <div className={`${GRID} h-16`}>
-                <div className="col-start-2 relative">
-                  {track.starts && (
-                    <Connector lit={track.starts.lit} side="left" tone="done">
-                      starts the workflow
-                    </Connector>
-                  )}
-                </div>
-                <div className="col-start-6 relative">
-                  {track.outcome && (
-                    <Connector lit={track.outcome.lit} side="right" tone={track.outcome.tone}>
-                      {track.outcome.text}
-                    </Connector>
-                  )}
-                </div>
-              </div>
-              <div className={GRID}>
-                <div className="col-span-7 col-start-2">
-                  <RowName>{train}</RowName>
-                </div>
-                <div />
-                {track.train.map((s) => (
-                  <SlotBox key={s.key} slot={s} />
-                ))}
-              </div>
-            </>
-          )}
+          <div className={`${GRID} h-16`}>
+            <div className="col-start-4 relative">
+              <Connector lit={track.starts.lit} side="left" tone="done">
+                starts the workflow
+              </Connector>
+            </div>
+            <div className="col-start-8 relative">
+              <Connector lit={track.outcome.lit} side="right" tone={track.outcome.tone}>
+                {track.outcome.text}
+              </Connector>
+            </div>
+          </div>
+          <div className={GRID}>
+            <div className="col-span-5 col-start-4">
+              <RowName>{train}</RowName>
+            </div>
+          </div>
+          <div className={GRID}>
+            <div className="col-span-3" />
+            {track.train.map((s) => (
+              <SlotBox key={s.key} slot={s} />
+            ))}
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// On a narrow screen the same timeline reads top to bottom: the train's junctions indented under Ordered, between
-// the two connectors, then the outcomes.
+// On a narrow screen the same timeline reads top to bottom: the workflow's steps indented under Placing, between the
+// two connectors, then the ends.
 function StackedTimeline({ track, train }: { track: Track; train: string }) {
-  const [cart, ...rest] = track.machine;
-  const ordered = rest.find((s) => s.key === "Ordered");
-  const outcomes = rest.filter((s) => s.key !== "Ordered");
+  const shopping = track.machine.filter((s) => s.key === "Cart" || s.key === "Address" || s.key === "Payment");
+  const placing = track.machine.find((s) => s.key === "Placing");
+  const ends = track.machine.filter((s) => s.key === "Placed" || s.key === "Failed");
   return (
     <div className="mx-3 mt-3 flex flex-1 flex-col gap-1.5 rounded-md border border-border bg-bg-primary/60 p-3 text-[11px] @3xl:hidden">
-      <span className="font-medium text-text-secondary">OrderMachine</span>
-      <SlotBox slot={cart} />
-      {track.timer && (
-        <div className={`ml-3 border-l border-dashed py-2 pl-3 text-[10px] ${track.timer.lit ? "border-text-secondary/70 text-text-secondary" : "border-border text-text-muted"}`}>
-          {track.timer.text}
-        </div>
-      )}
-      {ordered && <SlotBox slot={ordered} />}
-      {track.train && (
-        <div className="ml-3 flex flex-col gap-1.5 border-l border-border pl-3">
-          {track.starts && <StackedLink lit={track.starts.lit} tone="done">starts the workflow</StackedLink>}
-          <span className="font-medium text-text-secondary">{train}</span>
-          {track.train.map((s) => (
-            <SlotBox key={s.key} slot={s} />
-          ))}
-          {track.outcome && (
-            <StackedLink lit={track.outcome.lit} tone={track.outcome.tone}>
-              {track.outcome.text}
-            </StackedLink>
-          )}
-        </div>
-      )}
+      <span className="font-medium text-text-secondary">The checkout, a state machine</span>
+      <div className="grid grid-cols-3 gap-1.5">
+        {shopping.map((s) => (
+          <SlotBox key={s.key} slot={s} />
+        ))}
+      </div>
+      {placing && <SlotBox slot={placing} />}
+      <div className="ml-3 flex flex-col gap-1.5 border-l border-border pl-3">
+        <StackedLink lit={track.starts.lit} tone="done">starts the workflow</StackedLink>
+        <span className="font-medium text-text-secondary">{train}</span>
+        {track.train.map((s) => (
+          <SlotBox key={s.key} slot={s} />
+        ))}
+        <StackedLink lit={track.outcome.lit} tone={track.outcome.tone}>
+          {track.outcome.text}
+        </StackedLink>
+      </div>
       <div className="grid grid-cols-2 gap-1.5">
-        {outcomes.map((s) => (
+        {ends.map((s) => (
           <SlotBox key={s.key} slot={s} />
         ))}
       </div>
@@ -433,8 +440,8 @@ function RowName({ children }: { children: React.ReactNode }) {
 
 function SlotBox({ slot }: { slot: Slot }) {
   // Empty and muted until reached; then the stage's quiet tint fills it left to right. A failed try is the colour of
-  // a cancelled order.
-  const stage: Stage = slot.tone === "failed" ? "cancelled" : slot.stage;
+  // a failed order.
+  const stage: Stage = slot.tone === "failed" ? "failed" : slot.stage;
   const on = slot.tone !== "idle";
   return (
     <div
@@ -447,10 +454,11 @@ function SlotBox({ slot }: { slot: Slot }) {
         style={{ width: `${slot.fill * 100}%`, background: on ? tint(stage, 0.24) : undefined }}
       />
       <span
-        className={`relative flex h-full items-center gap-1.5 truncate px-2 text-[11px] font-medium ${on ? "" : "text-text-muted"}`}
+        className={`relative flex h-full items-center gap-1.5 px-2 text-[11px] font-medium ${on ? "" : "text-text-muted"}`}
         style={on ? { color: STAGES[stage].color } : undefined}
       >
-        <span className="truncate">{slot.label}</span>
+        {/* Two lines, so a step's name fits a narrow box instead of being cut. */}
+        <span className="line-clamp-2 leading-tight">{slot.label}</span>
         {slot.attempt && <span className="ml-auto shrink-0 text-[9.5px] font-normal opacity-80">attempt {slot.attempt}</span>}
       </span>
     </div>

@@ -12,118 +12,87 @@ import {
   sourceLabel,
   stepAt,
   storyOf,
+  storyTimeOf,
+  healthOf,
   type Story,
   type StoryKind,
   type StoryTarget,
 } from "@/lib/release-story";
 import { HUE, NEUTRAL, alpha } from "@/lib/hue";
 import { useMediaQuery, useOnScreen } from "./useOnScreen";
+import StepButtons from "./StepButtons";
+import { ToolSelect } from "./ReplayToolbar";
 
-// One release, as a moving picture: requests flowing to the running version, a job the release waits for, the new
-// version starting beside the old one and taking over. Read off the recorded Kubernetes run of the DistributedWorkers
-// sample (src/lib/release-story.ts says how); AWS is simulated and says so.
+// One release, recorded: the terminal on one side, and on the other a timeline of the old version, the new one, the job
+// the release waited for and every request people sent while it ran. Read off the recorded Kubernetes run of the
+// DistributedWorkers sample (src/lib/release-story.ts says how); AWS is simulated and says so, and has no terminal.
+// It plays once, at the speed chosen, and stops at the end. Back and Next, a step's pill, or a drag along the timeline
+// stop it where the reader put it, as the other demos do.
 const recordings = data as unknown as DeployRecordings;
-// Out and back again, in story time: about a second and a half each way, slow enough to follow one dot.
-const TRIP = 3000;
-const HOLD = 2500;
-
-type Point = { x: number; y: number };
-type Rect = { x: number; y: number; w: number; h: number };
-interface Layout {
-  view: string;
-  people: Rect;
-  router: Rect;
-  v1: Rect;
-  v2: Rect;
-  /** Where the requests leave, turn and arrive. */
-  P: Point;
-  R: Point;
-  V1: Point;
-  V2: Point;
-  /** The status goes beside the name, or on the line under it. */
-  inline: boolean;
-  /** Where "request" and "answer" are written, beside their lanes. */
-  inLabel: Point;
-  outLabel: Point;
-  id: string;
-}
-// Left to right on a wide screen; top to bottom on a phone, so the words stay readable.
-const WIDE: Layout = {
-  view: "0 0 820 300",
-  people: { x: 20, y: 115, w: 130, h: 70 },
-  router: { x: 300, y: 118, w: 130, h: 64 },
-  v1: { x: 590, y: 40, w: 210, h: 84 },
-  v2: { x: 590, y: 176, w: 210, h: 84 },
-  P: { x: 150, y: 150 },
-  R: { x: 300, y: 150 },
-  V1: { x: 590, y: 82 },
-  V2: { x: 590, y: 218 },
-  inline: true,
-  inLabel: { x: 225, y: 135 },
-  outLabel: { x: 225, y: 175 },
-  id: "wide",
-};
-const TALL: Layout = {
-  view: "0 0 360 400",
-  people: { x: 115, y: 10, w: 130, h: 60 },
-  router: { x: 115, y: 140, w: 130, h: 60 },
-  v1: { x: 8, y: 280, w: 166, h: 110 },
-  v2: { x: 186, y: 280, w: 166, h: 110 },
-  P: { x: 180, y: 70 },
-  R: { x: 180, y: 140 },
-  V1: { x: 91, y: 280 },
-  V2: { x: 269, y: 280 },
-  inline: false,
-  inLabel: { x: 218, y: 108 },
-  outLabel: { x: 142, y: 108 },
-  id: "tall",
-};
+const SPEEDS = [1, 2, 4];
 
 export default function ReleaseStory() {
   const [kind, setKind] = useState<StoryKind>("normal");
   const [target, setTarget] = useState<StoryTarget>("kubernetes");
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
-  // Where the loop is, for the clock to carry on from when it stops off screen or on Pause, and when it started.
+  const [speed, setSpeed] = useState(1);
+  // Whether the reader or the page has moved the clock yet; until then the whole release shows.
+  const [started, setStarted] = useState(false);
+  // Where the clock is, for it to carry on from when it stops off screen or on Pause.
   const clock = useRef(0);
-  const base = useRef(0);
   const story = useMemo(() => storyOf(recordings, kind, target), [kind, target]);
   const root = useRef<HTMLDivElement>(null);
   // Plays the first time it is on screen, unless the reader prefers less motion, and stops while it is not.
   const onScreen = useOnScreen(root, () => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     clock.current = 0;
+    setStarted(true);
     setPlaying(true);
   });
   const running = playing && onScreen;
   // One picture, laid out for the screen it is on; both, hidden by width, only before the page knows it.
-  const wide = useMediaQuery("(min-width: 640px)");
+  const wide = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
     if (!running) return;
-    base.current = performance.now() - clock.current;
+    let last = performance.now();
     const timer = setInterval(() => {
-      const t = (performance.now() - base.current) % (STORY_MS + HOLD);
-      clock.current = t;
-      setAt(Math.min(t, STORY_MS));
+      const now = performance.now();
+      const next = Math.min(STORY_MS, clock.current + (now - last) * speed);
+      last = now;
+      clock.current = next;
+      setAt(next);
+      if (next >= STORY_MS) setPlaying(false);
     }, 40);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, speed]);
 
   const play = (from: number) => {
     clock.current = from;
-    base.current = performance.now() - from;
+    setAt(from);
+    setStarted(true);
     setPlaying(true);
+  };
+  // Stops the clock where the reader put it.
+  const seek = (t: number) => {
+    const to = Math.max(0, Math.min(STORY_MS, t));
+    clock.current = to;
+    setAt(to);
+    setStarted(true);
+    setPlaying(false);
   };
   const choose = (apply: () => void) => {
     apply();
     setAt(0);
     clock.current = 0;
-    base.current = performance.now();
   };
 
   if (!story) return null;
-  const counter = counterAt(story, at);
+  // Until it first plays (and for a reader who prefers less motion) the whole release shows.
+  const shown = started ? at : STORY_MS;
+  const step = stepAt(story, shown);
+  const counter = counterAt(story, shown);
   const labels = LABELS[target];
 
   return (
@@ -149,12 +118,29 @@ export default function ReleaseStory() {
             </button>
           ))}
         </div>
-        <button
-          onClick={() => (playing ? setPlaying(false) : play(at >= STORY_MS ? 0 : at))}
-          className="ml-auto rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary hover:border-accent/60"
-        >
-          {playing ? "Pause" : "Play"}
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <ToolSelect label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+            {SPEEDS.map((x) => (
+              <option key={x} value={x}>
+                {x}×
+              </option>
+            ))}
+          </ToolSelect>
+          <button
+            onClick={() => (playing ? setPlaying(false) : play(shown >= STORY_MS ? 0 : shown))}
+            className="w-24 rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary hover:border-accent/60"
+          >
+            {playing ? "Pause" : shown >= STORY_MS && started ? "Play again" : "Play"}
+          </button>
+          <div className="w-56">
+            <StepButtons
+              at={step + 1}
+              of={story.steps.length}
+              onBack={() => seek(step <= 0 ? 0 : story.steps[step - 1].at)}
+              onNext={() => seek(story.steps[Math.min(story.steps.length - 1, step + 1)].at)}
+            />
+          </div>
+        </div>
       </div>
 
       <div className="relative overflow-hidden rounded-lg border border-border bg-bg-secondary">
@@ -168,29 +154,26 @@ export default function ReleaseStory() {
         </div>
         {wide === null ? (
           <>
-            <div className="hidden sm:block">
-              <Picture story={story} at={at} labels={labels} l={WIDE} />
+            <div className="hidden lg:block">
+              <Picture story={story} at={shown} labels={labels} compact={false} onSeek={seek} />
             </div>
-            <div className="sm:hidden">
-              <Picture story={story} at={at} labels={labels} l={TALL} />
+            <div className="lg:hidden">
+              <Picture story={story} at={shown} labels={labels} compact onSeek={seek} />
             </div>
           </>
         ) : (
-          <Picture story={story} at={at} labels={labels} l={wide ? WIDE : TALL} />
+          <Picture story={story} at={shown} labels={labels} compact={!wide} onSeek={seek} />
         )}
-        <Steps story={story} at={at} />
-        <div className="h-0.5 bg-border">
-          <div className="h-full bg-accent/70" style={{ width: `${(at / STORY_MS) * 100}%` }} />
-        </div>
+        <Steps story={story} at={shown} onSeek={seek} />
       </div>
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <p className="min-h-[3em] max-w-2xl text-text-primary sm:min-h-[1.5em]" aria-live="polite">
-          {captionAt(story, at)}
+          {captionAt(story, shown)}
         </p>
         {counter ? (
           <p className="font-mono text-sm">
-            <span style={{ color: HUE.green }}>requests answered {counter.answered}</span>
+            <span className="text-text-primary">requests answered {counter.answered}</span>
             <span className="text-text-muted"> · </span>
             <span style={{ color: counter.failed ? HUE.redSoft : undefined }} className={counter.failed ? "" : "text-text-secondary"}>
               failed {counter.failed}
@@ -205,8 +188,8 @@ export default function ReleaseStory() {
           <span style={{ color: HUE.amber }}>{SIMULATED_CAPTION}</span>
         ) : (
           <>
-            Recorded with trax deploy on Kubernetes (k3s) and the DistributedWorkers sample: a request to the app every 0.2 seconds, one dot drawn for every{" "}
-            {story.perDot}, and about {Math.round((story.scenario?.duration ?? 0) / 1000)} seconds shown in {STORY_MS / 1000}.
+            Recorded with trax deploy on Kubernetes (k3s) and the DistributedWorkers sample, with a request to the app every 0.2 seconds.
+            About {Math.round((story.scenario?.duration ?? 0) / 1000)} seconds are shown in {STORY_MS / 1000}, the quiet stretches shortened most.
             {story.job && " The running job is a finished run the recorder marked as running, then ended by hand."}
           </>
         )}
@@ -227,80 +210,29 @@ function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-/** A point along a path of points, `f` from 0 to 1. */
-function along(points: { x: number; y: number }[], f: number) {
-  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
-  let d = Math.max(0, Math.min(1, f)) * lengths.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < lengths.length; i++) {
-    if (d <= lengths[i]) {
-      const k = lengths[i] ? d / lengths[i] : 0;
-      return { x: points[i].x + (points[i + 1].x - points[i].x) * k, y: points[i].y + (points[i + 1].y - points[i].y) * k };
-    }
-    d -= lengths[i];
-  }
-  return points[points.length - 1];
-}
-
-// How far each lane sits from the line between two boxes.
-const LANE = -9;
-
-/** A path moved sideways by `d`, to the left of the way it runs: going one way and coming back sit on either side. */
-function offset(points: Point[], d: number): Point[] {
-  const shifted = points.slice(1).map((b, i) => {
-    const a = points[i];
-    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const nx = (-(b.y - a.y) / len) * d;
-    const ny = ((b.x - a.x) / len) * d;
-    return [
-      { x: a.x + nx, y: a.y + ny },
-      { x: b.x + nx, y: b.y + ny },
-    ];
-  });
-  const out = [shifted[0][0]];
-  for (let i = 0; i < shifted.length - 1; i++)
-    out.push({ x: (shifted[i][1].x + shifted[i + 1][0].x) / 2, y: (shifted[i][1].y + shifted[i + 1][0].y) / 2 });
-  out.push(shifted[shifted.length - 1][1]);
-  return out;
-}
-
-/** One lane: requests toward the app, or answers back to the people, with an arrow at its end. */
-function Lane({ points, kind, id, opacity = 1, dashed = false }: { points: Point[]; kind: "in" | "out"; id: string; opacity?: number; dashed?: boolean }) {
-  const lane = offset(kind === "in" ? points : [...points].reverse(), LANE);
-  return (
-    <polyline
-      points={lane.map((p) => `${p.x},${p.y}`).join(" ")}
-      fill="none"
-      stroke={alpha(kind === "in" ? HUE.blue : HUE.green, 45)}
-      strokeWidth={1.5}
-      strokeDasharray={dashed ? "4 5" : undefined}
-      markerEnd={`url(#${id}-${kind})`}
-      opacity={opacity}
-    />
-  );
-}
-
 /** The deploy's steps, each lit from the moment the recording shows it start, with a line under the current one. */
-function Steps({ story, at }: { story: Story; at: number }) {
+function Steps({ story, at, onSeek }: { story: Story; at: number; onSeek: (t: number) => void }) {
   const current = stepAt(story, at);
   return (
     <div className="border-t border-border px-3 py-2.5">
       <ol className="flex flex-wrap gap-1.5" aria-label="The deploy's steps">
         {story.steps.map((step, i) => {
           const state = i < current ? "done" : i === current ? "now" : "ahead";
-          const bad = step.key === "never" || step.key === "back";
-          const color = bad ? HUE.redSoft : HUE.green;
+          const color = isBad(step.key) ? HUE.redSoft : HUE.green;
           return (
-            <li
-              key={step.key}
-              className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors duration-300"
-              style={
-                state === "ahead"
-                  ? { borderColor: NEUTRAL.line, color: NEUTRAL.muted }
-                  : { borderColor: alpha(color, state === "now" ? 80 : 40), color, background: state === "now" ? alpha(color, 14) : undefined }
-              }
-            >
-              <span className="font-mono text-[10px] opacity-70">{i + 1}</span>
-              {step.label}
+            <li key={step.key}>
+              <button
+                onClick={() => onSeek(step.at)}
+                className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors duration-300 hover:brightness-125"
+                style={
+                  state === "ahead"
+                    ? { borderColor: NEUTRAL.line, color: NEUTRAL.muted }
+                    : { borderColor: alpha(color, state === "now" ? 80 : 40), color, background: state === "now" ? alpha(color, 14) : undefined }
+                }
+              >
+                <span className="font-mono text-[10px] opacity-70">{i + 1}</span>
+                {step.label}
+              </button>
             </li>
           );
         })}
@@ -310,116 +242,244 @@ function Steps({ story, at }: { story: Story; at: number }) {
   );
 }
 
-const between = (at: number, from: number | null, to: number | null) => from != null && at >= from && (to == null || at < to);
+const isBad = (key: string) => key === "never" || key === "back";
 
-function Picture({ story, at, labels, l }: { story: Story; at: number; labels: (typeof LABELS)[StoryTarget]; l: Layout }) {
-  const v1Stopping = at >= story.v1.readyUntil;
-  const v1Opacity = story.v1.goneAt != null && at >= story.v1.goneAt ? 0.12 : v1Stopping ? 0.45 : 1;
-  const v2Shown = at >= story.v2.from && (story.v2.goneAt == null || at < story.v2.goneAt + 900);
-  const v2Ready = story.v2.readyAt != null && at >= story.v2.readyAt;
-  const v2Leaving = story.v2.goneAt != null && at >= story.v2.goneAt;
-  const crashing = story.v2.crashes.some((c) => at >= c && at < c + 700) || (story.v2.crashes.length > 0 && at >= story.v2.crashes[0] && !v2Ready && !v2Leaving);
-  const v2Color = v2Ready ? HUE.green : crashing ? HUE.redSoft : HUE.amber;
-  const waiting = story.waiting && between(at, story.waiting.from, story.waiting.to) && at < story.v2.from;
-  const jobRunning = story.job && at < story.job.to;
-  const jobFill = story.job ? Math.min(1, Math.max(0, (at - story.job.from) / Math.max(1, story.job.to - story.job.from))) : 0;
-  const { P, R, V1, V2 } = l;
-  // The name, and its status beside it or under it.
-  const head = (box: Rect, name: string, status: string) => (
-    <>
-      <text x={box.x + 14} y={box.y + 26} className="fill-text-primary" fontSize={16} fontWeight={600}>
-        {name}
-      </text>
-      <text x={l.inline ? box.x + 44 : box.x + 14} y={l.inline ? box.y + 26 : box.y + 46} className="fill-text-muted" fontSize={12}>
-        {status}
-      </text>
-    </>
-  );
+/** The steps' numbers over the timeline, with steps too close to tell apart sharing one label ("5,6"). */
+function numbers(story: Story): { at: number; text: string; bad: boolean }[] {
+  const out: { at: number; text: string; bad: boolean }[] = [];
+  story.steps.forEach((step, i) => {
+    const last = out[out.length - 1];
+    if (last && step.at - last.at < STORY_MS * 0.03) {
+      last.text += `,${i + 1}`;
+      last.bad ||= isBad(step.key);
+    } else out.push({ at: step.at, text: String(i + 1), bad: isBad(step.key) });
+  });
+  return out;
+}
+const pct = (t: number) => `${(Math.max(0, Math.min(STORY_MS, t)) / STORY_MS) * 100}%`;
 
+/** The terminal and the timeline, side by side on a wide screen and one above the other on a narrow one. */
+function Picture({
+  story,
+  at,
+  labels,
+  compact,
+  onSeek,
+}: {
+  story: Story;
+  at: number;
+  labels: (typeof LABELS)[StoryTarget];
+  compact: boolean;
+  onSeek: (t: number) => void;
+}) {
   return (
-    <svg viewBox={l.view} className="mx-auto block h-auto w-full max-w-[860px]" role="img" aria-label="Requests going to the running version while a new version takes over">
-      <defs>
-        {(["in", "out"] as const).map((k) => (
-          <marker key={k} id={`${l.id}-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0 0 L10 5 L0 10 z" fill={k === "in" ? HUE.blue : HUE.green} />
-          </marker>
-        ))}
-      </defs>
-      {/* Requests go in on one lane and answers come back on the other, each with its arrow. */}
-      <Lane points={[P, R, V1]} kind="in" id={l.id} opacity={v1Opacity} />
-      <Lane points={[P, R, V1]} kind="out" id={l.id} opacity={v1Opacity} />
-      {v2Shown && <Lane points={[P, R, V2]} kind="in" id={l.id} dashed={!v2Ready} />}
-      {v2Shown && <Lane points={[P, R, V2]} kind="out" id={l.id} dashed={!v2Ready} />}
-      <text x={l.inLabel.x} y={l.inLabel.y} fontSize={11} textAnchor="middle" style={{ fill: HUE.blue }}>
-        request
-      </text>
-      <text x={l.outLabel.x} y={l.outLabel.y} fontSize={11} textAnchor="middle" style={{ fill: HUE.green }}>
-        answer
-      </text>
-
-      <Node box={l.people} title="People" sub="using the app" />
-      <Node box={l.router} title="Traffic" sub={labels.router} />
-
-      <g opacity={v1Opacity} style={{ transition: "opacity 600ms" }}>
-        <rect x={l.v1.x} y={l.v1.y} width={l.v1.w} height={l.v1.h} rx={8} fill={alpha(HUE.green, 10)} stroke={HUE.green} strokeWidth={1.5} />
-        {head(l.v1, "v1", `${v1Stopping ? "stopping" : "running"}, ${labels.copy}`)}
-        {story.job && (
-          <g opacity={jobRunning ? 1 : 0.5}>
-            <rect x={l.v1.x + 14} y={l.v1.y + l.v1.h - 36} width={l.v1.w - 28} height={22} rx={4} fill={NEUTRAL.line} opacity={0.5} />
-            <rect x={l.v1.x + 14} y={l.v1.y + l.v1.h - 36} width={(l.v1.w - 28) * jobFill} height={22} rx={4} fill={alpha(HUE.amber, 55)} />
-            <text x={l.v1.x + 22} y={l.v1.y + l.v1.h - 21} className="fill-text-primary" fontSize={11.5}>
-              {jobRunning ? labels.job : "the job finished"}
-            </text>
-          </g>
-        )}
-      </g>
-
-      {waiting && (
-        <g>
-          <rect x={l.v2.x} y={l.v2.y} width={l.v2.w} height={l.v2.h} rx={8} fill="none" stroke={HUE.violet} strokeWidth={1.5} strokeDasharray="5 5" />
-          <text x={l.v2.x + 14} y={l.v2.y + 30} fontSize={13} style={{ fill: HUE.violet }}>
-            v2 is ready to ship
-          </text>
-          <text x={l.v2.x + 14} y={l.v2.y + 50} className="fill-text-muted" fontSize={11.5}>
-            {labels.wait}
-          </text>
-          <text x={l.v2.x + 14} y={l.v2.y + 66} className="fill-text-muted" fontSize={11.5}>
-            for the job
-          </text>
-        </g>
-      )}
-      {v2Shown && (
-        <g opacity={v2Leaving ? 0 : 1} style={{ transition: "opacity 800ms" }}>
-          <rect x={l.v2.x} y={l.v2.y} width={l.v2.w} height={l.v2.h} rx={8} fill={alpha(v2Color, 10)} stroke={v2Color} strokeWidth={1.5} strokeDasharray={v2Ready ? undefined : "5 4"} />
-          {head(l.v2, "v2", `${v2Ready ? "ready" : crashing ? "failing" : "starting"}, ${labels.copy}`)}
-          <text x={l.v2.x + 14} y={l.v2.y + l.v2.h - 20} fontSize={12} style={{ fill: v2Color }}>
-            {v2Ready ? "takes requests" : crashing ? "never gets ready" : "no requests yet"}
-          </text>
-        </g>
-      )}
-
-      {story.dots.map((d, i) => {
-        const f = (at - (d.at - TRIP / 2)) / TRIP;
-        if (f < 0 || f > 1) return null;
-        const target = d.to === "v1" ? V1 : V2;
-        const going = f < 0.5;
-        const p = going ? along(offset([P, R, target], LANE), f * 2) : along(offset([target, R, P], LANE), (f - 0.5) * 2);
-        return <circle key={i} cx={p.x} cy={p.y} r={5} fill={going ? HUE.blue : d.ok ? HUE.green : HUE.redSoft} />;
-      })}
-    </svg>
+    <div className={`grid gap-4 p-3 ${compact ? "" : "grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"}`}>
+      <Terminal story={story} at={at} />
+      <Timeline story={story} at={at} labels={labels} compact={compact} onSeek={onSeek} />
+    </div>
   );
 }
 
-function Node({ box, title, sub }: { box: Rect; title: string; sub: string }) {
+/** What trax printed, up to this moment of the recording. The simulated story has no terminal to show. */
+function Terminal({ story, at }: { story: Story; at: number }) {
+  const lines = useMemo(
+    () => (story.scenario?.cli ?? []).filter((l) => l.from === "trax").map((l) => ({ at: storyTimeOf(story, l.t), text: l.text })),
+    [story],
+  );
+  const printed = lines.filter((l) => l.at <= at).slice(-10);
   return (
-    <g>
-      <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} fill="var(--bg-primary)" stroke={NEUTRAL.lineStrong} strokeWidth={1.2} />
-      <text x={box.x + box.w / 2} y={box.y + box.h / 2 - 3} textAnchor="middle" className="fill-text-primary" fontSize={14} fontWeight={600}>
-        {title}
-      </text>
-      <text x={box.x + box.w / 2} y={box.y + box.h / 2 + 15} textAnchor="middle" className="fill-text-muted" fontSize={12}>
-        {sub}
-      </text>
-    </g>
+    <div className="flex min-h-[15rem] min-w-0 flex-col rounded-md border border-border bg-bg-primary font-mono text-[11.5px] leading-[1.7]">
+      <p className="border-b border-border px-3 py-1.5 text-text-primary">$ trax deploy --env cluster</p>
+      {story.simulated ? (
+        <p className="px-3 py-2 text-text-muted">Not recorded on AWS, so there is no output to show.</p>
+      ) : (
+        <ol className="flex flex-1 flex-col justify-end px-3 py-2">
+          {printed.map((l, i) => (
+            <li
+              key={`${l.at}-${l.text}`}
+              title={l.text}
+              className={`truncate ${i === printed.length - 1 ? "text-text-primary" : "text-text-secondary"}`}
+            >
+              {l.text}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+interface Span {
+  from: number;
+  to: number;
+  color: string;
+  text?: string;
+  dashed?: boolean;
+}
+
+/** One row of the timeline: its name, and its spans drawn up to this moment. */
+function Row({ name, spans, at, marks = [], after }: { name: string; spans: Span[]; at: number; marks?: number[]; after?: { at: number; text: string } }) {
+  return (
+    <>
+      <span className="self-center truncate text-xs text-text-secondary">{name}</span>
+      <div className="relative h-7">
+        {spans.map((s, i) => {
+          if (s.from >= at) return null;
+          const to = Math.min(s.to, at);
+          return (
+            <div
+              key={i}
+              className="absolute inset-y-0 overflow-hidden rounded-[4px] border"
+              style={{
+                left: pct(s.from),
+                width: `calc(${pct(to)} - ${pct(s.from)})`,
+                background: alpha(s.color, s.dashed ? 8 : 20),
+                borderColor: alpha(s.color, 70),
+                borderStyle: s.dashed ? "dashed" : "solid",
+              }}
+            >
+              {s.text && (
+                <span className="absolute left-2 top-1/2 -translate-y-1/2 whitespace-nowrap text-[11px]" style={{ color: s.color }}>
+                  {s.text}
+                </span>
+              )}
+            </div>
+          );
+        })}
+        {marks
+          .filter((m) => m < at)
+          .map((m) => (
+            // Under the bar's label, not through it: a short tick on the bar's bottom edge for each crash.
+            <span key={m} className="absolute bottom-0 h-1.5 w-0.5 rounded-t" style={{ left: pct(m), background: HUE.redSoft }} />
+          ))}
+        {after && after.at < at && (
+          <span className="absolute top-1/2 ml-2 -translate-y-1/2 whitespace-nowrap text-[11px] text-text-muted" style={{ left: pct(after.at) }}>
+            {after.text}
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The old version, the new one, the job and the deploy's wait for it, and every request, on one clock. The old version
+ * is blue and the new one green, the colours a blue/green release is named for; requests stay neutral so green means
+ * only the new version.
+ */
+function Timeline({
+  story,
+  at,
+  labels,
+  compact,
+  onSeek,
+}: {
+  story: Story;
+  at: number;
+  labels: (typeof LABELS)[StoryTarget];
+  compact: boolean;
+  onSeek: (t: number) => void;
+}) {
+  // A press or a drag anywhere over the rows moves the clock there; the arrow keys step it while the timeline has focus.
+  const seekTo = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    onSeek(((e.clientX - box.left) / Math.max(1, box.width)) * STORY_MS);
+  };
+  const health = useMemo(() => healthOf(story), [story]);
+  const broken = story.kind === "broken";
+  const v1: Span[] = broken
+    ? [{ from: 0, to: STORY_MS, color: HUE.blue, text: "serving" }]
+    : [
+        { from: 0, to: story.v1.readyUntil, color: HUE.blue, text: "serving" },
+        { from: story.v1.readyUntil, to: story.v1.goneAt ?? STORY_MS, color: NEUTRAL.muted, text: "stopping" },
+      ];
+  const v2: Span[] = broken
+    ? [{ from: story.v2.from, to: story.v2.goneAt ?? STORY_MS, color: HUE.redSoft, text: "never gets ready", dashed: true }]
+    : [
+        { from: story.v2.from, to: story.v2.readyAt ?? STORY_MS, color: HUE.green, text: "starting", dashed: true },
+        ...(story.v2.readyAt != null ? [{ from: story.v2.readyAt, to: STORY_MS, color: HUE.green, text: "serving" }] : []),
+      ];
+  return (
+    <div className="relative min-w-0">
+      <div className={`grid items-stretch gap-x-3 gap-y-2 ${compact ? "grid-cols-[4.5rem_minmax(0,1fr)]" : "grid-cols-[6.5rem_minmax(0,1fr)]"}`}>
+        <span />
+        <div className="relative h-4">
+          {numbers(story).map((group) => (
+            <span
+              key={group.at}
+              className="absolute -translate-x-1/2 whitespace-nowrap font-mono text-[10px] transition-opacity"
+              style={{ left: pct(group.at), color: group.bad ? HUE.redSoft : NEUTRAL.muted, opacity: group.at <= at ? 1 : 0.35 }}
+            >
+              {group.text}
+            </span>
+          ))}
+        </div>
+        <Row name={`v1, ${labels.copy}`} spans={v1} at={at} />
+        <Row
+          name={`v2, ${labels.copy}`}
+          spans={v2}
+          at={at}
+          marks={story.v2.crashes}
+          after={broken && story.v2.goneAt != null ? { at: story.v2.goneAt, text: "rolled back" } : undefined}
+        />
+        {story.job && <Row name="a running job" spans={[{ from: story.job.from, to: story.job.to, color: HUE.amber, text: "in progress" }]} at={at} />}
+        {story.waiting && (
+          <Row
+            name="the deploy"
+            spans={[{ from: story.waiting.from, to: story.waiting.to, color: HUE.violet, text: story.job ? "waits for the job" : "drains", dashed: true }]}
+            at={at}
+          />
+        )}
+        <span className="self-center text-xs text-text-secondary">requests</span>
+        <div className="relative h-7">
+          {health.length === 0 ? (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 text-[11px] text-text-muted">not measured</span>
+          ) : (
+            health
+              .filter((h) => h.from < at)
+              .map((h) => (
+                <span
+                  key={h.from}
+                  className="absolute inset-y-2"
+                  style={{ left: pct(h.from), width: `calc(${pct(Math.min(h.to, at))} - ${pct(h.from)} + 1.5px)`, background: h.failed ? HUE.redSoft : alpha(NEUTRAL.muted, 60) }}
+                />
+              ))
+          )}
+        </div>
+      </div>
+      {/* The steps' guides and the playhead, over the rows only. */}
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label="Where the release is"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(STORY_MS / 1000)}
+        aria-valuenow={Math.round(at / 1000)}
+        aria-valuetext={`${Math.round(story.recordedAt(at) / 1000)} seconds into the recorded release`}
+        className={`absolute inset-y-0 right-0 cursor-col-resize touch-none rounded outline-none focus-visible:ring-1 focus-visible:ring-accent ${compact ? "left-[5.25rem]" : "left-[7.25rem]"}`}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          seekTo(e);
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) seekTo(e);
+        }}
+        onKeyDown={(e) => {
+          const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+          if (!by) return;
+          e.preventDefault();
+          onSeek(at + by * (STORY_MS / 48));
+        }}
+      >
+        {story.steps.map((step) => (
+          <span key={step.key} className="pointer-events-none absolute bottom-0 top-5 border-l border-dashed" style={{ left: pct(step.at), borderColor: NEUTRAL.line }} />
+        ))}
+        {at < STORY_MS && (
+          <span className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: pct(at) }}>
+            <span className="absolute -left-[5px] -top-1 h-2.5 w-2.5 rounded-full bg-accent" />
+          </span>
+        )}
+      </div>
+    </div>
   );
 }

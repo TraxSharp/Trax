@@ -1,4 +1,4 @@
-// The player behind the home page's deploy replay (DeployReplay.tsx): recorded deploys in, what the page shows at a
+// The recorded deploys the home page's deploy tabs read (ReleaseStory.tsx, ReachMap.tsx): recorded deploys in, what the page shows at a
 // moment out. The recordings are src/data/deploy-recordings.json, made by Trax.Samples' scripts/recordings/deploy.sh
 // on a throwaway machine and written here by deploy.mjs. Every time is milliseconds from the moment the scenario
 // started. Nothing here makes a number up: counts, overlaps and gaps are read off the recording.

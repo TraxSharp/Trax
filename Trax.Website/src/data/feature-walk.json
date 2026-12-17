@@ -1,466 +1,537 @@
 {
-  "sample": "CheckIn",
+  "sample": "book/Shopfront",
   "feature": {
-    "file": "features/checking-in.feature",
-    "text": "Feature: Checking in for a flight\n  A passenger checks in once check-in opens, with a passport number and a seat, and gets a boarding pass. A\n  passenger who has not checked in when the gate closes misses the flight.\n\n  Background:\n    Given Ada is a passenger\n    And Ada has a booking\n\n  Scenario: Check-in opens for everyone booked on the flight\n    Given the flight is scheduled\n    When check-in opens for the flight\n    Then the flight is open for check-in\n    And Ada's booking is open for check-in\n    And Ada's departures show status \"Check-in open\"\n\n  Scenario: A passenger checks in and gets a boarding pass\n    Given Ada's booking is open for check-in\n    And Ada's booking has a passport number\n    When Ada checks in for her booking in seat \"14C\"\n    Then Ada's booking is getting a boarding pass\n    When the boarding pass is issued\n    Then Ada's booking is checked in\n    And Ada's bookings show seat \"14C\"\n\n  Scenario: Checking in with no passport number is refused\n    Given Ada's booking is open for check-in\n    And Ada's booking has no passport number\n    When Ada checks in for her booking in seat \"14C\"\n    Then Ada is told \"Add your passport number first.\"\n    And Ada's booking is still open for check-in\n\n  Scenario: An expired passport is turned down\n    Given Ada's booking is open for check-in\n    When Ada gives passport \"X0000000\" for her booking\n    Then Ada's booking is open for check-in\n    When Ada checks in for her booking in seat \"14C\"\n    Then Ada's booking is getting a boarding pass\n    When the passport is turned down\n    Then Ada's booking was turned down\n    And Ada's bookings show status \"Passport not accepted\"\n\n  Scenario: The gate closes on a passenger who has not checked in\n    Given Ada's booking is open for check-in\n    And the flight is open for check-in\n    When the flight closes its gate\n    Then the flight is closed\n    And Ada's booking missed the flight\n    And Ada's bookings show status \"Missed the flight\"\n    And Ada's departures show status \"Gate closed\"\n\n  Scenario: A passenger gives a passport number\n    Given Ada's booking is open for check-in\n    When Ada gives passport \"X1234567\" for her booking\n    Then Ada's booking is open for check-in\n\n  Scenario: Checking in before check-in opens does nothing\n    When Ada checks in for her booking in seat \"14C\"\n    Then Ada's booking is still booked\n\n  Scenario: A checked-in passenger waits for the flight\n    Given Ada's booking is checked in\n    When 10 seconds pass\n    Then Ada's booking is still checked in\n\n  Scenario: A booking opens for check-in\n    When Ada's booking opens for check-in\n    Then Ada's booking is open for check-in\n\n  Scenario: A booking misses the flight\n    Given Ada's booking is open for check-in\n    When Ada's booking misses the flight\n    Then Ada's booking missed the flight\n\n  # The host's boarding pass train never fails or is called off by itself: these two run in memory only.\n  @in-memory\n  Scenario: A boarding pass that cannot be issued leaves the booking without one\n    Given Ada's booking is open for check-in\n    And Ada's booking has a passport number\n    When Ada checks in for her booking in seat \"14C\"\n    Then Ada's booking is getting a boarding pass\n    When the boarding pass cannot be issued\n    Then Ada's booking has no boarding pass\n\n  @in-memory\n  Scenario: A boarding pass called off leaves the booking without one\n    Given Ada's booking is open for check-in\n    And Ada's booking has a passport number\n    When Ada checks in for her booking in seat \"14C\"\n    Then Ada's booking is getting a boarding pass\n    When issuing the boarding pass is called off\n    Then Ada's booking has no boarding pass\n    And Ada's bookings show status \"No boarding pass yet\"\n"
+    "file": "features/returns.feature",
+    "text": "Feature: Returning an order\n  A customer sends an order back and says why. The shop checks the order is theirs before it takes\n  the return.\n\n  Background:\n    Given Ada is a customer\n    And Ada has a return\n\n  Scenario: A return says which order and why\n    When Ada fills in her return for order \"3f2b8c1e-5d4a-4f7b-9c2e-1a6d8e0b7f45\" because \"It arrived broken\"\n    Then Ada's return is a draft\n    And Ada's returns show reason \"It arrived broken\"\n\n  Scenario: A return with a reason is sent to be checked\n    Given Ada's return has a reason\n    When Ada sends her return\n    Then Ada's return is being checked\n    And Ada's returns show status \"Being checked\"\n\n  Scenario: A return with no reason is refused\n    Given Ada's return has no reason\n    When Ada sends her return\n    Then Ada is told \"Say why you are sending it back.\"\n    And Ada's return is still a draft\n\n  # The tests start the hub alone, and the hub hands every job to the worker: a scenario that\n  # waits for the check's answer runs in memory only.\n  @in-memory\n  Scenario: The shop accepts the return of Ada's own order\n    Given Ada's return has a reason\n    When Ada sends her return\n    Then Ada's return is being checked\n    When the return is accepted\n    Then Ada's return is accepted\n    And Ada's returns show status \"Accepted\"\n\n  @in-memory\n  Scenario: The shop refuses the return of an order that is not Ada's\n    Given Ada's return has a reason\n    When Ada sends her return\n    Then Ada's return is being checked\n    When the return is refused\n    Then Ada's return was refused\n    And Ada's returns show status \"Refused\"\n\n  @in-memory\n  Scenario: A check that fails leaves the return unchecked\n    Given Ada's return has a reason\n    When Ada sends her return\n    Then Ada's return is being checked\n    When the return cannot be checked\n    Then Ada's return could not be checked\n\n  @in-memory\n  Scenario: A check called off leaves the return unchecked\n    Given Ada's return has a reason\n    When Ada sends her return\n    Then Ada's return is being checked\n    When the return is called off\n    Then Ada's return could not be checked\n    And Ada's returns show status \"Not checked yet\"\n"
+  },
+  "lexicon": {
+    "file": "features/returns.lexicon",
+    "text": "# What the returns features' words mean. `dotnet trax machine from-gherkin` elaborates it to\n# machines/from-features/glossary.json, with the machine it derives.\nVersion: 1\n\nActor: customer \"a customer\"\n  Roles: Customer\n\nMachine: order-return \"return\"\n  Owned by: customer\n  Started by: \"has a return\"\n\n  State: Draft     \"is a draft\"\n  State: Checking  \"is being checked\"\n  State: Accepted  \"is accepted\"\n  State: Refused   \"was refused\"\n  State: Unchecked \"could not be checked\"\n\n  Trigger: Describe \"fills in {subject} for order {orderId} because {reason}\"\n    Input: orderId is a string\n    Input: reason is a string\n    Sets: orderId, reason\n  Trigger: Send \"sends {subject}\"\n\n  Guard: hasReason when reason is not empty\n    Holds: \"has a reason\"\n    Fails: \"has no reason\"\n\n  Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking\n    Takes: orderId\n    Input: customerId from the owner\n    Returns: accepted is a boolean\n    Outcome: \"the return is accepted\"       when accepted is true\n    Outcome: \"the return is refused\"        when accepted is false\n    Outcome: \"the return cannot be checked\" when it fails\n    Outcome: \"the return is called off\"     when it is called off\n\nView: \"returns\"\n  Reads: order-return\n  Field: status from order-return's state\n    Label: Draft     \"Not sent\"\n    Label: Checking  \"Being checked\"\n    Label: Accepted  \"Accepted\"\n    Label: Refused   \"Refused\"\n    Label: Unchecked \"Not checked yet\"\n  Field: reason from order-return's reason\n"
   },
   "access": {
-    "file": "machines/access.txt",
-    "text": "@agent: roles agent\n@passenger: roles passenger\nbooking CheckIn: passenger\nbooking GivePassport: passenger\nbooking Miss: the server only\nbooking OpenCheckIn: the server only\nbooking read: passenger\nbooking start: passenger\ndesk CloseGate: agent\ndesk OpenDesk: agent\ndesk read: agent\ndesk start: agent\nflight CloseGate: the server only\nflight OpenCheckIn: the server only\nview bookings: passenger\nview departures: agent, passenger\n"
+    "file": "machines/from-features/access.txt",
+    "text": "@customer: roles Customer\norder-return Describe: customer\norder-return Send: customer\norder-return read: customer\norder-return start: customer\nview returns: customer\n"
   },
-  "machines": {
-    "booking": {
-      "file": "machines/booking.ir.json",
-      "ir": {
-        "committedStates": [],
-        "context": {
-          "Booked": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          },
-          "CheckedIn": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          },
-          "Issuing": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          },
-          "Missed": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          },
-          "NotIssued": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          },
-          "Open": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          },
-          "TurnedDown": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              },
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": true,
-                "type": "string"
-              }
-            ]
-          }
+  "machine": {
+    "file": "machines/from-features/order-return.ir.json",
+    "ir": {
+      "committedStates": [],
+      "context": {
+        "Accepted": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
         },
-        "id": "booking",
-        "initialContext": {
-          "passport": "",
-          "seat": null
+        "Checking": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
         },
-        "initialState": "Booked",
-        "inputs": {
-          "CheckIn": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "seat",
-                "nullable": false,
-                "type": "string"
-              }
-            ]
-          },
-          "GivePassport": {
-            "fields": [
-              {
-                "constraints": [],
-                "name": "passport",
-                "nullable": false,
-                "type": "string"
-              }
-            ]
-          }
+        "Draft": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
         },
-        "outcomes": {
-          "Issuing.cancelled": {
-            "edges": [
-              {
-                "to": "NotIssued"
-              }
-            ],
-            "outcome": "cancelled",
-            "state": "Issuing"
-          },
-          "Issuing.done": {
-            "edges": [
-              {
-                "guard": {
-                  "field": "accepted",
-                  "rule": "boolEquals",
-                  "source": "input",
-                  "value": true
-                },
-                "to": "CheckedIn"
+        "Refused": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
+        },
+        "Unchecked": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "order-return",
+      "initialContext": {
+        "orderId": "",
+        "reason": ""
+      },
+      "initialState": "Draft",
+      "inputs": {
+        "Describe": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "outcomes": {
+        "Checking.cancelled": {
+          "edges": [
+            {
+              "to": "Unchecked"
+            }
+          ],
+          "outcome": "cancelled",
+          "state": "Checking"
+        },
+        "Checking.done": {
+          "edges": [
+            {
+              "guard": {
+                "field": "accepted",
+                "rule": "boolEquals",
+                "source": "input",
+                "value": true
               },
+              "to": "Accepted"
+            },
+            {
+              "guard": {
+                "field": "accepted",
+                "rule": "boolEquals",
+                "source": "input",
+                "value": false
+              },
+              "to": "Refused"
+            }
+          ],
+          "outcome": "done",
+          "output": {
+            "fields": [
               {
-                "guard": {
-                  "field": "accepted",
-                  "rule": "boolEquals",
-                  "source": "input",
-                  "value": false
-                },
-                "to": "TurnedDown"
+                "constraints": [],
+                "name": "accepted",
+                "nullable": false,
+                "type": "boolean"
               }
-            ],
-            "outcome": "done",
-            "output": {
-              "fields": [
-                {
-                  "constraints": [],
-                  "name": "accepted",
-                  "nullable": false,
-                  "type": "boolean"
+            ]
+          },
+          "state": "Checking"
+        },
+        "Checking.failed": {
+          "edges": [
+            {
+              "to": "Unchecked"
+            }
+          ],
+          "outcome": "failed",
+          "state": "Checking"
+        }
+      },
+      "states": [
+        "Accepted",
+        "Checking",
+        "Draft",
+        "Refused",
+        "Unchecked"
+      ],
+      "transitions": [
+        {
+          "from": "Draft",
+          "reduce": {
+            "reduce": "set",
+            "steps": [
+              {
+                "field": "orderId",
+                "value": {
+                  "input": "orderId"
                 }
-              ]
-            },
-            "state": "Issuing"
-          },
-          "Issuing.failed": {
-            "edges": [
+              },
               {
-                "to": "NotIssued"
+                "field": "reason",
+                "value": {
+                  "input": "reason"
+                }
               }
-            ],
-            "outcome": "failed",
-            "state": "Issuing"
-          }
+            ]
+          },
+          "to": "Draft",
+          "trigger": "Describe"
         },
-        "states": [
-          "Booked",
-          "CheckedIn",
-          "Issuing",
-          "Missed",
-          "NotIssued",
-          "Open",
-          "TurnedDown"
-        ],
-        "transitions": [
-          {
-            "from": "Booked",
-            "to": "Open",
-            "trigger": "OpenCheckIn"
+        {
+          "from": "Draft",
+          "guard": {
+            "field": "reason",
+            "rule": "nonEmpty",
+            "source": "context"
           },
-          {
-            "from": "Open",
-            "guard": {
-              "field": "passport",
-              "rule": "nonEmpty",
-              "source": "context"
-            },
-            "guardMessage": "Add your passport number first.",
-            "reduce": {
-              "reduce": "set",
-              "steps": [
-                {
-                  "field": "seat",
-                  "value": {
-                    "input": "seat"
-                  }
-                }
-              ]
-            },
-            "to": "Issuing",
-            "trigger": "CheckIn"
-          },
-          {
-            "from": "Open",
-            "reduce": {
-              "reduce": "set",
-              "steps": [
-                {
-                  "field": "passport",
-                  "value": {
-                    "input": "passport"
-                  }
-                }
-              ]
-            },
-            "to": "Open",
-            "trigger": "GivePassport"
-          },
-          {
-            "from": "Open",
-            "to": "Missed",
-            "trigger": "Miss"
-          }
-        ],
-        "triggers": [
-          "CheckIn",
-          "GivePassport",
-          "Miss",
-          "OpenCheckIn"
-        ],
-        "version": 1
-      }
-    },
-    "flight": {
-      "file": "machines/flight.ir.json",
-      "ir": {
-        "committedStates": [],
-        "context": {
-          "Closed": {
-            "fields": []
-          },
-          "Departed": {
-            "fields": []
-          },
-          "Open": {
-            "fields": []
-          },
-          "Scheduled": {
-            "fields": []
-          }
-        },
-        "id": "flight",
-        "initialContext": {},
-        "initialState": "Scheduled",
-        "inputs": {},
-        "states": [
-          "Closed",
-          "Departed",
-          "Open",
-          "Scheduled"
-        ],
-        "timers": [
-          {
-            "after": "PT4S",
-            "rules": [
-              "undeclared"
-            ],
-            "state": "Closed",
-            "target": "Departed",
-            "trigger": "Closed.after"
-          },
-          {
-            "after": "PT10S",
-            "rules": [
-              "undeclared"
-            ],
-            "state": "Departed",
-            "target": "Scheduled",
-            "trigger": "Departed.after"
-          }
-        ],
-        "transitions": [
-          {
-            "from": "Closed",
-            "to": "Closed",
-            "trigger": "CloseGate"
-          },
-          {
-            "from": "Open",
-            "to": "Closed",
-            "trigger": "CloseGate"
-          },
-          {
-            "from": "Open",
-            "to": "Open",
-            "trigger": "OpenCheckIn"
-          },
-          {
-            "from": "Scheduled",
-            "to": "Open",
-            "trigger": "OpenCheckIn"
-          }
-        ],
-        "triggers": [
-          "CloseGate",
-          "OpenCheckIn"
-        ],
-        "version": 1
-      }
+          "guardMessage": "Say why you are sending it back.",
+          "to": "Checking",
+          "trigger": "Send"
+        }
+      ],
+      "triggers": [
+        "Describe",
+        "Send"
+      ],
+      "version": 1
     }
   },
   "host": {
-    "file": "machines/host.json",
-    "policies": [
-      {
-        "shape": "toSystem",
-        "then": {
-          "key": "flight/tx101",
-          "machine": "flight",
-          "trigger": "CloseGate"
-        },
-        "when": {
-          "enters": "Closing",
-          "machine": "desk"
+    "file": "machines/from-features/host.json",
+    "host": {
+      "machines": {
+        "order-return": {
+          "invokes": {
+            "Checking": {
+              "input": {
+                "customerId": "$owner",
+                "orderId": "orderId"
+              },
+              "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain"
+            }
+          },
+          "owner": "user",
+          "read": {
+            "roles": [
+              [
+                "Customer"
+              ]
+            ]
+          },
+          "schemaHash": "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f",
+          "start": {
+            "roles": [
+              [
+                "Customer"
+              ]
+            ]
+          },
+          "triggers": {
+            "Describe": {
+              "roles": [
+                [
+                  "Customer"
+                ]
+              ]
+            },
+            "Send": {
+              "roles": [
+                [
+                  "Customer"
+                ]
+              ]
+            }
+          }
         }
       },
-      {
-        "shape": "toSystem",
-        "then": {
-          "key": "flight/tx101",
-          "machine": "flight",
-          "trigger": "OpenCheckIn"
-        },
-        "when": {
-          "enters": "Open",
-          "machine": "desk"
+      "provenance": {
+        "order-return": {
+          "command Describe": [
+            {
+              "file": "returns.feature",
+              "line": 9,
+              "scenario": "A return says which order and why"
+            }
+          ],
+          "command Send": [
+            {
+              "file": "returns.feature",
+              "line": 14,
+              "scenario": "A return with a reason is sent to be checked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 20,
+              "scenario": "A return with no reason is refused"
+            },
+            {
+              "file": "returns.feature",
+              "line": 29,
+              "scenario": "The shop accepts the return of Ada's own order"
+            },
+            {
+              "file": "returns.feature",
+              "line": 38,
+              "scenario": "The shop refuses the return of an order that is not Ada's"
+            },
+            {
+              "file": "returns.feature",
+              "line": 47,
+              "scenario": "A check that fails leaves the return unchecked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 55,
+              "scenario": "A check called off leaves the return unchecked"
+            }
+          ],
+          "edge Draft Describe Draft": [
+            {
+              "file": "returns.feature",
+              "line": 9,
+              "scenario": "A return says which order and why"
+            }
+          ],
+          "edge Draft Send Checking": [
+            {
+              "file": "returns.feature",
+              "line": 14,
+              "scenario": "A return with a reason is sent to be checked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 29,
+              "scenario": "The shop accepts the return of Ada's own order"
+            },
+            {
+              "file": "returns.feature",
+              "line": 38,
+              "scenario": "The shop refuses the return of an order that is not Ada's"
+            },
+            {
+              "file": "returns.feature",
+              "line": 47,
+              "scenario": "A check that fails leaves the return unchecked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 55,
+              "scenario": "A check called off leaves the return unchecked"
+            }
+          ],
+          "guard Draft Send": [
+            {
+              "file": "returns.feature",
+              "line": 20,
+              "scenario": "A return with no reason is refused"
+            }
+          ],
+          "outcome Checking cancelled": [
+            {
+              "file": "returns.feature",
+              "line": 55,
+              "scenario": "A check called off leaves the return unchecked"
+            }
+          ],
+          "outcome Checking done": [
+            {
+              "file": "returns.feature",
+              "line": 29,
+              "scenario": "The shop accepts the return of Ada's own order"
+            },
+            {
+              "file": "returns.feature",
+              "line": 38,
+              "scenario": "The shop refuses the return of an order that is not Ada's"
+            }
+          ],
+          "outcome Checking failed": [
+            {
+              "file": "returns.feature",
+              "line": 47,
+              "scenario": "A check that fails leaves the return unchecked"
+            }
+          ],
+          "start": [
+            {
+              "file": "returns.feature",
+              "line": 9,
+              "scenario": "A return says which order and why"
+            },
+            {
+              "file": "returns.feature",
+              "line": 14,
+              "scenario": "A return with a reason is sent to be checked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 20,
+              "scenario": "A return with no reason is refused"
+            },
+            {
+              "file": "returns.feature",
+              "line": 29,
+              "scenario": "The shop accepts the return of Ada's own order"
+            },
+            {
+              "file": "returns.feature",
+              "line": 38,
+              "scenario": "The shop refuses the return of an order that is not Ada's"
+            },
+            {
+              "file": "returns.feature",
+              "line": 47,
+              "scenario": "A check that fails leaves the return unchecked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 55,
+              "scenario": "A check called off leaves the return unchecked"
+            }
+          ],
+          "view returns": [
+            {
+              "file": "returns.feature",
+              "line": 9,
+              "scenario": "A return says which order and why"
+            },
+            {
+              "file": "returns.feature",
+              "line": 14,
+              "scenario": "A return with a reason is sent to be checked"
+            },
+            {
+              "file": "returns.feature",
+              "line": 29,
+              "scenario": "The shop accepts the return of Ada's own order"
+            },
+            {
+              "file": "returns.feature",
+              "line": 38,
+              "scenario": "The shop refuses the return of an order that is not Ada's"
+            },
+            {
+              "file": "returns.feature",
+              "line": 55,
+              "scenario": "A check called off leaves the return unchecked"
+            }
+          ]
         }
       },
-      {
-        "shape": "broadcast",
-        "then": {
-          "inState": "Open",
-          "machine": "booking",
-          "trigger": "Miss"
-        },
-        "when": {
-          "enters": "Closed",
-          "machine": "flight"
-        }
-      },
-      {
-        "shape": "broadcast",
-        "then": {
-          "inState": "Booked",
-          "machine": "booking",
-          "trigger": "OpenCheckIn"
-        },
-        "when": {
-          "enters": "Open",
-          "machine": "flight"
+      "version": 1,
+      "views": {
+        "returns": {
+          "fields": {
+            "reason": {
+              "from": "order-return.reason"
+            },
+            "status": {
+              "from": "order-return.state",
+              "labels": {
+                "Accepted": "Accepted",
+                "Checking": "Being checked",
+                "Draft": "Not sent",
+                "Refused": "Refused",
+                "Unchecked": "Not checked yet"
+              }
+            }
+          },
+          "readers": {
+            "roles": [
+              [
+                "Customer"
+              ]
+            ]
+          },
+          "reads": [
+            {
+              "machine": "order-return"
+            }
+          ]
         }
       }
-    ]
+    }
   },
   "glossary": {
-    "file": "machines/glossary.json",
+    "file": "machines/from-features/glossary.json",
     "glossary": {
       "version": 1,
       "actors": {
-        "passenger": {
-          "noun": "a passenger",
+        "customer": {
+          "noun": "a customer",
           "roles": [
-            "passenger"
-          ]
-        },
-        "agent": {
-          "noun": "a gate agent",
-          "roles": [
-            "agent"
+            "Customer"
           ]
         }
       },
       "machines": {
-        "booking": {
-          "ownedBy": "passenger",
-          "noun": "booking",
-          "start": "has a booking",
-          "initial": "Booked",
+        "order-return": {
+          "ownedBy": "customer",
+          "noun": "return",
+          "start": "has a return",
+          "initial": "Draft",
           "context": [
             {
-              "name": "passport",
+              "name": "orderId",
               "type": "string",
               "nullable": false,
               "constraints": []
             },
             {
-              "name": "seat",
+              "name": "reason",
               "type": "string",
-              "nullable": true,
+              "nullable": false,
               "constraints": []
             }
           ],
           "states": {
-            "Booked": "is booked",
-            "Open": "is open for check-in",
-            "Issuing": "is getting a boarding pass",
-            "CheckedIn": "is checked in",
-            "TurnedDown": "was turned down",
-            "NotIssued": "has no boarding pass",
-            "Missed": "missed the flight"
+            "Draft": "is a draft",
+            "Checking": "is being checked",
+            "Accepted": "is accepted",
+            "Refused": "was refused",
+            "Unchecked": "could not be checked"
           },
           "triggers": {
-            "GivePassport": {
-              "phrase": "gives passport {passport} for {subject}",
+            "Describe": {
+              "phrase": "fills in {subject} for order {orderId} because {reason}",
               "input": [
                 {
-                  "name": "passport",
+                  "name": "orderId",
+                  "type": "string",
+                  "nullable": false,
+                  "constraints": []
+                },
+                {
+                  "name": "reason",
                   "type": "string",
                   "nullable": false,
                   "constraints": []
@@ -470,59 +541,41 @@
                 "reduce": "set",
                 "steps": [
                   {
-                    "field": "passport",
+                    "field": "orderId",
                     "value": {
-                      "input": "passport"
+                      "input": "orderId"
                     }
-                  }
-                ]
-              }
-            },
-            "CheckIn": {
-              "phrase": "checks in for {subject} in seat {seat}",
-              "input": [
-                {
-                  "name": "seat",
-                  "type": "string",
-                  "nullable": false,
-                  "constraints": []
-                }
-              ],
-              "reduce": {
-                "reduce": "set",
-                "steps": [
+                  },
                   {
-                    "field": "seat",
+                    "field": "reason",
                     "value": {
-                      "input": "seat"
+                      "input": "reason"
                     }
                   }
                 ]
               }
             },
-            "OpenCheckIn": {
-              "phrase": "{subject} opens for check-in"
-            },
-            "Miss": {
-              "phrase": "{subject} misses the flight"
+            "Send": {
+              "phrase": "sends {subject}"
             }
           },
           "guards": {
-            "hasPassport": {
-              "holds": "has a passport number",
-              "fails": "has no passport number",
+            "hasReason": {
+              "holds": "has a reason",
+              "fails": "has no reason",
               "rule": {
                 "rule": "nonEmpty",
                 "source": "context",
-                "field": "passport"
+                "field": "reason"
               }
             }
           },
           "invokes": {
-            "Issuing": {
-              "train": "Trax.Samples.CheckIn.Trains.IIssueBoardingPassTrain",
+            "Checking": {
+              "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain",
               "input": {
-                "passport": "passport"
+                "orderId": "orderId",
+                "customerId": "$owner"
               },
               "output": [
                 {
@@ -533,7 +586,7 @@
                 }
               ],
               "outcomes": {
-                "the boarding pass is issued": {
+                "the return is accepted": {
                   "outcome": "done",
                   "when": {
                     "rule": "boolEquals",
@@ -542,7 +595,7 @@
                     "value": true
                   }
                 },
-                "the passport is turned down": {
+                "the return is refused": {
                   "outcome": "done",
                   "when": {
                     "rule": "boolEquals",
@@ -551,105 +604,45 @@
                     "value": false
                   }
                 },
-                "the boarding pass cannot be issued": {
+                "the return cannot be checked": {
                   "outcome": "failed"
                 },
-                "issuing the boarding pass is called off": {
+                "the return is called off": {
                   "outcome": "cancelled"
                 }
               },
               "examples": {
-                "the boarding pass is issued": {
+                "the return is accepted": {
                   "accepted": true
                 },
-                "the passport is turned down": {
+                "the return is refused": {
                   "accepted": false
                 }
               }
             }
           }
-        },
-        "desk": {
-          "ownedBy": "agent",
-          "noun": "desk",
-          "start": "has a desk",
-          "initial": "Waiting",
-          "states": {
-            "Waiting": "is waiting",
-            "Open": "is open",
-            "Closing": "is closing the gate",
-            "Done": "is done"
-          },
-          "triggers": {
-            "OpenDesk": {
-              "phrase": "opens {subject}"
-            },
-            "CloseGate": {
-              "phrase": "closes the gate at {subject}"
-            }
-          }
-        },
-        "flight": {
-          "system": "flight/tx101",
-          "name": "the flight",
-          "initial": "Scheduled",
-          "states": {
-            "Scheduled": "is scheduled",
-            "Open": "is open for check-in",
-            "Closed": "is closed",
-            "Departed": "has departed"
-          },
-          "triggers": {
-            "OpenCheckIn": {
-              "phrase": "check-in opens for the flight"
-            },
-            "CloseGate": {
-              "phrase": "the flight closes its gate"
-            }
-          }
         }
       },
       "views": {
-        "bookings": {
+        "returns": {
           "reads": [
             {
-              "machine": "booking"
+              "machine": "order-return"
             }
           ],
           "fields": {
             "status": {
-              "from": "booking.state",
+              "from": "order-return.state",
               "labels": {
-                "Booked": "Booked",
-                "Open": "Open for check-in",
-                "Issuing": "Getting a boarding pass",
-                "CheckedIn": "Checked in",
-                "TurnedDown": "Passport not accepted",
-                "NotIssued": "No boarding pass yet",
-                "Missed": "Missed the flight"
+                "Draft": "Not sent",
+                "Checking": "Being checked",
+                "Accepted": "Accepted",
+                "Refused": "Refused",
+                "Unchecked": "Not checked yet"
               }
             },
-            "seat": {
-              "from": "booking.seat"
-            }
-          }
-        },
-        "departures": {
-          "reads": [
-            {
-              "machine": "flight",
-              "key": "flight/tx101"
-            }
-          ],
-          "fields": {
-            "status": {
-              "from": "flight.state",
-              "labels": {
-                "Scheduled": "Scheduled",
-                "Open": "Check-in open",
-                "Closed": "Gate closed",
-                "Departed": "Departed"
-              }
+            "reason": {
+              "from": "order-return.reason"
             }
           }
         }

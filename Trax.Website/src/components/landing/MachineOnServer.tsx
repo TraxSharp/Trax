@@ -1,17 +1,20 @@
 import DemoSection from "./DemoSection";
 import OrderReplay from "./OrderReplay";
 
-// The Recovery sample's OrderMachine, replayed from a recorded run: the laptop places the order, the server holds the
-// machine and runs its train, and the laptop and the phone are both told each move.
+// The shop's checkout, replayed from recorded runs: the laptop goes through the checkout, the server holds the
+// CheckoutMachine and runs the PlaceOrder workflow, and the laptop and the phone are both told each move.
 export default function MachineOnServer() {
   return (
     <DemoSection
+      id="on-the-server"
       title="The server holds the state"
       intro={
         <p>
-            Each order is a state machine on the server, which checks every move against its rules and the caller before
-            storing anything. The page reads the same rules to know what it can do next, and the laptop and the phone
-            are both told each change.
+          In the online shop, each checkout lives on the server, not in the browser. Every move, from filling the cart
+          to placing the order, is checked against the shop&apos;s rules and the customer before anything is saved, so
+          a page cannot skip a step or decide the outcome itself. Placing the order starts a workflow on the server:
+          price the cart, check for fraud, reserve the stock, take the payment, confirm. The laptop and the phone both
+          see each change as it happens.
         </p>
       }
       links={[
@@ -19,17 +22,21 @@ export default function MachineOnServer() {
         { href: "/docs/statemachine#three-engines-one-behavior", label: "What travels and what does not" },
       ]}
       source={{
-        folder: "Recovery",
+        root: "book",
+        folder: "Shopfront",
         files: [
-          { path: "Trax.Samples.Recovery/Machines/OrderMachine.cs", label: "the order: its states, events and timer" },
-          { path: "Trax.Samples.Recovery/Trains/Order/DeliverOrderTrain.cs", label: "the delivery the order runs" },
-          { path: "Trax.Samples.Recovery.Api/Program.cs", label: "the host: machines, step events and pushes" },
+          { path: "Shopfront.Core/Machines/Checkout/CheckoutMachine.cs", label: "the checkout: its states, moves and timer" },
+          { path: "Shopfront.Core/Trains/PlaceOrder/PlaceOrderTrain.cs", label: "the steps placing an order runs" },
+          { path: "Shopfront.Hub/Program.cs", label: "the server: machines, step events and pushes" },
+          { path: "web/src/Checkout.tsx", label: "the storefront's checkout page" },
         ],
-        docs: "/docs/samples/recovery",
+        docs: "/docs/book/checkout-is-a-state-machine",
         run: [
-          "docker compose up -d database",
-          "dotnet run --project samples/Recovery/Trax.Samples.Recovery.Api",
-          "cd samples/Recovery/Trax.Samples.Recovery.Client && npm ci && npm run dev",
+          "cd book/Shopfront",
+          "# start Postgres and RabbitMQ as README.md shows, then",
+          "dotnet run --project Shopfront.Hub --urls http://localhost:5080",
+          "dotnet run --project Shopfront.Worker --urls http://localhost:5081 --environment Development",
+          "cd web && npm install && npm run dev",
         ],
       }}
     >

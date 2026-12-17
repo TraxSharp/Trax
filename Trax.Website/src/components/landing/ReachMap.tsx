@@ -123,8 +123,7 @@ export default function ReachMap() {
         {latest ? describe(latest) : " "}
       </p>
       <p className="text-xs leading-relaxed text-text-muted">
-        On your own machine (podman) there are no network policies; the recorded checks for it, a container outside the app reaching its
-        Postgres among them, are in the fold below with every other check.
+        On your own machine (podman) there are no network policies, so a container outside the app can reach its Postgres there.
       </p>
     </div>
   );

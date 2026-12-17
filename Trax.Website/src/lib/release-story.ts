@@ -258,3 +258,33 @@ export function stepAt(story: Story, at: number): number {
 export function sourceLabel(story: Story): string {
   return story.simulated ? "trax deploy on AWS (ECS), simulated" : "trax deploy on Kubernetes (k3s), recorded";
 }
+
+/** The story time of a recorded moment: the clock run backwards, found by halving, since it only ever moves forward. */
+export function storyTimeOf(story: Story, recorded: number): number {
+  let lo = 0;
+  let hi = STORY_MS;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (story.recordedAt(mid) < recorded) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/**
+ * The requests as stretches of story time, each marked by whether any recorded request in it failed. Empty for a
+ * simulated story, which measured nothing.
+ */
+export function healthOf(story: Story, stretches = 120): { from: number; to: number; failed: boolean }[] {
+  if (story.simulated || !story.scenario) return [];
+  const out: { from: number; to: number; failed: boolean }[] = [];
+  let before = counterAt(story, 0)?.failed ?? 0;
+  for (let i = 0; i < stretches; i++) {
+    const from = (i / stretches) * STORY_MS;
+    const to = ((i + 1) / stretches) * STORY_MS;
+    const now = counterAt(story, to)?.failed ?? 0;
+    out.push({ from, to, failed: now > before });
+    before = now;
+  }
+  return out;
+}

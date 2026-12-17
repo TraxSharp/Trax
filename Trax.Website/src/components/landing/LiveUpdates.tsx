@@ -6,11 +6,12 @@ import DemoSection from "./DemoSection";
 export default function LiveUpdates() {
   return (
     <DemoSection
+      id="live-updates"
       title="Changes reach the people allowed to see them"
       intro={
         <p>
-            Each message is a workflow, and when it finishes the server pushes it to everyone subscribed to the room.
-            Someone outside the room is refused until they are added.
+            In the ChatService sample, each message is a workflow, and when it finishes the server pushes it to everyone
+            in the room. Someone outside the room is refused until they are added.
         </p>
       }
       links={[

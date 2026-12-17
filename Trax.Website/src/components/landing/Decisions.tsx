@@ -10,14 +10,15 @@ export default function Decisions() {
       title="A workflow can choose its path at run time"
       intro={
         <p>
-            A workflow lists its paths, and a model or a rule table picks one at run time. Each answer is saved, so a retry
-            after a crash takes the same path without asking again, unless the data changed. A checkpoint saves the
-            result so far, so a retry after it starts there and does not pay twice.
+            In the Recovery sample, a refund asks a model two questions. The workflow lists the paths and the model only
+            picks one of them. Each answer is saved, so a retry after a crash takes the same path without asking again,
+            and a checkpoint keeps the retry from paying twice.
         </p>
       }
       links={[
         { href: "/docs/core/decisions", label: "How a workflow asks a question" },
         { href: "/docs/effect/decisions", label: "How answers are recorded and replayed" },
+        { href: "/docs/core/semantic-control-flow", label: "Decisions written in features" },
       ]}
       source={{
         folder: "Recovery",

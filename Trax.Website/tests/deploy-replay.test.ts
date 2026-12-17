@@ -183,7 +183,7 @@ test("who can reach what: a failed egress check is named as not as it should be"
 });
 
 test("the section's copy keeps to the home page's rules", () => {
-  for (const file of ["src/components/landing/ShipIt.tsx", "src/components/landing/DeployReplay.tsx"]) {
+  for (const file of ["src/components/landing/ShipIt.tsx"]) {
     const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
     // What a reader sees: JSX text and string literals, not comments.
     const prose = [...text.matchAll(/"([^"\n]{12,})"|>([^<>{}\n]{12,})</g)].map((m) => m[1] ?? m[2]).join("\n");
