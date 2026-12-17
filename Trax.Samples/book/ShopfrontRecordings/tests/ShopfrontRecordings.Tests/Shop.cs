@@ -12,7 +12,7 @@ namespace ShopfrontRecordings;
 // The shop as it runs: the hub, which serves the storefront and holds every checkout, and a worker,
 // which runs the workflows the hub queues. Both are the shop's own Program, in Development, on the
 // suite's Postgres and RabbitMQ and a database of their own, new for each run. The one thing the
-// recorder changes is the worker's fake supplier, which it keeps down (KeepTheSupplierDown).
+// recorder changes is the worker's fake supplier, which it takes down (TakeTheSupplierDown).
 internal sealed class Shop : IAsyncDisposable
 {
     public const string ConnectionString =
@@ -42,17 +42,24 @@ internal sealed class Shop : IAsyncDisposable
             Quiet(host.UseEnvironment("Development"))
                 .UseSetting("ConnectionStrings:Shopfront", ConnectionString)
         );
-        _ = worker.Server;
-        KeepTheSupplierDown(worker.Services);
+        await TakeTheSupplierDown(worker).ConfigureAwait(false);
         return new Shop(hub, worker);
     }
 
     // The shop restocks every product with three or fewer left from its fake supplier, every
-    // minute in Development, on the worker. The recorder takes that supplier down, as the hub's own
-    // /dev/supplier/down does for the hub's, so the caps the shop has none of stay sold out while
-    // the out-of-stock checkout is recorded. Its recording says so.
-    private static void KeepTheSupplierDown(IServiceProvider worker) =>
-        worker.GetRequiredService<FakeSupplier>().IsDown = true;
+    // minute in Development, on the worker. The recorder takes that supplier down with the worker's
+    // own /dev/supplier/down, so the caps the shop has none of stay sold out while the out-of-stock
+    // checkout is recorded. Its recording says so.
+    private static async Task TakeTheSupplierDown(WebApplicationFactory<worker::Program> worker)
+    {
+        using var client = worker.CreateClient();
+        using var answer = await client
+            .PostAsync(new Uri("/dev/supplier/down", UriKind.Relative), content: null)
+            .ConfigureAwait(false);
+        answer.EnsureSuccessStatusCode();
+        if (!worker.Services.GetRequiredService<FakeSupplier>().IsDown)
+            throw new InvalidOperationException("The worker's supplier is still up.");
+    }
 
     // The shop's database as staff read it: every product and every order.
     public static ShopfrontDbContext Database() =>

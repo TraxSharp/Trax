@@ -56,9 +56,16 @@ process id, with how many runs each has run. **Runs** > **All runs** records the
 ran on; on one machine that
 is the same name for both, and on separate machines it tells them apart.
 
-The supplier switch from chapter 10 is still on the hub, and the restock now runs on the worker,
-whose fake supplier never hears about it. A fake's state lives in one process; the supplier a real
-shop uses does not.
+The supplier switch from chapter 10 is on the worker now, at its own address, because that is
+where the restock runs:
+
+```bash
+curl -X POST http://localhost:5081/dev/supplier/down
+```
+
+The next restock the worker runs fails, as in chapter 10. Bring the supplier back with
+`/dev/supplier/up` on the same port. A fake keeps its state in one process; the supplier a real shop
+uses does not, and needs no switch.
 
 One thing stops working live. A run's events start in the process that runs it, and fulfilment now
 runs on the worker, so nothing on the hub hears them: `runProgress` for a fulfilment run, and the

@@ -1,6 +1,7 @@
 using Shopfront;
 using Shopfront.Extensions;
 using Shopfront.Staff;
+using Shopfront.Suppliers;
 using Trax.Api.Auth;
 using Trax.Effect.Broadcaster.RabbitMQ.Extensions;
 using Trax.Effect.Data.Extensions;
@@ -72,6 +73,20 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 app.MapHealthChecks("/health/live");
+
+// Takes this process's fake supplier down, or brings it back. The restock runs here, so its
+// supplier is this process's, and the switch has to be here too.
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost(
+        "/dev/supplier/{state}",
+        (string state, FakeSupplier supplier) =>
+        {
+            supplier.IsDown = string.Equals(state, "down", StringComparison.Ordinal);
+            return Results.NoContent();
+        }
+    );
+}
 
 // Serves; or reports what the worker needs from its deployment (--trax-export-deploy) and exits.
 await app.RunTraxAsync(args).ConfigureAwait(false);

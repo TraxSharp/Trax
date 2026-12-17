@@ -20,7 +20,6 @@ using Shopfront.Auth;
 using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Staff;
-using Shopfront.Suppliers;
 using Shopfront.Trains.LowStockCheck;
 using Shopfront.Trains.Restock;
 using Shopfront.Trains.StockReport;
@@ -140,17 +139,6 @@ if (development)
                 DevJwt.Mint(user, staff ? Roles.Staff : Roles.Customer, clock)
         )
         .AllowAnonymous();
-
-    // Takes this process's fake supplier down, or brings it back.
-    app.MapPost(
-            "/dev/supplier/{state}",
-            (string state, FakeSupplier supplier) =>
-            {
-                supplier.IsDown = state == "down";
-                return Results.NoContent();
-            }
-        )
-        .AllowAnonymous();
 }
 
 await app.RunAsync();
@@ -166,6 +154,8 @@ Three things changed:
   a customer waits on, itself.
 - **`DefaultJobTimeout` and `StaleInProgressTimeout`** are shortened in Development. They come back
   below.
+- **The supplier switch** from chapter 10 is gone. The restock no longer runs here, so this
+  process's fake supplier is never asked; the switch moves to the worker.
 
 ## SDK Reference
 

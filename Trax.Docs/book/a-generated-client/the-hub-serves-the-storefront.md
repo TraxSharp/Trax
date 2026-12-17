@@ -23,7 +23,6 @@ using Shopfront.Auth;
 using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Staff;
-using Shopfront.Suppliers;
 using Shopfront.Trains.LowStockCheck;
 using Shopfront.Trains.Restock;
 using Shopfront.Trains.StockReport;
@@ -179,17 +178,6 @@ if (development)
             "/dev/token/{user}",
             (string user, TimeProvider clock, bool staff = false) =>
                 DevJwt.Mint(user, staff ? Roles.Staff : Roles.Customer, clock)
-        )
-        .AllowAnonymous();
-
-    // Takes this process's fake supplier down, or brings it back.
-    app.MapPost(
-            "/dev/supplier/{state}",
-            (string state, FakeSupplier supplier) =>
-            {
-                supplier.IsDown = state == "down";
-                return Results.NoContent();
-            }
         )
         .AllowAnonymous();
 }

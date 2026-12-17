@@ -347,6 +347,7 @@ junctions. The worker gets junction progress for that.
 using Shopfront;
 using Shopfront.Extensions;
 using Shopfront.Staff;
+using Shopfront.Suppliers;
 using Trax.Api.Auth;
 using Trax.Effect.Data.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
@@ -389,6 +390,20 @@ builder.Services.AddTrax(trax =>
 builder.Services.AddTraxWorker(worker => worker.WorkerCount = 2);
 
 var app = builder.Build();
+
+// Takes this process's fake supplier down, or brings it back. The restock runs here, so its
+// supplier is this process's, and the switch has to be here too.
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost(
+        "/dev/supplier/{state}",
+        (string state, FakeSupplier supplier) =>
+        {
+            supplier.IsDown = state == "down";
+            return Results.NoContent();
+        }
+    );
+}
 await app.RunAsync();
 ```
 
