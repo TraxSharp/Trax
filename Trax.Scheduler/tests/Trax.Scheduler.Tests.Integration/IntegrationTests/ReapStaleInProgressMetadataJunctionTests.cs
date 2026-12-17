@@ -13,6 +13,7 @@ using Trax.Scheduler.Configuration;
 using Trax.Scheduler.Tests.Integration.Fakes.Trains;
 using Trax.Scheduler.Tests.Integration.Fixtures;
 using Trax.Scheduler.Trains.ManifestManager;
+using Trax.Scheduler.Trains.ManifestManager.Junctions;
 
 namespace Trax.Scheduler.Tests.Integration.IntegrationTests;
 
@@ -698,25 +699,112 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
             );
     }
 
-    [LeavesStuckRuns(
-        "Seeds a run inside its own timeout, with no live host, which the reaper must leave alone."
-    )]
     [Test]
-    public async Task Run_RunNotCancelledWithNoLiveHost_IsNotReaped()
+    public async Task Run_CancelledRunWhoseHostStoppedBeatingWithinTheGrace_IsFailed()
     {
-        // A manifest timeout of an hour: CancelTimedOutJobsJunction does not cancel it at 50
-        // minutes, so the new path, which only fails cancelled runs, leaves it alone.
-        var run = await CancelledRun(
-            $"lambda-{Guid.NewGuid():N}",
-            startedMinutesAgo: 50,
-            cancelRequested: false,
-            manifestTimeoutSeconds: 3600
-        );
+        // The process that ran it left its row, but its last beat is older than the grace.
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var host = await Heartbeat(now.AddMinutes(-20), startedAt: now.AddMinutes(-120));
+        var run = await CancelledRun(host, startedMinutesAgo: 36);
 
         await RunWithCancelGrace();
 
         var loaded = await Load(run);
-        loaded.TrainState.Should().Be(TrainState.InProgress);
+        loaded
+            .TrainState.Should()
+            .Be(TrainState.Failed, "its host has not beaten for longer than the grace");
+        loaded.FailureException.Should().Be("CancellationNotAcknowledged");
+    }
+
+    [Test]
+    public async Task Run_CancelledRunWhoseInstanceIdALaterProcessReuses_IsFailed()
+    {
+        // A pod replaced under the same name beats under the dead process's instance id. Its row
+        // started after the run did, so it does not vouch for it.
+        var now = TimeProvider.System.GetUtcNow().UtcDateTime;
+        var host = await Heartbeat(now, startedAt: now.AddMinutes(-10));
+        var run = await CancelledRun(host, startedMinutesAgo: 36);
+
+        await RunWithCancelGrace();
+
+        var loaded = await Load(run);
+        loaded.TrainState.Should().Be(TrainState.Failed, "the process that ran it is gone");
+        loaded.FailureException.Should().Be("CancellationNotAcknowledged");
+    }
+
+    [Test]
+    public async Task Run_CancelledRunWithNoHostInstanceId_IsFailed()
+    {
+        // Intended: a run with no instance id has no host that could vouch for it, as on a Lambda
+        // runner, which builds no hosted services and so writes no heartbeat. Past the grace it is
+        // failed like a run whose host stopped beating.
+        var run = await CancelledRun(host: null, startedMinutesAgo: 36);
+
+        await RunWithCancelGrace();
+
+        var loaded = await Load(run);
+        loaded
+            .TrainState.Should()
+            .Be(TrainState.Failed, "no host is recorded that could act on its cancellation");
+        loaded.FailureException.Should().Be("CancellationNotAcknowledged");
+    }
+
+    [LeavesStuckRuns(
+        "Seeds a cancelled run of an excluded train with no heartbeat, which this path must leave alone."
+    )]
+    [Test]
+    public async Task Run_CancelledRunOfAnExcludedTrainWithNoHeartbeat_IsNotFailedAsUnacknowledged()
+    {
+        // An excluded train is judged by its host alone, after ExcludedOrphanedAfter (20 minutes).
+        // At 19 minutes, and 18 past a one-minute manifest timeout, only this path could fail it.
+        var run = await CancelledRun(
+            $"gone-{Guid.NewGuid():N}",
+            startedMinutesAgo: 19,
+            manifestTimeoutSeconds: 60
+        );
+        var excluded = typeof(SchedulerTestTrain).FullName.NotNull();
+        _config.NotNull().ExcludedTrainTypeNames.Add(excluded);
+        try
+        {
+            await RunWithCancelGrace();
+        }
+        finally
+        {
+            _config.NotNull().ExcludedTrainTypeNames.Remove(excluded);
+        }
+
+        (await Load(run))
+            .TrainState.Should()
+            .Be(TrainState.InProgress, "an excluded train's run is left to the excluded-run path");
+    }
+
+    [LeavesStuckRuns(
+        "Seeds a run past its timeout and the grace, with no live host and no cancellation requested."
+    )]
+    [Test]
+    public async Task Run_RunNotCancelledWithNoLiveHost_IsNotReaped()
+    {
+        // Past its 20-minute timeout and the 15-minute grace, on no live host, but nothing asked to
+        // cancel it. The junction is driven alone: in the chain CancelTimedOutJobsJunction would set
+        // the flag first.
+        var run = await CancelledRun(
+            $"lambda-{Guid.NewGuid():N}",
+            startedMinutesAgo: 40,
+            cancelRequested: false
+        );
+        _config.NotNull().DefaultJobTimeout = TimeSpan.FromMinutes(20);
+        _config.NotNull().StaleInProgressTimeout = TimeSpan.FromMinutes(60);
+        _config.NotNull().UnacknowledgedCancelGrace = TimeSpan.FromMinutes(15);
+
+        await ActivatorUtilities
+            .CreateInstance<ReapStaleInProgressMetadataJunction>(Scope.ServiceProvider)
+            .Run(Unit.Default)
+            .ConfigureAwait(false);
+
+        var loaded = await Load(run).ConfigureAwait(false);
+        loaded
+            .TrainState.Should()
+            .Be(TrainState.InProgress, "only a run asked to cancel is failed by this path");
         loaded.CancellationRequested.Should().BeFalse();
     }
 
@@ -729,7 +817,7 @@ public class ReapStaleInProgressMetadataJunctionTests : TestSetup
     }
 
     private async Task<Metadata> CancelledRun(
-        string host,
+        string? host,
         int startedMinutesAgo,
         bool cancelRequested = true,
         int? manifestTimeoutSeconds = null

@@ -8,6 +8,7 @@ using Trax.Mediator.Extensions;
 using Trax.Scheduler.Configuration;
 using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.JobSubmitter;
+using Trax.Scheduler.Services.Operations;
 using Trax.Scheduler.Tests.Integration.Fixtures;
 
 namespace Trax.Scheduler.Tests.Integration.UnitTests;
@@ -528,6 +529,27 @@ public class SchedulerBuilderValidationTests
             ),
             nameof(SchedulerConfigurationBuilder.StaleInProgressTimeout)
         ).SetName("StaleInProgressTimeout negative"),
+        new TestCaseData(
+            (Action<SchedulerConfigurationBuilder>)(
+                b => b.UnacknowledgedCancelGrace(TimeSpan.Zero)
+            ),
+            nameof(SchedulerConfigurationBuilder.UnacknowledgedCancelGrace)
+        ).SetName("UnacknowledgedCancelGrace zero"),
+        new TestCaseData(
+            (Action<SchedulerConfigurationBuilder>)(
+                b => b.UnacknowledgedCancelGrace(TimeSpan.FromMinutes(-1))
+            ),
+            nameof(SchedulerConfigurationBuilder.UnacknowledgedCancelGrace)
+        ).SetName("UnacknowledgedCancelGrace negative"),
+        new TestCaseData(
+            (Action<SchedulerConfigurationBuilder>)(
+                b =>
+                    b.UnacknowledgedCancelGrace(
+                        SchedulerConfigLimits.MaxDuration + TimeSpan.FromDays(1)
+                    )
+            ),
+            nameof(SchedulerConfigurationBuilder.UnacknowledgedCancelGrace)
+        ).SetName("UnacknowledgedCancelGrace beyond the longest duration"),
         new TestCaseData(
             (Action<SchedulerConfigurationBuilder>)(b => b.StaleStagedEntryTimeout(TimeSpan.Zero)),
             nameof(SchedulerConfigurationBuilder.StaleStagedEntryTimeout)

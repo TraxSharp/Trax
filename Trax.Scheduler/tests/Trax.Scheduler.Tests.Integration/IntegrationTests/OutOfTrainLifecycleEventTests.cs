@@ -13,6 +13,8 @@ using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Effect.Data.Services.SqlDialect;
 using Trax.Effect.Enums;
 using Trax.Effect.Extensions;
+using Trax.Effect.Models.Manifest;
+using Trax.Effect.Models.Manifest.DTOs;
 using Trax.Effect.Models.Metadata;
 using Trax.Effect.Models.Metadata.DTOs;
 using Trax.Effect.Provider.Json.Extensions;
@@ -180,6 +182,78 @@ public class OutOfTrainLifecycleEventTests
     }
 
     [Test]
+    public async Task A_cancelled_run_no_live_host_acknowledged_publishes_Failed_once()
+    {
+        var config = _provider.NotNull().GetRequiredService<SchedulerConfiguration>();
+        var staleInProgress = config.StaleInProgressTimeout;
+        var grace = config.UnacknowledgedCancelGrace;
+        // The stale timeout is kept out of reach, so only the unacknowledged-cancel pass can fail it.
+        config.StaleInProgressTimeout = TimeSpan.FromHours(24);
+        config.UnacknowledgedCancelGrace = TimeSpan.FromMinutes(15);
+        try
+        {
+            // A 20-minute timeout and a 15-minute grace, 40 minutes in, on a host that never beat.
+            var cancelled = await SeedCancelledRunAsync(
+                timeoutSeconds: 1200,
+                startedMinutesAgo: 40
+            );
+
+            await RunManifestManagerAsync();
+
+            _lifecycle
+                .Events.Should()
+                .Equal(
+                    ("Failed", cancelled, TrainState.Failed),
+                    ("StateChanged", cancelled, TrainState.Failed)
+                );
+            _lifecycle.FailureTypes.Should().Equal("CancellationNotAcknowledged");
+
+            await RunManifestManagerAsync();
+
+            _lifecycle
+                .Events.Should()
+                .HaveCount(2, "a second pass finds the run already Failed and publishes nothing");
+        }
+        finally
+        {
+            config.StaleInProgressTimeout = staleInProgress;
+            config.UnacknowledgedCancelGrace = grace;
+        }
+    }
+
+    [Test]
+    public async Task A_cancelled_run_past_the_grace_and_the_stale_timeout_is_failed_once_as_unacknowledged()
+    {
+        var config = _provider.NotNull().GetRequiredService<SchedulerConfiguration>();
+        var grace = config.UnacknowledgedCancelGrace;
+        config.UnacknowledgedCancelGrace = TimeSpan.FromMinutes(15);
+        try
+        {
+            // Two hours in on a one-minute timeout: past the one-minute stale timeout this fixture
+            // sets, and past the timeout and the grace. The unacknowledged-cancel pass runs first
+            // and fails it; the stale pass then finds it Failed and leaves it.
+            var cancelled = await SeedCancelledRunAsync(timeoutSeconds: 60, startedMinutesAgo: 120);
+
+            await RunManifestManagerAsync();
+
+            _lifecycle
+                .Events.Should()
+                .Equal(
+                    ("Failed", cancelled, TrainState.Failed),
+                    ("StateChanged", cancelled, TrainState.Failed)
+                );
+            _lifecycle.FailureTypes.Should().Equal("CancellationNotAcknowledged");
+            var stored = (await StoredRunsAsync()).Single();
+            stored.TrainState.Should().Be(TrainState.Failed);
+            stored.FailureException.Should().Be("CancellationNotAcknowledged");
+        }
+        finally
+        {
+            config.UnacknowledgedCancelGrace = grace;
+        }
+    }
+
+    [Test]
     public async Task An_operator_cancel_of_a_pending_run_publishes_Cancelled_once()
     {
         var pending = await SeedRunAsync(
@@ -307,6 +381,72 @@ public class OutOfTrainLifecycleEventTests
             .Metadatas.Where(m => m.Id == metadata.Id)
             .ExecuteUpdateAsync(s =>
                 s.SetProperty(m => m.TrainState, state).SetProperty(m => m.StartTime, startTime)
+            )
+            .ConfigureAwait(false);
+
+        return metadata.Id;
+    }
+
+    private Task RunManifestManagerAsync() =>
+        new ManifestManagerPollingService(
+            _provider.NotNull(),
+            _provider.NotNull().GetRequiredService<SchedulerConfiguration>(),
+            NullLogger<ManifestManagerPollingService>.Instance,
+            _provider.NotNull().GetRequiredService<ISqlDialect>()
+        ).RunManifestManager(CancellationToken.None);
+
+    /// <summary>
+    /// An InProgress run of a disabled manifest with the given timeout, cancellation requested,
+    /// whose host instance has no heartbeat row.
+    /// </summary>
+    private async Task<long> SeedCancelledRunAsync(int timeoutSeconds, int startedMinutesAgo)
+    {
+        var scope = _provider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var context = scope.ServiceProvider.GetRequiredService<IDataContext>();
+        var cancellationRequested = true;
+
+        var group = await TestSetup
+            .CreateAndSaveManifestGroup(context, name: $"group-{Guid.NewGuid():N}")
+            .ConfigureAwait(false);
+        var manifest = Manifest.Create(
+            new CreateManifest
+            {
+                Name = typeof(SchedulerTestTrain),
+                IsEnabled = false,
+                ScheduleType = ScheduleType.Interval,
+                IntervalSeconds = 3600,
+                Properties = new SchedulerTestInput { Value = "unacknowledged" },
+            }
+        );
+        manifest.ManifestGroupId = group.Id;
+        manifest.TimeoutSeconds = timeoutSeconds;
+        await context.Track(manifest).ConfigureAwait(false);
+        await context.SaveChanges(CancellationToken.None).ConfigureAwait(false);
+
+        var metadata = Metadata.Create(
+            new CreateMetadata
+            {
+                Name = TrainName,
+                ExternalId = Guid.NewGuid().ToString("N"),
+                Input = null,
+                ManifestId = manifest.Id,
+            },
+            TimeProvider.System
+        );
+        await context.Track(metadata).ConfigureAwait(false);
+        await context.SaveChanges(CancellationToken.None).ConfigureAwait(false);
+
+        await context
+            .Metadatas.Where(m => m.Id == metadata.Id)
+            .ExecuteUpdateAsync(s =>
+                s.SetProperty(m => m.TrainState, TrainState.InProgress)
+                    .SetProperty(
+                        m => m.StartTime,
+                        TimeProvider.System.GetUtcNow().UtcDateTime.AddMinutes(-startedMinutesAgo)
+                    )
+                    .SetProperty(m => m.CancellationRequested, cancellationRequested)
+                    .SetProperty(m => m.HostInstanceId, $"lambda-{Guid.NewGuid():N}")
             )
             .ConfigureAwait(false);
 
