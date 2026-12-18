@@ -192,9 +192,23 @@ export default function PackageList() {
           all on NuGet and all MIT licensed. There is no commercial edition, and
           there will not be one.
         </p>
-        <Link href="/docs/getting-started" className="mt-4 inline-block text-sm font-medium text-accent hover:text-accent-hover">
-          Install it and write your first workflow &rarr;
-        </Link>
+        <p className="mt-2 text-text-muted">
+          Trax needs .NET 10. Runs are recorded in Postgres, or in SQLite or memory while you try it. RabbitMQ is only for
+          work spread over several processes, and GraphQL only for what you choose to expose. The packages go into an
+          ASP.NET Core app you already have, a layer at a time: one workflow needs only Trax.Core. A minor
+          release can change public API.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <Link href="/docs/getting-started#requirements" className="font-medium text-accent hover:text-accent-hover">
+            What it needs &rarr;
+          </Link>
+          <Link href="/docs/reference/versioning" className="font-medium text-accent hover:text-accent-hover">
+            What each release may change &rarr;
+          </Link>
+          <Link href="/docs/getting-started" className="font-medium text-accent hover:text-accent-hover">
+            Install it and write your first workflow &rarr;
+          </Link>
+        </div>
 
         <div className="mt-8 divide-y divide-border/50 border-y border-border/50">
           {folders.map((f) => (

@@ -143,7 +143,7 @@ export const roles: Role[] = [
     preview: [{ text: "Send a return" }, { text: "customers only", tone: "muted" }],
     caption: "Anyone else is turned away, by the server.",
     provides: [
-      "The glossary says who a customer is: anyone signed in with the Customer role. Each move goes only to the people the scenarios have make it.",
+      "The glossary says who a customer is: anyone signed in with the Customer role. The role comes from the sign-in the app already has; Trax reads the roles ASP.NET Core hands it. Each move goes only to the people the scenarios have make it.",
       "Trax writes every grant to a file, one line each, so a change in who may do what shows up in review.",
       "Everyone else is refused on the server before anything changes, and a move nobody was given, nobody may make. Ada sees and sends only her own returns.",
     ],
@@ -160,7 +160,7 @@ export const roles: Role[] = [
         names: ["You may not do this."],
       },
     ],
-    more: { href: "#on-the-server", label: "The server holds the state" },
+    more: { href: "#on-the-server", label: "Every move is checked on the server" },
   },
   {
     id: "operations",

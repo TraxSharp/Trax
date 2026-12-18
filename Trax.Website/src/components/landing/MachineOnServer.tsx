@@ -7,7 +7,7 @@ export default function MachineOnServer() {
   return (
     <DemoSection
       id="on-the-server"
-      title="The server holds the state"
+      title="Every move is checked on the server"
       intro={
         <p>
           In the online shop, each checkout lives on the server, not in the browser. Every move, from filling the cart
