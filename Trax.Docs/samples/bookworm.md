@@ -235,9 +235,9 @@ through the context, so the GraphQL query models and the trains read through the
 borrow train finds the caller's own member row, and the return train looks the loan up through the
 filter, so another member's loan is simply not found.
 
-A context that takes the caller cannot come from `AddDomainDataContext`, whose pooled factory builds
-contexts from their options alone. The lending context registers an unpooled, scoped factory
-instead (`AddLendingDataContext<TraxLendingCaller>`);
+A context that takes the caller is never pooled: `AddDomainDataContext` sees the constructor and
+registers a scoped factory, which builds each context with the caller of the scope resolving it
+(`AddLendingDataContext<TraxLendingCaller>` binds the caller and calls it);
 [Owner-scoped contexts](/docs/effect/effect-providers/domain-data-contexts#owner-scoped-contexts)
 has the full registration and the reasons for each piece.
 

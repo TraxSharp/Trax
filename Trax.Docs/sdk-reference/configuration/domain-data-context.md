@@ -35,6 +35,7 @@ public abstract class DomainDataContext<TSelf> : DbContext, IDomainDataContext
 
     protected abstract string Schema { get; }
     protected abstract void ConfigureModel(ModelBuilder modelBuilder);
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder);
     protected sealed override void OnModelCreating(ModelBuilder modelBuilder);
 
     public TSelf Raw();
@@ -74,6 +75,7 @@ public interface IEntityReference;
 |--------|-------------|
 | `Schema` | The one schema this context owns. Every table it maps lands there. |
 | `ConfigureModel(ModelBuilder)` | Your mapping: keys, indexes, relationships, cross-schema reads. The base sets the default schema, so it does not call `HasDefaultSchema`. |
+| `OnConfiguring` | On PostgreSQL, puts the EF migrations history table in `Schema` when the provider options name no history table schema. An override calls the base. |
 | `OnModelCreating` | Sealed. Sets `Schema` as the default schema on PostgreSQL (SQLite and the in-memory provider have none), calls `ConfigureModel`, then makes every `DateTime` property read back as UTC. |
 | `Raw()` | This context as the concrete `TSelf`, for code holding the companion interface that needs an EF member the interface does not surface |
 | `IDomainDataContext.SaveChangesAsync` | The `DbContext` method, surfaced on the companion interface |
@@ -90,11 +92,16 @@ public interface IEntityReference;
 
 ### AddDomainDataContext
 
-Registers a pooled context factory for `TContext`, and `TInterface` as a scoped service created from it. A pooled
-context is constructed from its options alone, so a context whose constructor takes a scoped service (the caller an
-owner-scope query filter reads, for one) cannot be registered this way; register it with
-`AddDbContextFactory<TContext>(..., ServiceLifetime.Scoped)` instead. See
-[Owner-scoped contexts](/docs/effect/effect-providers/domain-data-contexts#owner-scoped-contexts).
+Registers a context factory for `TContext`, and `TInterface` as a scoped service created from it.
+
+- A context whose public constructors take only its options gets a pooled factory.
+- A context with any constructor that takes something else (the caller an owner-scope query filter reads, for one) is
+  never pooled. A pooled context is built from its options alone and handed from one scope to the next, so its filter
+  would read the wrong caller or none. It gets a scoped factory instead, which builds each context with the services of
+  the scope resolving it. With two constructors, mark the container's `[ActivatorUtilitiesConstructor]`. See
+  [Owner-scoped contexts](/docs/effect/effect-providers/domain-data-contexts#owner-scoped-contexts).
+- On PostgreSQL the migrations history table goes in the context's schema unless the provider options name one
+  (`DomainDataContext.OnConfiguring` does it for a factory you register yourself).
 
 ### EnsureSchemaCreatedAsync
 
@@ -113,7 +120,7 @@ transaction: each missing table with its keys, indexes, foreign keys and seed ro
 - Throws `InvalidOperationException` when the schema name is not a plain identifier (letters, digits and underscores,
   starting with a letter or underscore).
 
-It is meant for demos and tests; [Moving to EF migrations](/docs/effect/effect-providers/domain-data-contexts#moving-to-ef-migrations)
+`EnsureSchemaCreatedAsync` is meant for demos and tests; [Moving to EF migrations](/docs/effect/effect-providers/domain-data-contexts#moving-to-ef-migrations)
 shows the switch to migrations.
 
 ## Example
@@ -148,6 +155,8 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 ```
 
 ## See also
+
+- [DomainDataContextDesignTimeFactory](/docs/sdk-reference/configuration/domain-data-context-design-time-factory), what `dotnet ef` builds a PostgreSQL domain context from
 
 - [Domain Data Contexts](/docs/effect/effect-providers/domain-data-contexts), the conventions, PostgreSQL enum columns and cross-schema reads
 - [Architecture Guards](/docs/reference/architecture-guards), the checks that enforce them

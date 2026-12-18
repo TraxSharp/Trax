@@ -1,6 +1,6 @@
 ---
 title: Scope a data context to the caller
-description: "Register a domain data context whose query filters narrow every query to the calling user, with an unpooled scoped factory and a caller interface."
+description: "Register a domain data context whose query filters narrow every query to the calling user, with a caller interface the context takes."
 type: how-to
 area: data
 nav_order: 3
@@ -11,7 +11,7 @@ source:
 
 # Scope a data context to the caller
 
-A context whose rows belong to users (a member's loans, a customer's orders) narrows every query to the caller with an EF query filter, and the filter needs the caller. `AddDomainDataContext` registers a pooled factory, and a pooled context can only be built from its options, so it cannot take a scoped service such as the caller. This page registers such a context with an unpooled, scoped factory instead. The rest of the setup is as in [Add a domain data context](/docs/effect/effect-providers/domain-data-contexts).
+A context whose rows belong to users (a member's loans, a customer's orders) narrows every query to the caller with an EF query filter, and the filter needs the caller. A pooled context is built once from its options and handed to one scope after another, so it cannot take a scoped service such as the caller. `AddDomainDataContext` pools a context only when its constructors take nothing but options; this page's context takes the caller, so it gets a scoped factory instead. The rest of the setup is as in [Add a domain data context](/docs/effect/effect-providers/domain-data-contexts).
 
 ## 1. Give the context the caller through an interface of its own
 
@@ -88,18 +88,17 @@ public sealed class TraxLendingCaller(TraxCaller caller) : ILendingCaller
 
 [`TraxCaller`](/docs/sdk-reference/api-auth/trax-caller) never throws for an anonymous caller and reads the principal on each access, so a principal authenticated after the context was built (Trax authenticates multi-scheme GraphQL requests just before they execute) still applies. Every Trax auth scheme registers it; a host whose scheme is registered only in some environments also calls `AddTraxPrincipalAccessor()`.
 
-## 4. Register a scoped factory, and the interface from it
+## 4. Register the caller and the context
 
 ```csharp compile=lending
 using Microsoft.EntityFrameworkCore;
+using Trax.Effect.Data.Services.DomainContext;
 
 services.AddScoped<ILendingCaller, TraxLendingCaller>();
-services.AddDbContextFactory<LendingDbContext>(o => o.UseNpgsql(connectionString), ServiceLifetime.Scoped);
-services.AddScoped<ILendingDbContext>(sp =>
-    sp.GetRequiredService<IDbContextFactory<LendingDbContext>>().CreateDbContext());
+services.AddDomainDataContext<ILendingDbContext, LendingDbContext>(o => o.UseNpgsql(connectionString));
 ```
 
-`ServiceLifetime.Scoped` matters: a singleton factory resolves the context's constructor from the root container, where the scoped caller cannot be resolved. A scoped one builds each context with the caller of the request resolving it. `AddDbContextFactory` also registers `LendingDbContext` itself as scoped, which is what `AddTraxGraphQL().AddDbContext<LendingDbContext>()` resolves for the query models, so they read through the same filters as the trains.
+The constructor takes `ILendingCaller`, so `AddDomainDataContext` registers a scoped factory rather than a pool: a singleton factory would resolve the constructor from the root container, where the scoped caller cannot be resolved, and a pool would hand one scope's context to the next. A scoped factory builds each context with the caller of the request resolving it. It also registers `LendingDbContext` itself as scoped, which is what `AddTraxGraphQL().AddDbContext<LendingDbContext>()` resolves for the query models, so they read through the same filters as the trains.
 
 ## 5. Bypass the filter only where you mean to
 

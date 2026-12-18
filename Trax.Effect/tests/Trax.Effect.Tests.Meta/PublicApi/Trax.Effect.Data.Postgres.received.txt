@@ -13,6 +13,16 @@ namespace Trax.Effect.Data.Postgres.Extensions
         public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData UsePostgres(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder configurationBuilder, string connectionString, System.Action<Npgsql.NpgsqlDataSourceBuilder>? configureDataSource) { }
     }
 }
+namespace Trax.Effect.Data.Postgres.Services.DomainContext
+{
+    public abstract class DomainDataContextDesignTimeFactory<TContext> : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<TContext>
+        where TContext : Microsoft.EntityFrameworkCore.DbContext
+    {
+        public const string PlaceholderConnectionString = "Host=localhost";
+        protected DomainDataContextDesignTimeFactory() { }
+        public TContext CreateDbContext(string[] args) { }
+    }
+}
 namespace Trax.Effect.Data.Postgres.Services.PostgresContext
 {
     public class PostgresContext : Trax.Effect.Data.Services.DataContext.DataContext<Trax.Effect.Data.Postgres.Services.PostgresContext.PostgresContext>

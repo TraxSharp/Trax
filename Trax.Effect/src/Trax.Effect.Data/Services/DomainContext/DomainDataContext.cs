@@ -31,7 +31,8 @@ namespace Trax.Effect.Data.Services.DomainContext;
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/configuration/domain-data-context">SDK reference</seealso>
 public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     : DbContext(options),
-        IDomainDataContext
+        IDomainDataContext,
+        ISchemaOwner
     where TSelf : DbContext
 {
     /// <summary>
@@ -39,6 +40,8 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     /// from a shared schema-name constants class rather than a string literal.
     /// </summary>
     protected abstract string Schema { get; }
+
+    string ISchemaOwner.OwnedSchema => Schema;
 
     /// <summary>
     /// Configures the owned entity model (keys, indexes, relationships) and any cross-schema reads.
@@ -52,6 +55,21 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     /// companion interface that needs an EF member the interface does not surface.
     /// </summary>
     public TSelf Raw() => (TSelf)(object)this;
+
+    /// <summary>
+    /// On PostgreSQL, puts the EF migrations history table in <see cref="Schema"/>, beside the
+    /// context's tables, when the provider options name no history table schema of their own.
+    /// Options that do name one are left as they are. An override calls this base.
+    /// </summary>
+    /// <param name="optionsBuilder">The options the context is built with.</param>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+
+        // A pooled context's options are frozen; AddDomainDataContext placed the table there.
+        if (!optionsBuilder.Options.IsFrozen)
+            DomainContextConstruction.PlaceMigrationsHistory(optionsBuilder, Schema);
+    }
 
     /// <summary>
     /// Sealed. Sets <see cref="Schema"/> as the default schema when the provider is PostgreSQL (SQLite

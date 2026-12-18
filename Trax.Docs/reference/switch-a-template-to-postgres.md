@@ -103,7 +103,7 @@ created Trax's by the time it runs, so the host starts without error and the fir
    ```
 
    To build the model without starting the host or reaching a database, add a design-time factory:
-   [Add a design-time factory](/docs/effect/move-a-domain-data-context-to-ef-migrations#3-add-a-design-time-factory).
+   [Add a design-time factory](/docs/effect/move-a-domain-data-context-to-ef-migrations#2-add-a-design-time-factory).
 
 The host creates the `app` schema and its tables at startup, and applies each migration you add
 after a model change.

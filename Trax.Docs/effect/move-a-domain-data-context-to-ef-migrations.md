@@ -22,38 +22,33 @@ dotnet new tool-manifest
 dotnet tool install dotnet-ef
 ```
 
-## 2. Keep the provider options in one place
+## 2. Add a design-time factory
 
-The app and the tools must agree on them. Put the migrations history table in the domain's own schema; without this it lands in `public."__EFMigrationsHistory"`, shared by every context that does the same:
+`dotnet ef` builds the context from it instead of starting your host, which would run the rest of `Program.cs`. Derive one from `DomainDataContextDesignTimeFactory`, with no body:
 
 ```csharp compile=shop
-using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
+using Trax.Effect.Data.Postgres.Services.DomainContext;
 
-public static class ShopDatabase
-{
-    public static void Npgsql(NpgsqlDbContextOptionsBuilder npgsql) =>
-        npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "shop");
-}
+public sealed class ShopDbContextFactory : DomainDataContextDesignTimeFactory<ShopDbContext>;
 ```
 
-## 3. Add a design-time factory
+It builds the context from Npgsql options alone, through the constructor that takes only options, and connects to nothing: `dotnet ef migrations add` reads the model offline. `dotnet ef database update --connection "..."` names the database to update. The base's sealed `OnModelCreating` is no obstacle: the tools build the model through it, schema and UTC converter included, so the migrations carry `EnsureSchema("shop")` and every table in that schema.
 
-`dotnet ef` builds the context from it instead of starting your host, which would run Trax's migrations and the rest of `Program.cs`. The base's sealed `OnModelCreating` is no obstacle: the tools build the model through it, schema and UTC converter included, so the migrations carry `EnsureSchema("shop")` and every table in that schema.
+A host the tools do start, when there is no factory, skips Trax's own migration while it is built (`EF.IsDesignTime`), and nothing else.
 
-```csharp compile=shop
+## 3. Where the history goes
+
+On PostgreSQL a `DomainDataContext` keeps its migrations history in its own schema, `shop."__EFMigrationsHistory"`, rather than in `public`, where every context that leaves it unset would share one table. Options that name a history table of their own (`npgsql.MigrationsHistoryTable(...)`) keep it.
+
+A context whose history is already in `public."__EFMigrationsHistory"`, from before Trax placed it, names that table in its options, or its next migration would find no history and apply every migration again:
+
+```csharp fragment
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
+using Trax.Effect.Data.Services.DomainContext;
 
-public class ShopDbContextFactory : IDesignTimeDbContextFactory<ShopDbContext>
-{
-    public ShopDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<ShopDbContext>()
-            .UseNpgsql("Host=localhost;Database=shop;Username=app;Password=app", ShopDatabase.Npgsql)
-            .Options);
-}
+services.AddDomainDataContext<IShopDbContext, ShopDbContext>(o =>
+    o.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "public")));
 ```
-
-`dotnet ef migrations add` builds the model offline and does not connect to that database.
 
 ## 4. Apply migrations at startup
 
@@ -66,7 +61,7 @@ using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Extensions;
 
 builder.Services.AddDomainDataContext<IShopDbContext, ShopDbContext>(o =>
-    o.UseNpgsql(connectionString, ShopDatabase.Npgsql));
+    o.UseNpgsql(connectionString));
 builder.Services.AddTrax(trax => trax.AddEffects(e => e.UsePostgres(connectionString)));
 
 var app = builder.Build();
