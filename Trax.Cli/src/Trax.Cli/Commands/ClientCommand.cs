@@ -2,6 +2,7 @@ using System.CommandLine;
 using Trax.Cli.Clients;
 using Trax.Cli.Generator;
 using Trax.Cli.Machines;
+using Trax.Core.Extensions;
 using Trax.StateMachine;
 
 namespace Trax.Cli.Commands;
@@ -222,6 +223,82 @@ internal static class ClientCommand
         }
     }
 
+    internal static async Task<int> RunManifestCSharpAsync(
+        string manifestPath,
+        string outDir,
+        bool check,
+        IReadOnlyList<string> documentGlobs,
+        string? @namespace,
+        string name,
+        TextWriter stdout,
+        TextWriter stderr
+    )
+    {
+        try
+        {
+            if (!File.Exists(manifestPath))
+                throw new InvalidOperationException($"No client manifest at {manifestPath}.");
+            var options = new ManifestCSharpOptions(
+                ClientManifest.Read(
+                    await File.ReadAllTextAsync(manifestPath).ConfigureAwait(false)
+                ),
+                documentGlobs.Count == 0
+                    ? null
+                    : await ReadDocumentsAsync(
+                            documentGlobs,
+                            Path.GetFullPath(
+                                Path.Combine(outDir, ClientGenerator.DocumentsFileName)
+                            )
+                        )
+                        .ConfigureAwait(false),
+                name
+            );
+            var ns = @namespace ?? $"{name}.Client";
+            if (check)
+                return await ReportDriftAsync(
+                        await ClientGenerator
+                            .CheckManifestCSharpAsync(options, ns, outDir)
+                            .ConfigureAwait(false),
+                        $"The client in {outDir} is what the manifest generates.",
+                        "The client is stale: export the manifest from the host again and run 'trax client --target dotnet'.",
+                        stdout,
+                        stderr
+                    )
+                    .ConfigureAwait(false);
+            return await ReportWrittenAsync(
+                    await ClientGenerator
+                        .WriteManifestCSharpAsync(options, ns, outDir)
+                        .ConfigureAwait(false),
+                    outDir,
+                    stdout
+                )
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+            when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            await stderr.WriteLineAsync(ex.Message).ConfigureAwait(false);
+            return 1;
+        }
+    }
+
+    // Why the options given with --target dotnet --manifest cannot be, or null when they can.
+    private static string? ManifestCSharpConflict(ClientOptions options, ParseResult parseResult)
+    {
+        if (parseResult.GetValue(options.Operations) is not null)
+            return "--target dotnet --manifest generates from the manifest: leave out --operations.";
+        if (
+            parseResult.GetValue(options.Lang) is not null
+            || parseResult.GetValue(options.Specifier) is not null
+            || parseResult.GetValue(options.ToolsDir) is not null
+            || parseResult.GetValue(options.Node) is not null
+        )
+            return "--lang, --specifier, --tools-dir and --node are for the TypeScript clients; --target dotnet writes C#.";
+        if (parseResult.GetValue(options.Name) is null)
+            return "--target dotnet --manifest names the client after --name: give it, such as --name Shop.";
+        return null;
+    }
+
     // Why the options given beside --schema cannot be, or null when they can.
     private static string? SchemaConflict(ClientOptions options, ParseResult parseResult)
     {
@@ -250,11 +327,11 @@ internal static class ClientCommand
     {
         if (string.Equals(target, "dotnet", StringComparison.Ordinal))
             throw new InvalidOperationException(
-                "--target dotnet writes the client of a schema: name it with --schema, and the documents with --documents."
+                "--target dotnet writes the client of a host's manifest (--manifest) or of a schema (--schema): name one."
             );
         if (!string.Equals(target, "react", StringComparison.Ordinal))
             throw new InvalidOperationException(
-                $"--target '{target}' is not one trax client generates. Use react, or dotnet with --schema."
+                $"--target '{target}' is not one trax client generates. Use react, or dotnet with --manifest or --schema."
             );
         if (specifier is not null && !MachineGenerator.IsModuleSpecifier(specifier))
             throw new InvalidOperationException(
@@ -386,7 +463,8 @@ internal static class ClientCommand
             new("--target")
             {
                 Description =
-                    "The framework the client is for: react (default), or dotnet with --schema.",
+                    "The framework the client is for: react (default), or dotnet with --manifest (a host's client) "
+                    + "or --schema.",
                 DefaultValueFactory = _ => "react",
             };
         public Option<FileInfo?> Manifest { get; } =
@@ -449,7 +527,7 @@ internal static class ClientCommand
             {
                 Description =
                     $"With --operations --lang csharp, the namespace of the client (default {ClientGenerator.DefaultOperationsNamespace}); "
-                    + "with --schema, its namespace (default <Name>.Client).",
+                    + "with --schema or --target dotnet --manifest, its namespace (default <Name>.Client).",
             };
         public Option<FileInfo?> Schema { get; } =
             new("--schema")
@@ -462,7 +540,8 @@ internal static class ClientCommand
             new("--name")
             {
                 Description =
-                    "With --schema, the client's name: Tracker writes ITrackerClient (default: the schema file's name in PascalCase).",
+                    "With --schema, the client's name: Tracker writes ITrackerClient (default: the schema file's name in "
+                    + "PascalCase). With --target dotnet --manifest, required: Shop writes ShopClient.",
             };
         public Option<string?> Node { get; } =
             new("--node")
@@ -470,6 +549,25 @@ internal static class ClientCommand
                 Description =
                     "The node executable that generates the twins: an absolute path, or a name on PATH (default: node).",
             };
+
+        private Task<int> InvokeManifestCSharp(
+            ParseResult parseResult,
+            FileInfo manifest,
+            TextWriter stdout,
+            TextWriter stderr
+        ) =>
+            ManifestCSharpConflict(this, parseResult) is { } refused
+                ? RefuseAsync(refused, stderr)
+                : RunManifestCSharpAsync(
+                    manifest.FullName,
+                    parseResult.GetRequiredValue(Output).FullName,
+                    parseResult.GetValue(Check),
+                    parseResult.GetValue(Documents) ?? [],
+                    parseResult.GetValue(Namespace),
+                    parseResult.GetValue(Name).NotNull(),
+                    stdout,
+                    stderr
+                );
 
         public Task<int> Invoke(ParseResult parseResult)
         {
@@ -488,9 +586,14 @@ internal static class ClientCommand
                         stdout,
                         stderr
                     );
+            if (
+                parseResult.GetValue(Target) is "dotnet"
+                && parseResult.GetValue(Manifest) is { } manifest
+            )
+                return InvokeManifestCSharp(parseResult, manifest, stdout, stderr);
             if (parseResult.GetValue(Name) is not null)
                 return RefuseAsync(
-                    "--name names the client of a schema; give it with --schema.",
+                    "--name names a .NET client; give it with --schema, or with --target dotnet --manifest.",
                     stderr
                 );
             return parseResult.GetValue(Operations) is { } schema

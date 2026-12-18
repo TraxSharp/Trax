@@ -482,6 +482,10 @@ internal sealed partial class ClientGenerator
 
         // The C# client of a schema the app does not host (trax client --schema): *.g.cs, under its own header.
         SchemaCSharp,
+
+        // The C# client of a host's manifest (trax client --target dotnet): *.g.cs, under its own header, and
+        // trax.documents.json when it is given documents.
+        ManifestCSharp,
     }
 
     // The files under outDir this writer wrote and the client no longer holds, by their path under it: only files of
@@ -510,9 +514,13 @@ internal sealed partial class ClientGenerator
         {
             Writer.Manifest => ClientHeaderLine,
             Writer.SchemaCSharp => SchemaHeaderLine,
+            Writer.ManifestCSharp => ManifestCSharpHeaderLine,
             _ => OperationsHeaderLine,
         };
-        var pattern = writer is Writer.OperationsCSharp or Writer.SchemaCSharp
+        var pattern = writer
+            is Writer.OperationsCSharp
+                or Writer.SchemaCSharp
+                or Writer.ManifestCSharp
             ? "*.g.cs"
             : "*.g.ts";
         var stale = new List<string>();
@@ -532,8 +540,8 @@ internal sealed partial class ClientGenerator
                 if (!await IsRootAsync(sub, writer).ConfigureAwait(false))
                     folders.Push(sub);
         }
-        if (writer == Writer.Manifest)
-            foreach (var name in DocumentFiles)
+        if (writer is Writer.Manifest or Writer.ManifestCSharp)
+            foreach (var name in writer == Writer.Manifest ? DocumentFiles : [DocumentsFileName])
                 if (
                     !expected.Contains(name)
                     && await DocumentFileAsync(Path.Combine(outDir, name), name)
@@ -635,6 +643,7 @@ internal sealed partial class ClientGenerator
             Writer.Manifest => ("index.g.ts", ClientHeaderLine),
             Writer.OperationsTypeScript => ("index.g.ts", OperationsHeaderLine),
             Writer.SchemaCSharp => ("Types.g.cs", SchemaHeaderLine),
+            Writer.ManifestCSharp => ("Types.g.cs", ManifestCSharpHeaderLine),
             _ => ("Types.g.cs", OperationsHeaderLine),
         };
         return string.Equals(
@@ -685,6 +694,7 @@ internal sealed partial class ClientGenerator
             var writes = writer switch
             {
                 Writer.OperationsCSharp or Writer.SchemaCSharp => Is("Documents"),
+                Writer.ManifestCSharp => Is("Documents") || Is("Machines"),
                 Writer.OperationsTypeScript => Is("documents"),
                 _ => Is("documents") || (await ServedAsync(parent).ConfigureAwait(false)).Any(Is),
             };

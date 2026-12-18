@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
-using Trax.Client.Checks;
 
 namespace Trax.Client;
 
@@ -111,7 +110,7 @@ public sealed class TraxClient
         var answer = await _transport
             .ExecuteAsync(new TraxRequest(document, VariablesOf(variables)), cancellationToken)
             .ConfigureAwait(false);
-        return Read<TResult>(answer);
+        return Read<TResult>(answer, document.ResultPath);
     }
 
     /// <summary>
@@ -251,7 +250,8 @@ public sealed class TraxClient
     // The contract for T from the client's options: no reflection of its own, so a source-generated context is enough.
     private JsonTypeInfo<T> TypeInfo<T>() => (JsonTypeInfo<T>)_json.GetTypeInfo(typeof(T));
 
-    private TraxAnswer<TResult> Read<TResult>(TraxAnswer answer)
+    // Reads the answer's data at `path` (TraxDocument.ResultPath) into TResult.
+    private TraxAnswer<TResult> Read<TResult>(TraxAnswer answer, IReadOnlyList<string> path)
     {
         if (answer.Failure is not null)
             return new TraxAnswer<TResult> { Failure = answer.Failure };
@@ -263,11 +263,20 @@ public sealed class TraxClient
                     "The host answered with neither data nor an error."
                 ),
             };
+        if (!TryWalk(answer.Data, path, out var data))
+            return new TraxAnswer<TResult>
+            {
+                Errors = answer.Errors,
+                Failure = new TraxTransportFailure(
+                    $"The host's answer does not fit the document's result: data.{string.Join('.', path)} "
+                        + "does not lead to a value."
+                ),
+            };
         try
         {
             return new TraxAnswer<TResult>
             {
-                Data = answer.Data is null ? default : answer.Data.Deserialize(TypeInfo<TResult>()),
+                Data = data is null ? default : data.Deserialize(TypeInfo<TResult>()),
                 Errors = answer.Errors,
             };
         }
@@ -283,6 +292,22 @@ public sealed class TraxClient
                 ),
             };
         }
+    }
+
+    // The value at `path` below `data`: null when a null is met on the way, false when something that is not an object
+    // is.
+    private static bool TryWalk(JsonNode? data, IReadOnlyList<string> path, out JsonNode? value)
+    {
+        value = data;
+        foreach (var key in path)
+        {
+            if (value is null)
+                return true;
+            if (value is not JsonObject node)
+                return false;
+            value = node[key];
+        }
+        return true;
     }
 
     // One followed stream: subscribes again after an interruption, until it ends or is disposed.
@@ -361,11 +386,23 @@ public sealed class TraxClient
                 frame = null;
             }
             var answer = client.Read<TResult>(
-                frame ?? TraxAnswer.Failed("The host sent a frame that is not a GraphQL result.")
+                frame ?? TraxAnswer.Failed("The host sent a frame that is not a GraphQL result."),
+                request.Document.ResultPath
             );
             if (answer.Failure is not null || answer.Errors.Count > 0)
             {
                 End(answer.Errors, answer.Failure);
+                return;
+            }
+            // Data with a null where the document's result is: a frame that carries nothing to deliver.
+            if (answer.Data is null)
+            {
+                End(
+                    [],
+                    new TraxTransportFailure(
+                        $"The host sent a frame with no value at data.{string.Join('.', request.Document.ResultPath)}."
+                    )
+                );
                 return;
             }
             // A host that accepts the subscribe and drops it at once has not settled down; one that delivered a frame has,
@@ -375,7 +412,7 @@ public sealed class TraxClient
                 _attempt = 0;
                 _tries = 0;
             }
-            Deliver(new TraxStreamEvent<TResult>.Next(answer.Data.NotNull()));
+            Deliver(new TraxStreamEvent<TResult>.Next(answer.Data));
         }
 
         public void Error(Exception error)

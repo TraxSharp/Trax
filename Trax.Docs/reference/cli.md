@@ -695,11 +695,11 @@ dotnet tool restore && dotnet tool run trax client --target react --manifest web
 
 | Option | What it does |
 | --- | --- |
-| `--target` | The framework. `react`, the default, or `dotnet` with `--schema`. |
+| `--target` | The framework. `react`, the default, or `dotnet`: with `--manifest`, a .NET client of the host (see [A .NET client of the host](#a-net-client-of-the-host)); with `--schema`, a client of a schema the app does not host. |
 | `--manifest` | The manifest the host wrote with `--trax-export-client`. Required, unless `--operations` is given. |
 | `--operations` | The operations schema, as SDL, in place of `--manifest`. Generates the client for documents that reach the operations surface, as the operations console's do. See [The operations console's client](#the-operations-consoles-client). |
 | `--schema`, `--name` | A schema the app calls but does not host, as SDL, in place of `--manifest`, and the client's name (default: the file's name in PascalCase, `tracker.graphql` is `Tracker`). Writes a .NET client. Needs `--documents`. See [A schema the app does not host](#a-schema-the-app-does-not-host). |
-| `--lang`, `--namespace` | With `--operations` only: the client's language, `typescript` (the default) or `csharp`, and the C# client's namespace (default `Trax.Operations`), held to the same rule as `trax machine generate`'s and never `Trax.Client` or a namespace inside it, which the client is written against. See [The operations console's client](#the-operations-consoles-client). With `--schema`, `--namespace` is the client's namespace (default `<Name>.Client`), held to the same rule. |
+| `--lang`, `--namespace` | With `--operations` only: the client's language, `typescript` (the default) or `csharp`, and the C# client's namespace (default `Trax.Operations`), held to the same rule as `trax machine generate`'s and never `Trax.Client` or a namespace inside it, which the client is written against. See [The operations console's client](#the-operations-consoles-client). With `--schema` or `--target dotnet --manifest`, `--namespace` is the client's namespace (default `<Name>.Client`), held to the same rule. |
 | `--out` | The directory the client is written to, inside the frontend's source. Required. A file `trax client` wrote under it that the manifest (or with `--operations`, the documents) no longer generates is deleted, and a folder that leaves empty. Only files of the language being written are looked at: `*.g.ts`, or `*.g.cs` with `--lang csharp`, so the TypeScript and C# operations clients may share a folder or sit one inside the other. Two clients of the same kind may sit one inside the other as well: a folder below `--out` holding another one's root file (`index.g.ts`, or `Types.g.cs` for C#, with the same header) is not entered. A client whose files would land in another one's folder, or whose `--out` is inside a folder another one writes (`documents/`, `Documents/` in C#, a machine's folder), is refused before anything is written, since the two would take each other's files for stale ones. A client module is its own when its first line is its header. A twin is when it is `<machine>/<machine>.machine.g.ts` or `.contexts.g.ts` with the twin generator's header for that machine, and the previous run served the machine: the `manifest.json` it left in `--out` names it, or `<machine>/<machine>.client.g.ts` is still there. With neither, a twin is kept, so one `trax machine generate` wrote is never deleted. A run without `--documents` also deletes the `trax.documents.json`, `schema.graphql` and `graphql.config.yml` a run with them left at the root of `--out`: the editor's two files when they start with the header `trax client` writes, `trax.documents.json` when it is the object `trax client` writes (`format` 1 and its `documents`, nothing else). Any other file is left alone, a linked folder is not entered, and a file that is not a regular one (a FIFO, a device) is not read. A link at a path it writes, or at a folder on the way there, is refused, and nothing is written. |
 | `--check` | Writes nothing; exits 1 when the client in `--out` is not what the manifest generates, naming each file. A checkout that writes CRLF is not a difference. |
 | `--specifier` | The module the client imports the runtime from (default `@traxsharp/state-machine`). |
@@ -751,6 +751,50 @@ that another part of the client already uses is refused like any other name. A m
 saying where. The app installs `graphql-ws` beside `@traxsharp/state-machine` (`npm install @traxsharp/state-machine
 graphql-ws`), and the generated code typechecks under the `tsconfig` a Vite React template writes
 (`erasableSyntaxOnly`, `verbatimModuleSyntax`, `noUnusedLocals`).
+
+### A .NET client of the host
+
+A .NET caller of the host (a test, an agent, a terminal tool) gets a typed client of everything the manifest lists,
+over [Trax.Client](/docs/sdk-reference/client-api/dotnet-client), from the same manifest and the same documents a
+React page is generated from:
+
+```bash
+trax client --target dotnet --manifest web/src/trax/manifest.json --documents 'web/src/graphql/*.graphql' --name Shop --out tests/Shop.Tests/Client
+trax client --target dotnet --manifest web/src/trax/manifest.json --documents 'web/src/graphql/*.graphql' --name Shop --out tests/Shop.Tests/Client --check   # in CI
+```
+
+`--name` is required: `Shop` writes `ShopClient` and `ShopDocuments`, in the namespace `--namespace` names (default
+`Shop.Client`). `--documents` is optional; give it the files the page is generated from, so each document's id is the
+one the page's `trax.documents.json` registers (the id is computed from the document's text; run from the same
+directory and the two files are byte for byte the same). `--lang`, `--specifier`, `--tools-dir`, `--node` and `--operations` are refused beside it.
+It writes, under `--out`:
+
+| File | What it holds |
+| --- | --- |
+| `Types.g.cs` | The manifest's enums and inputs, as for the operations console's C# client: a machine's state enum (`CheckoutMachineState`), `RefusalCode`, each event's input. |
+| `Machines/<Machine>.g.cs` | `<Machine>Snapshot`, the instance as the host answers it (`Id`, `Revision`, `State`, `Context`, `DueAt`, `AvailableEvents`, `Problem` with its `Code` and `Message`, `InvokedRun`), with a record per object it selects (`<Machine>SnapshotContext`); `<Machine>Change`, one event of its push; `<Machine>Discarded`; and `<Machine>Machine`, a method per operation: `StartAsync(requestId?)`, one per event named after it (`SetLinesAsync(id, input, requestId?, clientResult?)`), `GetAsync(id)`, `DiscardAsync(id, requestId?)` and `ChangedAsync(id)`, the push as `IAsyncEnumerable<TraxStreamEvent<<Machine>Change>>`. Each answers `TraxAnswer<<Machine>Snapshot>`, a refusal in `Problem` or in the answer's errors. A `requestId` left out is a new one, so a call sent twice on purpose passes the same one. |
+| `Documents/<Operation>.g.cs` | With `--documents`: `<Operation>Variables`, and `<Operation>Result`, what the document selects under the one train or query model it reads (the whole answer when it reads several). |
+| `Views.g.cs` | When the host serves views: `<View>ViewResult`, the view as its document selects it, which its push answers too. |
+| `<Name>Client.g.cs` | `<Name>Client`, built over an `ITraxTransport` or a `TraxClient`: a property per machine (`Checkout`), a method per document (`PlaceOrderAsync(input)`), `<View>ViewAsync()` and, where the host pushes the view, `<View>ViewChangedAsync()`. A variable that must be given is a parameter; any other may be left out, and is then not sent. |
+| `trax.documents.json` | With `--documents`: the same file the React client writes, so a host with no page can register them from it. |
+
+```csharp fragment
+var checkout = new ShopClient(transport).Checkout;
+var started = await checkout.StartAsync();
+var id = started.Data?.Id ?? throw new InvalidOperationException(started.Message);
+var answer = await checkout.SetLinesAsync(id, new() { Lines = [new() { Sku = "MUG", Quantity = 2 }] });
+if (answer.Data?.Problem is { Code: RefusalCode.GuardFailed } problem)
+    Console.WriteLine(problem.Message);
+```
+
+Every document goes by the id the host registered: a machine's and a view's as the manifest lists them, the app's as
+`trax.documents.json` does. Each method is named after the operation it sends, so an event renamed on the host is a
+compile error in the code that sends it once the client is generated again. Start, `get` and every event must select
+what `get` selects, which a host's own documents do, or the manifest is refused. A machine id that makes no C# type
+name, and a name that two parts of the client would both take (a GraphQL input named `CheckoutSnapshot`, a document
+named like a machine's operation), are refused, naming both. Every type is `internal`. Its files carry their own
+header, so it may share `--out` with the other clients; a file it wrote that the manifest no longer generates (a
+machine the host stopped serving) is deleted, and so is its `trax.documents.json` when a run has no `--documents`.
 
 ### The operations console's client
 
