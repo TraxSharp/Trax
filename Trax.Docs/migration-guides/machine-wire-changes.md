@@ -89,6 +89,18 @@ client sends that id and gets `CLIENT_OUTDATED` after the train changes, not a v
 - **The first rolling deploy.** A node from before this release does not reserve `trax_train_`, so while old and new
   nodes overlap a client sending a new train id to an old node gets one validation error. It happens once.
 
+## A generated client binds the package's runtime
+
+`trax client` no longer writes the transport into each app. `client.g.ts` makes the client's connection with
+`createTraxClient(createClient)` from `@traxsharp/state-machine/client`, and `progress.g.ts`, `views.g.ts` and each
+machine's `<machine>.client.g.ts` bind to it (`createRunProgress`, `createRunProgressHook` and `createMachineHooks`).
+The generated names and what they do are unchanged.
+
+- **This is client format 4.** A client generated now needs a `@traxsharp/state-machine` that serves it, the version
+  of the trax tool that generated it; an older package throws on load, naming both formats. A client generated
+  before keeps working on the new package, which still serves format 1.
+- **Regenerate the client** (`trax client`) after upgrading both.
+
 ## A generated train answers the type of its document
 
 `trax client` no longer writes an interface per GraphQL object type into `types.g.ts`. Each train's function answers

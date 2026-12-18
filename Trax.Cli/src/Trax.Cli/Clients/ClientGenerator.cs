@@ -24,7 +24,7 @@ internal sealed partial class ClientGenerator
     /// The client format this generator writes, held equal to the runtime's <c>clientFormat</c>
     /// (<c>Trax.StateMachine/ts/src/clientFormat.ts</c>) by <c>ClientFormatParityTests</c>.
     /// </summary>
-    public const int ClientFormat = 3;
+    public const int ClientFormat = 4;
 
     /// <summary>The module generated code imports the runtime from when none is named.</summary>
     public const string DefaultSpecifier = "@traxsharp/state-machine";
@@ -99,7 +99,7 @@ internal sealed partial class ClientGenerator
             clientDocuments,
             types
         );
-        AppendProgressAndViews(files, index, manifest, progress, types);
+        AppendProgressAndViews(files, index, manifest, progress, types, spec);
 
         files.Add(new("index.g.ts", index.ToString()));
         return files.OrderBy(f => f.Path, StringComparer.Ordinal).ToList();
@@ -311,7 +311,8 @@ internal sealed partial class ClientGenerator
         StringBuilder index,
         ClientManifest manifest,
         (ClientManifestDocument Query, ClientManifestDocument Stream)? progress,
-        SdlTypes types
+        SdlTypes types,
+        string spec
     )
     {
         if (progress is { } documents)
@@ -319,7 +320,7 @@ internal sealed partial class ClientGenerator
             files.Add(
                 new(
                     "progress.g.ts",
-                    ProgressModule(documents.Query, documents.Stream, manifest, types)
+                    ProgressModule(documents.Query, documents.Stream, manifest, types, spec)
                 )
             );
             index.Append(
@@ -329,7 +330,7 @@ internal sealed partial class ClientGenerator
 
         if (manifest.Views.Count > 0)
         {
-            files.Add(new("views.g.ts", ViewsModule(manifest, types)));
+            files.Add(new("views.g.ts", ViewsModule(manifest, types, spec)));
             index.Append(
                 $"export {{ {string.Join(", ", manifest.Views.SelectMany(v => ViewNames(v, PushOf(manifest, v)).Select((n, i) => i == 1 ? "type " + n : n)))} }} from \"./views.g\";\n"
             );
@@ -871,6 +872,10 @@ internal sealed partial class ClientGenerator
         "UseRememberedMachineOptions",
         "UseServerMachineOptions",
         "TraxOperationError",
+        "trax",
+        "hooks",
+        "createMachineHooks",
+        "MachineDocuments",
     };
 
     // The names a client document's module, and the progress module, import from client.g beside the types they use.
@@ -878,6 +883,11 @@ internal sealed partial class ClientGenerator
     private static readonly HashSet<string> DocumentModuleNames = new(StringComparer.Ordinal)
     {
         "sendDocument",
+        "trax",
+        "progress",
+        "createRunProgress",
+        "createRunProgressHook",
+        "RunProgressViewOf",
     };
 
     // A schema several of a twin's outcomes share is declared as sharedOutput0, sharedOutput1, ...
@@ -1073,9 +1083,9 @@ internal sealed partial class ClientGenerator
                 + "into its twin. Rename it on the host."
         );
 
-    // What both TypeScript clients check before they talk to a host: the socket's URL, and how much of an answer they
-    // read. The machine client takes requireSecureEndpoint from the engine's client; the operations client, which does
-    // not depend on the engine, carries its own (OperationsEndpointGuard).
+    // What the operations client checks before it talks to a host: the socket's URL, and how much of an answer it
+    // reads. It does not depend on the engine, so it carries its own (and OperationsEndpointGuard); the machine client
+    // takes all of it from the engine's client (createTraxClient).
     private const string TransportGuards = """
 
         /** The most bytes of an answer the client reads, unless the app names another limit: 16 MiB. */
@@ -1270,173 +1280,18 @@ internal sealed partial class ClientGenerator
         + $"export const generatedClientFormat = {ClientFormat};\n"
         + "requireClientFormat(generatedClientFormat);\n";
 
+    // The client module: one connection from the package's runtime, made over graphql-ws, and its functions. The
+    // transport itself (the TLS checks, the answer limit, the timeout, no redirect) is the package's, so a fix to it
+    // reaches every app with the package, not with a regeneration.
     private static string Client(string spec) =>
         Header
         + "import \"./format.g\";\n"
-        + "import { createClient, type Client } from \"graphql-ws\";\n"
-        + $"import {{ persistedMessageReplacer, requireSecureEndpoint }} from {TypeScript.Literal(spec + "/client")};\n"
-        + ClientConnection
-        + ClientRequests
-        + TransportGuards;
-
-    // The client module's connection: configureTrax, its listeners and the shared socket's state.
-    private const string ClientConnection = """
-
-        /** Where the host is, and what each request carries. Nothing here is generated: the app gives it at run time. */
-        export interface TraxConnection {
-          /** The GraphQL endpoint (`https://api.example.com/trax/graphql`). */
-          url: string;
-          /** The GraphQL socket (`wss://api.example.com/trax/graphql`), for a machine's push. */
-          socketUrl: string;
-          /** The headers each request carries, read per request so a rotating token stays fresh. */
-          headers?: () => Record<string, string>;
-          /** What the socket sends in `connection_init`: a browser cannot set headers on a socket. */
-          connectionParams?: () => Record<string, unknown> | Promise<Record<string, unknown>>;
-          /**
-           * The signed-in user's id. A remembered machine is kept under it, so a browser two people sign in to never
-           * opens one's instance for the other, and a start in flight is never sent again as another user. Given here,
-           * with the headers, so the two cannot disagree for a render.
-           */
-          user?: string;
-          /**
-           * Lets the client send to an absolute `http:` url, or open a `ws:` socketUrl, on a host that is not loopback.
-           * Only for a trusted network: the headers and connectionParams would travel in cleartext. Off by default, and
-           * every train function, machine server and socket refuses such a url.
-           */
-          allowInsecureTransport?: boolean;
-          /**
-           * The most bytes of an answer a train function or machine server reads before it refuses it, a positive whole
-           * number. 16 MiB when not given; configureTrax refuses anything else.
-           */
-          maxResponseBytes?: number;
-          /**
-           * How long one request of a train function or machine server may take, in milliseconds, from sending it to the
-           * last byte of its answer; 30 seconds when not given, `Infinity` to wait as long as the host takes. A request past
-           * it is aborted and fails. configureTrax refuses anything else that is not a positive number.
-           */
-          requestTimeout?: number;
-        }
-
-        let connection: TraxConnection | null = null;
-        let socket: Client | null = null;
-        let generation = 0;
-        const listeners = new Set<() => void>();
-
-        /**
-         * Tells the generated client where the host is and who is signed in. Call it before any hook or train function
-         * runs, and again when the connection changes (another user signs in): the socket is closed, a machine's server
-         * made before refuses to send, every machine's server is made anew on its next use, and every mounted machine
-         * hook renders again onto it.
-         */
-        export function configureTrax(next: TraxConnection): void {
-          if (next.requestTimeout !== undefined) requireRequestTimeout(next.requestTimeout);
-          if (next.maxResponseBytes !== undefined) requireMaxResponseBytes(next.maxResponseBytes);
-          connection = next;
-          generation += 1;
-          const closing = socket;
-          socket = null;
-          void closing?.dispose();
-          for (const listener of [...listeners]) listener();
-        }
-
-        /** How many times configureTrax was called: a machine's server made under an earlier count is made again. */
-        export function traxGeneration(): number {
-          return generation;
-        }
-
-        /** Calls `listener` after each configureTrax, until the function it returns is called. The machine hooks render on it. */
-        export function subscribeTrax(listener: () => void): () => void {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        }
-
-        /** The connection, or a refusal naming what to call. */
-        export function traxConnection(): TraxConnection {
-          if (!connection) throw new Error("Call configureTrax({ url, socketUrl }) before using the generated client.");
-          return connection;
-        }
-
-
-        """;
-
-    // The client module's socket, its refusal and sendDocument.
-    private const string ClientRequests = """
-        /** The one socket every push shares, opened with the first subscription. */
-        export function traxSocket(): Client {
-          const { socketUrl, connectionParams, allowInsecureTransport } = traxConnection();
-          if (socket) return socket;
-          requireSecureSocket(socketUrl, allowInsecureTransport);
-          return (socket = createClient({
-            url: socketUrl,
-            connectionParams,
-            lazy: true,
-            retryAttempts: Number.POSITIVE_INFINITY,
-            // A 4403 close reaches the stream, which stops as FORBIDDEN, rather than being retried forever.
-            shouldRetry: retryClosedSocket,
-            jsonMessageReplacer: persistedMessageReplacer,
-          }));
-        }
-
-        /** A train operation the host refused: `code` is its `extensions.code` (`CLIENT_OUTDATED`, `TRAX_AUTHORIZATION`, ...). */
-        export class TraxOperationError extends Error {
-          readonly code: string | undefined;
-
-          constructor(code: string | undefined, message: string) {
-            super(message);
-            this.name = "TraxOperationError";
-            this.code = code;
-          }
-        }
-
-        /** Sends a persisted document by its id, never its text, and returns the field at `path` of its answer. */
-        export async function sendDocument<T>(id: string, variables: Record<string, unknown>, path: readonly string[]): Promise<T> {
-          const { url, headers, allowInsecureTransport, maxResponseBytes, requestTimeout } = traxConnection();
-          requireSecureEndpoint(url, allowInsecureTransport);
-          type Answer = { data?: Record<string, unknown> | null; errors?: { message: string; extensions?: { code?: string } }[] };
-          // The request and the whole of its answer, under the request timeout.
-          const { response, answer } = await withRequestTimeout(
-            requestTimeout ?? defaultRequestTimeout,
-            async (signal) => {
-              const response = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", ...headers?.() },
-                body: JSON.stringify({ id, variables: withoutUndefined(variables) }),
-                // A redirect would carry the headers to wherever it points.
-                redirect: "error",
-                signal,
-              });
-              requireNoRedirect(response);
-              try {
-                return { response, answer: (await readJson(response, maxResponseBytes)) as Answer | null };
-              } catch (cause) {
-                // A body that is not JSON is the status's to explain; one past the limit is refused either way.
-                if (response.ok || cause instanceof RangeError) throw cause;
-                return { response, answer: null };
-              }
-            },
-            (message) => new TraxOperationError(undefined, message),
-          );
-          const error = answer?.errors?.[0];
-          if (error) throw new TraxOperationError(error.extensions?.code, error.message);
-          // Not 2xx, and no GraphQL error to say why: the request failed, whatever data the body holds.
-          if (!response.ok)
-            throw new TraxOperationError(undefined, `The host answered ${[response.status, response.statusText].filter(Boolean).join(" ")}.`);
-          // 2xx with no error and no data to read the field from: neither a GraphQL answer nor a value.
-          const data: unknown = answer?.data;
-          if (typeof data !== "object" || data === null)
-            throw new TraxOperationError(undefined, `The host answered ${response.status} with no GraphQL answer.`);
-          let value: unknown = data;
-          for (const key of path) value = (value as Record<string, unknown> | null | undefined)?.[key];
-          return value as T;
-        }
-
-        function withoutUndefined(values: Record<string, unknown>): Record<string, unknown> {
-          return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
-        }
-
-        """;
+        + "import { createClient } from \"graphql-ws\";\n"
+        + $"import {{ createTraxClient }} from {TypeScript.Literal(spec + "/client")};\n\n"
+        + "/** This client's connection: configureTrax and everything that reads it. */\n"
+        + "export const trax = createTraxClient(createClient);\n"
+        + "export const { configureTrax, sendDocument, subscribeTrax, traxConnection, traxGeneration, traxSocket } = trax;\n"
+        + $"export {{ requireSecureSocket, TraxOperationError, type TraxConnection }} from {TypeScript.Literal(spec + "/client")};\n";
 
     private async Task<IReadOnlyList<ClientFile>> TwinAsync(
         ClientManifestMachine machine,
@@ -1536,152 +1391,65 @@ internal sealed partial class ClientGenerator
         var sb = new StringBuilder(Header);
         sb.Append("import \"../format.g\";\n");
         sb.Append(
-            $"import {{ createMachineServer, type MachineDocument, type PersistedSubscriptionSocket }} from {TypeScript.Literal(spec + "/client")};\n"
+            $"import type {{ MachineDocuments }} from {TypeScript.Literal(spec + "/client")};\n"
         );
-        sb.Append(
-            $"import {{ useRememberedMachine, useServerMachine, type UseRememberedMachineOptions, type UseServerMachineOptions }} from {TypeScript.Literal(spec + "/react")};\n"
-        );
-        sb.Append("import { useSyncExternalStore } from \"react\";\n");
-        sb.Append(
-            "import { subscribeTrax, traxConnection, traxGeneration, traxSocket, TraxOperationError } from \"../client.g\";\n"
-        );
+        sb.Append($"import {{ createMachineHooks }} from {TypeScript.Literal(spec + "/react")};\n");
+        sb.Append("import { trax } from \"../client.g\";\n");
         sb.Append($"import {{ {camel} }} from \"./{machine.Id}.machine.g\";\n\n");
         sb.Append($"export {{ {camel} }};\n\n");
+        AppendMachineDocuments(sb, machine, camel);
         sb.Append(
-            $"/** The persisted documents of '{EscapeDocText(machine.Id)}', by the ids the host registered. */\n"
+            TypeScript.Doc(
+                $"The server of '{machine.Id}' over the connection given to configureTrax. Once configureTrax is "
+                    + "called again, a server made before refuses every request and stream with a "
+                    + "TraxOperationError (`CONNECTION_CHANGED`): call this again for the server over the new "
+                    + "connection."
+            )
         );
-        sb.Append($"export const {camel}Documents: readonly MachineDocument[] = [\n");
-        foreach (
-            var document in machine.Documents.OrderBy(d => d.Operation, StringComparer.Ordinal)
-        )
-            sb.Append("  {\n")
-                .Append($"    id: {TypeScript.Literal(document.Id)},\n")
-                .Append($"    machine: {TypeScript.Literal(machine.Id)},\n")
-                .Append($"    operation: {TypeScript.Literal(document.Operation)},\n")
-                .Append($"    irHash: {TypeScript.Literal(machine.IrHash)},\n")
-                .Append($"    document: {TypeScript.Literal(document.Document)},\n")
-                .Append("  },\n");
-        sb.Append("];\n\n");
-        AppendMachineServer(sb, machine, camel);
-        AppendMachineHooks(sb, machine, camel, pascal);
+        sb.Append(
+            $"export const {camel}Server = trax.machineServer({camel}, {camel}Documents);\n\n"
+        );
+        sb.Append($"const hooks = createMachineHooks(trax, {camel}, {camel}Server);\n\n");
+        sb.Append(
+            TypeScript.Doc(
+                $"One instance of '{machine.Id}': the given id, or one started with `startInput`. It renders again "
+                    + "when configureTrax is called, onto a server over the new connection."
+            )
+        );
+        sb.Append($"export const use{pascal} = hooks.use;\n\n");
+        sb.Append(
+            TypeScript.Doc(
+                $"The instance of '{machine.Id}' this browser keeps across visits for the `user` given to "
+                    + "configureTrax, started when there is none, under a key of each user's own. `rememberKey` "
+                    + $"replaces the {TypeScript.Literal("trax." + machine.Id)} the key starts with."
+            )
+        );
+        sb.Append($"export const useRemembered{pascal} = hooks.useRemembered;\n");
         return sb.ToString();
     }
 
-    // The module's server over the configured connection, made anew after each configureTrax.
-    private static void AppendMachineServer(
+    // The machine's persisted documents: the machine and its IR hash once, then each document's operation and id.
+    private static void AppendMachineDocuments(
         StringBuilder sb,
         ClientManifestMachine machine,
         string camel
     )
     {
-        sb.Append($"let server: ReturnType<typeof createMachineServer> | null = null;\n");
-        sb.Append("let serverGeneration = -1;\n\n");
         sb.Append(
-                $"/**\n * The server of '{EscapeDocText(machine.Id)}' over the connection given to configureTrax. Once configureTrax is\n"
-            )
-            .Append(
-                " * called again, a server made before refuses every request and stream with a TraxOperationError\n"
-            )
-            .Append(
-                " * (`CONNECTION_CHANGED`): call this again for the server over the new connection.\n */\n"
+            $"/** The persisted documents of '{EscapeDocText(machine.Id)}', by the ids the host registered. */\n"
+        );
+        sb.Append($"export const {camel}Documents: MachineDocuments = {{\n");
+        sb.Append($"  machine: {TypeScript.Literal(machine.Id)},\n");
+        sb.Append($"  irHash: {TypeScript.Literal(machine.IrHash)},\n");
+        sb.Append("  documents: [\n");
+        foreach (
+            var document in machine.Documents.OrderBy(d => d.Operation, StringComparer.Ordinal)
+        )
+            sb.Append(
+                $"    {{ operation: {TypeScript.Literal(document.Operation)}, id: {TypeScript.Literal(document.Id)}, "
+                    + $"document: {TypeScript.Literal(document.Document)} }},\n"
             );
-        sb.Append($"export function {camel}Server(): ReturnType<typeof createMachineServer> {{\n");
-        sb.Append("  const generation = traxGeneration();\n");
-        sb.Append("  if (server === null || serverGeneration !== generation) {\n");
-        sb.Append("    const connection = traxConnection();\n");
-        sb.Append("    const socket: PersistedSubscriptionSocket = traxSocket();\n");
-        sb.Append("    const changed = () =>\n");
-        sb.Append(
-            "      new TraxOperationError(\"CONNECTION_CHANGED\", \"configureTrax was called since this server was made: nothing is sent on it.\");\n"
-        );
-        sb.Append("    server = createMachineServer(connection.url, {\n");
-        sb.Append(
-            "      // The headers of the connection this server was made on, and only while it is the current one.\n"
-        );
-        sb.Append("      headers: () => {\n");
-        sb.Append("        if (generation !== traxGeneration()) throw changed();\n");
-        sb.Append("        return connection.headers?.() ?? {};\n");
-        sb.Append("      },\n");
-        sb.Append("      allowInsecureTransport: connection.allowInsecureTransport,\n");
-        sb.Append("      maxResponseSize: connection.maxResponseBytes,\n");
-        sb.Append("      requestTimeout: connection.requestTimeout,\n");
-        sb.Append($"      machine: {camel},\n");
-        sb.Append($"      documents: {camel}Documents,\n");
-        sb.Append(
-            "      // A stream refused below ends for good: the controller stops with it instead of subscribing again.\n"
-        );
-        sb.Append("      terminalStreamErrors: [\"CONNECTION_CHANGED\"],\n");
-        sb.Append("      socket: {\n");
-        sb.Append("        subscribe: (payload, sink) => {\n");
-        sb.Append(
-            "          if (generation === traxGeneration()) return socket.subscribe(payload, sink);\n"
-        );
-        sb.Append("          queueMicrotask(() => sink.error(changed()));\n");
-        sb.Append("          return () => {};\n");
-        sb.Append("        },\n");
-        sb.Append("      },\n");
-        sb.Append("    });\n");
-        sb.Append("    serverGeneration = generation;\n");
-        sb.Append("  }\n");
-        sb.Append("  return server;\n}\n\n");
-    }
-
-    // The module's two hooks: one instance by id or start, and the one this browser remembers.
-    private static void AppendMachineHooks(
-        StringBuilder sb,
-        ClientManifestMachine machine,
-        string camel,
-        string pascal
-    )
-    {
-        sb.Append(
-                $"/**\n * One instance of '{EscapeDocText(machine.Id)}': the given id, or one started with `startInput`. It renders again\n"
-            )
-            .Append(
-                " * when configureTrax is called, onto a server over the new connection. A start in flight is kept per user (the\n"
-            )
-            .Append(
-                " * `user` given to configureTrax), so it is never sent again as another user.\n */\n"
-            );
-        sb.Append(
-            $"export function use{pascal}(options: Omit<UseServerMachineOptions, \"server\"> = {{}}) {{\n"
-        );
-        sb.Append("  useSyncExternalStore(subscribeTrax, traxGeneration, traxGeneration);\n");
-        sb.Append("  const { user } = traxConnection();\n");
-        sb.Append(
-            $"  const startStorageKey = options.startStorageKey !== undefined ? options.startStorageKey : {TypeScript.Literal("trax-start:" + machine.Id)} + (user === undefined ? \"\" : \".\" + encodeURIComponent(user));\n"
-        );
-        sb.Append(
-            $"  return useServerMachine({camel}, {{ ...options, startStorageKey, server: {camel}Server() }});\n}}\n\n"
-        );
-        sb.Append(
-                $"/**\n * The instance of '{EscapeDocText(machine.Id)}' this browser keeps across visits for the `user` given to\n"
-            )
-            .Append(
-                " * configureTrax, started when there is none. Each user's instance is kept under a key of its own, so a browser\n"
-            )
-            .Append(
-                $" * two people sign in to never opens one's instance for the other. `rememberKey` replaces the {EscapeDocText(TypeScript.Literal("trax." + machine.Id))}\n"
-            )
-            .Append(
-                " * the key starts with. It renders again when configureTrax is called, onto a server over the new connection and\n"
-            )
-            .Append(" * the new user's key at once.\n */\n");
-        sb.Append(
-            $"export function useRemembered{pascal}({{ rememberKey, ...options }}: Omit<UseRememberedMachineOptions, \"server\" | \"rememberKey\"> & {{ rememberKey?: string }} = {{}}) {{\n"
-        );
-        sb.Append("  useSyncExternalStore(subscribeTrax, traxGeneration, traxGeneration);\n");
-        sb.Append("  const { user } = traxConnection();\n");
-        sb.Append("  if (user === undefined)\n");
-        sb.Append(
-            $"    throw new Error(\"useRemembered{pascal} keeps an instance per user: give configureTrax the signed-in user's id as `user`.\");\n"
-        );
-        sb.Append(
-            $"  const key = (rememberKey ?? {TypeScript.Literal("trax." + machine.Id)}) + \".\" + encodeURIComponent(user);\n"
-        );
-        sb.Append(
-            $"  return useRememberedMachine({camel}, {{ ...options, rememberKey: key, server: {camel}Server() }});\n}}\n"
-        );
+        sb.Append("  ],\n};\n\n");
     }
 
     private const string RunProgressField = "runProgress";
@@ -1820,7 +1588,7 @@ internal sealed partial class ClientGenerator
         );
 
     // One function per view the host serves from features, each sending the view's persisted document.
-    private static string ViewsModule(ClientManifest manifest, SdlTypes types)
+    private static string ViewsModule(ClientManifest manifest, SdlTypes types, string spec)
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
         var selections = new SelectionTypes(types);
@@ -1867,7 +1635,7 @@ internal sealed partial class ClientGenerator
         sb.Append("import \"./format.g\";\n");
         sb.Append(
             manifest.ViewPushes.Count > 0
-                ? "import { sendDocument, traxGeneration, traxSocket, TraxOperationError } from \"./client.g\";\n"
+                ? "import { sendDocument, trax } from \"./client.g\";\n"
                 : "import { sendDocument } from \"./client.g\";\n"
         );
         if (used.Count > 0)
@@ -1904,7 +1672,8 @@ internal sealed partial class ClientGenerator
         ClientManifestDocument query,
         ClientManifestDocument stream,
         ClientManifest manifest,
-        SdlTypes types
+        SdlTypes types,
+        string spec
     )
     {
         var used = new HashSet<string>(StringComparer.Ordinal);
@@ -1935,7 +1704,7 @@ internal sealed partial class ClientGenerator
             .Order(StringComparer.Ordinal)
             .ToList();
         var sb = new StringBuilder(Header);
-        AppendProgressTypes(sb, query, stream, used, progress, progressEvent);
+        AppendProgressTypes(sb, query, stream, used, progress, progressEvent, spec);
         sb.Append(
             TypeScript.Doc(
                 "Your run, read once: where it stands and the steps it took. Any run you did not start answers "
@@ -1960,14 +1729,16 @@ internal sealed partial class ClientGenerator
         ClientManifestDocument stream,
         HashSet<string> used,
         string progress,
-        string progressEvent
+        string progressEvent,
+        string spec
     )
     {
         sb.Append("import \"./format.g\";\n");
-        sb.Append("import { useEffect, useState, useSyncExternalStore } from \"react\";\n");
+        sb.Append($"import {{ createRunProgress }} from {TypeScript.Literal(spec + "/client")};\n");
         sb.Append(
-            "import { sendDocument, subscribeTrax, traxConnection, traxGeneration, traxSocket, TraxOperationError } from \"./client.g\";\n"
+            $"import {{ createRunProgressHook, type RunProgressView as RunProgressViewOf }} from {TypeScript.Literal(spec + "/react")};\n"
         );
+        sb.Append("import { trax } from \"./client.g\";\n");
         if (used.Count > 0)
             sb.Append(
                 $"import type {{ {string.Join(", ", used.Order(StringComparer.Ordinal))} }} from \"./types.g\";\n"
@@ -1989,195 +1760,33 @@ internal sealed partial class ClientGenerator
         sb.Append(
             $"export const runProgressEventsDocumentId = {TypeScript.Literal(stream.Id)};\n\n"
         );
+        sb.Append(
+            "const progress = createRunProgress<RunProgress, RunProgressEvent>(trax, runProgressDocumentId, "
+                + "runProgressEventsDocumentId);\n\n"
+        );
     }
 
     // What the progress module runs: reading a run, following it, and the useRunProgress hook.
+    // What the progress module binds: the package's reader and hook over this client's connection.
     private const string ProgressRuntime = """
-        export function readRunProgress(runId: string): Promise<RunProgress> {
-          return sendDocument(runProgressDocumentId, { runId }, ["runProgress"]);
-        }
+        export const readRunProgress = progress.readRunProgress;
 
         /**
          * Follows your run: `onEvent` gets each change of state and each step as it happens, then `onEnd()` once the
-         * stream ends, after the run does, or `onEnd(error)` when the host refused it. When configureTrax is called
-         * while following, it closes the socket the stream is on and the run has not ended: `onEnd` gets a
-         * TraxOperationError with the code `CONNECTION_CHANGED`, so call this again to follow the run over the new
-         * connection. A `sequence` that skips a number means events were lost: read the run again. Returns the
-         * function that stops following.
+         * stream ends, after the run does, or `onEnd(error)` when the host refused it. After configureTrax, `onEnd` gets
+         * a TraxOperationError coded `CONNECTION_CHANGED`: call this again over the new connection. A `sequence` that
+         * skips a number means events were lost: read the run again. Returns the function that stops following.
          */
-        export function followRunProgress(
-          runId: string,
-          onEvent: (event: RunProgressEvent) => void,
-          onEnd?: (error?: unknown) => void,
-        ): () => void {
-          const payload = { query: "", id: runProgressEventsDocumentId, variables: { runId } };
-          const generation = traxGeneration();
-          // A stream ended by configureTrax closing its socket says so, rather than reading as the run's end.
-          const end = (error?: unknown) =>
-            onEnd?.(
-              generation === traxGeneration()
-                ? error
-                : new TraxOperationError("CONNECTION_CHANGED", "configureTrax was called while following this run: follow it again."),
-            );
-          // Set once a frame has ended the stream (a refusal, or neither data nor an error), which then says nothing more.
-          let failed = false;
-          const fail = (error: TraxOperationError) => {
-            failed = true;
-            stop();
-            end(error);
-          };
-          const stop = traxSocket().subscribe<{ runProgress: RunProgressEvent }>(payload, {
-            next: (result) => {
-              if (failed) return;
-              const error = result.errors?.[0];
-              if (error) fail(new TraxOperationError(error.extensions?.code as string | undefined, error.message));
-              else if (typeof result.data === "object" && result.data !== null) onEvent(result.data.runProgress);
-              // Neither a refusal nor an event: the stream ends with that failure, as a send answered so does.
-              else fail(new TraxOperationError(undefined, "The host sent a frame with neither data nor an error."));
-            },
-            error: (error) => {
-              if (!failed) end(error);
-            },
-            complete: () => {
-              if (!failed) end();
-            },
-          });
-          return stop;
-        }
+        export const followRunProgress = progress.followRunProgress;
 
         /** A run as useRunProgress shows it. */
-        export interface RunProgressView {
-          /** The run shown: the one asked for, or the retry that followed it. */
-          runId: string | null;
-          /** The runs before it, oldest first: each failed, and the scheduler retried it. */
-          earlier: string[];
-          state: RunProgress["state"];
-          steps: RunProgress["steps"];
-          failure: string | null;
-          problem: RunProgress["problem"];
-          /** The stream ended: the run ended with no retry to follow, or the host refused it. */
-          ended: boolean;
-        }
-
-        const nothingYet: RunProgressView = { runId: null, earlier: [], state: null, steps: [], failure: null, problem: null, ended: false };
+        export type RunProgressView = RunProgressViewOf<RunProgress>;
 
         /**
-         * Your run, kept current: read once, then followed until it ends. A step replaces the one at its position, a lost
-         * event reads the run again, and a failed run the scheduler retries is followed into its retry. After
-         * configureTrax the run is read and followed again over the new connection, starting from nothing: what was
-         * shown before, ended or refused included, belonged to the connection before. When configureTrax names another
-         * `user`, a run id given before is the previous user's and is not followed until a run id is given again. Pass
-         * null to follow nothing.
+         * Your run, kept current: read once, then followed until it ends, into the retry of a failed run. After
+         * configureTrax it is read and followed again over the new connection, from nothing. Pass null to follow nothing.
          */
-        export function useRunProgress(runId: string | null | undefined): RunProgressView {
-          // configureTrax closes the socket the stream is on: the run is followed again over the new one.
-          const generation = useSyncExternalStore(subscribeTrax, traxGeneration, traxGeneration);
-          // The view, and the configureTrax it was made under: one made under an earlier one is never shown.
-          const [held, setHeld] = useState<{ generation: number; view: RunProgressView }>({ generation, view: nothingYet });
-          // The user given to configureTrax: a run id is followed only for the user it was given under.
-          const user = generation === 0 ? undefined : traxConnection().user;
-          const [current, setCurrent] = useState<{
-            asked: string | null | undefined;
-            run: string | null | undefined;
-            earlier: string[];
-            user: string | undefined;
-          }>({ asked: runId, run: runId, earlier: [], user });
-          if (current.asked !== runId) setCurrent({ asked: runId, run: runId, earlier: [], user });
-          // Another user signed in while the run id stayed: it was the previous user's, so nothing is followed until a
-          // run id is given again. A token refresh for the same user follows it again.
-          const kept = current.asked === runId && current.user === user;
-          const following = current.asked === runId ? (kept ? current.run : null) : runId;
-          const earlier = kept ? current.earlier : [];
-
-          useEffect(() => {
-            if (!following) return;
-            let live = true;
-            let last = 0;
-            // How many events the stream delivered: a read sent before the last of them answers with an older run.
-            let events = 0;
-            // The view of this run on this connection: what was held, when it was, else an empty one.
-            const setView = (change: (v: RunProgressView) => RunProgressView) =>
-              setHeld((h) => ({
-                generation,
-                view: change(h.generation === generation && h.view.runId === following ? h.view : { ...nothingYet, runId: following }),
-              }));
-            // The read and the stream can both report the retry: the first moves on to it, the second finds it moved.
-            const retry = (next: string) => {
-              if (live) setCurrent((c) => (c.run === following ? { ...c, run: next, earlier: [...c.earlier, following] } : c));
-            };
-            // A read answered after an event arrived never shows its state over the event's: only the steps it holds that
-            // no event has reported are added. One that was sent for lost events is sent again, until it answers with no
-            // event since.
-            const read = (forLost: boolean) => {
-              const sent = events;
-              return readRunProgress(following).then(
-                (run) => {
-                  if (!live) return;
-                  if (run.retriedAs) return retry(run.retriedAs);
-                  if (events !== sent) {
-                    setView((v) => ({ ...v, steps: v.steps.reduce(withStep, run.steps) }));
-                    if (forLost) void read(true);
-                    return;
-                  }
-                  setView((v) => ({ ...v, state: run.state, steps: run.steps, failure: run.failure, problem: run.problem }));
-                },
-                () => undefined,
-              );
-            };
-            // The host pushes a step as the run takes it and writes it for a read a little later, so a hook mounted
-            // mid-run can miss a step in both: its read was answered before the step was written, its stream began
-            // after the step was pushed. The run is read again once the stream is open and once more after it ends,
-            // and the steps it holds that the stream did not report are added, in order of position.
-            const fill = () =>
-              readRunProgress(following).then(
-                (run) => {
-                  if (live && !run.retriedAs)
-                    setView((v) => ({ ...v, steps: v.steps.reduce(withStep, run.steps).sort((a, b) => a.position - b.position) }));
-                },
-                () => undefined,
-              );
-            void read(false);
-            const stop = followRunProgress(
-              following,
-              (event) => {
-                events += 1;
-                if (event.retriedAs) return retry(event.retriedAs);
-                if (last !== 0 && event.sequence !== last + 1) void read(true);
-                else if (events === 1) void fill();
-                last = event.sequence;
-                setView((v) => ({
-                  ...v,
-                  state: event.state ?? v.state,
-                  steps: event.step ? withStep(v.steps, event.step) : v.steps,
-                  failure: event.failure ?? v.failure,
-                  problem: event.problem ?? v.problem,
-                }));
-              },
-              (error) => {
-                // The stream of an earlier connection ends when configureTrax closes its socket, not when the run does.
-                if (!live || generation !== traxGeneration()) return;
-                setView((v) => ({ ...v, ended: true }));
-                if (error === undefined) void fill();
-              },
-            );
-            return () => {
-              live = false;
-              stop();
-            };
-          }, [following, generation]);
-          // A view of an earlier run or connection is not shown: a run just asked for, retried into, or followed again
-          // after configureTrax starts empty.
-          const shown = held.generation === generation && held.view.runId === (following ?? null);
-          return { ...(shown ? held.view : { ...nothingYet, runId: following ?? null }), earlier };
-        }
-
-        type Step = RunProgress["steps"][number];
-
-        function withStep(steps: readonly Step[], step: Step): Step[] {
-          const key = (s: Step) => `${s.position}:${s.kind}`;
-          const at = steps.findIndex((s) => key(s) === key(step));
-          return at < 0 ? [...steps, step] : steps.map((s, i) => (i === at ? step : s));
-        }
+        export const useRunProgress = createRunProgressHook(trax, progress);
 
         """;
 

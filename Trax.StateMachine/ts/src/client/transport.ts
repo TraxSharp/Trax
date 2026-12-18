@@ -258,10 +258,13 @@ export function requireNoRedirect(response: Response): void {
  * The response body as text, read no further than `max` bytes. Throws once it passes the limit, whether or not the
  * host said its length up front, and stops reading the body. A response with no body stream to read (an XHR polyfill,
  * React Native) is read whole only when it says a length within the limit, and refused otherwise; a Node stream is
- * read by async iteration.
+ * read by async iteration. `tooLarge` makes the error a body past the limit fails with.
  */
-export async function readBounded(response: Response, max: number): Promise<string> {
-  const tooLarge = () => new Error(`The server answered with a body larger than ${max} bytes.`);
+export async function readBounded(
+  response: Response,
+  max: number,
+  tooLarge: () => Error = () => new Error(`The server answered with a body larger than ${max} bytes.`),
+): Promise<string> {
   const header = response.headers?.get('content-length');
   const declared = header == null || header.trim() === '' ? NaN : Number(header);
   if (Number.isFinite(declared) && declared > max) {

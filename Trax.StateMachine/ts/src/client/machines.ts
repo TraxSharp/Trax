@@ -53,6 +53,11 @@ export interface MachineDocument {
   irHash: string;
   /** The document's text, which declares the variables it takes. */
   document?: string;
+  /**
+   * The variables the document declares, which a generated client lists instead of the text. Only these are sent;
+   * given both, these are read.
+   */
+  variables?: readonly string[];
 }
 
 /** The codes a host answers a machine document of another version with. */
@@ -163,9 +168,14 @@ const problem = (code: ProblemCode, message: string): SnapshotOutput => ({
   problem: { code, message },
 });
 
-// The variables a document declares (`$id: UUID!` declares `id`), or null when its text is not known.
-const declaredVariables = (document: string | undefined): Set<string> | null =>
-  document === undefined ? null : new Set([...document.matchAll(/\$(\w+)\s*:/g)].map((m) => m[1]));
+// The variables a document declares (`$id: UUID!` declares `id`): its list, else read from its text, else null when
+// neither is known.
+const declaredVariables = (document: MachineDocument): Set<string> | null =>
+  document.variables !== undefined
+    ? new Set(document.variables)
+    : document.document === undefined
+      ? null
+      : new Set([...document.document.matchAll(/\$(\w+)\s*:/g)].map((m) => m[1]));
 
 // Checks a machine's documents against the machine, keyed by operation. A document of another machine, or of another
 // IR than the twin's, is refused here rather than sent: the host would answer it client-outdated on every request.
@@ -311,7 +321,7 @@ export function createMachineExecutor(
             `There is no document for '${machineId}.${name}': the documents are of another version of the machine.`,
           ),
         };
-      const declared = declaredVariables(document.document);
+      const declared = declaredVariables(document);
       const variables = Object.fromEntries(
         Object.entries(values).filter(([k, v]) => v !== undefined && (declared === null || declared.has(k))),
       );
