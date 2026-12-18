@@ -140,14 +140,14 @@ internal static class Missing
             var edges = ir["transitions"]
                 .NotNull()
                 .AsArray()
-                .Select(e =>
-                    (
-                        From: e.NotNull()["from"].NotNull().GetValue<string>(),
-                        Trigger: e["trigger"].NotNull().GetValue<string>(),
-                        To: e["to"].NotNull().GetValue<string>(),
-                        Guard: e["guard"]
-                    )
-                )
+                .Select(e => new Edge(
+                    e.NotNull()["from"].NotNull().GetValue<string>(),
+                    e["trigger"].NotNull().GetValue<string>(),
+                    e["to"].NotNull().GetValue<string>(),
+                    e["guard"],
+                    // A check's rule decides the move as its guard does.
+                    [.. (e["checks"] as JsonArray ?? []).Select(c => c.NotNull()["rule"].NotNull())]
+                ))
                 .ToList();
             var reached = edges
                 .Select(e => e.To)
@@ -173,12 +173,14 @@ internal static class Missing
         // the When's value did. A guard the trigger names is on its edge with no refusal shown, which shows nothing.
         private bool Decides(
             string m,
-            List<(string From, string Trigger, string To, JsonNode? Guard)> edges,
+            List<Edge> edges,
             GlossaryGuard guard
         ) =>
             edges.Exists(e =>
-                e.Guard is not null
-                && JsonNode.DeepEquals(e.Guard, guard.Rule)
+                (
+                    (e.Guard is not null && JsonNode.DeepEquals(e.Guard, guard.Rule))
+                    || e.Checks.Exists(c => JsonNode.DeepEquals(c, guard.Rule))
+                )
                 && Shown(m, $"guard {e.From} {e.Trigger}")
             );
 
@@ -255,7 +257,7 @@ internal static class Missing
 
         private async Task GuardsAsync(
             GlossaryMachine machine,
-            List<(string From, string Trigger, string To, JsonNode? Guard)> edges
+            List<Edge> edges
         )
         {
             var m = machine.Id;
@@ -288,7 +290,7 @@ internal static class Missing
 
         private async Task RefusalsAsync(
             GlossaryMachine machine,
-            List<(string From, string Trigger, string To, JsonNode? Guard)> edges
+            List<Edge> edges
         )
         {
             var m = machine.Id;
@@ -359,6 +361,15 @@ internal static class Missing
                         .ConfigureAwait(false);
         }
     }
+
+    // One derived transition, as the gap finder reads it: its rules are the guard and the checks.
+    private sealed record Edge(
+        string From,
+        string Trigger,
+        string To,
+        JsonNode? Guard,
+        List<JsonNode> Checks
+    );
 
     // What a stub says it shows, and the parts of the derivation it may change.
     private sealed record Claim(

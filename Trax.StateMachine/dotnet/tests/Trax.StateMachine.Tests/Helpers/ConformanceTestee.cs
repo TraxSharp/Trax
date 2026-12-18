@@ -19,6 +19,7 @@ public sealed class ConformanceTestee(bool fromIr = false)
     >(StringComparer.Ordinal)
     {
         ["checkout"] = Served.Of(DeclarativeCheckout.Built),
+        ["gift"] = Served.Of(GiftMachine.Built),
         ["gauge"] = Served.Of(GaugeMachine.Built),
         ["ingest"] = Served.Of(IngestMachine.Built),
         ["reminder"] = Served.Of(ReminderMachine.Built),

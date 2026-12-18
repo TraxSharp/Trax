@@ -162,7 +162,7 @@ fn an_unknown_ir_is_refused_not_guessed() {
         &CUSTOM.replace(r#""rule":"custom","name":"Open""#, r#""rule":"later","name":"Open""#)
     )
     .is_err());
-    assert!(Machine::from_ir_text(&CUSTOM.replace(r#""id":"c","#, r#""irFormat":2,"id":"c","#)).is_err());
+    assert!(Machine::from_ir_text(&CUSTOM.replace(r#""id":"c","#, r#""irFormat":3,"id":"c","#)).is_err());
     assert!(Machine::from_ir_text("[]").is_err());
 }
 
@@ -508,4 +508,60 @@ fn a_stopped_plan_gives_up_before_its_next_expansion() {
         Some(machine.plan(&details(), "Nowhere", None, &navigation, None)),
         "a request refused before any search is answered whatever the stop says"
     );
+}
+
+fn gift() -> Machine {
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../conformance/machines/gift/gift.ir.json"),
+    )
+    .unwrap();
+    Machine::from_ir_text(&text).unwrap()
+}
+
+fn cart() -> Snapshot {
+    Snapshot {
+        machine: "gift".into(),
+        version: 1,
+        state: "Cart".into(),
+        context: Map::new(),
+    }
+}
+
+#[test]
+fn a_move_with_a_check_takes_it_only_when_the_guard_and_the_check_hold() {
+    let machine = gift();
+    let moved = machine
+        .advance(
+            &cart(),
+            "SetAddress",
+            Some(&object(r#"{"address":"1 Main St","giftMessage":"Hi Ada"}"#)),
+        )
+        .unwrap();
+    assert_eq!(moved.state, "Address");
+}
+
+#[test]
+fn a_refused_move_says_the_message_of_the_condition_that_failed() {
+    let machine = gift();
+    let no_address = machine
+        .advance(
+            &cart(),
+            "SetAddress",
+            Some(&object(r#"{"address":"","giftMessage":"Happy birthday, Ada"}"#)),
+        )
+        .unwrap_err();
+    assert_eq!(no_address.code, RefusalCode::GuardFailed);
+    assert_eq!(no_address.detail, "Give an address.");
+
+    let long_message = machine
+        .advance(
+            &cart(),
+            "SetAddress",
+            Some(&object(
+                r#"{"address":"1 Main St","giftMessage":"Happy birthday, Ada"}"#,
+            )),
+        )
+        .unwrap_err();
+    assert_eq!(long_message.code, RefusalCode::GuardFailed);
+    assert_eq!(long_message.detail, "A gift message is at most 10 characters.");
 }

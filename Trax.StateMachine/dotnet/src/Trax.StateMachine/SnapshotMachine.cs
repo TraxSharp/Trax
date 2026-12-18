@@ -142,14 +142,26 @@ public sealed class SnapshotMachine<TState, TTrigger>
         JsonNode? input
     )
     {
-        var chosen = matches.FirstOrDefault(t => GuardPasses(t, context, input));
-        if (chosen is null)
+        // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal says the
+        // first refused edge's message without asking a guard again.
+        TransitionDefinition<TState, TTrigger>? chosen = null;
+        string? message = null;
+        foreach (var t in matches)
         {
-            var message =
-                matches.Select(m => m.GuardMessage).FirstOrDefault(m => m is not null)
-                ?? $"A transition from '{snapshot.State}' on '{trigger}' exists but its guard rejected the input.";
-            return new AdvanceResult.Rejected(RefusalCode.GuardFailed, message);
+            var (failed, said) = Failure(t, context, input);
+            if (!failed)
+            {
+                chosen = t;
+                break;
+            }
+            message ??= said;
         }
+        if (chosen is null)
+            return new AdvanceResult.Rejected(
+                RefusalCode.GuardFailed,
+                message
+                    ?? $"A transition from '{snapshot.State}' on '{trigger}' exists but its guard rejected the input."
+            );
 
         var toState = chosen.To;
 
@@ -665,7 +677,23 @@ public sealed class SnapshotMachine<TState, TTrigger>
         TransitionDefinition<TState, TTrigger> t,
         JsonObject context,
         JsonNode? input
-    ) => t.Guard is null || t.Guard(context, input);
+    ) => !Failure(t, context, input).Failed;
+
+    // Whether the edge's guard or a check fails, and what the refusal then says: the guard's message when the guard
+    // failed, else the failing check's. Stops at the first failure.
+    private static (bool Failed, string? Message) Failure(
+        TransitionDefinition<TState, TTrigger> t,
+        JsonObject context,
+        JsonNode? input
+    )
+    {
+        if (t.Guard is not null && !t.Guard(context, input))
+            return (true, t.GuardMessage);
+        foreach (var check in t.Checks)
+            if (!check.Guard(context, input))
+                return (true, check.Message);
+        return (false, null);
+    }
 
     // Exact-name lookups for the wire tokens. Enum.TryParse also accepts the numeric value ("1"), a padded
     // name (" Unlocked") and a flags list ("Locked, Unlocked"), none of which the TypeScript twin accepts, and

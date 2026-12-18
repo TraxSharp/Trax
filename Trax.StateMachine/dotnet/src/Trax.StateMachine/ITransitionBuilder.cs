@@ -12,10 +12,17 @@ public interface ITransitionBuilder<TState, TTrigger>
     where TState : struct, Enum
     where TTrigger : struct, Enum
 {
-    /// <summary>Only take this edge when the predicate holds. Guards for one (state, trigger) must be mutually exclusive.</summary>
+    /// <summary>
+    /// Only take this edge when the predicate holds. Guards for one (state, trigger) must be mutually exclusive. A
+    /// <c>When</c> after a <see cref="Because"/> adds a check the edge also needs, with the message of the
+    /// <c>Because</c> that follows it; one before any <c>Because</c> replaces the condition it follows.
+    /// </summary>
     ITransitionBuilder<TState, TTrigger> When(Func<JsonObject, JsonNode?, bool> guard);
 
-    /// <summary>Only take this edge when the declarative <see cref="Rule"/> holds (the exportable, string-free guard).</summary>
+    /// <summary>
+    /// Only take this edge when the declarative <see cref="Rule"/> holds (the exportable, string-free guard). As with
+    /// the delegate overload, a <c>When</c> after a <see cref="Because"/> adds a check with its own message.
+    /// </summary>
     ITransitionBuilder<TState, TTrigger> When(Rule guard);
 
     /// <summary>
@@ -32,7 +39,11 @@ public interface ITransitionBuilder<TState, TTrigger>
     /// </exception>
     ITransitionBuilder<TState, TTrigger> WithInput<TInput>();
 
-    /// <summary>A human-readable reason surfaced when the guard declines (non-contract detail text).</summary>
+    /// <summary>
+    /// A human-readable reason surfaced when the <c>When</c> before it declines (non-contract detail text). An edge
+    /// with several <c>When(...).Because(...)</c> pairs is taken when all of them hold, and a refusal says the first
+    /// failing one's message. Every <c>When</c> after the first needs its own <c>Because</c>.
+    /// </summary>
     ITransitionBuilder<TState, TTrigger> Because(string guardMessage);
 
     /// <summary>Produce the destination state's context. Omit to carry the current context forward unchanged.</summary>

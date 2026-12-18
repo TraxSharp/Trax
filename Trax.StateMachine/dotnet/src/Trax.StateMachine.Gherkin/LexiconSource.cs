@@ -50,6 +50,7 @@ internal sealed partial class LexiconSource(string path, IReadOnlyDictionary<str
         ["reduce"] = "Sets:",
         ["effect"] = "Effect:",
         ["guard"] = "Guarded by:",
+        ["checks"] = "Also guarded by:",
         ["guards"] = "Guard:",
         ["holds"] = "Holds:",
         ["fails"] = "Fails:",

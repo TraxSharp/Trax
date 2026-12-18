@@ -148,6 +148,7 @@ Each transition carries its structure plus its guard and reducer as data:
 | `from` / `trigger` / `to` | string | always |
 | `guard` | rule | the edge has a declarative guard (`When(Rule)`); absent when the edge has no guard |
 | `guardMessage` | string | `Because(...)` was set |
+| `checks` | array of `{ "rule": <rule>, "message": <string> }` | the edge has more conditions after its guard (a `When(...).Because(...)` after the first). Each needs `guard` and `guardMessage` before it. The edge is taken when the guard and every check hold; a `GUARD_FAILED` refusal carries `guardMessage` when the guard failed, else the message of the first check that failed |
 | `reduce` | reduction | the edge has a declarative reducer (`Reduce(Reduction)`); absent when the edge has no reducer, which means the context is kept |
 | `effect` | object | the edge binds `RunsOnce<T>`; `{ "keyPrefix": <string> }`. The effect's type is not exported: the IR reaches every client |
 

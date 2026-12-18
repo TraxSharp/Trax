@@ -20,6 +20,8 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/FieldSchema.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeModel.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeTransition.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeCheck.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/TransitionCheck.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DifferentialModel.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/RuleEvaluator.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/ReductionEvaluator.cs
@@ -115,7 +117,7 @@ with delegates only.
 | --- | --- | --- |
 | `ContextSchemas` | `IReadOnlyDictionary<TState, ContextSchema>` | each state's context schema |
 | `TriggerInputs` | `IReadOnlyDictionary<TTrigger, ContextSchema>` | each trigger's input schema, for triggers that declare `WithInput<T>` |
-| `Transitions` | `IReadOnlyList<DeclarativeTransition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard` (`Rule?`, null: always taken) and `Reduce` (`Reduction?`, null: the context is kept) |
+| `Transitions` | `IReadOnlyList<DeclarativeTransition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard` (`Rule?`, null: always taken), `Reduce` (`Reduction?`, null: the context is kept) and `Checks`: a `DeclarativeCheck(Rule? Rule, string Message)` for each `When(...).Because(...)` after the first, in order, whose `Rule` is null when the check is a delegate |
 | `StateInvariants` | `IReadOnlyDictionary<TState, Rule>` | each state's `Requires(...)` rule |
 | `Differential` | `DifferentialModel<TState, TTrigger>?` | the inputs `Differential(...)` authors: `Samples` per trigger, `Seeds` per state and probe `Contexts`; `IsEmpty` is true when none were authored, and the IR then has no `differential` block. Null when the machine declares none |
 
@@ -142,7 +144,7 @@ compiled machine has every custom handler bound, so it never answers `Undetermin
 | `Id`, `Version` | `string`, `int` | the machine's id and definition version |
 | `InitialState` | `TState` | the start state |
 | `CreateInitialContext` | `Func<JsonObject>` | the factory `StartsAt` was given; `CreateInitialSnapshot()` calls it |
-| `Transitions` | `IReadOnlyList<TransitionDefinition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard`, `GuardMessage` and `Reduce`, as delegates |
+| `Transitions` | `IReadOnlyList<TransitionDefinition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard`, `GuardMessage`, `Checks` (a `TransitionCheck(Guard, Message)` for each condition after the guard) and `Reduce`, as delegates. The edge is taken when the guard and every check hold; a refusal says `GuardMessage` when the guard failed, else the first failing check's `Message` |
 | `ContextValidators` | `IReadOnlyDictionary<TState, Func<JsonObject, string?>>` | each state's context rule: null when valid, else the reason |
 | `Migrations` | `IReadOnlyDictionary<int, Func<string, JsonObject, MigrationResult>>` | the `MigrateFrom` steps, keyed by the version each upgrades |
 

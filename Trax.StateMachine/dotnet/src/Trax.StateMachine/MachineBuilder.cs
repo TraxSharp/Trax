@@ -1757,6 +1757,27 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     {
         private Func<JsonObject, JsonNode?, bool>? _guard;
         private string? _guardMessage;
+
+        // One When and its Because: the condition, its rule when it has one, and its message.
+        private sealed record Condition(
+            Func<JsonObject, JsonNode?, bool> Guard,
+            Rule? Rule,
+            string? Message
+        );
+
+        // The conditions already closed by a Because: the first is the edge's guard, the rest its checks.
+        private readonly List<Condition> _closed = [];
+
+        // A When after a Because starts the edge's next check; a When before one replaces the condition it follows.
+        private void CloseCheck()
+        {
+            if (_guard is null || _guardMessage is null)
+                return;
+            _closed.Add(new Condition(_guard, _guardRule, _guardMessage));
+            _guard = null;
+            _guardRule = null;
+            _guardMessage = null;
+        }
         private Func<JsonObject, JsonNode?, JsonObject>? _reduce;
         private Type? _effectType;
         private string? _effectKeyPrefix;
@@ -1771,6 +1792,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public ITransitionBuilder<TState, TTrigger> When(Func<JsonObject, JsonNode?, bool> guard)
         {
+            CloseCheck();
             // The edge's guard is now a delegate; drop any rule recorded earlier so the declarative model
             // does not export a guard the engine no longer runs.
             _guard = guard;
@@ -1780,6 +1802,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public ITransitionBuilder<TState, TTrigger> When(Rule guard)
         {
+            CloseCheck();
             owner._usedDeclarative = true;
             _guardRule = guard;
             // Compile the rule down to the delegate the engine already runs; the engine is untouched.
@@ -1846,14 +1869,37 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public IStateBuilder<TState, TTrigger> To(TState target)
         {
+            // Every condition, closed or still open, in order: the first is the guard, the rest are checks, and a
+            // check needs its own message or a refusal could not say which condition failed.
+            var conditions = new List<Condition>(_closed);
+            if (_guard is not null)
+                conditions.Add(new Condition(_guard, _guardRule, _guardMessage));
+            if (conditions.Skip(1).Any(c => c.Message is null))
+                throw new InvalidOperationException(
+                    $"The machine '{owner._id}' has a transition {from} -{trigger}-> {target} with a condition after "
+                        + "the first and no Because(...) of its own. Each When(...) after the first needs a Because(...), "
+                        + "so a refusal can say which condition failed."
+                );
+            var first = conditions.Count > 0 ? conditions[0] : null;
+            var checks = conditions.Skip(1).ToList();
+            List<TransitionCheck> engineChecks =
+            [
+                .. checks.Select(c => new TransitionCheck(c.Guard, c.Message.NotNull())),
+            ];
+            List<DeclarativeCheck> declarativeChecks =
+            [
+                .. checks.Select(c => new DeclarativeCheck(c.Rule, c.Message.NotNull())),
+            ];
             owner._transitions.Add(
                 new TransitionDefinition<TState, TTrigger>
                 {
                     From = from,
                     Trigger = trigger,
                     To = target,
-                    Guard = _guard,
-                    GuardMessage = _guardMessage,
+                    Guard = first?.Guard,
+                    // A Because with no When before it is kept, as it always was, though no guard reads it.
+                    GuardMessage = first is null ? _guardMessage : first.Message,
+                    Checks = engineChecks,
                     Reduce = _reduce,
                 }
             );
@@ -1872,9 +1918,12 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                     from,
                     trigger,
                     target,
-                    _guardRule,
+                    first?.Rule,
                     _reduction
                 )
+                {
+                    Checks = declarativeChecks,
+                }
             );
             RecordRuleAndWrites(target);
             return state;

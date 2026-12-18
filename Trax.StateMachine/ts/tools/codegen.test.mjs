@@ -350,7 +350,7 @@ describe("bundleCli", () => {
     node("generate-twin.mjs", "--ir", turnstileIr, "--out-dir", out, "--import-style", "specifier");
 
     const twin = read(join(out, "turnstile.machine.g.ts"));
-    expect(twin).toContain('const ir = {\n  "irFormat": 1,');
+    expect(twin).toContain('const ir = {\n  "irFormat": 2,');
     expect(twin).toContain('// Imports the engine from "@traxsharp/state-machine" (trax machine generate');
     expect(twin.split("\n").filter((line) => line.startsWith("import "))).toEqual([
       'import { typedMachineFromIr, type IrDocument } from "@traxsharp/state-machine";',

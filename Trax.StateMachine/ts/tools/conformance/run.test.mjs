@@ -29,6 +29,7 @@ describe("the conformance kit", () => {
       "checkout",
       "deep",
       "gauge",
+      "gift",
       "ingest",
       "reminder",
       "turnstile",

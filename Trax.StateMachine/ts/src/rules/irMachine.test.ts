@@ -251,3 +251,28 @@ describe("an IR that names a field no engine holds", () => {
     expect(load(ir)).not.toThrow();
   });
 });
+
+describe("a move with a guard and a check after it, built from the IR", () => {
+  const ir = JSON.parse(fs.readFileSync(irFile("gift"), "utf8")) as IrDocument;
+  const machine = new SnapshotMachine(machineFromIr(ir));
+  const cart = machine.createInitialSnapshot();
+
+  it("takes the move when the guard and the check both hold", () => {
+    const result = machine.advance(cart, "SetAddress", { address: "1 Main St", giftMessage: "Hi Ada" });
+    expect(result).toMatchObject({ outcome: "transitioned", snapshot: { state: "Address" } });
+  });
+
+  it("says the guard's message when the guard fails", () => {
+    const result = machine.advance(cart, "SetAddress", { address: "", giftMessage: "Happy birthday, Ada" });
+    expect(result).toEqual({ outcome: "rejected", reason: "GUARD_FAILED", detail: "Give an address." });
+  });
+
+  it("says the check's own message when only the check fails", () => {
+    const result = machine.advance(cart, "SetAddress", { address: "1 Main St", giftMessage: "Happy birthday, Ada" });
+    expect(result).toEqual({
+      outcome: "rejected",
+      reason: "GUARD_FAILED",
+      detail: "A gift message is at most 10 characters.",
+    });
+  });
+});

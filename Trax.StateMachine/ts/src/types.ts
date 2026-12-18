@@ -44,6 +44,11 @@ export interface TransitionDefinition<S extends string, T extends string> {
   guard?: Guard;
   /** Non-contract detail text surfaced as the rejection detail when this guard declines. */
   guardMessage?: string;
+  /**
+   * More conditions the edge needs beside `guard`, in order. The edge is taken when the guard and every check
+   * hold; a refusal says the guard's message when the guard failed, else the first failing check's.
+   */
+  checks?: { guard: Guard; message: string }[];
   reduce?: Reduce;
 }
 

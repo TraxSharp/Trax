@@ -115,6 +115,9 @@ internal sealed class IrReplay(
                 t.When(IrMachine.ReadRule(guard));
             if (edge["guardMessage"] is { } message)
                 t.Because(message.GetValue<string>());
+            foreach (var check in edge["checks"] as JsonArray ?? [])
+                t.When(IrMachine.ReadRule(check.NotNull()["rule"].NotNull().AsObject()))
+                    .Because(check.NotNull()["message"].NotNull().GetValue<string>());
             if (edge["reduce"] is JsonObject reduce)
                 t.Reduce(IrMachine.ReadReduction(reduce));
             if (host.Triggers.TryGetValue(trigger, out var access) && access.Client is { } rule)

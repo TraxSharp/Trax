@@ -49,6 +49,7 @@ public sealed class IrMachine
         string To,
         Rule? Guard,
         string? GuardMessage,
+        IReadOnlyList<(Rule Rule, string Message)> Checks,
         Reduction? Reduce
     );
 
@@ -234,6 +235,7 @@ public sealed class IrMachine
         _transitions
             .Where(t =>
                 NamesUnhandled(t.Guard)
+                || t.Checks.Any(c => NamesUnhandled(c.Rule))
                 || (t.Reduce is Reduction.Custom r && !_reducers.ContainsKey(r.Name))
                 || NamesUnhandled(_invariants.GetValueOrDefault(t.To))
             )
@@ -308,11 +310,24 @@ public sealed class IrMachine
 
         return Guarded(() =>
         {
-            var chosen = matches.FirstOrDefault(t => Passes(t.Guard, snapshot.Context, input));
+            // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal says
+            // the first refused edge's message without asking a guard again.
+            Edge? chosen = null;
+            string? message = null;
+            foreach (var t in matches)
+            {
+                var (failed, said) = Failure(t, snapshot.Context, input);
+                if (!failed)
+                {
+                    chosen = t;
+                    break;
+                }
+                message ??= said;
+            }
             if (chosen is null)
                 return Rejected(
                     RefusalCode.GuardFailed,
-                    matches.Select(m => m.GuardMessage).FirstOrDefault(m => m is not null)
+                    message
                         ?? $"A transition from '{snapshot.State}' on '{trigger}' exists but its guard rejected the input."
                 );
             return Enter(chosen.To, Reduce(chosen.Reduce, snapshot.Context, input));
@@ -432,7 +447,7 @@ public sealed class IrMachine
             return _transitions.Exists(t =>
                 string.Equals(t.From, snapshot.State, StringComparison.Ordinal)
                 && string.Equals(t.Trigger, trigger, StringComparison.Ordinal)
-                && Passes(t.Guard, snapshot.Context, input)
+                && Passes(t, snapshot.Context, input)
             );
         }
         catch (Exception)
@@ -661,6 +676,22 @@ public sealed class IrMachine
     private bool Passes(Rule? guard, JsonObject context, JsonNode? input) =>
         guard is null || RuleEvaluator.Evaluate(guard, context, input, _guards);
 
+    // An edge is taken when its guard and every one of its checks hold.
+    private bool Passes(Edge edge, JsonObject context, JsonNode? input) =>
+        !Failure(edge, context, input).Failed;
+
+    // Whether the edge's guard or a check fails, and what the refusal then says: the guard's message when the guard
+    // failed, else the failing check's. Stops at the first failure.
+    private (bool Failed, string? Message) Failure(Edge edge, JsonObject context, JsonNode? input)
+    {
+        if (!Passes(edge.Guard, context, input))
+            return (true, edge.GuardMessage);
+        foreach (var (rule, message) in edge.Checks)
+            if (!Passes(rule, context, input))
+                return (true, message);
+        return (false, null);
+    }
+
     private JsonObject Reduce(Reduction? reduction, JsonObject context, JsonNode? input) =>
         reduction is null
             ? (JsonObject)context.DeepClone()
@@ -730,15 +761,39 @@ public sealed class IrMachine
 
     // ── Reading the IR ─────────────────────────────────────────────────────────────────────────
 
-    private static Edge ReadEdge(JsonObject t, string from, string trigger) =>
-        new(
+    private static Edge ReadEdge(JsonObject t, string from, string trigger)
+    {
+        // A check follows a guard with a message: written any other way, the C# builder would read the first check as
+        // the guard, and the machine would export a different IR than it was built from.
+        if (t["checks"] is not null && (t["guard"] is null || t["guardMessage"] is null))
+            throw new InvalidOperationException(
+                $"The transition {from} --{trigger}--> has checks but no guard and guardMessage before them."
+            );
+        if (t["checks"] is JsonArray { Count: 0 })
+            throw new InvalidOperationException(
+                $"The transition {from} --{trigger}--> has an empty checks list."
+            );
+        return new(
             from,
             trigger,
             Text(t["to"], "to"),
             t["guard"] is JsonObject guard ? ReadRule(guard) : null,
             t["guardMessage"] is JsonValue message ? message.GetValue<string>() : null,
+            t["checks"] is JsonArray checks
+                ? checks
+                    .Select(c =>
+                    {
+                        var check = c.NotNull().AsObject();
+                        return (
+                            ReadRule(check["rule"].NotNull().AsObject()),
+                            Text(check["message"], "message")
+                        );
+                    })
+                    .ToList()
+                : [],
             t["reduce"] is JsonObject reduce ? ReadReduction(reduce) : null
         );
+    }
 
     private static Dictionary<string, T> Map<T>(JsonNode? node, Func<JsonObject, T> read)
     {

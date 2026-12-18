@@ -112,6 +112,12 @@ namespace Trax.StateMachine
             where TState :  struct, System.Enum
             where TTrigger :  struct, System.Enum { }
     }
+    public sealed class DeclarativeCheck : System.IEquatable<Trax.StateMachine.DeclarativeCheck>
+    {
+        public DeclarativeCheck(Trax.StateMachine.Rule? Rule, string Message) { }
+        public string Message { get; init; }
+        public Trax.StateMachine.Rule? Rule { get; init; }
+    }
     public sealed class DeclarativeModel<TState, TTrigger> : System.IEquatable<Trax.StateMachine.DeclarativeModel<TState, TTrigger>>
         where TState :  struct, System.Enum
         where TTrigger :  struct, System.Enum
@@ -128,6 +134,7 @@ namespace Trax.StateMachine
         where TTrigger :  struct, System.Enum
     {
         public DeclarativeTransition(TState From, TTrigger Trigger, TState To, Trax.StateMachine.Rule? Guard, Trax.StateMachine.Reduction? Reduce) { }
+        public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.DeclarativeCheck> Checks { get; init; }
         public TState From { get; init; }
         public Trax.StateMachine.Rule? Guard { get; init; }
         public Trax.StateMachine.Reduction? Reduce { get; init; }
@@ -704,11 +711,18 @@ namespace Trax.StateMachine
     {
         public static string? Problem(System.Text.Json.Nodes.JsonNode? node) { }
     }
+    public sealed class TransitionCheck : System.IEquatable<Trax.StateMachine.TransitionCheck>
+    {
+        public TransitionCheck(System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> Guard, string Message) { }
+        public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> Guard { get; init; }
+        public string Message { get; init; }
+    }
     public sealed class TransitionDefinition<TState, TTrigger>
         where TState :  struct, System.Enum
         where TTrigger :  struct, System.Enum
     {
         public TransitionDefinition() { }
+        public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.TransitionCheck> Checks { get; init; }
         public required TState From { get; init; }
         public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool>? Guard { get; init; }
         public string? GuardMessage { get; init; }

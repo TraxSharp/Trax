@@ -1,5 +1,5 @@
 {
-  "_comment": "IRs every engine that builds machines from an IR must refuse to load, each naming one construct no engine knows, a field no engine holds (`__proto__`, `constructor` or `prototype`), or an IR format no engine reads. Interpreting one instead would run a guard that never holds or a reduction that does nothing. Each is the turnstile with one part replaced. See PROTOCOL.md.",
+  "_comment": "IRs every engine that builds machines from an IR must refuse to load, each naming one construct no engine knows, a field no engine holds (`__proto__`, `constructor` or `prototype`), or an IR format no engine reads. Interpreting one instead would run a guard that never holds or a reduction that does nothing. Each is the turnstile with one part replaced, except checks-without-guard, the gift machine with its guard taken away: its first check would be read as the guard, and the machine would export a different IR than it was built from. See PROTOCOL.md.",
   "cases": [
     {
       "name": "unknown-rule",
@@ -786,8 +786,71 @@
       }
     },
     {
+      "name": "checks-without-guard",
+      "description": "A transition whose checks have no guard and guardMessage before them",
+      "ir": {
+        "committedStates": [],
+        "context": {
+          "Address": {
+            "fields": []
+          },
+          "Cart": {
+            "fields": []
+          }
+        },
+        "id": "gift",
+        "initialContext": {},
+        "initialState": "Cart",
+        "inputs": {
+          "SetAddress": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "address",
+                "nullable": false,
+                "type": "string"
+              },
+              {
+                "constraints": [],
+                "name": "giftMessage",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "states": [
+          "Address",
+          "Cart"
+        ],
+        "transitions": [
+          {
+            "checks": [
+              {
+                "message": "A gift message is at most 10 characters.",
+                "rule": {
+                  "field": "giftMessage",
+                  "op": "lte",
+                  "rule": "length",
+                  "source": "input",
+                  "value": 10
+                }
+              }
+            ],
+            "from": "Cart",
+            "to": "Address",
+            "trigger": "SetAddress"
+          }
+        ],
+        "triggers": [
+          "SetAddress"
+        ],
+        "version": 1
+      }
+    },
+    {
       "name": "ir-format-too-new",
-      "description": "An IR format one past the newest any engine reads (irFormat 2)",
+      "description": "An IR format one past the newest any engine reads (irFormat 3)",
       "ir": {
         "committedStates": [],
         "context": {
@@ -842,7 +905,7 @@
             ]
           }
         },
-        "irFormat": 2,
+        "irFormat": 3,
         "states": [
           "Locked",
           "Unlocked"

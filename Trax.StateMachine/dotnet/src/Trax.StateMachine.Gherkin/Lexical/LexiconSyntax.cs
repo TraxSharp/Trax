@@ -69,6 +69,7 @@ internal static class LexiconSyntax
         new("Resets", "Resets", [Block.Trigger]),
         new("Reduces with:", "Reduces with: <reduction>", [Block.Trigger]),
         new("Guarded by:", "Guarded by: <guard>", [Block.Trigger]),
+        new("Also guarded by:", "Also guarded by: <guard>", [Block.Trigger]),
         new(
             "Effect:",
             "Effect: <Type>, key prefix \"<prefix>\", example \"<receipt>\"",

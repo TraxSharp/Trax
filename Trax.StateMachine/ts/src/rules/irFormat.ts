@@ -10,7 +10,7 @@
 // oldestIrFormatRead only when this engine stops reading an older format.
 
 /** The IR format this engine reads and its generators write. */
-export const irFormatVersion = 1;
+export const irFormatVersion = 2;
 
 /** The oldest IR format this engine still reads. */
 export const oldestIrFormatRead = 1;

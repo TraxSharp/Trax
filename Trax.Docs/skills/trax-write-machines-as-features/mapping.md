@@ -13,6 +13,7 @@ the diff after deriving: if something else moved, a scenario says more than you 
 | Make something happen with no person | a phrase starting with `{subject}` (or a system machine's phrase), fired by no one in its scenario | IR transition and `triggers`; `host.json` `triggers.<T>.server: true`; `access.txt` `the server only`; no mutation |
 | Take input with a trigger | `Input: <field> is a <type>` under the trigger, `{field}` in the phrase, `Sets: <field>`, and a quoted value in the step | IR `inputs.<T>`, the mutation's `input` |
 | Refuse a move with a message | `Guard: <name> when <rule>` with `Holds:` and `Fails:`, a scenario where it holds and one where it fails with `Then Ada is told "..."` | the IR transition's `guard` and `guardMessage` |
+| Refuse one move for several reasons, each with its own message | `Guarded by: <first>` and an `Also guarded by: <next>` per further guard under the trigger, and for each guard a scenario refused because it fails, with `Then Ada is told "..."` | the IR transition's `guard`, `guardMessage` and `checks` |
 | Forbid an actor | a scenario with `Then Ada is not allowed`, and no scenario where that actor fires it | the trigger left out for that actor; if no actor fires it, left out entirely and `access.txt` says `nobody` |
 | Wait, then move | `When <n> <unit> pass` then a Then in the new state | IR `timers` (`<State>.after`) |
 | Run work in a state | `Runs: <train> in <State>` with `Takes:`/`Input:`, `Returns:` (both optional with `--trains`) and an `Outcome:` per phrase, and scenarios for done, failed, cancelled | IR `outcomes`; `host.json` `invokes`; the train is found by its interface's full name in the assemblies given to `ServeFeatures` |
@@ -38,6 +39,7 @@ the diff after deriving: if something else moved, a scenario says more than you 
 | `committed` on a `State:` line, a state's `Requires:` | `committedStates`, `invariants` | | `Committed()`, `Requires(rule)` |
 | `Trigger:` with `Input:` and `Sets:` | `triggers`, `inputs`, transitions | `triggers` rules | `On(trigger).WithInput<T>().Reduce(...).To(state)`, `.Requires(role)` |
 | `Guard:` | a transition's `guard`, `guardMessage` | | `.When(rule).Because("...")` |
+| `Also guarded by:` | a transition's `checks` | | a further `.When(rule).Because("...")` on the same transition |
 | `Runs:` and its `Outcome:` lines | `outcomes` | `invokes` | `In(state).Invokes<TTrain, TIn, TOut>(...)`, `OnDone`, `OnFailed`, `OnCancelled` |
 | (time passing) | `timers` | | `In(state).After(delay).GoTo(target)` |
 | `Rule:`, `Reduction:` | `custom` | `handlers` | `CustomGuard`, `CustomReducer` |

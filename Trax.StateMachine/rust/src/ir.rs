@@ -28,7 +28,7 @@ fn fail<T>(message: impl Into<String>) -> Result<T, IrError> {
 }
 
 /// The IR format this engine reads, `irFormatVersion` in ts/src/rules/irFormat.ts.
-pub const IR_FORMAT_VERSION: i64 = 1;
+pub const IR_FORMAT_VERSION: i64 = 2;
 /// The oldest IR format this engine still reads.
 pub const OLDEST_IR_FORMAT_READ: i64 = 1;
 
@@ -133,8 +133,16 @@ pub(crate) struct IrTransition {
     pub to: String,
     pub guard: Option<Rule>,
     pub guard_message: Option<String>,
+    pub checks: Vec<IrCheck>,
     pub reduce: Option<Reduction>,
     pub effect: bool,
+}
+
+/// One more condition a transition needs beside its guard, with the message a refusal carries when it fails.
+#[derive(Clone, Debug)]
+pub(crate) struct IrCheck {
+    pub rule: Rule,
+    pub message: String,
 }
 
 #[derive(Clone, Debug)]
@@ -450,15 +458,40 @@ pub(crate) fn schema(value: &Value, what: &str) -> Result<Schema, IrError> {
 fn transition(value: &Value) -> Result<IrTransition, IrError> {
     let what = "a transition";
     let map = object(value, what)?;
+    // A check follows a guard with a message: written any other way, the C# builder would read the first check as the
+    // guard, and the machine would export a different IR than it was built from.
+    if member(map, "checks").is_some() && (member(map, "guard").is_none() || member(map, "guardMessage").is_none()) {
+        return fail(format!("{what} has checks but no guard and guardMessage before them."));
+    }
     Ok(IrTransition {
         from: required_text(map, "from", what)?,
         trigger: required_text(map, "trigger", what)?,
         to: required_text(map, "to", what)?,
         guard: member(map, "guard").map(|v| rule(v, what)).transpose()?,
         guard_message: optional_text(map, "guardMessage", what)?,
+        checks: match member(map, "checks") {
+            Some(v) => checks(v, what)?,
+            None => Vec::new(),
+        },
         reduce: member(map, "reduce").map(|v| reduction(v, what)).transpose()?,
         effect: member(map, "effect").is_some(),
     })
+}
+
+fn checks(value: &Value, what: &str) -> Result<Vec<IrCheck>, IrError> {
+    let list = array(value, what)?;
+    if list.is_empty() {
+        return fail(format!("{what} has an empty checks list."));
+    }
+    list.iter()
+        .map(|item| {
+            let map = object(item, what)?;
+            Ok(IrCheck {
+                rule: rule(required(map, "rule", what)?, what)?,
+                message: required_text(map, "message", what)?,
+            })
+        })
+        .collect()
 }
 
 fn outcome(name: String, value: &Value) -> Result<IrOutcome, IrError> {

@@ -636,7 +636,8 @@ export class ServerMachineController<Spec extends MachineSpec> {
         (t) =>
           t.from === shown.state &&
           t.trigger === trigger &&
-          (t.guard == null || t.guard(shown.context, undefined, { inputUnknown: true })),
+          (t.guard == null || t.guard(shown.context, undefined, { inputUnknown: true })) &&
+          (t.checks ?? []).every((c) => c.guard(shown.context, undefined, { inputUnknown: true })),
       );
     } catch {
       return false;

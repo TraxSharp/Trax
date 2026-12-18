@@ -2,7 +2,7 @@
 // it; after a deliberate change, run `TRAX_UPDATE_PUBLIC_API=1 cargo test --workspace` and commit the diff.
 
 pub type GuardFn = dyn Fn(&Map, Option<&Value>) -> bool + Send + Sync;
-pub const IR_FORMAT_VERSION: i64 = 1;
+pub const IR_FORMAT_VERSION: i64 = 2;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IrError {
     pub message: String,

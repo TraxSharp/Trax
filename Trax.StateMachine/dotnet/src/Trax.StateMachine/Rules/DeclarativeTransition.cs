@@ -15,4 +15,8 @@ public sealed record DeclarativeTransition<TState, TTrigger>(
     Reduction? Reduce
 )
     where TState : struct, Enum
-    where TTrigger : struct, Enum;
+    where TTrigger : struct, Enum
+{
+    /// <summary>The edge's checks beside its guard, in order, as <see cref="TransitionDefinition{TState,TTrigger}.Checks"/> holds them.</summary>
+    public IReadOnlyList<DeclarativeCheck> Checks { get; init; } = [];
+}

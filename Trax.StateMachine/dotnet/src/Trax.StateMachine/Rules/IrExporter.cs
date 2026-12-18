@@ -21,7 +21,7 @@ public static class IrExporter
     /// something an engine reading the previous format would misread or ignore; <c>IrFormatParityTests</c> holds
     /// the two equal.
     /// </summary>
-    internal const int FormatVersion = 1;
+    internal const int FormatVersion = 2;
 
     /// <summary>
     /// The oldest IR format <see cref="IrMachine"/> still reads, <c>oldestIrFormatRead</c> in the TypeScript engine
@@ -180,6 +180,10 @@ public static class IrExporter
                     $"the edge {edge} has a delegate guard (When(Func...)). Use When(Rule), or for logic the rule "
                         + "vocabulary cannot express, `.When(new Rule.Custom(\"name\"))` with "
                         + "`.CustomGuard(\"name\", (context, input) => ...)`."
+                );
+            if (dt is not null && dt.Checks.Any(c => c.Rule is null))
+                problems.Add(
+                    $"the edge {edge} has a delegate check (a When(Func...) after a Because). Use When(Rule) for it."
                 );
             if (td.Reduce is not null && dt?.Reduce is null)
                 problems.Add(
@@ -370,6 +374,18 @@ public static class IrExporter
                 obj["guard"] = WriteRule(dt.Guard);
             if (td.GuardMessage is not null)
                 obj["guardMessage"] = td.GuardMessage;
+            if (dt.Checks.Count > 0)
+                obj["checks"] = new JsonArray(
+                    dt.Checks.Select(c =>
+                            (JsonNode)
+                                new JsonObject
+                                {
+                                    ["rule"] = WriteRule(c.Rule.NotNull()),
+                                    ["message"] = c.Message,
+                                }
+                        )
+                        .ToArray()
+                );
             if (dt.Reduce is not null)
                 obj["reduce"] = WriteReduction(dt.Reduce);
 

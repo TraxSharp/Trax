@@ -40,6 +40,13 @@ public sealed class TransitionDefinition<TState, TTrigger>
     public string? GuardMessage { get; init; }
 
     /// <summary>
+    /// More conditions the edge needs beside <see cref="Guard"/>, in the order they were declared. The edge is taken
+    /// when the guard and every check hold. A refusal carries <see cref="GuardMessage"/> when the guard failed, else
+    /// the message of the first check that failed.
+    /// </summary>
+    public IReadOnlyList<TransitionCheck> Checks { get; init; } = [];
+
+    /// <summary>
     /// Optional producer of the <see cref="To"/> state's context from (current context, trigger
     /// input). When omitted the current context is carried forward unchanged. Must return a fresh
     /// <see cref="JsonObject"/> that survives a JSON round-trip.

@@ -941,6 +941,18 @@ internal sealed class LexiconElaborator
             json["guard"] = guard;
             Map(P(at, "guard"), trigger.GuardLine);
         }
+        if (trigger.Checks.Count > 0)
+        {
+            json["checks"] = new JsonArray(
+                trigger.Checks.Select(c => (JsonNode)JsonValue.Create(c.Name)).ToArray()
+            );
+            Map(P(at, "checks"), trigger.Checks[0].Line);
+            for (var i = 0; i < trigger.Checks.Count; i++)
+                Map(
+                    P(P(at, "checks"), i.ToString(CultureInfo.InvariantCulture)),
+                    trigger.Checks[i].Line
+                );
+        }
         return json;
     }
 

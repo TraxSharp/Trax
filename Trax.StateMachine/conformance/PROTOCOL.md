@@ -86,7 +86,8 @@ compiled machine and then serves it from the IR, with only the kit's two handler
 
 Some loads must be refused: the IRs in `unreadable-ir/cases.json` each name one construct no engine knows (a rule, a
 reduction, a field type, a comparison or a rule source), one field no engine holds (a field, a rule's path or a set
-step's source named `__proto__`, `constructor` or `prototype` in any segment), or an `irFormat` past the newest or
+step's source named `__proto__`, `constructor` or `prototype` in any segment), a transition with `checks` and no
+`guard` and `guardMessage` before them, or an `irFormat` past the newest or
 before the oldest format the engines read, or nest more than 512 deep: for a case with `"tooDeep": "ir"` the testee
 sets the IR's `initialContext` member `deep` to 600 arrays nested one in another before it builds the machine. A testee
 that builds machines from an IR answers each with `error`. Any `error` passes, since the message is the engine's own;

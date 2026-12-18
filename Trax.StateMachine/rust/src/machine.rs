@@ -115,6 +115,7 @@ struct Edge {
     to: String,
     guard: Option<Rule>,
     guard_message: Option<String>,
+    checks: Vec<ir::IrCheck>,
     reduce: Option<Reduction>,
 }
 
@@ -272,6 +273,7 @@ impl Machine {
                 to: t.to.clone(),
                 guard: t.guard.clone(),
                 guard_message: t.guard_message.clone(),
+                checks: t.checks.clone(),
                 reduce: t.reduce.clone(),
             })
             .collect();
@@ -288,6 +290,7 @@ impl Machine {
                     to: e.to.clone(),
                     guard: e.guard.clone(),
                     guard_message: None,
+                    checks: Vec::new(),
                     reduce: e.reduce.clone(),
                 });
             }
@@ -528,20 +531,24 @@ impl Machine {
         if let Some(problem) = self.input_problem(trigger, input) {
             return refuse(RefusalCode::InvalidInput, problem);
         }
-        shielded(
-            || match matches.iter().find(|e| self.guard_passes(e, &snapshot.context, input)) {
-                Some(chosen) => self.take(&snapshot.context, chosen, input),
-                None => {
-                    let detail = matches.iter().find_map(|e| e.guard_message.clone()).unwrap_or_else(|| {
-                        format!(
-                            "A transition from '{}' on '{trigger}' exists but its guard rejected the input.",
-                            snapshot.state
-                        )
-                    });
-                    refuse(RefusalCode::GuardFailed, detail)
+        shielded(|| {
+            // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal
+            // says the first refused edge's message without asking a guard again.
+            let mut detail = None;
+            for e in &matches {
+                match self.failure(e, &snapshot.context, input) {
+                    None => return self.take(&snapshot.context, e, input),
+                    Some(message) => detail = detail.or(message),
                 }
-            },
-        )
+            }
+            let detail = detail.unwrap_or_else(|| {
+                format!(
+                    "A transition from '{}' on '{trigger}' exists but its guard rejected the input.",
+                    snapshot.state
+                )
+            });
+            refuse(RefusalCode::GuardFailed, detail)
+        })
         .unwrap_or_else(|| refuse(RefusalCode::InternalError, "A custom handler panicked."))
     }
 
@@ -791,7 +798,10 @@ impl Machine {
                     .get(&e.to)
                     .and_then(|v| v.invariant.as_ref())
                     .is_some_and(|r| self.names_unhandled(r));
-                e.guard.as_ref().is_some_and(|g| self.names_unhandled(g)) || reduction || requirement
+                e.guard.as_ref().is_some_and(|g| self.names_unhandled(g))
+                    || e.checks.iter().any(|c| self.names_unhandled(&c.rule))
+                    || reduction
+                    || requirement
             })
     }
 
@@ -816,10 +826,22 @@ impl Machine {
             .collect()
     }
 
+    // An edge is taken when its guard and every one of its checks hold.
     fn guard_passes(&self, edge: &Edge, context: &Map, input: Option<&Value>) -> bool {
-        edge.guard
-            .as_ref()
-            .is_none_or(|g| rules::evaluate(g, context, input, &self.custom, Unhandled::Fails))
+        self.failure(edge, context, input).is_none()
+    }
+
+    // None when the edge's guard and every check hold; else the first that fails, as what the refusal says: the
+    // guard's message when the guard failed, else the failing check's. Stops at the first failure.
+    fn failure(&self, edge: &Edge, context: &Map, input: Option<&Value>) -> Option<Option<String>> {
+        let holds = |r: &Rule| rules::evaluate(r, context, input, &self.custom, Unhandled::Fails);
+        if edge.guard.as_ref().is_some_and(|g| !holds(g)) {
+            return Some(edge.guard_message.clone());
+        }
+        edge.checks
+            .iter()
+            .find(|c| !holds(&c.rule))
+            .map(|c| Some(c.message.clone()))
     }
 
     fn input_problem(&self, trigger: &str, input: Option<&Value>) -> Option<String> {

@@ -9,5 +9,8 @@ internal sealed class LxTrigger(string name, string phrase, int line)
     internal LxReduce? Reduce { get; set; }
     internal string? Guard { get; set; }
     internal int GuardLine { get; set; }
+
+    // The guards the move also needs after its guard, in order, with the line each is named on.
+    internal List<(string Name, int Line)> Checks { get; } = [];
     internal LxEffect? Effect { get; set; }
 }

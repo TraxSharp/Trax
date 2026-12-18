@@ -97,7 +97,7 @@
     "fields": {
       "type": "array",
       "items": {
-        "$ref": "urn:trax:state-machine:ir-format:1#/$defs/field"
+        "$ref": "urn:trax:state-machine:ir-format:2#/$defs/field"
       }
     },
     "actor": {
@@ -352,7 +352,7 @@
           "const": true
         },
         "requires": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
         },
         "context": {
           "$ref": "#/$defs/fields"
@@ -374,7 +374,7 @@
           "$ref": "#/$defs/fields"
         },
         "reduce": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/reduction"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/reduction"
         },
         "effect": {
           "$ref": "#/$defs/effect"
@@ -382,9 +382,23 @@
         "guard": {
           "description": "The guard that decides the trigger when more than one guard tells its moves from its refusals: it must hold on every move and fail on every refusal.",
           "$ref": "#/$defs/word"
+        },
+        "checks": {
+          "description": "The guards the trigger also needs after `guard`, in order. Each becomes a check on its edges, with the message of the scenarios refused because it is the first to fail; every one needs such a scenario.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/word"
+          }
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "checks": [
+          "guard"
+        ]
+      }
     },
     "typeName": {
       "description": "A C# type's full name.",
@@ -464,7 +478,7 @@
           "$ref": "#/$defs/phrase"
         },
         "rule": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
         }
       },
       "additionalProperties": false
@@ -487,10 +501,10 @@
           "description": "Each field of the train's input, by name, from the context field named, or from \"$owner\": the instance owner's qualified principal id, which the server sets and no client can write. A system machine has no owner, and no context field may be named \"$owner\".",
           "type": "object",
           "propertyNames": {
-            "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+            "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
           },
           "additionalProperties": {
-            "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+            "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
           }
         },
         "output": {
@@ -533,10 +547,10 @@
           ]
         },
         "when": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
         },
         "reduce": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/reduction"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/reduction"
         }
       },
       "additionalProperties": false
@@ -571,7 +585,7 @@
           ]
         },
         "about": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
         },
         "options": {
           "type": "array",
@@ -727,7 +741,7 @@
               }
             },
             "when": {
-              "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+              "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
             }
           },
           "additionalProperties": false
@@ -762,7 +776,7 @@
           "$ref": "#/$defs/machineId"
         },
         "field": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
         }
       },
       "additionalProperties": false
@@ -798,7 +812,7 @@
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+            "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
           },
           "additionalProperties": {
             "$ref": "#/$defs/viewField"

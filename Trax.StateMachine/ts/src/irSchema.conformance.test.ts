@@ -30,7 +30,7 @@ describe("the IR schema", () => {
   });
 
   it("accepts the irFormat a generated twin adds", () => {
-    expect(check({ irFormat: 1, ...read(irFile("turnstile")) })).toEqual([]);
+    expect(check({ irFormat: 2, ...read(irFile("turnstile")) })).toEqual([]);
   });
 
   it("refuses a top-level field it does not name", () => {

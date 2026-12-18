@@ -193,7 +193,18 @@ internal static class Merge
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        if (ReportedDisagreement(pair.Key, moves, refusals, targets, messages, problems))
+        // A trigger with checks is refused with one message per guard, so several messages are its normal case.
+        var checked_ = machine.Triggers[pair.Key.Trigger].Checks.Count > 0;
+        if (
+            ReportedDisagreement(
+                pair.Key,
+                moves,
+                refusals,
+                targets,
+                checked_ ? messages.Take(1).ToList() : messages,
+                problems
+            )
+        )
             return null;
 
         var edge = new JsonObject
@@ -202,7 +213,11 @@ internal static class Merge
             ["trigger"] = pair.Key.Trigger,
             ["to"] = targets[0],
         };
-        if (!Guarded(machine, guards, pair.Key, moves, refusals, messages, edge, problems))
+        if (
+            checked_
+                ? !Checked(machine, guards, pair.Key, moves, refusals, edge, problems)
+                : !Guarded(machine, guards, pair.Key, moves, refusals, messages, edge, problems)
+        )
             return null;
         if (machine.Triggers[pair.Key.Trigger].Reduce is { } reduce)
             edge["reduce"] = reduce.DeepClone();
@@ -264,6 +279,129 @@ internal static class Merge
             return true;
         }
         return false;
+    }
+
+    // Puts a trigger's guard and its checks on the edge, each with the message of the scenarios refused because it is
+    // the first of them to fail. Every move must pass them all, every refusal must fail one, and each needs a refusal
+    // that says what the customer is told, or the edge could not say which condition failed.
+    private static bool Checked(
+        GlossaryMachine machine,
+        List<(string Name, Rule Rule)> guards,
+        (string From, string Trigger) key,
+        List<Observation> moves,
+        List<Observation> refusals,
+        JsonObject edge,
+        List<Problem> problems
+    )
+    {
+        var trigger = machine.Triggers[key.Trigger];
+        var names = new List<string> { trigger.Guard.NotNull() };
+        names.AddRange(trigger.Checks);
+        var conditions = names
+            .Select(n =>
+                (
+                    Name: n,
+                    guards.Single(g => string.Equals(g.Name, n, StringComparison.Ordinal)).Rule
+                )
+            )
+            .ToList();
+
+        foreach (var move in moves)
+            if (
+                conditions.FirstOrDefault(c => !Holds(machine, c.Rule, move)) is
+                { Name: { } failing }
+            )
+            {
+                problems.Add(
+                    At(
+                        move,
+                        $"{key.Trigger} from {key.From} needs the guard {failing}, and it fails where the trigger works here."
+                    )
+                );
+                return false;
+            }
+
+        var told = Told(machine, key, names, conditions, refusals, problems);
+        var where = refusals.Count > 0 ? refusals[0] : moves[0];
+        if (told is null || !OneEach(key, names, told, where, problems))
+            return false;
+
+        edge["guard"] = machine.Guards[names[0]].Rule.DeepClone();
+        edge["guardMessage"] = told[names[0]][0];
+        edge["checks"] = new JsonArray(
+            names
+                .Skip(1)
+                .Select(n =>
+                    (JsonNode)
+                        new JsonObject
+                        {
+                            ["rule"] = machine.Guards[n].Rule.DeepClone(),
+                            ["message"] = told[n][0],
+                        }
+                )
+                .ToArray()
+        );
+        return true;
+    }
+
+    // Whether each of the trigger's guards is refused with exactly one message; a problem says which is not.
+    private static bool OneEach(
+        (string From, string Trigger) key,
+        List<string> names,
+        Dictionary<string, List<string>> told,
+        Observation where,
+        List<Problem> problems
+    )
+    {
+        foreach (var name in names)
+        {
+            var messages = told[name];
+            if (messages.Count == 1)
+                continue;
+            problems.Add(
+                At(
+                    where,
+                    messages.Count == 0
+                        ? $"{key.Trigger} from {key.From} is guarded by {string.Join(", ", names)}, and no scenario says what the customer is told when {name} fails. Add one, refused because {name} fails, with what they are told."
+                        : $"{key.Trigger} from {key.From} is refused because {name} fails with two messages, \"{messages[0]}\" and \"{messages[1]}\". Say one."
+                )
+            );
+            return false;
+        }
+        return true;
+    }
+
+    // The messages of the refusals, by the guard that is the first of the trigger's to fail in each; null when a refusal
+    // fails none of them (a problem says so).
+    private static Dictionary<string, List<string>>? Told(
+        GlossaryMachine machine,
+        (string From, string Trigger) key,
+        List<string> names,
+        List<(string Name, Rule Rule)> conditions,
+        List<Observation> refusals,
+        List<Problem> problems
+    )
+    {
+        var told = names.ToDictionary(n => n, _ => new List<string>(), StringComparer.Ordinal);
+        foreach (var refusal in refusals)
+        {
+            var first = conditions.FindIndex(c => !Holds(machine, c.Rule, refusal));
+            if (first < 0)
+            {
+                problems.Add(
+                    At(
+                        refusal,
+                        $"{key.Trigger} from {key.From} is refused here, and every one of its guards ({string.Join(", ", names)}) holds."
+                    )
+                );
+                return null;
+            }
+            var messages = told[names[first]];
+            var said = ((Result.Refused)refusal.Result).Message;
+            if (said is not null && !messages.Contains(said))
+                messages.Add(said);
+        }
+        return told;
     }
 
     // Puts the guard that decides the edge on it; false when the named guard is not what the scenarios show, or no

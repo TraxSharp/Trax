@@ -467,6 +467,14 @@ internal sealed class LexiconParser
         throw new InvalidOperationException($"{line.Keyword.Text} has no reader under State:.");
     }
 
+    private static void GuardedBy(LxTrigger trigger, string guard, int line)
+    {
+        if (trigger.Guard is not null)
+            throw Again("Guarded by:", trigger.GuardLine);
+        trigger.Guard = guard;
+        trigger.GuardLine = line;
+    }
+
     private static object? ReadTrigger(LexLine line, Cursor c, LxTrigger trigger)
     {
         var n = line.Number;
@@ -502,10 +510,10 @@ internal sealed class LexiconParser
                 Reduce(new LxReduce("custom", Steps: null, c.Word("a reduction"), n));
                 return null;
             case "Guarded by:":
-                if (trigger.Guard is not null)
-                    throw Again("Guarded by:", trigger.GuardLine);
-                trigger.Guard = c.Word("a guard");
-                trigger.GuardLine = n;
+                GuardedBy(trigger, c.Word("a guard"), n);
+                return null;
+            case "Also guarded by:":
+                trigger.Checks.Add((c.Word("a guard"), n));
                 return null;
             case "Effect:":
             {

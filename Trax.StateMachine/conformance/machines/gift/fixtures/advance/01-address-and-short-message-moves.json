@@ -1,0 +1,25 @@
+{
+  "name": "Cart + SetAddress with an address and a short gift message moves to Address",
+  "given": {
+    "machine": "gift",
+    "version": 1,
+    "state": "Cart",
+    "context": {}
+  },
+  "when": {
+    "trigger": "SetAddress",
+    "input": {
+      "address": "1 Main St",
+      "giftMessage": "Hi Ada"
+    }
+  },
+  "expect": {
+    "outcome": "transitioned",
+    "snapshot": {
+      "machine": "gift",
+      "version": 1,
+      "state": "Address",
+      "context": {}
+    }
+  }
+}

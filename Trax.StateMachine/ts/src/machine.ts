@@ -95,17 +95,19 @@ export class SnapshotMachine<S extends string, T extends string> {
     try {
       // A guard is hand-written per runtime and may throw on unexpected input, so evaluate it inside the
       // totality backstop: a throwing guard degrades to internal-error rather than escaping advance (PD4).
-      const chosen = matches.find((t) =>
-        guardPasses(t, snapshot.context, input),
-      );
-      if (!chosen) {
-        const message =
-          matches.map((m) => m.guardMessage).find((m) => m != null) ??
-          `A transition from '${snapshot.state}' on '${trigger}' exists but its guard rejected the input.`;
-        return rejected(RefusalCode.GuardFailed, message);
+      // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal says the
+      // first refused edge's message without asking a guard again.
+      let message: string | undefined;
+      for (const t of matches) {
+        const failed = failure(t, snapshot.context, input);
+        if (failed === null) return this.take(snapshot, t, input);
+        message ??= failed.message;
       }
-
-      return this.take(snapshot, chosen, input);
+      return rejected(
+        RefusalCode.GuardFailed,
+        message ??
+          `A transition from '${snapshot.state}' on '${trigger}' exists but its guard rejected the input.`,
+      );
     } catch (e) {
       // Totality backstop: the engine must never surface an exception to a caller.
       return rejected(RefusalCode.InternalError, errorMessage(e));
@@ -554,7 +556,19 @@ function guardPasses<S extends string, T extends string>(
   context: Record<string, unknown>,
   input: unknown,
 ): boolean {
-  return t.guard == null || t.guard(context, input);
+  return failure(t, context, input) === null;
+}
+
+// Null when the edge's guard and every check hold; else the first that fails, with what the refusal says: the
+// guard's message when the guard failed, else the failing check's. Stops at the first failure.
+function failure<S extends string, T extends string>(
+  t: TransitionDefinition<S, T>,
+  context: Record<string, unknown>,
+  input: unknown,
+): { message: string | undefined } | null {
+  if (t.guard != null && !t.guard(context, input)) return { message: t.guardMessage };
+  const check = (t.checks ?? []).find((c) => !c.guard(context, input));
+  return check ? { message: check.message } : null;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

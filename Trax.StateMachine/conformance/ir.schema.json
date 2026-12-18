@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:trax:state-machine:ir-format:1",
+  "$id": "urn:trax:state-machine:ir-format:2",
   "title": "Trax state machine IR, format 1",
   "description": "The document IrExporter.Export writes and every engine reads. Normative: an engine reads every document this schema accepts, and an exporter writes nothing it refuses. Every object is closed, so a field the exporter adds without changing this schema fails the conformance tests. See traxsharp.net/docs/sdk-reference/statemachine-api/ir-format.",
   "type": "object",
@@ -19,7 +19,7 @@
   "properties": {
     "irFormat": {
       "description": "The IR format a generated twin was generated for. The exporter does not write it; a twin generated with specifier imports adds it.",
-      "const": 1
+      "const": 2
     },
     "id": {
       "type": "string",
@@ -771,6 +771,26 @@
         "guardMessage": {
           "type": "string"
         },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "rule",
+              "message"
+            ],
+            "properties": {
+              "rule": {
+                "$ref": "#/$defs/rule"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "reduce": {
           "$ref": "#/$defs/reduction"
         },
@@ -787,7 +807,13 @@
           "additionalProperties": false
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "checks": [
+          "guard",
+          "guardMessage"
+        ]
+      }
     },
     "outcome": {
       "type": "object",

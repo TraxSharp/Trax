@@ -377,7 +377,7 @@ internal sealed partial record Glossary(
 
     private static GlossaryTrigger ReadTrigger(At at, string name, JsonObject trigger)
     {
-        at.Closed(trigger, "phrase", "input", "reduce", "effect", "guard");
+        at.Closed(trigger, "phrase", "input", "reduce", "effect", "guard", "checks");
         var phrase = Names.PhraseAt(at["phrase"], at.Required(trigger, "phrase"));
         var (input, inputNames) = trigger.ContainsKey("input")
             ? IrShapes.Fields(at["input"], trigger["input"])
@@ -391,10 +391,14 @@ internal sealed partial record Glossary(
         var guard = trigger.ContainsKey("guard")
             ? Names.WordAt(at["guard"], trigger["guard"])
             : null;
+        var checks = trigger.ContainsKey("checks")
+            ? at["checks"].Distinct(at.Required(trigger, "checks"), 1, Names.WordAt)
+            : [];
         return new GlossaryTrigger(name, phrase, input, inputNames, reduce)
         {
             Effect = effect,
             Guard = guard,
+            Checks = checks,
         };
     }
 
@@ -633,6 +637,16 @@ internal sealed partial record Glossary(
         var t = m["triggers"][trigger.Name];
         if (trigger.Guard is { } named && !machine.Guards.ContainsKey(named))
             throw t["guard"].Fail($"'{named}' is not one of the machine's guards.");
+        if (trigger.Checks.Count > 0 && trigger.Guard is null)
+            throw t["checks"]
+                .Fail("needs a guard before it: a move's checks follow the guard that decides it.");
+        foreach (var check in trigger.Checks)
+        {
+            if (!machine.Guards.ContainsKey(check))
+                throw t["checks"].Fail($"'{check}' is not one of the machine's guards.");
+            if (string.Equals(check, trigger.Guard, StringComparison.Ordinal))
+                throw t["checks"].Fail($"names '{check}', which already guards the trigger.");
+        }
         Unique(steps, t["phrase"], Said(trigger.Phrase, machine));
         Distinct(t["input"], trigger.InputNames);
         if (trigger.InputNames.Contains(SubjectSlot, StringComparer.Ordinal))

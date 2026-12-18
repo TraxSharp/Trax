@@ -80,7 +80,7 @@
       },
       "additionalProperties": false
     },
-    "fieldName": { "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName" },
+    "fieldName": { "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName" },
     "rule": {
       "description": "Who is admitted. Every role set must be met, by any one role within it; or any signed-in caller.",
       "oneOf": [

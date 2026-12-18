@@ -161,9 +161,13 @@ A machine has `Owned by:` or one of the three `System` lines, and is refused wit
 | `Resets` | alone on its line | `reduce: reset` |
 | `Reduces with:` | `Reduces with: checkout:add-item` | `reduce: custom` |
 | `Guarded by:` | `Guarded by: hasLoaves` | `guard` |
+| `Also guarded by:` | `Also guarded by: underTenLoaves`, one per line, after `Guarded by:` | `checks` |
 | `Effect:` | `Effect: Shop.Effects.ICharge, key prefix "checkout:charge", example "rcpt-1"`; the key prefix may be left out | `effect` |
 
 A trigger reduces once: one of `Sets:`, `Keeps`, `Clears`, `Resets` and `Reduces with:`.
+
+A trigger with `Also guarded by:` lines needs every guard it names to hold. Each needs a scenario refused because it is
+the first of them to fail, with what the person is told: that message is the one the refusal carries when it fails.
 
 ## Under `Guard:`
 

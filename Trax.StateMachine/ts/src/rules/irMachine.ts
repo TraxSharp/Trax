@@ -32,8 +32,16 @@ export interface IrTransition {
   to: string;
   guard?: Rule;
   guardMessage?: string;
+  /** More conditions the move needs beside its guard, each with the message a refusal carries when it fails. */
+  checks?: IrCheck[];
   reduce?: Reduction;
   effect?: { keyPrefix: string };
+}
+
+/** One more condition a transition needs beside its guard, and what a refusal says when it fails. */
+export interface IrCheck {
+  rule: Rule;
+  message: string;
 }
 
 /** One edge an invoked train's outcome can take; `guard` reads the train's output as the input. */
@@ -135,6 +143,7 @@ export function machineFromIr(
     guard: Rule | undefined,
     reduce: Reduction | undefined,
     guardMessage?: string,
+    checks?: IrCheck[],
   ): TransitionDefinition<string, string> => ({
     from,
     trigger,
@@ -144,6 +153,18 @@ export function machineFromIr(
           evaluateRule(guard, ctx, input, customGuards, options)
       : undefined,
     guardMessage,
+    ...(checks && checks.length > 0
+      ? {
+          checks: checks.map((c) => ({
+            guard: (
+              ctx: Record<string, unknown>,
+              input: unknown,
+              options?: { inputUnknown?: boolean },
+            ) => evaluateRule(c.rule, ctx, input, customGuards, options),
+            message: c.message,
+          })),
+        }
+      : {}),
     reduce: reduce
       ? (ctx, input) =>
           applyReduction(
@@ -158,7 +179,7 @@ export function machineFromIr(
 
   const transitions: TransitionDefinition<string, string>[] =
     ir.transitions.map((t) =>
-      edge(t.from, t.trigger, t.to, t.guard, t.reduce, t.guardMessage),
+      edge(t.from, t.trigger, t.to, t.guard, t.reduce, t.guardMessage, t.checks),
     );
 
   // An outcome is an event the twin applies like any trigger, through its own edges in declaration order (the
@@ -238,6 +259,7 @@ export function machineFromIr(
     const requirement = ownMember(ir.invariants, t.to);
     if (
       (t.guard !== undefined && namesUnhandled(t.guard, customGuards)) ||
+      (t.checks ?? []).some((c) => namesUnhandled(c.rule, customGuards)) ||
       (t.reduce?.reduce === "custom" && !Object.prototype.hasOwnProperty.call(customReducers, t.reduce.name)) ||
       (requirement !== undefined && namesUnhandled(requirement, customGuards))
     ) {
@@ -348,6 +370,12 @@ export function checkIr(ir: IrDocument): void {
   for (const t of ir.transitions ?? []) {
     const where = `the transition ${t.from} --${t.trigger}--> ${t.to}`;
     if (t.guard) rule(t.guard, where);
+    // A check follows a guard with a message: written any other way, the C# builder would read the first check as
+    // the guard, and the machine would export a different IR than it was built from.
+    if (t.checks !== undefined && (t.guard === undefined || t.guardMessage === undefined))
+      fail(`${where} has checks but no guard and guardMessage before them.`);
+    if (t.checks !== undefined && t.checks.length === 0) fail(`${where} has an empty checks list.`);
+    for (const c of t.checks ?? []) rule(c.rule, where);
     if (t.reduce) reduction(t.reduce, where);
   }
   for (const [name, o] of Object.entries(ir.outcomes ?? {})) {
