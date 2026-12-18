@@ -7,7 +7,7 @@
 // that `MachineSpec` (Record<string, ...>) requires.
 
 import { checkTwinNames, camel, escapeBidi, machineModel, pascal, type FieldModel, type TypeRef, type ValueRef } from "../codegen/model";
-import { irFormatVersion } from "./irFormat";
+import { irFormatNeededBy } from "./irFormat";
 import type { IrDocument } from "./irMachine";
 
 export function generateContextTypes(ir: IrDocument): string {
@@ -124,8 +124,9 @@ export function generateMachineFactory(
         "// checkout by relative path with --import-style relative --engine-src <engine/src>.",
       ]
     : [];
-  // The IR format rides in the IR rather than in a call, so an engine older than the check ignores it.
-  const twinIr = specifierStyle ? { irFormat: irFormatVersion, ...runtimeIr } : runtimeIr;
+  // The IR format rides in the IR rather than in a call, so an engine older than the check ignores it. It is the
+  // oldest format the IR needs, so the twin runs on every engine that can read it.
+  const twinIr = specifierStyle ? { irFormat: irFormatNeededBy(runtimeIr), ...runtimeIr } : runtimeIr;
   const { text: irText, shared } = shareOutputSchemas(twinIr);
   const source = [
     `// AUTO-GENERATED from ${ir.id}.ir.json by generateMachineFactory. Do not edit by hand.`,

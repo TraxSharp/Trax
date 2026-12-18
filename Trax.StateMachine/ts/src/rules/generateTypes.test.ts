@@ -11,7 +11,7 @@ import type {
 } from "../machines/turnstile/turnstile.contexts.g";
 import { turnstile } from "../machines/turnstile/turnstile.machine.g";
 import { generateContextTypes, generateMachineFactory } from "./generateTypes";
-import { irFormatVersion } from "./irFormat";
+import { irFormatNeededBy } from "./irFormat";
 import { machineFromIr, type IrDocument } from "./irMachine";
 
 // The typed generator emits state/trigger unions and a context interface per state from the IR schema. The
@@ -371,7 +371,7 @@ describe("generateMachineFactory import styles", () => {
       specifier
         .replace(note, "")
         .replace(SPECIFIER_IMPORT, RELATIVE_IMPORTS)
-        .replace(`\n  "irFormat": ${irFormatVersion},`, ""),
+        .replace(`\n  "irFormat": ${irFormatNeededBy(ir)},`, ""),
     ).toBe(relative);
   });
 
@@ -426,7 +426,7 @@ describe("generateMachineFactory import styles", () => {
 
   it("records the IR format in a specifier twin's IR, where an engine older than the check ignores it", () => {
     const out = generateMachineFactory(ir, { importStyle: "specifier" });
-    expect(out).toContain(`const ir = {\n  "irFormat": ${irFormatVersion},\n  "committedStates"`);
+    expect(out).toContain(`const ir = {\n  "irFormat": ${irFormatNeededBy(ir)},\n  "committedStates"`);
   });
 
   it("imports nothing but what every released engine exports, whatever generated it", () => {
@@ -448,7 +448,7 @@ describe("generateMachineFactory import styles", () => {
     const out = generateMachineFactory(ir, { importStyle: "specifier" });
     const literal = out.slice(out.indexOf("const ir = ") + "const ir = ".length, out.indexOf(" as IrDocument;"));
     const twinIr = JSON.parse(literal) as IrDocument;
-    expect(twinIr.irFormat).toBe(irFormatVersion);
+    expect(twinIr.irFormat).toBe(irFormatNeededBy(ir));
     expect(() => machineFromIr(twinIr)).not.toThrow();
   });
 

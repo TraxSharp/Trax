@@ -121,7 +121,9 @@ The IR's shape is versioned as a whole, apart from any machine's `version`: the 
 exporter and every engine declare (`irFormatVersion` in the TypeScript engine, `IR_FORMAT_VERSION` in the Rust one,
 held equal to the exporter's and to the schema's `$id` by a test). It changes only when the IR gains something an engine reading the previous format would misread or ignore,
 not with every release. The exported `<machine>.ir.json` does not carry it, so it moves no committed IR and no
-schema hash. A twin generated with specifier imports records it as `irFormat` in the IR it embeds, and the installed
+schema hash. A twin generated with specifier imports records, as `irFormat` in the IR it embeds, the oldest format that
+holds that IR: format 1 unless the machine uses something format 2 added (a transition's `checks`, the `age` rule, a
+`lookup` source), so a twin of a machine that uses none of them still runs on an engine that reads only format 1. The installed
 `@traxsharp/state-machine` refuses, when the twin is imported, a format newer than it reads or older than it still
 reads, saying whether to upgrade the package or regenerate. The C# `IrMachine` and the Rust engine refuse the same
 formats, and an `irFormat` that is not a number. An IR without `irFormat` is not checked.
