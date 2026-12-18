@@ -19,8 +19,7 @@ public sealed partial class PersistedOperationsBuilder
     /// With <c>RequirePersisted(true)</c>, a host that declares an allowlist starts only in
     /// Development; in any other environment it fails at startup. With enforcement off it only
     /// keeps these names out of the shadow log. To let a known document run outside Development,
-    /// persist it and have the client send its id. A probe that selects only <c>__typename</c>
-    /// passes as introspection.
+    /// persist it and have the client send its id.
     /// </para>
     /// <para>
     /// Enforcement shapes which documents run; per-type <c>[TraxAuthorize]</c> still decides who
@@ -64,10 +63,27 @@ public sealed partial class PersistedOperationsBuilder
     }
 
     /// <summary>
-    /// Disable the automatic introspection bypass. By default, introspection
-    /// requests pass through enforcement so playgrounds, codegen, and
-    /// schema-drift tools work without listing them in the allowlist. Call
-    /// this only when you want strict prod with no introspection at all.
+    /// Let introspection documents (<c>__schema</c>, <c>__type</c>, <c>__typename</c>) through
+    /// enforcement, so a playground or a codegen tool can read the schema while
+    /// <c>RequirePersisted(true)</c> refuses every other inline document.
+    /// </summary>
+    /// <remarks>
+    /// Without this call introspection passes only while enforcement is off: a document that
+    /// selects the schema is a document sent as text like any other. This only lifts the
+    /// persisted-operation refusal; whether the caller may read the schema at all is still
+    /// decided by <c>TraxGraphQLBuilder.AllowIntrospection</c>, which refuses outside
+    /// Development unless the host gives it a predicate.
+    /// </remarks>
+    public PersistedOperationsBuilder AllowIntrospection()
+    {
+        _allowIntrospection = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Refuse introspection documents like any other inline document, even with enforcement off,
+    /// where it then only keeps them in the shadow log. With enforcement on this is already the
+    /// default.
     /// </summary>
     public PersistedOperationsBuilder DisableIntrospection()
     {

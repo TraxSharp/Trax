@@ -1,4 +1,7 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using NSubstitute;
 using Trax.Api.GraphQL.PersistedOperations.Configuration;
 using Trax.Api.Tests.PersistedOperations.Fixtures;
 using Trax.Core.Extensions;
@@ -24,7 +27,7 @@ public class BuilderValidationTests
         var opts = b.Build();
         opts.RequirePersisted.Should().BeTrue();
         opts.LogNonPersistedRequests.Should().BeFalse();
-        opts.AllowIntrospection.Should().BeTrue();
+        opts.AllowIntrospection.Should().BeFalse("introspection is a document sent as text");
         opts.CacheEnabled.Should().BeFalse();
         opts.RabbitMqConnectionString.Should().BeNull();
         opts.SingleNode.Should().BeTrue();
@@ -236,8 +239,60 @@ public class BuilderValidationTests
     [Test]
     public void DisableIntrospection_FlipsFlag()
     {
-        var opts = new PersistedOperationsBuilder().SingleNode().DisableIntrospection().Build();
+        var opts = new PersistedOperationsBuilder()
+            .SingleNode()
+            .RequirePersisted(require: false)
+            .LogNonPersistedRequests()
+            .DisableIntrospection()
+            .Build();
 
         opts.AllowIntrospection.Should().BeFalse();
+    }
+
+    [Test]
+    public void Introspection_FollowsEnforcement_UnlessTheHostSaysOtherwise()
+    {
+        new PersistedOperationsBuilder()
+            .SingleNode()
+            .RequirePersisted(require: false)
+            .LogNonPersistedRequests()
+            .Build()
+            .AllowIntrospection.Should()
+            .BeTrue("with enforcement off every document sent as text runs");
+        new PersistedOperationsBuilder()
+            .SingleNode()
+            .AllowIntrospection()
+            .Build()
+            .AllowIntrospection.Should()
+            .BeTrue("the host opted back in");
+    }
+
+    [TestCase("Production", null, true)]
+    [TestCase("Production", "false", true)]
+    [TestCase("Staging", "false", true)]
+    [TestCase("Development", null, true)]
+    [TestCase("Development", "true", true)]
+    [TestCase("Development", "false", false)]
+    public void RequirePersistedOutsideDevelopment_ReadsTheSettingInDevelopmentOnly(
+        string environment,
+        string? setting,
+        bool enforced
+    )
+    {
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (setting is not null)
+            values["PersistedOperations:Require"] = setting;
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+        var host = Substitute.For<IHostEnvironment>();
+        host.EnvironmentName.Returns(environment);
+
+        var opts = new PersistedOperationsBuilder()
+            .SingleNode()
+            .RequirePersistedOutsideDevelopment(host, configuration)
+            .Build();
+
+        opts.RequirePersisted.Should().Be(enforced);
+        opts.LogNonPersistedRequests.Should().Be(!enforced, "a host not enforcing logs it");
+        opts.AllowIntrospection.Should().Be(!enforced);
     }
 }

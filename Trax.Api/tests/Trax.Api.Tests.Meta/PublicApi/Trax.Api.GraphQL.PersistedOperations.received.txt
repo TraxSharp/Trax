@@ -41,6 +41,7 @@ namespace Trax.Api.GraphQL.PersistedOperations.Configuration
     }
     public sealed class PersistedOperationsBuilder
     {
+        public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder AllowIntrospection() { }
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder AllowOperations(params string[] operationNames) { }
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder AllowOperationsMatching(System.Func<string, bool> predicate) { }
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder ClientDocuments(string path) { }
@@ -50,6 +51,7 @@ namespace Trax.Api.GraphQL.PersistedOperations.Configuration
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder KeepOlderMachineDocumentsFor(System.TimeSpan grace) { }
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder LogNonPersistedRequests(bool log = true) { }
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder RequirePersisted(bool require = true) { }
+        public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder RequirePersistedOutsideDevelopment(Microsoft.Extensions.Hosting.IHostEnvironment environment, Microsoft.Extensions.Configuration.IConfiguration configuration) { }
         public Trax.Api.GraphQL.PersistedOperations.Configuration.PersistedOperationsBuilder SingleNode() { }
         [System.Obsolete("Not used: persisted operations read and write through the Trax data context regis" +
             "tered by AddEffects(e => e.UsePostgres(...)). Remove the call.")]

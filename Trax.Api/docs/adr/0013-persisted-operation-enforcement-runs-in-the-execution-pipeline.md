@@ -22,8 +22,9 @@ framing.
 - A document the store supplied (`IsPersisted`) executes.
 - An inline document executes when it is allowlisted by name (or by document id when it has no
   name), selects only the persisted-operations management surface, or selects only
-  introspection fields and `DisableIntrospection()` was not called. Introspection is judged
-  from the document; a name plays no part.
+  introspection fields while introspection is allowed through: by default only when enforcement
+  is off, and under enforcement only when the host called `AllowIntrospection()`. Introspection
+  is judged from the document; a name plays no part.
 - Otherwise, with `RequirePersisted(true)`, it is refused with `PERSISTED_OPERATION_REQUIRED`
   and HTTP status 400, or an `error` message on a socket.
 
@@ -80,5 +81,7 @@ pipeline; every transport it ships today does.
 
 ## Changelog
 
+- **2026-12-18**: Introspection passes enforcement only when the host calls
+  `AllowIntrospection()`; it used to pass unless the host called `DisableIntrospection()`.
 - **2026-12-08**: A contract schema can take inline documents with `AllowInlineOperations()`.
 - **2026-09-27**: Recorded.

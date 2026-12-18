@@ -48,7 +48,7 @@ public sealed class PersistedOperationsOptions
 | `LogNonPersistedRequests` | `false` | `LogNonPersistedRequests` | Whether inline-document requests are logged at Information |
 | `AllowedOperationNames` | empty | `AllowOperations` | Operation names that bypass enforcement, compared ordinally. Under `RequirePersisted` the host starts with them only in Development |
 | `AllowOperationPredicates` | empty | `AllowOperationsMatching` | Predicates over the operation name, or the document id when there is no name. Under `RequirePersisted` the host starts with them only in Development |
-| `AllowIntrospection` | `true` | `DisableIntrospection` | Whether a document selecting only `__schema`, `__type` or `__typename` bypasses enforcement |
+| `AllowIntrospection` | `false` under enforcement, `true` without it | `AllowIntrospection`, `DisableIntrospection` | Whether a document selecting only `__schema`, `__type` or `__typename` bypasses enforcement |
 | `CacheEnabled` | `false` | `WithInMemoryCache` | Whether the store's lookups are also cached in memory |
 | `CacheTtl` | `CacheMaxAge` | `CacheOptions.WithTtl` | The lookup cache's entry lifetime; never more than `CacheMaxAge` |
 | `CacheMaxAge` | 5 minutes | `WithCacheMaxAge` | The longest any persisted-operation cache on a node keeps an entry, counted from when its document was read |

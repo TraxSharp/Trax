@@ -22,7 +22,7 @@ public sealed partial class PersistedOperationsBuilder
     // ----- allowlist -----
     private readonly HashSet<string> _allowedOperationNames = new(StringComparer.Ordinal);
     private readonly List<Func<string, bool>> _allowOperationPredicates = new();
-    private bool _allowIntrospection = true;
+    private bool? _allowIntrospection;
 
     // ----- cache -----
     private bool _cacheEnabled;

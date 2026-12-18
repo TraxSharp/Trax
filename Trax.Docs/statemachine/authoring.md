@@ -221,8 +221,8 @@ The rules for which registered machines are served, and the refusals for a marke
 under [Serving a machine](/docs/sdk-reference/statemachine-api/add-state-machines#serving-a-machine).
 
 Persisted operations are required by default (`RequirePersisted(true)`), so a document sent as text, including one
-typed into the GraphQL IDE at `/trax/graphql`, is refused with `PERSISTED_OPERATION_REQUIRED`; with
-`DisableIntrospection()` the IDE cannot load the schema either.
+typed into the GraphQL IDE at `/trax/graphql`, is refused with `PERSISTED_OPERATION_REQUIRED`, and the IDE cannot
+load the schema either unless the host calls `AllowIntrospection()`.
 
 ## 5. Call it from a client
 

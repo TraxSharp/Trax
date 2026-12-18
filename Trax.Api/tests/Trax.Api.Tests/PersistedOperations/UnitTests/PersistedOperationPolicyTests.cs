@@ -226,10 +226,25 @@ public class PersistedOperationPolicyTests
     }
 
     [Test]
-    public void Introspection_PassesThroughByDefault()
+    public void Introspection_UnderEnforcement_IsRejectedByDefault()
     {
         Decide(
                 Build(b => b.RequirePersisted(require: true)),
+                "query IntrospectionQuery { __schema { types { name } } }",
+                operationName: "IntrospectionQuery"
+            )
+            .Should()
+            .Be(PersistedOperationDecision.Reject, "introspection is a document sent as text");
+        Decide(Build(b => b.RequirePersisted(require: true)), "{ __typename }")
+            .Should()
+            .Be(PersistedOperationDecision.Reject);
+    }
+
+    [Test]
+    public void Introspection_WithAllowIntrospection_PassesThrough()
+    {
+        Decide(
+                Build(b => b.RequirePersisted(require: true).AllowIntrospection()),
                 "query IntrospectionQuery { __schema { types { name } } }",
                 operationName: "IntrospectionQuery"
             )
@@ -238,9 +253,12 @@ public class PersistedOperationPolicyTests
     }
 
     [Test]
-    public void UnnamedIntrospection_PassesThroughByDefault()
+    public void UnnamedIntrospection_WithAllowIntrospection_PassesThrough()
     {
-        Decide(Build(b => b.RequirePersisted(require: true)), "{ __schema { types { name } } }")
+        Decide(
+                Build(b => b.RequirePersisted(require: true).AllowIntrospection()),
+                "{ __schema { types { name } } }"
+            )
             .Should()
             .Be(PersistedOperationDecision.PassThrough);
     }
@@ -249,7 +267,7 @@ public class PersistedOperationPolicyTests
     public void DocumentNamedIntrospectionQuery_SelectingData_IsRejected()
     {
         Decide(
-                Build(b => b.RequirePersisted(require: true)),
+                Build(b => b.RequirePersisted(require: true).AllowIntrospection()),
                 "query IntrospectionQuery { users { id } }",
                 operationName: "IntrospectionQuery"
             )
