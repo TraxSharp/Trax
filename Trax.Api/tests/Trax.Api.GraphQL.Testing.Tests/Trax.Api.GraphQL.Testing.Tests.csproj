@@ -11,10 +11,14 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Trax.Api.GraphQL.Testing/Trax.Api.GraphQL.Testing.csproj" />
+    <ProjectReference Include="../../src/Trax.Api.Auth.Jwt.Testing/Trax.Api.Auth.Jwt.Testing.csproj" />
+    <!-- The host the hub tests start. -->
+    <ProjectReference Include="../Trax.Api.Tests.Hub/Trax.Api.Tests.Hub.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />

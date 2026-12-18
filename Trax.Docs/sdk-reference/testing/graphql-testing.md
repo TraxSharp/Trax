@@ -1,6 +1,6 @@
 ---
 title: Trax.Api.GraphQL.Testing
-description: "Reference for Trax.Api.GraphQL.Testing: the cross-schema GraphQL guards, which check the edge manifest, batched loaders and declared parent reads."
+description: "Reference for Trax.Api.GraphQL.Testing: TraxHub and TraxHubTests for host tests, TraxHubSocket, a train test's caller, and cross-schema guards."
 type: reference
 area: testing
 package: Trax.Api.GraphQL.Testing
@@ -8,6 +8,10 @@ namespace: Trax.Api.GraphQL.Testing
 source:
   - Trax.Api/src/Trax.Api.GraphQL.Testing/CrossSchemaGuards.cs
   - Trax.Api/src/Trax.Api.GraphQL.Testing/CrossSchemaGuardFixture.cs
+  - Trax.Api/src/Trax.Api.GraphQL.Testing/TraxHub.cs
+  - Trax.Api/src/Trax.Api.GraphQL.Testing/TraxHubTests.cs
+  - Trax.Api/src/Trax.Api.GraphQL.Testing/TraxHubSocket.cs
+  - Trax.Api/src/Trax.Api.GraphQL.Testing/TrainTestHostCaller.cs
 parent: Testing
 grand_parent: SDK Reference
 nav_order: 4
@@ -15,12 +19,55 @@ nav_order: 4
 
 # Trax.Api.GraphQL.Testing
 
-The GraphQL guard package: checkers for the cross-schema GraphQL pattern, and an NUnit fixture that runs them. It depends on Trax.Core.Testing and Trax.Api.GraphQL.
+Test support for a Trax host: a host under test whose callers sign in with the app's own issuer, a `graphql-transport-ws` socket to it, a caller for a train test, and the checkers for the cross-schema GraphQL pattern with an NUnit fixture that runs them. It depends on Trax.Core.Testing, Trax.Mediator.Testing, Trax.Api.GraphQL and Microsoft.AspNetCore.Mvc.Testing. Reference Microsoft.AspNetCore.Mvc.Testing in the test project as well, so its build targets copy the host's files beside the tests.
 
 ## Signatures
 
 ```csharp fragment
 namespace Trax.Api.GraphQL.Testing;
+
+public sealed class TraxHub<TProgram> : IAsyncDisposable where TProgram : class
+{
+    public TraxHub(Func<string, IReadOnlyList<string>, string> issue, Action<IWebHostBuilder>? configure = null);
+    public IServiceProvider Services { get; }
+    public TestServer Server { get; }
+    public HttpClient As(string user, params string[] roles);
+    public HttpClient Anonymous();
+    public Task<TraxHubSocket> ConnectAsync(string user, params string[] roles);
+    public ValueTask DisposeAsync();
+}
+
+[TestFixture]
+public abstract class TraxHubTests<TProgram> where TProgram : class
+{
+    protected TraxHub<TProgram> Hub { get; }
+    protected abstract string IssueToken(string user, IReadOnlyList<string> roles);
+    protected virtual void ConfigureHost(IWebHostBuilder host);
+    [SetUp] public void PrepareTheHub();
+    [TearDown] public Task StopTheHub();
+}
+
+public sealed class TraxHubSocket : IAsyncDisposable
+{
+    public static readonly TimeSpan DefaultTimeout;
+    public static Task<TraxHubSocket> ConnectAsync(TestServer server, object payload, string path = "/trax/graphql", CancellationToken cancellationToken = default);
+    public WebSocketState State { get; }
+    public Task SubscribeAsync(string id, string query, object? variables = null);
+    public Task SubscribePersistedAsync(string id, string documentId, object? variables = null);
+    public Task<JsonElement> NextAsync(string id, TimeSpan? timeout = null);
+    public Task<JsonElement> NextDataAsync(string id, TimeSpan? timeout = null);
+    public Task<JsonElement?> TryNextAsync(string id, TimeSpan window);
+    public Task CompleteAsync(string id);
+    public Task SendAsync(object message);
+    public void Abort();
+    public ValueTask DisposeAsync();
+}
+
+public static class TrainTestHostCaller
+{
+    public static TrainTestHostBuilder As(this TrainTestHostBuilder host, string user, params string[] roles);
+    public static TrainTestHostBuilder As(this TrainTestHostBuilder host, TraxPrincipal principal, string scheme);
+}
 
 public static class CrossSchemaGuards
 {
@@ -47,6 +94,29 @@ public abstract class CrossSchemaGuardFixture
 
 ## Members
 
+### TraxHub
+
+| Member | Description |
+|--------|-------------|
+| `TraxHub(issue, configure)` | Prepares the host `TProgram` starts, in the test process (`WebApplicationFactory<TProgram>`); it starts on first use. `issue` mints a token for a user and roles as the app's own issuer does, and `configure` sets the host up (`UseEnvironment`, `UseSetting`). Throws `InvalidOperationException` when the host's assembly references an assembly whose name ends in `.Testing`: test support must not ship in a host. |
+| `As(user, roles)` | An `HttpClient` whose requests carry `Authorization: Bearer` and the token `issue` minted for the user. The host's own authentication reads it: the hub adds no scheme of its own and accepts nothing the host would not. |
+| `Anonymous()` | An `HttpClient` that signs in as no one. |
+| `ConnectAsync(user, roles)` | A `TraxHubSocket` signed in as the user: the token goes in the `connection_init` payload as `authToken`, as a page sends it. |
+| `Services`, `Server` | The host's services and its `TestServer`. |
+| `DisposeAsync()` | Closes every socket and client it gave out, then stops the host. |
+
+### TraxHubTests
+
+An NUnit fixture that gives each test a fresh `Hub` and stops it after. A subclass overrides `IssueToken` with its issuer and, when it needs to, `ConfigureHost`. The hub starts on first use, so a subclass's own `[SetUp]`, which NUnit runs after the base class's, can reset a database before it.
+
+### TraxHubSocket
+
+A `graphql-transport-ws` client that connects only to a `TestServer`. `ConnectAsync` completes the handshake with the payload given (`new { authToken = jwt }`, `new { apiKey = key }`, `new { }`) and throws `InvalidOperationException` when the server does not acknowledge it. `SubscribeAsync` starts an operation from a document and `SubscribePersistedAsync` from a persisted id. `NextAsync` returns the operation's next `next`, `error` or `complete` message; a message for another operation is kept until that one is read, and the server's pings are answered. `NextDataAsync` returns `payload.data` of a `next` and throws, quoting the message, otherwise. `TryNextAsync` returns null when nothing arrives within the window, for showing that nothing more came. Every wait is bounded, `DefaultTimeout` (15 seconds) unless given. Disposing it sends a close frame.
+
+### A train's caller
+
+`As(user, roles)` on a [TrainTestHost](/docs/sdk-reference/testing/mediator-testing) builder runs the host's trains as that user, signed in with Trax's JWT scheme, so the principal's id is `TraxJwt:{user}`, as a bearer token's is. The other overload takes a `TraxPrincipal` and a scheme name. The caller is registered once: `AddTraxPrincipalAccessor()` and a request whose user is the caller, so `TraxPrincipal`, `TraxCaller` and anything the app builds from them read it. `TraxCaller.IsTrusted` stays false.
+
 ### CrossSchemaGuards
 
 | Checker | Checks |
@@ -69,6 +139,31 @@ public abstract class CrossSchemaGuardFixture
 | `AssertInspected(result, expected, what, optOut, options)` | | The shared "inspected nothing" failure, naming the scan roots and the property that opts out. Protected, for a subclass's own guards. |
 
 ## Examples
+
+A test class against a host, its setup the issuer and the environment:
+
+```csharp fragment
+public class CheckoutTests : TraxHubTests<Program>
+{
+    protected override string IssueToken(string user, IReadOnlyList<string> roles) =>
+        DevJwt.Mint(user, roles[0], TimeProvider.System);
+
+    protected override void ConfigureHost(IWebHostBuilder host) =>
+        host.UseEnvironment("Development")
+            .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString);
+
+    [Test]
+    public async Task The_staff_page_is_pushed_a_new_return()
+    {
+        await using var socket = await Hub.ConnectAsync("bo", Roles.Staff);
+        await socket.SubscribePersistedAsync("returns", returnsPushId);
+        var first = await socket.NextDataAsync("returns");
+        // ...
+    }
+}
+```
+
+The cross-schema guards as a checker:
 
 ```csharp compile
 using Trax.Api.GraphQL.Testing;

@@ -22,4 +22,48 @@ namespace Trax.Api.GraphQL.Testing
         public static Trax.Core.Testing.GuardResult EdgeResolversUseLoader(Trax.Core.Testing.ArchitectureGuardOptions options, string crossSchemaProjectSuffix = ".CrossSchema") { }
         public static Trax.Core.Testing.GuardResult ExtensionResolversDeclareParentRequirements(Trax.Core.Testing.ArchitectureGuardOptions options) { }
     }
+    public static class TrainTestHostCaller
+    {
+        public static Trax.Mediator.Testing.TrainTestHostBuilder As(this Trax.Mediator.Testing.TrainTestHostBuilder host, Trax.Api.Auth.TraxPrincipal principal, string scheme) { }
+        public static Trax.Mediator.Testing.TrainTestHostBuilder As(this Trax.Mediator.Testing.TrainTestHostBuilder host, string user, params string[] roles) { }
+    }
+    public sealed class TraxHubSocket : System.IAsyncDisposable
+    {
+        public static readonly System.TimeSpan DefaultTimeout;
+        public System.Net.WebSockets.WebSocketState State { get; }
+        public void Abort() { }
+        public System.Threading.Tasks.Task CompleteAsync(string id) { }
+        public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        public System.Threading.Tasks.Task<System.Text.Json.JsonElement> NextAsync(string id, System.TimeSpan? timeout = default) { }
+        public System.Threading.Tasks.Task<System.Text.Json.JsonElement> NextDataAsync(string id, System.TimeSpan? timeout = default) { }
+        public System.Threading.Tasks.Task SendAsync(object message) { }
+        public System.Threading.Tasks.Task SubscribeAsync(string id, string query, object? variables = null) { }
+        public System.Threading.Tasks.Task SubscribePersistedAsync(string id, string documentId, object? variables = null) { }
+        public System.Threading.Tasks.Task<System.Text.Json.JsonElement?> TryNextAsync(string id, System.TimeSpan window) { }
+        public static System.Threading.Tasks.Task<Trax.Api.GraphQL.Testing.TraxHubSocket> ConnectAsync(Microsoft.AspNetCore.TestHost.TestServer server, object payload, string path = "/trax/graphql", System.Threading.CancellationToken cancellationToken = default) { }
+    }
+    [NUnit.Framework.TestFixture]
+    public abstract class TraxHubTests<TProgram>
+        where TProgram :  class
+    {
+        protected TraxHubTests() { }
+        protected Trax.Api.GraphQL.Testing.TraxHub<TProgram> Hub { get; }
+        protected virtual void ConfigureHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder host) { }
+        protected abstract string IssueToken(string user, System.Collections.Generic.IReadOnlyList<string> roles);
+        [NUnit.Framework.SetUp]
+        public void PrepareTheHub() { }
+        [NUnit.Framework.TearDown]
+        public System.Threading.Tasks.Task StopTheHub() { }
+    }
+    public sealed class TraxHub<TProgram> : System.IAsyncDisposable
+        where TProgram :  class
+    {
+        public TraxHub(System.Func<string, System.Collections.Generic.IReadOnlyList<string>, string> issue, System.Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder>? configure = null) { }
+        public Microsoft.AspNetCore.TestHost.TestServer Server { get; }
+        public System.IServiceProvider Services { get; }
+        public System.Net.Http.HttpClient Anonymous() { }
+        public System.Net.Http.HttpClient As(string user, params string[] roles) { }
+        public System.Threading.Tasks.Task<Trax.Api.GraphQL.Testing.TraxHubSocket> ConnectAsync(string user, params string[] roles) { }
+        public System.Threading.Tasks.ValueTask DisposeAsync() { }
+    }
 }

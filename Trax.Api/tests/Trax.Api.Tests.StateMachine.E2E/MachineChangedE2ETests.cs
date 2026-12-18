@@ -14,6 +14,7 @@ using Npgsql;
 using Trax.Api.Auth;
 using Trax.Api.Auth.Jwt;
 using Trax.Api.Auth.Jwt.Testing;
+using Trax.Api.GraphQL.Testing;
 using Trax.Api.StateMachine.E2E.Fakes;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
@@ -609,8 +610,8 @@ public class MachineChangedE2ETests
     public async Task Subscriptions_are_capped_per_principal_and_instance()
     {
         var started = await A.StartWizardAsync(E2EHost.AliceKey);
-        var sockets = new List<GraphQLWs>();
-        var accepted = new List<(GraphQLWs Socket, string Operation)>();
+        var sockets = new List<TraxHubSocket>();
+        var accepted = new List<(TraxHubSocket Socket, string Operation)>();
         IReadOnlyList<string>? refusal = null;
         try
         {
@@ -654,7 +655,7 @@ public class MachineChangedE2ETests
     }
 
     private static async Task AssertCompletingFreesAPlaceAsync(
-        (GraphQLWs Socket, string Operation) first,
+        (TraxHubSocket Socket, string Operation) first,
         Guid instanceId
     )
     {
@@ -772,7 +773,7 @@ public class MachineChangedE2ETests
     public async Task An_anonymous_socket_is_refused()
     {
         var started = await A.StartWizardAsync(E2EHost.AliceKey);
-        GraphQLWs ws;
+        TraxHubSocket ws;
         try
         {
             ws = await GraphQLWs.ConnectAsync(A, apiKey: null);

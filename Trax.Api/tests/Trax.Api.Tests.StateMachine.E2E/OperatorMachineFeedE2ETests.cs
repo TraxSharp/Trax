@@ -4,6 +4,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Trax.Api.GraphQL.Testing;
 using Trax.Api.StateMachine.E2E.Fakes;
 using Trax.Core.Extensions;
 using Trax.Scheduler.Services.Operations;
@@ -88,7 +89,7 @@ public class OperatorMachineFeedE2ETests
 
         foreach (var caller in new[] { E2EHost.BobKey, null })
         {
-            GraphQLWs ws;
+            TraxHubSocket ws;
             try
             {
                 ws = await GraphQLWs.ConnectAsync(_host.NotNull(), caller);
@@ -394,7 +395,7 @@ public class OperatorMachineFeedE2ETests
     // graphql-transport-ws sends no ack for subscribe, so the feed is live only once a write reaches it, and a write
     // made before the server registered the subscription is never announced to it. Writes a system draft by hand
     // until one is seen, and returns the event about it.
-    private static async Task<JsonElement> WaitUntilListeningAsync(GraphQLWs ws)
+    private static async Task<JsonElement> WaitUntilListeningAsync(TraxHubSocket ws)
     {
         using var deadline = new CancellationTokenSource(GraphQLWs.DefaultTimeout);
         while (true)
@@ -421,7 +422,11 @@ public class OperatorMachineFeedE2ETests
     }
 
     // The operator event about instance `id` if one arrives within `window`, skipping events about others.
-    private static async Task<JsonElement?> SeenWithinAsync(GraphQLWs ws, Guid id, TimeSpan window)
+    private static async Task<JsonElement?> SeenWithinAsync(
+        TraxHubSocket ws,
+        Guid id,
+        TimeSpan window
+    )
     {
         var clock = TimeProvider.System.GetTimestamp();
         while (TimeProvider.System.GetElapsedTime(clock) < window)
@@ -450,7 +455,7 @@ public class OperatorMachineFeedE2ETests
     }
 
     // The next operator event about instance `id`, skipping events about others.
-    private static async Task<JsonElement> NextForAsync(GraphQLWs ws, Guid id)
+    private static async Task<JsonElement> NextForAsync(TraxHubSocket ws, Guid id)
     {
         while (true)
         {

@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Trax.Api.GraphQL.Testing;
 using Trax.Api.StateMachine.E2E.Fakes;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
@@ -100,7 +101,7 @@ public class IrMachineViewPushE2ETests
     }
 
     // The next pushes until one lists the order; a push that does not is a write it may see that came first.
-    private static async Task<List<string?>> NextContaining(GraphQLWs ws, string id)
+    private static async Task<List<string?>> NextContaining(TraxHubSocket ws, string id)
     {
         while (true)
         {
