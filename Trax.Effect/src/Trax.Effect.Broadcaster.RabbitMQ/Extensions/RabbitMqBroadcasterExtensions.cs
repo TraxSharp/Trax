@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Trax.Effect.Configuration.BroadcasterBuilder;
 using Trax.Effect.Services.TrainEventBroadcaster;
 
@@ -26,6 +28,11 @@ public static class RabbitMqBroadcasterExtensions
     /// connects when it first has an event to send and the receiver when it is started. Publishing
     /// only queues the event, so an unreachable broker never holds up a train: the broadcaster's
     /// background sender retries, and drops events once 1024 are waiting.
+    /// <para>
+    /// A host outside Development whose signing key, or a previous key, contains
+    /// <c>do-not-use-in-production</c> (the marker on keys published with the samples) does not
+    /// start.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// <paramref name="configure"/> set <see cref="RabbitMqBroadcasterOptions.PrefetchCount"/> to 0,
@@ -61,12 +68,22 @@ public static class RabbitMqBroadcasterExtensions
     /// <c>amqp://</c>. <c>{name}:UserName</c> and <c>{name}:Password</c>, when set, take the place of
     /// any user and password in the URI, so a password never has to be encoded into one. A host
     /// passing a full URI keeps working: a deployment that sets the parts separately sets no
-    /// connection string. Everything else, and every refusal, is as for
+    /// connection string.
+    /// <para>
+    /// The signing key is <c>{name}:SigningKey</c>, base64, and the keys still accepted while it is
+    /// rotated are <c>{name}:PreviousSigningKeys</c>, a list of base64 keys.
+    /// <c>{name}:AllowInsecureTransport</c> sets
+    /// <see cref="RabbitMqBroadcasterOptions.AllowInsecureTransport"/> when it is the word
+    /// <see langword="true"/>, and only then. <paramref name="configure"/> runs after these are
+    /// read, so it can set any of them itself. Everything else, and every refusal, is as for
     /// <see cref="UseRabbitMq(BroadcasterBuilder, string, Action{RabbitMqBroadcasterOptions}?)"/>.
+    /// </para>
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// Neither <c>ConnectionStrings:{name}</c> nor <c>{name}:Host</c> is set, <c>{name}:Port</c> is
-    /// not a port, or the options are refused as by the overload taking a connection string.
+    /// not a port, a key is not base64, no signing key is set and
+    /// <see cref="RabbitMqBroadcasterOptions.AllowUnsignedMessages"/> was not called, or the options
+    /// are refused as by the overload taking a connection string.
     /// </exception>
     public static BroadcasterBuilder UseRabbitMq(
         this BroadcasterBuilder builder,
@@ -77,15 +94,24 @@ public static class RabbitMqBroadcasterExtensions
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var (connectionString, userName, password) = RabbitMqSettings.Read(configuration, name);
-        return builder.UseRabbitMq(
-            new RabbitMqBroadcasterOptions
-            {
-                ConnectionString = connectionString,
-                UserName = userName,
-                Password = password,
-            },
-            configure
-        );
+        var options = new RabbitMqBroadcasterOptions
+        {
+            ConnectionString = connectionString,
+            UserName = userName,
+            Password = password,
+        };
+        RabbitMqSettings.ReadSigning(configuration, name, options);
+        configure?.Invoke(options);
+
+        if (options.SigningKey is null && !options.UnsignedMessagesAllowed)
+            throw new ArgumentException(
+                $"UseRabbitMq(configuration) found no signing key: set {name}:SigningKey to the "
+                    + "base64 of 32 or more random bytes (openssl rand -base64 32), the same value "
+                    + "in every process on the exchange.",
+                nameof(configuration)
+            );
+
+        return builder.UseRabbitMq(options, configure: null);
     }
 
     private static BroadcasterBuilder UseRabbitMq(
@@ -126,18 +152,33 @@ public static class RabbitMqBroadcasterExtensions
             throw new ArgumentException($"UseRabbitMq(): {problem}", nameof(configure));
 
         builder.ServiceCollection.AddSingleton(options);
+        AddDemoKeyCheck(builder.ServiceCollection);
+        AddTransport(builder.ServiceCollection);
+
+        return builder;
+    }
+
+    // A host outside Development does not start with a key published as a demo.
+    private static void AddDemoKeyCheck(IServiceCollection services) =>
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IHostedService, BroadcastDemoKeyCheck>()
+        );
+
+    // The broadcaster and the receiver, and the deploy fact that the app needs a broker.
+    private static void AddTransport(IServiceCollection services)
+    {
         Trax.Effect.Configuration.Deploy.DeployFact.Add(
-            builder.ServiceCollection,
+            services,
             Trax.Effect.Configuration.Deploy.DeployFact.Transport,
             "rabbitmq"
         );
-        builder
-            .ServiceCollection.AddSingleton<RabbitMqTrainEventBroadcaster>()
+        services
+            .AddSingleton<RabbitMqTrainEventBroadcaster>()
             .AddSingleton<ITrainEventBroadcaster>(sp =>
                 sp.GetRequiredService<RabbitMqTrainEventBroadcaster>()
             );
-        builder
-            .ServiceCollection.AddSingleton(sp => new RabbitMqTrainEventReceiver(
+        services
+            .AddSingleton(sp => new RabbitMqTrainEventReceiver(
                 sp.GetRequiredService<RabbitMqBroadcasterOptions>(),
                 sp.GetService<Microsoft.Extensions.Logging.ILogger<RabbitMqTrainEventReceiver>>()
             )
@@ -151,7 +192,5 @@ public static class RabbitMqBroadcasterExtensions
             .AddSingleton<ITrainEventReceiver>(sp =>
                 sp.GetRequiredService<RabbitMqTrainEventReceiver>()
             );
-
-        return builder;
     }
 }

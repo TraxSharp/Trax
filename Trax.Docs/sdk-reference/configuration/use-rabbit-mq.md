@@ -83,16 +83,29 @@ constructed receiver throws `InvalidOperationException` from `StartAsync`, befor
 | `RabbitMq:Port` | `RabbitMq__Port` | The port with `RabbitMq:Host`. Default 5672. |
 | `RabbitMq:UserName` | `RabbitMq__UserName` | The user, in place of any in the URI |
 | `RabbitMq:Password` | `RabbitMq__Password` | The password, in place of any in the URI |
+| `RabbitMq:SigningKey` | `RabbitMq__SigningKey` | The signing key, base64 of 32 or more random bytes (`openssl rand -base64 32`), the same in every process on the exchange |
+| `RabbitMq:PreviousSigningKeys` | `RabbitMq__PreviousSigningKeys__0`, `__1`, ... | Keys still accepted while the signing key is rotated, each base64 |
+| `RabbitMq:AllowInsecureTransport` | `RabbitMq__AllowInsecureTransport` | `true` sets `AllowInsecureTransport`. Any other value, `1` and `yes` among them, leaves it off |
 
 A host that keeps a full URI in `ConnectionStrings:RabbitMq` connects as it did. `trax deploy` (compose, and
 Kubernetes when RabbitMQ runs in the cluster) sets the host, user and password apart and no URI, so a generated password holding a `/` reaches the broker intact. With
 neither the URI nor the host set, `UseRabbitMq` throws `ArgumentException` naming both. The persisted-operation
-invalidation reads the same settings through `UseRabbitMqInvalidation(configuration, ...)`.
+invalidation reads the broker the same way through `UseRabbitMqInvalidation(configuration, ...)`.
+
+The `configure` callback runs after the settings are read, so it can set any of them itself. With no signing key from
+either, and no `AllowUnsignedMessages()`, it throws `ArgumentException` naming `RabbitMq:SigningKey`. A key that is not
+base64 throws `ArgumentException` naming the setting, never the value.
 
 ```csharp fragment
-.UseBroadcaster(b => b.UseRabbitMq(builder.Configuration, opts =>
-    opts.SigningKey = Convert.FromBase64String(builder.Configuration["Trax:BroadcastSigningKey"]!)))
+.UseBroadcaster(b => b.UseRabbitMq(builder.Configuration))
 ```
+
+### Demo keys
+
+A key published with a sample carries the text `do-not-use-in-production`. A host whose environment is not
+Development, or that has no `IHostEnvironment`, refuses to start when its `SigningKey` or one of its
+`PreviousSigningKeys`, read as UTF-8, contains it, as the JWT and API key schemes refuse their demo keys. The check
+runs before any hosted service starts, and in a process exporting its client or deploy manifest.
 
 ## Returns
 

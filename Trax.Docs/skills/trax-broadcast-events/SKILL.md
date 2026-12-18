@@ -50,24 +50,20 @@ reads it from the store.
 ## Steps
 
 1. **Generate one signing key** (32 random bytes, base64-encoded) and keep it with the app's other
-   secrets. Every process on the exchange reads the same key from configuration. Trax does not read
-   a configuration key for it; your code passes it in. The docs and samples use
-   `Trax:BroadcastSigningKey`. Pick one name and use it in every process.
+   secrets. Every process on the exchange reads the same key, as `RabbitMq:SigningKey`. A
+   Development key printed in a sample or the docs carries `do-not-use-in-production`, and a host
+   outside Development refuses to start with it.
 2. **Register the same transport in every process.** Give the app its own `ExchangeName`.
    `UseRabbitMq(builder.Configuration, ...)` reads `ConnectionStrings:RabbitMq`, or `RabbitMq:Host`,
-   `RabbitMq:Port`, `RabbitMq:UserName` and `RabbitMq:Password`. That second set is what `trax deploy`
-   writes.
+   `RabbitMq:Port`, `RabbitMq:UserName` and `RabbitMq:Password`, which is what `trax deploy` writes,
+   and `RabbitMq:SigningKey`, `RabbitMq:PreviousSigningKeys` and `RabbitMq:AllowInsecureTransport`.
+   A missing key refuses to register.
 
    ```csharp compile
    using Trax.Effect.Broadcaster.RabbitMQ.Extensions;
    using Trax.Effect.Data.Postgres.Extensions;
    using Trax.Effect.Extensions;
    using Trax.Mediator.Extensions;
-
-   var signingKey = Convert.FromBase64String(
-       builder.Configuration["Trax:BroadcastSigningKey"]
-           ?? throw new InvalidOperationException("Trax:BroadcastSigningKey is not set.")
-   );
 
    builder.Services.AddTrax(trax =>
        trax.AddEffects(effects =>
@@ -76,11 +72,7 @@ reads it from the store.
                    .UseBroadcaster(b =>
                        b.UseRabbitMq(
                            builder.Configuration,
-                           rabbit =>
-                           {
-                               rabbit.ExchangeName = "shop.lifecycle";
-                               rabbit.SigningKey = signingKey;
-                           }
+                           rabbit => rabbit.ExchangeName = "shop.lifecycle"
                        )
                    )
            )
@@ -90,8 +82,8 @@ reads it from the store.
 
 3. **Decide on TLS before the broker moves off localhost.** Plain `amqp://` is accepted only for a
    loopback host. A broker reached by name, such as `rabbitmq` in compose, needs an `amqps://` URI.
-   On a network you trust, set `rabbit.AllowInsecureTransport = true` from configuration, the way
-   the book's Shopfront does.
+   On a network you trust, set `RabbitMq:AllowInsecureTransport` to `true` in that deployment's
+   configuration.
 4. **Add the sinks on the hub.**
    - For GraphQL, mark a train whose callers follow their own runs with `[TraxRunProgress]`, and a
      train whose every run everyone its posture admits may watch with `[TraxBroadcast]` (both in
@@ -109,11 +101,6 @@ reads it from the store.
    using Trax.Effect.Extensions;
    using Trax.Mediator.Extensions;
 
-   var signingKey = Convert.FromBase64String(
-       builder.Configuration["Trax:BroadcastSigningKey"]
-           ?? throw new InvalidOperationException("Trax:BroadcastSigningKey is not set.")
-   );
-
    builder.Services.AddSignalR();
    builder.Services.AddAuthorization();
    builder.Services.AddTrax(trax =>
@@ -124,11 +111,7 @@ reads it from the store.
                    .UseBroadcaster(b =>
                        b.UseRabbitMq(
                                builder.Configuration,
-                               rabbit =>
-                               {
-                                   rabbit.ExchangeName = "shop.lifecycle";
-                                   rabbit.SigningKey = signingKey;
-                               }
+                               rabbit => rabbit.ExchangeName = "shop.lifecycle"
                            )
                            .UseSignalRHub(sink => sink.WithJunctionEvents())
                    )
