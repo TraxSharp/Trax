@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Postgres.Services.DomainContext;
@@ -16,8 +17,8 @@ namespace Trax.Effect.Tests.Integration.IntegrationTests;
 /// <summary>
 /// <c>AddDomainDataContext</c> pools only a context built from its options alone: one that takes
 /// the caller gets a scoped factory, so each scope's filter reads its own caller. On PostgreSQL a
-/// domain context keeps its migrations history in its own schema, and the design-time factory
-/// builds one offline.
+/// domain context leaves its migrations history where EF puts it unless it opts in to its own
+/// schema, and the design-time factory builds one offline.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -92,41 +93,66 @@ public class DomainDataContextRegistrationTests
     }
 
     [Test]
-    public void The_history_table_goes_in_the_contexts_schema_whether_pooled_or_not()
+    public void By_default_the_history_table_stays_where_ef_puts_it_whether_pooled_or_not()
+    {
+        var services = new ServiceCollection();
+        services.AddDomainDataContext<IPlainContext, PlainContext>(o =>
+            o.UseNpgsql(_connectionString)
+        );
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        using var unpooled = new CallerOnlyContext(
+            new DbContextOptionsBuilder<CallerOnlyContext>().UseNpgsql(_connectionString).Options,
+            NoteCaller.Nobody
+        );
+
+        var pooled = (PlainContext)scope.ServiceProvider.GetRequiredService<IPlainContext>();
+
+        HistorySchemaOf(pooled).Should().BeNull();
+        HistorySchemaOf(unpooled).Should().BeNull();
+    }
+
+    [Test]
+    public void A_context_that_opts_in_keeps_its_history_in_its_schema_whether_pooled_or_not()
     {
         var services = new ServiceCollection();
         services.AddScoped<NoteCaller>();
         services.AddDomainDataContext<INoteContext, NoteContext>(o =>
             o.UseNpgsql(_connectionString)
         );
-        services.AddDomainDataContext<IPlainContext, PlainContext>(o =>
+        services.AddDomainDataContext<IOwnHistoryContext, OwnHistoryContext>(o =>
             o.UseNpgsql(_connectionString)
         );
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
 
         var scoped = (NoteContext)scope.ServiceProvider.GetRequiredService<INoteContext>();
-        var pooled = (PlainContext)scope.ServiceProvider.GetRequiredService<IPlainContext>();
+        var pooled = (OwnHistoryContext)
+            scope.ServiceProvider.GetRequiredService<IOwnHistoryContext>();
 
         HistorySchemaOf(scoped).Should().Be(Schema);
         HistorySchemaOf(pooled).Should().Be(Schema);
     }
 
     [Test]
-    public void A_history_table_the_options_name_is_kept()
+    public void A_history_table_the_options_name_is_kept_by_a_context_that_opts_in()
     {
         var services = new ServiceCollection();
-        services.AddDomainDataContext<IPlainContext, PlainContext>(o =>
-            o.UseNpgsql(
-                _connectionString,
-                npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "elsewhere")
-            )
+        services.AddScoped<NoteCaller>();
+        services.AddDomainDataContext<INoteContext, NoteContext>(o =>
+            o.UseNpgsql(_connectionString, NamedHistory)
+        );
+        services.AddDomainDataContext<IOwnHistoryContext, OwnHistoryContext>(o =>
+            o.UseNpgsql(_connectionString, NamedHistory)
         );
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
 
-        var pooled = (PlainContext)scope.ServiceProvider.GetRequiredService<IPlainContext>();
+        var scoped = (NoteContext)scope.ServiceProvider.GetRequiredService<INoteContext>();
+        var pooled = (OwnHistoryContext)
+            scope.ServiceProvider.GetRequiredService<IOwnHistoryContext>();
 
+        HistorySchemaOf(scoped).Should().Be("elsewhere");
         HistorySchemaOf(pooled).Should().Be("elsewhere");
     }
 
@@ -171,6 +197,9 @@ public class DomainDataContextRegistrationTests
         }
         register.Should().Throw<Exception>();
     }
+
+    private static void NamedHistory(NpgsqlDbContextOptionsBuilder npgsql) =>
+        npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "elsewhere");
 
     private static string? HistorySchemaOf(DbContext context) =>
         context
@@ -220,6 +249,8 @@ public class DomainDataContextRegistrationTests
 
     public interface IPlainContext : IDomainDataContext;
 
+    public interface IOwnHistoryContext : IDomainDataContext;
+
     /// <summary>A context whose filter reads the caller of the scope that built it.</summary>
     public sealed class NoteContext : DomainDataContext<NoteContext>, INoteContext
     {
@@ -235,6 +266,8 @@ public class DomainDataContextRegistrationTests
         public DbSet<Note> Notes => Set<Note>();
 
         protected override string Schema => DomainDataContextRegistrationTests.Schema;
+
+        protected override bool MigrationsHistoryInSchema => true;
 
         protected override void ConfigureModel(ModelBuilder modelBuilder) =>
             modelBuilder.Entity<Note>(e =>
@@ -252,6 +285,18 @@ public class DomainDataContextRegistrationTests
             IPlainContext
     {
         protected override string Schema => DomainDataContextRegistrationTests.Schema;
+
+        protected override void ConfigureModel(ModelBuilder modelBuilder) { }
+    }
+
+    /// <summary>A pooled context that keeps its migrations history in its own schema.</summary>
+    public sealed class OwnHistoryContext(DbContextOptions<OwnHistoryContext> options)
+        : DomainDataContext<OwnHistoryContext>(options),
+            IOwnHistoryContext
+    {
+        protected override string Schema => DomainDataContextRegistrationTests.Schema;
+
+        protected override bool MigrationsHistoryInSchema => true;
 
         protected override void ConfigureModel(ModelBuilder modelBuilder) { }
     }

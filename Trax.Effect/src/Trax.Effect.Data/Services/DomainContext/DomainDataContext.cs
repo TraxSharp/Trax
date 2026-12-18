@@ -41,7 +41,16 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     /// </summary>
     protected abstract string Schema { get; }
 
-    string ISchemaOwner.OwnedSchema => Schema;
+    /// <summary>
+    /// Whether, on PostgreSQL, the EF migrations history table goes in <see cref="Schema"/> beside
+    /// the context's tables. <see langword="false"/> by default, which leaves it where EF puts it
+    /// (the database's default schema), so a database migrated before keeps finding its history.
+    /// Override it to return <see langword="true"/> for a context whose database has no history
+    /// yet. Options that name a history table schema win either way.
+    /// </summary>
+    protected virtual bool MigrationsHistoryInSchema => false;
+
+    string? ISchemaOwner.MigrationsHistorySchema => MigrationsHistoryInSchema ? Schema : null;
 
     /// <summary>
     /// Configures the owned entity model (keys, indexes, relationships) and any cross-schema reads.
@@ -57,9 +66,9 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     public TSelf Raw() => (TSelf)(object)this;
 
     /// <summary>
-    /// On PostgreSQL, puts the EF migrations history table in <see cref="Schema"/>, beside the
-    /// context's tables, when the provider options name no history table schema of their own.
-    /// Options that do name one are left as they are. An override calls this base.
+    /// On PostgreSQL, when <see cref="MigrationsHistoryInSchema"/> is <see langword="true"/>, puts
+    /// the EF migrations history table in <see cref="Schema"/>, beside the context's tables, unless
+    /// the provider options name a history table schema of their own. An override calls this base.
     /// </summary>
     /// <param name="optionsBuilder">The options the context is built with.</param>
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -67,7 +76,7 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
         base.OnConfiguring(optionsBuilder);
 
         // A pooled context's options are frozen; AddDomainDataContext placed the table there.
-        if (!optionsBuilder.Options.IsFrozen)
+        if (MigrationsHistoryInSchema && !optionsBuilder.Options.IsFrozen)
             DomainContextConstruction.PlaceMigrationsHistory(optionsBuilder, Schema);
     }
 

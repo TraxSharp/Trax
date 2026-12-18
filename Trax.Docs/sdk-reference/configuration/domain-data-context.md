@@ -34,6 +34,7 @@ public abstract class DomainDataContext<TSelf> : DbContext, IDomainDataContext
     protected DomainDataContext(DbContextOptions<TSelf> options);
 
     protected abstract string Schema { get; }
+    protected virtual bool MigrationsHistoryInSchema { get; }
     protected abstract void ConfigureModel(ModelBuilder modelBuilder);
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder);
     protected sealed override void OnModelCreating(ModelBuilder modelBuilder);
@@ -75,7 +76,8 @@ public interface IEntityReference;
 |--------|-------------|
 | `Schema` | The one schema this context owns. Every table it maps lands there. |
 | `ConfigureModel(ModelBuilder)` | Your mapping: keys, indexes, relationships, cross-schema reads. The base sets the default schema, so it does not call `HasDefaultSchema`. |
-| `OnConfiguring` | On PostgreSQL, puts the EF migrations history table in `Schema` when the provider options name no history table schema. An override calls the base. |
+| `MigrationsHistoryInSchema` | `false` by default, which leaves the EF migrations history where EF puts it, in the database's default schema. Override it to return `true` and, on PostgreSQL, the history table goes in `Schema`. Opt in only for a database with no history yet: one whose history is in `public` would apply every migration again. |
+| `OnConfiguring` | When `MigrationsHistoryInSchema` is `true`, on PostgreSQL, puts the EF migrations history table in `Schema` unless the provider options name a history table schema. An override calls the base. |
 | `OnModelCreating` | Sealed. Sets `Schema` as the default schema on PostgreSQL (SQLite and the in-memory provider have none), calls `ConfigureModel`, then makes every `DateTime` property read back as UTC. |
 | `Raw()` | This context as the concrete `TSelf`, for code holding the companion interface that needs an EF member the interface does not surface |
 | `IDomainDataContext.SaveChangesAsync` | The `DbContext` method, surfaced on the companion interface |
@@ -100,8 +102,9 @@ Registers a context factory for `TContext`, and `TInterface` as a scoped service
   would read the wrong caller or none. It gets a scoped factory instead, which builds each context with the services of
   the scope resolving it. With two constructors, mark the container's `[ActivatorUtilitiesConstructor]`. See
   [Owner-scoped contexts](/docs/effect/effect-providers/domain-data-contexts#owner-scoped-contexts).
-- On PostgreSQL the migrations history table goes in the context's schema unless the provider options name one
-  (`DomainDataContext.OnConfiguring` does it for a factory you register yourself).
+- The migrations history table stays where EF puts it unless the context sets `MigrationsHistoryInSchema`. Then, on
+  PostgreSQL, it goes in the context's schema unless the provider options name one (`DomainDataContext.OnConfiguring`
+  does it for a factory you register yourself).
 
 ### EnsureSchemaCreatedAsync
 

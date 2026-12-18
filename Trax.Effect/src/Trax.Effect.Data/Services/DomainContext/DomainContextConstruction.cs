@@ -41,8 +41,9 @@ internal static class DomainContextConstruction
     /// <summary>
     /// <see cref="PlaceMigrationsHistory(DbContextOptionsBuilder, string)"/> for a pooled
     /// <typeparamref name="TContext"/>, whose options are frozen before its own
-    /// <c>OnConfiguring</c> runs. The schema is read from a context built from these options and
-    /// left unused: one whose services were never built holds nothing to dispose.
+    /// <c>OnConfiguring</c> runs, when the context opts in. The schema is read from a context built
+    /// from these options and left unused: one whose services were never built holds nothing to
+    /// dispose.
     /// </summary>
     internal static void PlaceMigrationsHistory<TContext>(DbContextOptionsBuilder builder)
         where TContext : DbContext
@@ -54,8 +55,8 @@ internal static class DomainContextConstruction
             return;
 
         var probe = (DbContext?)Activator.CreateInstance(typeof(TContext), builder.Options);
-        if (probe is ISchemaOwner owner)
-            PlaceMigrationsHistory(builder, owner.OwnedSchema);
+        if (probe is ISchemaOwner { MigrationsHistorySchema: { } schema })
+            PlaceMigrationsHistory(builder, schema);
     }
 
     // Npgsql's options extension, found by name so this package takes no dependency on it.

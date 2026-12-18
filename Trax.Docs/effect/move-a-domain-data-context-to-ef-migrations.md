@@ -38,17 +38,26 @@ A host the tools do start, when there is no factory, skips Trax's own migration 
 
 ## 3. Where the history goes
 
-On PostgreSQL a `DomainDataContext` keeps its migrations history in its own schema, `shop."__EFMigrationsHistory"`, rather than in `public`, where every context that leaves it unset would share one table. Options that name a history table of their own (`npgsql.MigrationsHistoryTable(...)`) keep it.
+By default EF keeps the migrations history in the database's default schema, `public."__EFMigrationsHistory"`, shared by every context that leaves it there. Trax does not move it: a database migrated before keeps finding its history.
 
-A context whose history is already in `public."__EFMigrationsHistory"`, from before Trax placed it, names that table in its options, or its next migration would find no history and apply every migration again:
+A context whose database has no history yet can keep it beside its tables, in `shop."__EFMigrationsHistory"`, by opting in:
 
 ```csharp fragment
 using Microsoft.EntityFrameworkCore;
 using Trax.Effect.Data.Services.DomainContext;
 
-services.AddDomainDataContext<IShopDbContext, ShopDbContext>(o =>
-    o.UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "public")));
+public class ShopDbContext(DbContextOptions<ShopDbContext> options)
+    : DomainDataContext<ShopDbContext>(options), IShopDbContext
+{
+    protected override string Schema => "shop";
+
+    protected override bool MigrationsHistoryInSchema => true;
+
+    protected override void ConfigureModel(ModelBuilder modelBuilder) { }
+}
 ```
+
+The design-time factory and the host build the context the same way, so the tools and the app agree. Do not opt in a context whose history is already in `public`: its next migration would find no history and apply every migration again. Options that name a history table (`npgsql.MigrationsHistoryTable(...)`) win either way.
 
 ## 4. Apply migrations at startup
 
@@ -80,20 +89,20 @@ await using (var scope = app.Services.CreateAsyncScope())
 dotnet ef migrations add Initial -o Data/Migrations
 ```
 
-On a fresh database the first `MigrateAsync` logs one `Error` from EF Core, a failed `SELECT ... FROM shop."__EFMigrationsHistory"` before it creates that table; later starts log none. `MigrateAsync` refuses to start the host (`PendingModelChangesWarning`) when the model has changed without a migration. The `NoPendingModelChanges` [architecture guard](/docs/reference/architecture-guards) catches that in CI: list the context in `MigrationContexts`.
+On a fresh database the first `MigrateAsync` logs one `Error` from EF Core, a failed `SELECT` from the history table before it creates that table; later starts log none. `MigrateAsync` refuses to start the host (`PendingModelChangesWarning`) when the model has changed without a migration. The `NoPendingModelChanges` [architecture guard](/docs/reference/architecture-guards) catches that in CI: list the context in `MigrationContexts`.
 
 ## A database EnsureSchemaCreatedAsync already created
 
 It has the tables and no history, so the first `MigrateAsync` fails with `42P07: relation "Orders" already exists`. Generate `Initial` from the model exactly as deployed, then record it as applied once, before the new code starts:
 
 ```sql
-CREATE TABLE IF NOT EXISTS shop."__EFMigrationsHistory" (
+CREATE TABLE IF NOT EXISTS public."__EFMigrationsHistory" (
     "MigrationId" character varying(150) NOT NULL PRIMARY KEY,
     "ProductVersion" character varying(32) NOT NULL);
-INSERT INTO shop."__EFMigrationsHistory" VALUES ('20261003182101_Initial', '10.0.12');
+INSERT INTO public."__EFMigrationsHistory" VALUES ('20261003182101_Initial', '10.0.12');
 ```
 
-Use the migration's full id (its file name) and your EF Core version. Every later migration then applies normally.
+Use `shop` in place of `public` for a context that keeps its history in its own schema, the migration's full id (its file name) and your EF Core version. Every later migration then applies normally.
 
 ## SDK Reference
 

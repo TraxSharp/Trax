@@ -39,7 +39,8 @@ public abstract class DomainDataContextDesignTimeFactory<TContext> : IDesignTime
 - `CreateDbContext` builds `TContext` through its public constructor that takes only `DbContextOptions<TContext>`,
   with Npgsql options on `PlaceholderConnectionString`. It opens no connection, so `dotnet ef migrations add` reads the
   model offline. `dotnet ef database update --connection "..."` names the database to update.
-- The migrations history table goes in the context's own schema, as it does in the host.
+- The migrations history table goes where it goes in the host: in the context's own schema when it sets
+  `MigrationsHistoryInSchema`, otherwise where EF puts it.
 - Throws `InvalidOperationException` when `TContext` has no public constructor that takes only its options. A context
   that takes the caller keeps one that passes a caller who sees nothing.
 - `args` is not read.

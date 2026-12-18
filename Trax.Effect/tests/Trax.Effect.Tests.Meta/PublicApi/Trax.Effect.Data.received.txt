@@ -233,6 +233,7 @@ namespace Trax.Effect.Data.Services.DomainContext
         where TSelf : Microsoft.EntityFrameworkCore.DbContext
     {
         protected DomainDataContext(Microsoft.EntityFrameworkCore.DbContextOptions<TSelf> options) { }
+        protected virtual bool MigrationsHistoryInSchema { get; }
         protected abstract string Schema { get; }
         protected abstract void ConfigureModel(Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder);
         protected override void OnConfiguring(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder optionsBuilder) { }
