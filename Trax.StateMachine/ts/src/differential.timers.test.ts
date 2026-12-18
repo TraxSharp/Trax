@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { enumerate, type DifferentialSpec } from './differential';
+import { enumerate, expandCorpus, type DifferentialSpec } from './differential';
 import { SnapshotMachine } from './machine';
 import { reminderIr } from './machines/reminder/reminder';
 import { machineFromIr } from './rules/irMachine';
@@ -15,7 +15,7 @@ describe('differential corpus: entry points', () => {
 
     const corpus = enumerate(machine, reminderIr as DifferentialSpec);
 
-    const timerCases = corpus.cases.filter((c) => c.when.trigger === 'Review.after');
+    const timerCases = expandCorpus(corpus).filter((c) => c.when.trigger === 'Review.after');
     // The corpus asserts the declared timer and its transition only: no due time and no revision.
     expect(timerCases).toContainEqual({
       given: { machine: 'reminder', version: 1, state: 'Review', context: {} },

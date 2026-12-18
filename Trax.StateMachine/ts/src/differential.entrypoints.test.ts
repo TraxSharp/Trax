@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { enumerate, type DifferentialSpec } from './differential';
+import { enumerate, expandCorpus, type DifferentialSpec } from './differential';
 import { irFile } from './fixtures';
 import { SnapshotMachine } from './machine';
 import { machineFromIr, type IrDocument } from './rules/irMachine';
@@ -20,7 +20,7 @@ describe('differential corpus: entry points', () => {
 
     const corpus = enumerate(machine, ir as DifferentialSpec);
 
-    expect(corpus.cases.some((c) => outcomeTrigger.test(c.when.trigger))).toBe(true);
+    expect(expandCorpus(corpus).some((c) => outcomeTrigger.test(c.when.trigger))).toBe(true);
     expect(advance.mock.calls.filter(([, trigger]) => outcomeTrigger.test(trigger))).toEqual([]);
     expect(new Set(applyOutcome.mock.calls.map(([, trigger]) => trigger))).toEqual(
       new Set(['Fetching.cancelled', 'Fetching.done', 'Fetching.failed']),

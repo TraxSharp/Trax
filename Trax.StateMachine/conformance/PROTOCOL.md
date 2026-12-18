@@ -201,7 +201,7 @@ Every engine answers the same plan, so the search is fixed:
 | Source | Requests |
 | --- | --- |
 | `machines/<m>/<m>.ir.json` | `load` |
-| `machines/<m>/differential.json` | one `advance`, `outcome` or `timer` per case, by the trigger's kind in the IR |
+| `machines/<m>/differential.json` | one `advance`, `outcome` or `timer` per case, and per given of a `noTransition` state and trigger, by the trigger's kind in the IR (see below) |
 | `machines/<m>/fixtures/advance/*.json` | `advance`, `outcome` or `timer` by the trigger's kind, or the fixture's `op`, which sends a trigger through another entry point; its `tooDeep` goes into the request |
 | `machines/<m>/fixtures/rehydrate/*.json` | `rehydrate`, with the fixture's `fromServer` |
 | `machines/<m>/wire-handoff.json` | `serialize` |
@@ -211,6 +211,47 @@ Every engine answers the same plan, so the search is fixed:
 | `conformance/values/` | `load` of `hostile.ir.json`, then one `rehydrate` per `stored` context and per `text`, and one `advance` per `input`, in `hostile.json` |
 | `conformance/found/cases.json` | per case, a `load` of its IR as `found/<name>`, then its requests to that machine |
 | `conformance/canonical-wire.json` | `canonical` |
+
+## The differential corpus
+
+`machines/<m>/differential.json` is written by the TypeScript engine (`enumerate` and `serializeCorpus`, run by
+`ts/tools/generate-corpus.mjs` and `trax machine generate --corpus-out`) and replayed by every engine: the C#
+`CorpusReplay`, and the TypeScript and Rust engines through this runner. It is format 2:
+
+```json
+{
+  "format": 2,
+  "machine": "turnstile",
+  "version": 1,
+  "generated": "GENERATED differential corpus. ...",
+  "givens": {
+    "5d1b0c6e2a47": {"state":"Locked","context":{}}
+  },
+  "noTransition": {
+    "Locked": ["Push"]
+  },
+  "cases": [
+    {"given":"5d1b0c6e2a47","trigger":"Coin","reason":"INVALID_INPUT"},
+    {"given":"5d1b0c6e2a47","trigger":"Coin","input":{"coin":"quarter"},"wire":"{\"machine\":\"turnstile\",...}"}
+  ]
+}
+```
+
+- **`givens`** holds every snapshot the corpus starts from once, keyed by the first 12 hex digits of the 64-bit FNV-1a
+  of its canonical wire, in the IR's state order and then by wire. Its machine and version are the corpus's own.
+- **`cases`** holds one case per line: the given's key, the trigger, the `input` when there is one, and either `wire`
+  (it transitioned, to that canonical wire) or `reason` (it was refused with that code), never both. They are ordered
+  by given, then trigger in the IR's order (its triggers, then outcomes, then timers), then sample, so a renamed state
+  or trigger edits its lines in place.
+- **`noTransition`** lists, per state, the triggers the IR has no edge for out of it (no transition, no outcome of
+  its invoked train with an edge, not its timer) and that answered `NO_TRANSITION` for every given and input. A
+  replayer fires each of them with no input from every given in that state and expects `NO_TRANSITION`. Where an edge
+  exists the answer can depend on the context (an outcome output no `OnDone` edge accepts is `NO_TRANSITION` in one
+  context and a transition in another), so those cases stay in `cases`, one per given and input.
+
+A replayer refuses a corpus whose `format` is anything but 2, or missing, and one whose case names a given it does not
+hold or carries both or neither of `wire` and `reason`: it fails rather than replaying part of it. A corpus of the
+earlier format (no `format`, a `given` snapshot in every case) is regenerated, never read.
 
 ## Fuzzing the engines against each other
 

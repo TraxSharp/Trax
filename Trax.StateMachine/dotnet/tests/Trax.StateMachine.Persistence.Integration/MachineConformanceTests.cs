@@ -16,11 +16,11 @@ namespace Trax.StateMachine.Persistence.Integration;
 public class MachineConformanceTests
 {
     private const string PassCorpus = """
-        {"cases":[{"given":{"machine":"conformance-pass","version":1,"state":"Locked","context":{}},"when":{"trigger":"Coin","input":{"coin":"quarter"}},"expect":{"outcome":"transitioned","wire":"{\"machine\":\"conformance-pass\",\"version\":1,\"state\":\"Unlocked\",\"context\":{\"paidWith\":\"quarter\"}}"}},{"given":{"machine":"conformance-pass","version":1,"state":"Locked","context":{}},"when":{"trigger":"Push"},"expect":{"outcome":"rejected","reason":"NO_TRANSITION"}}]}
+        {"format":2,"machine":"conformance-pass","version":1,"givens":{"locked":{"state":"Locked","context":{}}},"noTransition":{"Locked":["Push"]},"cases":[{"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"{\"machine\":\"conformance-pass\",\"version\":1,\"state\":\"Unlocked\",\"context\":{\"paidWith\":\"quarter\"}}"}]}
         """;
 
     private const string DriftCorpus = """
-        {"cases":[{"given":{"machine":"conformance-drift","version":1,"state":"Locked","context":{}},"when":{"trigger":"Coin","input":{"coin":"quarter"}},"expect":{"outcome":"transitioned","wire":"WRONG"}}]}
+        {"format":2,"machine":"conformance-drift","version":1,"givens":{"locked":{"state":"Locked","context":{}}},"noTransition":{},"cases":[{"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"WRONG"}]}
         """;
 
     /// <summary>Declarative (so it can export an IR) and ships a corpus its own engine reproduces.</summary>

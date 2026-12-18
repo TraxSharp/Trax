@@ -114,4 +114,10 @@ export type { MachineFactoryOptions } from './rules/generateTypes';
 // (Trax.StateMachine.Testing). TypeScript is currently the oracle.
 
 export { enumerate, serializeCorpus } from './differential';
-export type { DifferentialSpec, DifferentialCorpus, DifferentialCase } from './differential';
+export type {
+  DifferentialSpec,
+  DifferentialCorpus,
+  DifferentialCase,
+  CorpusCase,
+  CorpusGiven,
+} from './differential';

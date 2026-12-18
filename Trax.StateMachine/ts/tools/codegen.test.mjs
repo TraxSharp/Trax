@@ -236,7 +236,7 @@ describe("generate-corpus entrypoint", () => {
     expect(read(outPath)).toBe(
       read(join(machinesRoot, "ingest", "differential.json")),
     );
-    expect(read(outPath)).toContain(`"trigger": "Fetching.done"`);
+    expect(read(outPath)).toContain(`"trigger":"Fetching.done"`);
   });
 });
 

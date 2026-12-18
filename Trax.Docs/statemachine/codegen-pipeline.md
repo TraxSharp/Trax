@@ -56,9 +56,17 @@ run the declarative rules must agree too, so behaviour can still drift. The diff
 TypeScript is the oracle. It drives the engine over every reachable snapshot, discovered by walking the machine's
 own transitions from the initial snapshot plus a few declared seeds for states whose context arrives out of band,
 times every trigger, times a few representative samples per trigger. Each outcome is recorded as canonical wire on
-a transition, or as a rejection code. The result is committed as `machines/<machine>/differential.json`, and both
-engines replay it and must reproduce every outcome byte for byte. The turnstile machine's corpus is 18 cases and the
-checkout's 30, most of them rejections, which is what a hand-written fixture set never covers exhaustively.
+a transition, or as a rejection code. The result is committed as `machines/<machine>/differential.json`, and every
+engine replays it and must reproduce every outcome byte for byte, which is what a hand-written fixture set never
+covers exhaustively.
+
+The file is written to stay small and to change one line per changed case. Each snapshot the cases start from is
+listed once under `givens`, and each case is one line naming its given, its trigger and input, and the canonical
+wire or the rejection code. A trigger a state has no edge for in the IR is refused `NO_TRANSITION` whatever the context
+and input, so it is listed once under `noTransition` and replayed from every given in that state instead of written out
+per given and sample. Cases are ordered by state and trigger as the IR declares them, so renaming either edits lines in
+place. The conformance turnstile's corpus is three givens, seven cases and two folded triggers. A replayer refuses a corpus of any other format, so an old corpus is
+regenerated rather than half read. The format is specified in `Trax.StateMachine/conformance/PROTOCOL.md`.
 
 The corpus is generated, never hand-written. Its inputs are authored in C#, in `Configure`, and exported into the
 IR's `differential` block, so the corpus is driven off the one C# source:

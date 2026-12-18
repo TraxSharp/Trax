@@ -12,6 +12,8 @@ exports[`the published exports > match the committed baseline 1`] = `
     "ContextValidator",
     "ControllerOptions",
     "ControllerView",
+    "CorpusCase",
+    "CorpusGiven",
     "CustomGuards",
     "CustomReducers",
     "DevLoggerOptions",

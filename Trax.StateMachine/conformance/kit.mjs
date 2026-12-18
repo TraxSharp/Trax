@@ -61,12 +61,43 @@ function jsonFiles(dir) {
 }
 
 /**
+ * The cases of a differential corpus (PROTOCOL.md, "The differential corpus"), as a replayer runs them: its `cases`,
+ * then each pair in `noTransition` once per given in its state, with no input, answering `NO_TRANSITION`. Throws on a
+ * corpus of any format but 2, and on a case that names a given the corpus does not hold or carries both or neither of
+ * `wire` and `reason`: a replayer refuses what it cannot read rather than skipping it.
+ */
+export function corpusCases(corpus) {
+  if (corpus === null || typeof corpus !== "object" || corpus.format !== 2)
+    throw new Error(`The differential corpus is format ${JSON.stringify(corpus?.format ?? null)}; the kit reads format 2 only.`);
+  const { givens, noTransition, cases } = corpus;
+  if (givens === null || typeof givens !== "object" || noTransition === null || typeof noTransition !== "object" || !Array.isArray(cases))
+    throw new Error("The differential corpus has no givens, noTransition or cases.");
+  const snapshot = (key) => {
+    if (!Object.hasOwn(givens, key)) throw new Error(`The differential corpus names a given it does not hold: ${key}.`);
+    return { machine: corpus.machine, version: corpus.version, state: givens[key].state, context: givens[key].context };
+  };
+  const out = cases.map((c) => {
+    if ((c.wire === undefined) === (c.reason === undefined))
+      throw new Error(`A differential case carries both or neither of wire and reason: ${JSON.stringify(c)}.`);
+    return {
+      given: snapshot(c.given),
+      when: c.input === undefined ? { trigger: c.trigger } : { trigger: c.trigger, input: c.input },
+      expect: c.wire !== undefined ? { outcome: "transitioned", wire: c.wire } : { outcome: "rejected", reason: c.reason },
+    };
+  });
+  for (const [key, g] of Object.entries(givens))
+    for (const trigger of Object.hasOwn(noTransition, g.state) ? noTransition[g.state] : [])
+      out.push({ given: snapshot(key), when: { trigger }, expect: { outcome: "rejected", reason: "NO_TRANSITION" } });
+  return out;
+}
+
+/**
  * One case per case of a machine's differential corpus, named by what it sends: the state, the trigger and the first 12
  * hex digits of the SHA-256 of the canonical `given` and `when`. Regenerating the corpus with a case added keeps every
  * other case's name, so an expected failure that names one still names it.
  */
 export function differentialCases(machine, ir, corpus) {
-  return corpus.map((c) => {
+  return corpusCases(corpus).map((c) => {
     const hash = createHash("sha256").update(canonical({ given: c.given, when: c.when }), "utf8").digest("hex").slice(0, 12);
     const name = `${machine}/differential/${c.given.state} + ${c.when.trigger} ${hash}`;
     return step(name, machine, opFor(ir, c.when.trigger), c.given, c.when, c.expect);
@@ -79,7 +110,7 @@ function machineCases(machine) {
   const cases = [{ name: `${machine}/load`, request: { op: "load", machine, ir }, expect: { loaded: true } }];
 
   const differential = join(dir, "differential.json");
-  if (existsSync(differential)) cases.push(...differentialCases(machine, ir, readJson(differential).cases));
+  if (existsSync(differential)) cases.push(...differentialCases(machine, ir, readJson(differential)));
 
   for (const [file, f] of jsonFiles(join(dir, "fixtures", "advance")))
     cases.push(step(`${machine}/advance/${file}`, machine, f.op ?? opFor(ir, f.when.trigger), f.given, f.when, f.expect, f.tooDeep));
