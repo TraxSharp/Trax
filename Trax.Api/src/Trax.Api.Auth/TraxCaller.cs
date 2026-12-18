@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Trax.Mediator.Services.TrustedExecution;
+using Trax.StateMachine.Persistence;
 
 namespace Trax.Api.Auth;
 
@@ -13,6 +14,7 @@ namespace Trax.Api.Auth;
 /// <item><see cref="IsAuthenticated"/> — an authenticated Trax principal exists on the current HTTP request.</item>
 /// <item><see cref="IsTrusted"/> — execution is inside an <see cref="ITrustedExecutionScope.BeginTrusted"/> block. Trax opens one only around the authorization of a remote run's named train and of a system-owned state machine's invoked train, so a train's own code sees <see langword="false"/>.</item>
 /// <item><see cref="Principal"/> — the resolved <see cref="TraxPrincipal"/>, or <see langword="null"/> when <see cref="IsAuthenticated"/> is false.</item>
+/// <item><see cref="UserKey"/> — whose data the current code acts on: the principal's id, or in a run a machine invoked, the instance's owner.</item>
 /// </list>
 ///
 /// <para>
@@ -106,5 +108,31 @@ public sealed class TraxCaller
                 return null;
             return user.TryGetTraxPrincipal(out var principal) ? principal : null;
         }
+    }
+
+    /// <summary>
+    /// The key of the user the current code acts for: the <see cref="Principal"/>'s id, or, in a
+    /// run a user-owned machine instance invoked, that instance's owner as its snapshot records it.
+    /// <see langword="null"/> otherwise: an anonymous request, a run nothing invoked, a run a
+    /// system-owned instance invoked, or one whose owner can no longer be told.
+    /// <para>
+    /// Read it where a query filter or a junction needs the owner of the data, so an invoked
+    /// train's reads are scoped to the instance's owner as the owner's own request would be. The
+    /// owner never comes from request input, and it does not authenticate anyone:
+    /// <see cref="IsAuthenticated"/> stays false in an invoked run and <c>[TraxAuthorize]</c>
+    /// still sees no principal. Compare it to a column that holds no nulls, or test it for null,
+    /// so a null key matches no row.
+    /// </para>
+    /// </summary>
+    public string? UserKey => Principal?.Id ?? InvokedRunScope.Peek()?.UserKey;
+
+    /// <summary>
+    /// True when the <see cref="Principal"/> carries <paramref name="role"/>, compared ordinally.
+    /// False for an anonymous caller and in an invoked run: the run's owner carries no roles.
+    /// </summary>
+    public bool IsInRole(string role)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+        return Principal?.Roles.Contains(role, StringComparer.Ordinal) == true;
     }
 }

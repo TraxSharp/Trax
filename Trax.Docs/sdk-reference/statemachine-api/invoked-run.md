@@ -45,6 +45,7 @@ public sealed record InvokedRun(
 - It is resolved for every run on the flow the job runner starts, whichever runner executes it: a local worker, a remote worker or Lambda. A train a junction of the invoked train runs on the same flow sees the same value.
 - **It fails closed.** Resolving it throws `InvalidOperationException` in a run no machine invoked (a train run directly, queued by a caller, or scheduled by a manifest), and in an invoked run whose owner cannot be told: the instance was deleted while the run waited, or its owner no longer matches the run. Inject it only into junctions of trains a machine invokes; a junction that also runs on other paths takes the owner from its input instead.
 - It is registered transient and read from the current run each time, so a junction may be registered with any lifetime.
+- Code that runs on every path, such as a query filter, reads the owner through [`TraxCaller.UserKey`](/docs/sdk-reference/api-auth/trax-caller) instead: the request's principal, or in an invoked run this owner, and `null` with no throw anywhere else.
 
 ## Example
 

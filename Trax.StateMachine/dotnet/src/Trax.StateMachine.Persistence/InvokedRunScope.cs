@@ -36,6 +36,13 @@ internal static class InvokedRunScope
         };
 
     /// <summary>
+    /// The run's <see cref="InvokedRun"/>, or null outside a run a machine invoked and in one whose
+    /// owner cannot be told. For a reader that must not throw, such as a caller's key in a query
+    /// filter: null there matches no owner.
+    /// </summary>
+    internal static InvokedRun? Peek() => Current.Value?.Run;
+
+    /// <summary>
     /// Makes <paramref name="resolution"/> current on this flow until the returned scope is
     /// disposed. Called in the frame that then starts the train: an async local set inside an
     /// awaited method is lost when it returns.
