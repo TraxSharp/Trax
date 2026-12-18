@@ -2,8 +2,8 @@ using System.Globalization;
 using AwesomeAssertions;
 using Trax.Core.Extensions;
 using Trax.Samples.CheckIn.Trains;
-using Trax.Samples.Shared.Testing;
 using Trax.StateMachine.Gherkin;
+using Trax.StateMachine.Testing;
 
 namespace Trax.Samples.CheckIn.E2E;
 
