@@ -363,13 +363,17 @@
   },
   {
    "job": "Returns",
-   "covers": "who may, the states, the reason",
+   "covers": "who may, the states, staff and the agent",
    "plain": {
-    "note": "the rules, a job, the endpoints",
+    "note": "the rules, two jobs, the endpoints",
     "files": [
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/IOrderCheck.cs",
       "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/IRefundScheduler.cs",
+      "lines": 7
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/OrderCheck.cs",
@@ -382,6 +386,18 @@
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/QueueRefund.cs",
       "lines": 27
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/RefundScheduler.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnApprovalJob.cs",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnApprovalRunner.cs",
+      "lines": 101
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnCheckJob.cs",
@@ -397,11 +413,11 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs",
-      "lines": 54
+      "lines": 64
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnState.cs",
-      "lines": 10
+      "lines": 12
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnTransition.cs",
@@ -409,15 +425,27 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnsServiceCollectionExtensions.cs",
-      "lines": 13
+      "lines": 17
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/StaffRead.cs",
+      "lines": 11
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/DescribeReturn.cs",
       "lines": 3
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReadAudit.cs",
+      "lines": 25
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnDto.cs",
-      "lines": 23
+      "lines": 25
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnMoves.cs",
+      "lines": 78
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnRow.cs",
@@ -425,13 +453,33 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnsEndpoints.cs",
-      "lines": 183
+      "lines": 148
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/StaffReturnsEndpoints.cs",
+      "lines": 136
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/SupportReturnsEndpoints.cs",
+      "lines": 90
      }
     ]
    },
    "trax": {
-    "note": "a feature file, one step",
+    "note": "three feature files, two steps",
     "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ApproveReturn/ApproveReturnTrain.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ApproveReturn/IApproveReturnTrain.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ApproveReturn/Junctions/StaffAcceptedJunction.cs",
+      "lines": 11
+     },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/IReturnOrderTrain.cs",
       "lines": 5
@@ -454,7 +502,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/ReturnOrderTrain.cs",
-      "lines": 15
+      "lines": 16
      },
      {
       "path": "Trax.Samples/book/Shopfront/features/returns.feature",
@@ -462,7 +510,15 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/features/returns.lexicon",
-      "lines": 45
+      "lines": 68
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/features/staff.feature",
+      "lines": 51
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/features/support.feature",
+      "lines": 44
      }
     ]
    }
@@ -1063,7 +1119,7 @@
     "files": [
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/Roles.cs",
-      "lines": 7
+      "lines": 8
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/RunCaller.cs",
@@ -1102,6 +1158,10 @@
       "lines": 21
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0006_staff_returns.sql",
+      "lines": 33
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs",
       "lines": 10
      },
@@ -1111,7 +1171,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs",
-      "lines": 109
+      "lines": 111
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/IJobRunner.cs",
@@ -1162,6 +1222,10 @@
       "lines": 21
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/SupportAgentOnlyFilter.cs",
+      "lines": 21
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Catalogue/CatalogueEndpoints.cs",
       "lines": 23
      },
@@ -1175,7 +1239,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/PersistedOperations.cs",
-      "lines": 93
+      "lines": 102
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Http/Problem.cs",
@@ -1187,7 +1251,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Program.cs",
-      "lines": 106
+      "lines": 108
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Worker/Program.cs",
@@ -1200,7 +1264,7 @@
     "files": [
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Auth/Roles.cs",
-      "lines": 7
+      "lines": 8
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Auth/TraxShopfrontCaller.cs",
@@ -1281,7 +1345,7 @@
     "files": [
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/App.tsx",
-      "lines": 26
+      "lines": 28
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/Catalogue.tsx",
@@ -1293,11 +1357,15 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/MyOrders.tsx",
-      "lines": 24
+      "lines": 25
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/OrderProgress.tsx",
       "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/Returns.tsx",
+      "lines": 78
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/connection.ts",
@@ -1305,7 +1373,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/main.tsx",
-      "lines": 12
+      "lines": 14
      }
     ]
    },
@@ -1314,7 +1382,7 @@
     "files": [
      {
       "path": "Trax.Samples/book/Shopfront/web/src/App.tsx",
-      "lines": 26
+      "lines": 28
      },
      {
       "path": "Trax.Samples/book/Shopfront/web/src/Catalogue.tsx",
@@ -1326,11 +1394,15 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/web/src/MyOrders.tsx",
-      "lines": 25
+      "lines": 26
      },
      {
       "path": "Trax.Samples/book/Shopfront/web/src/OrderProgress.tsx",
       "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/web/src/Returns.tsx",
+      "lines": 72
      },
      {
       "path": "Trax.Samples/book/Shopfront/web/src/connection.ts",
@@ -1338,7 +1410,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/web/src/main.tsx",
-      "lines": 12
+      "lines": 14
      }
     ]
    }
@@ -1363,7 +1435,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/returns.ts",
-      "lines": 18
+      "lines": 27
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/shop.ts",
@@ -1371,11 +1443,15 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts",
-      "lines": 114
+      "lines": 121
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/useRememberedCheckout.ts",
       "lines": 59
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/useReturns.ts",
+      "lines": 38
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/web/src/api/useRunProgress.ts",
@@ -1407,6 +1483,18 @@
    "plain": {
     "note": "every test of the Trax shop, ported",
     "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Agent/CustomerEmail.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Agent/Move.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Agent/SupportAgent.cs",
+      "lines": 58
+     },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ArchitectureGuards.cs",
       "lines": 39
@@ -1520,16 +1608,36 @@
       "lines": 12
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/FakeRefundScheduler.cs",
+      "lines": 16
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/OrderCheckTests.cs",
       "lines": 51
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.Staff.cs",
+      "lines": 52
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.Support.cs",
+      "lines": 45
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.cs",
-      "lines": 137
+      "lines": 146
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnsHost.cs",
-      "lines": 63
+      "lines": 73
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/StaffReturnsTests.cs",
+      "lines": 101
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/SupportAgentTests.cs",
+      "lines": 116
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Scheduling/ScheduleDefinitionTests.cs",
@@ -1572,6 +1680,18 @@
    "trax": {
     "note": "",
     "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/Agent/CustomerEmail.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/Agent/Move.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/Agent/SupportAgent.cs",
+      "lines": 67
+     },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/ArchitectureGuards.cs",
       "lines": 62
@@ -1627,6 +1747,14 @@
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/ScheduleTests.cs",
       "lines": 62
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/StaffPageTests.cs",
+      "lines": 187
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/SupportAgentTests.cs",
+      "lines": 120
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs",
@@ -1759,15 +1887,15 @@
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.client.g.ts",
-   "lines": 124
+   "lines": 138
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.contexts.g.ts",
-   "lines": 60
+   "lines": 81
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.machine.g.ts",
-   "lines": 225
+   "lines": 307
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/progress.g.ts",
@@ -1775,7 +1903,7 @@
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/schema.graphql",
-   "lines": 728
+   "lines": 730
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/types.g.ts",
@@ -1783,7 +1911,7 @@
   },
   {
    "path": "Trax.Samples/book/Shopfront/web/src/trax/views.g.ts",
-   "lines": 21
+   "lines": 63
   }
  ],
  "leftOut": [

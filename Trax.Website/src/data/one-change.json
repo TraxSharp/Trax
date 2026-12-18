@@ -1,0 +1,81 @@
+{
+ "generator": "Trax.Docs/tools/figures/draw.py",
+ "changes": [
+  {
+   "folder": "1-return-window",
+   "change": "Returns close 30 days after the order",
+   "note": "The order's date is not in the return, so Trax needs a lookup class besides the rule and the scenario.",
+   "plain": {
+    "added": 140,
+    "removed": 1,
+    "files": 4
+   },
+   "trax": {
+    "added": 163,
+    "removed": 0,
+    "files": 4
+   },
+   "generated": {
+    "lines": 75,
+    "files": 6
+   }
+  },
+  {
+   "folder": "2-gift-message",
+   "change": "An optional gift message at checkout",
+   "note": "Trax costs more only in its tests, which spell out their GraphQL; the shop's own code is smaller.",
+   "plain": {
+    "added": 85,
+    "removed": 11,
+    "files": 11
+   },
+   "trax": {
+    "added": 97,
+    "removed": 7,
+    "files": 8
+   },
+   "generated": {
+    "lines": 6818,
+    "files": 8
+   }
+  },
+  {
+   "folder": "3-finance-role",
+   "change": "A finance role that reads every order and return",
+   "note": "",
+   "plain": {
+    "added": 81,
+    "removed": 11,
+    "files": 13
+   },
+   "trax": {
+    "added": 53,
+    "removed": 4,
+    "files": 10
+   },
+   "generated": {
+    "lines": 16,
+    "files": 3
+   }
+  },
+  {
+   "folder": "4-rename-payment-move",
+   "change": "Rename ChoosePayment to SetPayment",
+   "note": "",
+   "plain": {
+    "added": 18,
+    "removed": 19,
+    "files": 9
+   },
+   "trax": {
+    "added": 7,
+    "removed": 7,
+    "files": 4
+   },
+   "generated": {
+    "lines": 1052,
+    "files": 6
+   }
+  }
+ ]
+}

@@ -1,0 +1,207 @@
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/features/finance.feature Trax.Samples/book/Shopfront/features/finance.feature
+--- Trax.Samples/book/Shopfront/features/finance.feature	1969-12-31 17:00:00.000000000 -0700
++++ Trax.Samples/book/Shopfront/features/finance.feature	2026-12-18 11:16:59.853284953 -0700
+@@ -0,0 +1,22 @@
++Feature: Finance read every return and move none
++  Finance see every customer's returns, to reconcile the refunds. Deciding a return is staff's,
++  and sending one is the customer's or the support agent's.
++
++  Background:
++    Given Ada is a customer
++    And Fay is a finance clerk
++    And Ada has a return
++
++  Scenario: Finance see a customer's return
++    Given Ada's return could not be checked
++    Then Fay's returns show status "Not checked yet"
++
++  Scenario: Finance may not accept a return
++    Given Ada's return could not be checked
++    When Fay accepts Ada's return
++    Then Fay is not allowed
++
++  Scenario: Finance may not send a return
++    Given Ada's return has a reason
++    When Fay sends Ada's return
++    Then Fay is not allowed
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/features/returns.lexicon Trax.Samples/book/Shopfront/features/returns.lexicon
+--- Trax.Samples/book/Shopfront/features/returns.lexicon	2026-12-18 10:29:30.318511521 -0700
++++ Trax.Samples/book/Shopfront/features/returns.lexicon	2026-12-18 11:16:59.853222185 -0700
+@@ -8,10 +8,12 @@
+   Roles: Staff
+ Actor: support "the support agent"
+   Roles: SupportAgent
++Actor: finance "a finance clerk"
++  Roles: Finance
+ 
+ Machine: order-return "return"
+   Owned by: customer
+-  Read by: staff, support
++  Read by: staff, support, finance
+   Started by: "has a return"
+ 
+   State: Draft     "is a draft"
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/machines/from-features/access.txt Trax.Samples/book/Shopfront/machines/from-features/access.txt
+--- Trax.Samples/book/Shopfront/machines/from-features/access.txt	2026-12-18 10:32:16.750211090 -0700
++++ Trax.Samples/book/Shopfront/machines/from-features/access.txt	2026-12-18 11:18:02.230001475 -0700
+@@ -1,4 +1,5 @@
+ @customer: roles Customer
++@finance: roles Finance
+ @staff: roles Staff
+ @support: roles SupportAgent
+ order-return Accept moved by: staff
+@@ -9,7 +10,7 @@
+ order-return Refuse: staff
+ order-return Send moved by: support
+ order-return Send: customer, support
+-order-return read by: staff, support
++order-return read by: finance, staff, support
+ order-return read: customer
+ order-return start: customer
+-view returns: customer, staff
++view returns: customer, finance, staff
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/machines/from-features/glossary.json Trax.Samples/book/Shopfront/machines/from-features/glossary.json
+--- Trax.Samples/book/Shopfront/machines/from-features/glossary.json	2026-12-18 10:32:16.750336828 -0700
++++ Trax.Samples/book/Shopfront/machines/from-features/glossary.json	2026-12-18 11:18:02.230883760 -0700
+@@ -18,6 +18,12 @@
+       "roles": [
+         "SupportAgent"
+       ]
++    },
++    "finance": {
++      "noun": "a finance clerk",
++      "roles": [
++        "Finance"
++      ]
+     }
+   },
+   "machines": {
+@@ -25,7 +31,8 @@
+       "ownedBy": "customer",
+       "readBy": [
+         "staff",
+-        "support"
++        "support",
++        "finance"
+       ],
+       "noun": "return",
+       "start": "has a return",
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/machines/from-features/host.json Trax.Samples/book/Shopfront/machines/from-features/host.json
+--- Trax.Samples/book/Shopfront/machines/from-features/host.json	2026-12-18 10:32:16.750068541 -0700
++++ Trax.Samples/book/Shopfront/machines/from-features/host.json	2026-12-18 11:18:02.230967207 -0700
+@@ -1 +1 @@
+-{"machines":{"order-return":{"invokes":{"Checking":{"input":{"customerId":"$owner","orderId":"orderId","reason":"reason"},"train":"Shopfront.Trains.ReturnOrder.IReturnOrderTrain"},"Refunding":{"input":{"customerId":"$owner","orderId":"orderId","reason":"reason"},"train":"Shopfront.Trains.ApproveReturn.IApproveReturnTrain"}},"movedBy":{"Accept":{"roles":[["Staff"]]},"Describe":{"roles":[["SupportAgent"]]},"Refuse":{"roles":[["Staff"]]},"Send":{"roles":[["SupportAgent"]]}},"owner":"user","read":{"roles":[["Customer"]]},"readBy":{"roles":[["Staff","SupportAgent"]]},"schemaHash":"361f294b3c2514aebd7b3c7831dd53821eea40bcd1804addf17527f84d77f9d8","start":{"roles":[["Customer"]]},"triggers":{"Accept":{"roles":[["Staff"]]},"Describe":{"roles":[["Customer","SupportAgent"]]},"Refuse":{"roles":[["Staff"]]},"Send":{"roles":[["Customer","SupportAgent"]]}}}},"provenance":{"order-return":{"command Accept":[{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"},{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"command Describe":[{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"}],"command Refuse":[{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"}],"command Send":[{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":20,"scenario":"A return with no reason is refused"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"support.feature","line":17,"scenario":"The agent sends a return with a reason to be checked"},{"file":"support.feature","line":22,"scenario":"The agent cannot send a return with no reason"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"edge Draft Describe Draft":[{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"}],"edge Draft Send Checking":[{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"support.feature","line":17,"scenario":"The agent sends a return with a reason to be checked"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"edge Unchecked Accept Refunding":[{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"},{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"edge Unchecked Refuse Declined":[{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"}],"guard Draft Send":[{"file":"returns.feature","line":20,"scenario":"A return with no reason is refused"},{"file":"support.feature","line":22,"scenario":"The agent cannot send a return with no reason"}],"outcome Checking cancelled":[{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"}],"outcome Checking done":[{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"}],"outcome Checking failed":[{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"outcome Refunding cancelled":[{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"}],"outcome Refunding done":[{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"outcome Refunding failed":[{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"}],"start":[{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":20,"scenario":"A return with no reason is refused"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"staff.feature","line":11,"scenario":"Staff see a customer's return the check could not decide"},{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"},{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"},{"file":"support.feature","line":17,"scenario":"The agent sends a return with a reason to be checked"},{"file":"support.feature","line":22,"scenario":"The agent cannot send a return with no reason"},{"file":"support.feature","line":28,"scenario":"The agent may not accept a return"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"view returns":[{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"staff.feature","line":11,"scenario":"Staff see a customer's return the check could not decide"},{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"}]}},"version":1,"views":{"returns":{"fields":{"reason":{"from":"order-return.reason"},"status":{"from":"order-return.state","labels":{"Accepted":"Accepted","Checking":"Being checked","Declined":"Refused","Draft":"Not sent","Refunding":"Being refunded","Refused":"Refused","Unchecked":"Not checked yet"}}},"readers":{"roles":[["Customer","Staff"]]},"reads":[{"machine":"order-return"}]}}}
++{"machines":{"order-return":{"invokes":{"Checking":{"input":{"customerId":"$owner","orderId":"orderId","reason":"reason"},"train":"Shopfront.Trains.ReturnOrder.IReturnOrderTrain"},"Refunding":{"input":{"customerId":"$owner","orderId":"orderId","reason":"reason"},"train":"Shopfront.Trains.ApproveReturn.IApproveReturnTrain"}},"movedBy":{"Accept":{"roles":[["Staff"]]},"Describe":{"roles":[["SupportAgent"]]},"Refuse":{"roles":[["Staff"]]},"Send":{"roles":[["SupportAgent"]]}},"owner":"user","read":{"roles":[["Customer"]]},"readBy":{"roles":[["Staff","SupportAgent","Finance"]]},"schemaHash":"361f294b3c2514aebd7b3c7831dd53821eea40bcd1804addf17527f84d77f9d8","start":{"roles":[["Customer"]]},"triggers":{"Accept":{"roles":[["Staff"]]},"Describe":{"roles":[["Customer","SupportAgent"]]},"Refuse":{"roles":[["Staff"]]},"Send":{"roles":[["Customer","SupportAgent"]]}}}},"provenance":{"order-return":{"command Accept":[{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"},{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"command Describe":[{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"}],"command Refuse":[{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"}],"command Send":[{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":20,"scenario":"A return with no reason is refused"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"support.feature","line":17,"scenario":"The agent sends a return with a reason to be checked"},{"file":"support.feature","line":22,"scenario":"The agent cannot send a return with no reason"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"edge Draft Describe Draft":[{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"}],"edge Draft Send Checking":[{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"support.feature","line":17,"scenario":"The agent sends a return with a reason to be checked"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"edge Unchecked Accept Refunding":[{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"},{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"edge Unchecked Refuse Declined":[{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"}],"guard Draft Send":[{"file":"returns.feature","line":20,"scenario":"A return with no reason is refused"},{"file":"support.feature","line":22,"scenario":"The agent cannot send a return with no reason"}],"outcome Checking cancelled":[{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"}],"outcome Checking done":[{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"}],"outcome Checking failed":[{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"outcome Refunding cancelled":[{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"}],"outcome Refunding done":[{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"outcome Refunding failed":[{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"}],"start":[{"file":"finance.feature","line":10,"scenario":"Finance see a customer's return"},{"file":"finance.feature","line":14,"scenario":"Finance may not accept a return"},{"file":"finance.feature","line":19,"scenario":"Finance may not send a return"},{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":20,"scenario":"A return with no reason is refused"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":47,"scenario":"A check that fails leaves the return unchecked"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"staff.feature","line":11,"scenario":"Staff see a customer's return the check could not decide"},{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"staff.feature","line":38,"scenario":"A refund that cannot be scheduled leaves the return for staff"},{"file":"staff.feature","line":46,"scenario":"A refund called off leaves the return for staff"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"},{"file":"support.feature","line":17,"scenario":"The agent sends a return with a reason to be checked"},{"file":"support.feature","line":22,"scenario":"The agent cannot send a return with no reason"},{"file":"support.feature","line":28,"scenario":"The agent may not accept a return"},{"file":"support.feature","line":35,"scenario":"Staff accept a return the agent sent and the check could not decide"}],"view returns":[{"file":"finance.feature","line":10,"scenario":"Finance see a customer's return"},{"file":"returns.feature","line":9,"scenario":"A return says which order and why"},{"file":"returns.feature","line":14,"scenario":"A return with a reason is sent to be checked"},{"file":"returns.feature","line":29,"scenario":"The shop accepts the return of Ada's own order"},{"file":"returns.feature","line":38,"scenario":"The shop refuses the return of an order that is not Ada's"},{"file":"returns.feature","line":55,"scenario":"A check called off leaves the return unchecked"},{"file":"staff.feature","line":11,"scenario":"Staff see a customer's return the check could not decide"},{"file":"staff.feature","line":15,"scenario":"Staff accept a return the check could not decide"},{"file":"staff.feature","line":21,"scenario":"Staff refuse a return the check could not decide"},{"file":"staff.feature","line":29,"scenario":"A return staff accept is accepted once its refund is scheduled"},{"file":"support.feature","line":12,"scenario":"The agent fills in a return from the customer's email"}]}},"version":1,"views":{"returns":{"fields":{"reason":{"from":"order-return.reason"},"status":{"from":"order-return.state","labels":{"Accepted":"Accepted","Checking":"Being checked","Declined":"Refused","Draft":"Not sent","Refunding":"Being refunded","Refused":"Refused","Unchecked":"Not checked yet"}}},"readers":{"roles":[["Customer","Finance","Staff"]]},"reads":[{"machine":"order-return"}]}}}
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/Shopfront.Core/Auth/Roles.cs Trax.Samples/book/Shopfront/Shopfront.Core/Auth/Roles.cs
+--- Trax.Samples/book/Shopfront/Shopfront.Core/Auth/Roles.cs	2026-12-18 10:29:30.318436650 -0700
++++ Trax.Samples/book/Shopfront/Shopfront.Core/Auth/Roles.cs	2026-12-18 11:16:59.852692075 -0700
+@@ -5,4 +5,7 @@
+     public const string Customer = "Customer";
+     public const string Staff = "Staff";
+     public const string SupportAgent = "SupportAgent";
++
++    // Reads every order and every return, and moves none of them.
++    public const string Finance = "Finance";
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/Shopfront.Core/Auth/TraxShopfrontCaller.cs Trax.Samples/book/Shopfront/Shopfront.Core/Auth/TraxShopfrontCaller.cs
+--- Trax.Samples/book/Shopfront/Shopfront.Core/Auth/TraxShopfrontCaller.cs	2026-12-18 10:53:29.178213905 -0700
++++ Trax.Samples/book/Shopfront/Shopfront.Core/Auth/TraxShopfrontCaller.cs	2026-12-18 11:16:59.852778498 -0700
+@@ -11,4 +11,6 @@
+     public string? CustomerId => caller.Principal?.Id ?? InvokedRuns.Current(services)?.UserKey;
+     public bool IsStaff =>
+         caller.Principal?.Roles.Contains(Roles.Staff, StringComparer.Ordinal) == true;
++    public bool IsFinance =>
++        caller.Principal?.Roles.Contains(Roles.Finance, StringComparer.Ordinal) == true;
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontCaller.cs Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontCaller.cs
+--- Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontCaller.cs	2026-12-18 10:53:29.178254873 -0700
++++ Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontCaller.cs	2026-12-18 11:16:59.852834343 -0700
+@@ -5,4 +5,5 @@
+ {
+     string? CustomerId { get; }
+     bool IsStaff { get; }
++    bool IsFinance { get; }
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/Shopfront.Core/Data/NoShopfrontCaller.cs Trax.Samples/book/Shopfront/Shopfront.Core/Data/NoShopfrontCaller.cs
+--- Trax.Samples/book/Shopfront/Shopfront.Core/Data/NoShopfrontCaller.cs	2026-12-18 10:53:29.178452876 -0700
++++ Trax.Samples/book/Shopfront/Shopfront.Core/Data/NoShopfrontCaller.cs	2026-12-18 11:16:59.852879228 -0700
+@@ -7,4 +7,5 @@
+ 
+     public string? CustomerId => null;
+     public bool IsStaff => false;
++    public bool IsFinance => false;
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContext.cs Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContext.cs
+--- Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContext.cs	2026-12-18 10:53:29.178452876 -0700
++++ Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContext.cs	2026-12-18 11:16:59.852939031 -0700
+@@ -56,9 +56,12 @@
+             order.Property(o => o.Total).HasPrecision(10, 2);
+             order.HasIndex(o => o.CustomerId);
+             order.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
+-            // A customer reads their own orders; staff read them all; nobody else reads any.
++            // A customer reads their own orders; staff and finance read them all; nobody else
++            // reads any.
+             order.HasQueryFilter(o =>
+-                caller.IsStaff || (caller.CustomerId != null && o.CustomerId == caller.CustomerId)
++                caller.IsStaff
++                || caller.IsFinance
++                || (caller.CustomerId != null && o.CustomerId == caller.CustomerId)
+             );
+         });
+ 
+@@ -68,6 +71,7 @@
+             // An item is readable exactly when its order is.
+             item.HasQueryFilter(i =>
+                 caller.IsStaff
++                || caller.IsFinance
+                 || Set<Order>()
+                     .Any(o =>
+                         o.Id == i.OrderId
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/HostTests.cs Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/HostTests.cs
+--- Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/HostTests.cs	2026-12-18 10:53:29.182042296 -0700
++++ Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/HostTests.cs	2026-12-18 11:16:59.853110103 -0700
+@@ -136,6 +136,9 @@
+         Owners(await SignedIn("lin", Roles.Staff).Post(Orders))
+             .Should()
+             .BeEquivalentTo(["TraxJwt:ada", "TraxJwt:grace"]);
++        Owners(await SignedIn("fay", Roles.Finance).Post(Orders))
++            .Should()
++            .BeEquivalentTo(["TraxJwt:ada", "TraxJwt:grace"]);
+     }
+ 
+     [Test]
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs
+--- Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs	2026-12-18 10:53:29.182042296 -0700
++++ Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs	2026-12-18 11:16:59.852996990 -0700
+@@ -2,9 +2,16 @@
+ 
+ namespace Shopfront.Tests;
+ 
+-internal sealed record TestCaller(string? CustomerId, bool IsStaff) : IShopfrontCaller
++internal sealed record TestCaller(string? CustomerId, bool IsStaff, bool IsFinance = false)
++    : IShopfrontCaller
+ {
+     public static readonly TestCaller Staff = new(CustomerId: null, IsStaff: true);
+ 
++    public static readonly TestCaller Finance = new(
++        CustomerId: null,
++        IsStaff: false,
++        IsFinance: true
++    );
++
+     public static TestCaller Customer(string id) => new(id, IsStaff: false);
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/OrderFilterTests.cs Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/OrderFilterTests.cs
+--- Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/OrderFilterTests.cs	2026-12-18 10:53:29.182348513 -0700
++++ Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/OrderFilterTests.cs	2026-12-18 11:16:59.853048157 -0700
+@@ -56,6 +56,10 @@
+         (await OwnersSeenBy(TestCaller.Staff)).Should().Equal("TraxJwt:ada", "TraxJwt:grace");
+ 
+     [Test]
++    public async Task Orders_Finance_SeeEveryOrder() =>
++        (await OwnersSeenBy(TestCaller.Finance)).Should().Equal("TraxJwt:ada", "TraxJwt:grace");
++
++    [Test]
+     public async Task Orders_Nobody_SeesNothing() =>
+         (await OwnersSeenBy(NoShopfrontCaller.Instance)).Should().BeEmpty();
+ 

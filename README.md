@@ -41,7 +41,7 @@ the server applies and the tests CI runs. Code written in a hurry, by a person o
 out closed instead of open.
 
 <p align="center">
-  <img src="Trax.Docs/images/one-sentence.svg" width="768" alt="One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers may send a return, and anyone else is turned away. Operations: each return's history, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.">
+  <img src="Trax.Docs/images/one-sentence.svg" width="768" alt="One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers and the support agent may send a return, and anyone else is turned away. Operations: each return's history, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.">
 </p>
 
 ## Quick start
@@ -73,11 +73,11 @@ version of each.
 The book's shop is in the repository twice with the same behaviour and the same tests: once with
 Trax, and once by hand in plain ASP.NET Core
 ([`Trax.Samples/book/ShopfrontPlain`](Trax.Samples/book/ShopfrontPlain)). CI builds and tests both.
-Trax's side is 5147 lines and the hand-written side 8264, before counting what the plain side leaves
+Trax's side is 5764 lines and the hand-written side 9356, before counting what the plain side leaves
 out. The figure is counted from the files on every redraw.
 
 <p align="center">
-  <img src="Trax.Docs/images/with-and-without.svg" width="768" alt="The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 580 against 492. Returns: 521 against 215. Refunds: 324 against 312. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1124 against 705. Pages: 236 against 246. Calls from the page: 503 against 34. Tests: 2630 against 2285. In all, 8264 lines against 5147. Trax also writes 3231 lines for you, the TypeScript client, its schema and the migration, counted on neither side.">
+  <img src="Trax.Docs/images/with-and-without.svg" width="768" alt="The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 580 against 492. Returns: 992 against 371. Refunds: 324 against 312. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 706. Pages: 319 against 323. Calls from the page: 557 against 34. Tests: 3046 against 2668. In all, 9356 lines against 5764. Trax also writes 3392 lines for you, the TypeScript client, its schema and the migration, counted on neither side.">
 </p>
 
 ## Example

@@ -6,11 +6,11 @@
   },
   "lexicon": {
     "file": "features/returns.lexicon",
-    "text": "# What the returns features' words mean. `dotnet trax machine from-gherkin` elaborates it to\n# machines/from-features/glossary.json, with the machine it derives.\nVersion: 1\n\nActor: customer \"a customer\"\n  Roles: Customer\n\nMachine: order-return \"return\"\n  Owned by: customer\n  Started by: \"has a return\"\n\n  State: Draft     \"is a draft\"\n  State: Checking  \"is being checked\"\n  State: Accepted  \"is accepted\"\n  State: Refused   \"was refused\"\n  State: Unchecked \"could not be checked\"\n\n  Trigger: Describe \"fills in {subject} for order {orderId} because {reason}\"\n    Input: orderId is a string\n    Input: reason is a string\n    Sets: orderId, reason\n  Trigger: Send \"sends {subject}\"\n\n  Guard: hasReason when reason is not empty\n    Holds: \"has a reason\"\n    Fails: \"has no reason\"\n\n  Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking\n    Takes: orderId, reason\n    Input: customerId from the owner\n    Returns: accepted is a boolean\n    Outcome: \"the return is accepted\"       when accepted is true\n    Outcome: \"the return is refused\"        when accepted is false\n    Outcome: \"the return cannot be checked\" when it fails\n    Outcome: \"the return is called off\"     when it is called off\n\nView: \"returns\"\n  Reads: order-return\n  Field: status from order-return's state\n    Label: Draft     \"Not sent\"\n    Label: Checking  \"Being checked\"\n    Label: Accepted  \"Accepted\"\n    Label: Refused   \"Refused\"\n    Label: Unchecked \"Not checked yet\"\n  Field: reason from order-return's reason\n"
+    "text": "# What the returns features' words mean. `dotnet trax machine from-gherkin` elaborates it to\n# machines/from-features/glossary.json, with the machine it derives.\nVersion: 1\n\nActor: customer \"a customer\"\n  Roles: Customer\nActor: staff \"a staff member\"\n  Roles: Staff\nActor: support \"the support agent\"\n  Roles: SupportAgent\n\nMachine: order-return \"return\"\n  Owned by: customer\n  Read by: staff, support\n  Started by: \"has a return\"\n\n  State: Draft     \"is a draft\"\n  State: Checking  \"is being checked\"\n  State: Accepted  \"is accepted\"\n  State: Refused   \"was refused\"\n  State: Unchecked \"could not be checked\"\n  State: Refunding \"is being refunded\"\n  State: Declined  \"was declined\"\n\n  Trigger: Describe \"fills in {subject} for order {orderId} because {reason}\"\n    Input: orderId is a string\n    Input: reason is a string\n    Sets: orderId, reason\n    Moved by: support\n  Trigger: Send \"sends {subject}\"\n    Moved by: support\n  Trigger: Accept \"accepts {subject}\"\n    Moved by: staff\n  Trigger: Refuse \"refuses {subject}\"\n    Moved by: staff\n\n  Guard: hasReason when reason is not empty\n    Holds: \"has a reason\"\n    Fails: \"has no reason\"\n\n  Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking\n    Takes: orderId, reason\n    Input: customerId from the owner\n    Returns: accepted is a boolean\n    Outcome: \"the return is accepted\"       when accepted is true\n    Outcome: \"the return is refused\"        when accepted is false\n    Outcome: \"the return cannot be checked\" when it fails\n    Outcome: \"the return is called off\"     when it is called off\n\n  Runs: Shopfront.Trains.ApproveReturn.IApproveReturnTrain in Refunding\n    Takes: orderId, reason\n    Input: customerId from the owner\n    Returns: accepted is a boolean\n    Outcome: \"the refund is scheduled\"        when accepted is true\n    Outcome: \"the refund cannot be scheduled\" when it fails\n    Outcome: \"the refund is called off\"       when it is called off\n\nView: \"returns\"\n  Reads: order-return\n  Field: status from order-return's state\n    Label: Draft     \"Not sent\"\n    Label: Checking  \"Being checked\"\n    Label: Accepted  \"Accepted\"\n    Label: Refused   \"Refused\"\n    Label: Unchecked \"Not checked yet\"\n    Label: Refunding \"Being refunded\"\n    Label: Declined  \"Refused\"\n  Field: reason from order-return's reason\n"
   },
   "access": {
     "file": "machines/from-features/access.txt",
-    "text": "@customer: roles Customer\norder-return Describe: customer\norder-return Send: customer\norder-return read: customer\norder-return start: customer\nview returns: customer\n"
+    "text": "@customer: roles Customer\n@staff: roles Staff\n@support: roles SupportAgent\norder-return Accept moved by: staff\norder-return Accept: staff\norder-return Describe moved by: support\norder-return Describe: customer, support\norder-return Refuse moved by: staff\norder-return Refuse: staff\norder-return Send moved by: support\norder-return Send: customer, support\norder-return read by: staff, support\norder-return read: customer\norder-return start: customer\nview returns: customer, staff\n"
   },
   "machine": {
     "file": "machines/from-features/order-return.ir.json",
@@ -49,7 +49,39 @@
             }
           ]
         },
+        "Declined": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
+        },
         "Draft": {
+          "fields": [
+            {
+              "constraints": [],
+              "name": "orderId",
+              "nullable": false,
+              "type": "string"
+            },
+            {
+              "constraints": [],
+              "name": "reason",
+              "nullable": false,
+              "type": "string"
+            }
+          ]
+        },
+        "Refunding": {
           "fields": [
             {
               "constraints": [],
@@ -174,12 +206,57 @@
           ],
           "outcome": "failed",
           "state": "Checking"
+        },
+        "Refunding.cancelled": {
+          "edges": [
+            {
+              "to": "Unchecked"
+            }
+          ],
+          "outcome": "cancelled",
+          "state": "Refunding"
+        },
+        "Refunding.done": {
+          "edges": [
+            {
+              "guard": {
+                "field": "accepted",
+                "rule": "boolEquals",
+                "source": "input",
+                "value": true
+              },
+              "to": "Accepted"
+            }
+          ],
+          "outcome": "done",
+          "output": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "accepted",
+                "nullable": false,
+                "type": "boolean"
+              }
+            ]
+          },
+          "state": "Refunding"
+        },
+        "Refunding.failed": {
+          "edges": [
+            {
+              "to": "Unchecked"
+            }
+          ],
+          "outcome": "failed",
+          "state": "Refunding"
         }
       },
       "states": [
         "Accepted",
         "Checking",
+        "Declined",
         "Draft",
+        "Refunding",
         "Refused",
         "Unchecked"
       ],
@@ -216,10 +293,22 @@
           "guardMessage": "Say why you are sending it back.",
           "to": "Checking",
           "trigger": "Send"
+        },
+        {
+          "from": "Unchecked",
+          "to": "Refunding",
+          "trigger": "Accept"
+        },
+        {
+          "from": "Unchecked",
+          "to": "Declined",
+          "trigger": "Refuse"
         }
       ],
       "triggers": [
+        "Accept",
         "Describe",
+        "Refuse",
         "Send"
       ],
       "version": 1
@@ -238,6 +327,44 @@
                 "reason": "reason"
               },
               "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain"
+            },
+            "Refunding": {
+              "input": {
+                "customerId": "$owner",
+                "orderId": "orderId",
+                "reason": "reason"
+              },
+              "train": "Shopfront.Trains.ApproveReturn.IApproveReturnTrain"
+            }
+          },
+          "movedBy": {
+            "Accept": {
+              "roles": [
+                [
+                  "Staff"
+                ]
+              ]
+            },
+            "Describe": {
+              "roles": [
+                [
+                  "SupportAgent"
+                ]
+              ]
+            },
+            "Refuse": {
+              "roles": [
+                [
+                  "Staff"
+                ]
+              ]
+            },
+            "Send": {
+              "roles": [
+                [
+                  "SupportAgent"
+                ]
+              ]
             }
           },
           "owner": "user",
@@ -248,7 +375,15 @@
               ]
             ]
           },
-          "schemaHash": "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f",
+          "readBy": {
+            "roles": [
+              [
+                "Staff",
+                "SupportAgent"
+              ]
+            ]
+          },
+          "schemaHash": "361f294b3c2514aebd7b3c7831dd53821eea40bcd1804addf17527f84d77f9d8",
           "start": {
             "roles": [
               [
@@ -257,17 +392,33 @@
             ]
           },
           "triggers": {
+            "Accept": {
+              "roles": [
+                [
+                  "Staff"
+                ]
+              ]
+            },
             "Describe": {
               "roles": [
                 [
-                  "Customer"
+                  "Customer",
+                  "SupportAgent"
+                ]
+              ]
+            },
+            "Refuse": {
+              "roles": [
+                [
+                  "Staff"
                 ]
               ]
             },
             "Send": {
               "roles": [
                 [
-                  "Customer"
+                  "Customer",
+                  "SupportAgent"
                 ]
               ]
             }
@@ -276,11 +427,50 @@
       },
       "provenance": {
         "order-return": {
+          "command Accept": [
+            {
+              "file": "staff.feature",
+              "line": 15,
+              "scenario": "Staff accept a return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 29,
+              "scenario": "A return staff accept is accepted once its refund is scheduled"
+            },
+            {
+              "file": "staff.feature",
+              "line": 38,
+              "scenario": "A refund that cannot be scheduled leaves the return for staff"
+            },
+            {
+              "file": "staff.feature",
+              "line": 46,
+              "scenario": "A refund called off leaves the return for staff"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
+            }
+          ],
           "command Describe": [
             {
               "file": "returns.feature",
               "line": 9,
               "scenario": "A return says which order and why"
+            },
+            {
+              "file": "support.feature",
+              "line": 12,
+              "scenario": "The agent fills in a return from the customer's email"
+            }
+          ],
+          "command Refuse": [
+            {
+              "file": "staff.feature",
+              "line": 21,
+              "scenario": "Staff refuse a return the check could not decide"
             }
           ],
           "command Send": [
@@ -313,6 +503,21 @@
               "file": "returns.feature",
               "line": 55,
               "scenario": "A check called off leaves the return unchecked"
+            },
+            {
+              "file": "support.feature",
+              "line": 17,
+              "scenario": "The agent sends a return with a reason to be checked"
+            },
+            {
+              "file": "support.feature",
+              "line": 22,
+              "scenario": "The agent cannot send a return with no reason"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
             }
           ],
           "edge Draft Describe Draft": [
@@ -320,6 +525,11 @@
               "file": "returns.feature",
               "line": 9,
               "scenario": "A return says which order and why"
+            },
+            {
+              "file": "support.feature",
+              "line": 12,
+              "scenario": "The agent fills in a return from the customer's email"
             }
           ],
           "edge Draft Send Checking": [
@@ -347,6 +557,50 @@
               "file": "returns.feature",
               "line": 55,
               "scenario": "A check called off leaves the return unchecked"
+            },
+            {
+              "file": "support.feature",
+              "line": 17,
+              "scenario": "The agent sends a return with a reason to be checked"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
+            }
+          ],
+          "edge Unchecked Accept Refunding": [
+            {
+              "file": "staff.feature",
+              "line": 15,
+              "scenario": "Staff accept a return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 29,
+              "scenario": "A return staff accept is accepted once its refund is scheduled"
+            },
+            {
+              "file": "staff.feature",
+              "line": 38,
+              "scenario": "A refund that cannot be scheduled leaves the return for staff"
+            },
+            {
+              "file": "staff.feature",
+              "line": 46,
+              "scenario": "A refund called off leaves the return for staff"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
+            }
+          ],
+          "edge Unchecked Refuse Declined": [
+            {
+              "file": "staff.feature",
+              "line": 21,
+              "scenario": "Staff refuse a return the check could not decide"
             }
           ],
           "guard Draft Send": [
@@ -354,6 +608,11 @@
               "file": "returns.feature",
               "line": 20,
               "scenario": "A return with no reason is refused"
+            },
+            {
+              "file": "support.feature",
+              "line": 22,
+              "scenario": "The agent cannot send a return with no reason"
             }
           ],
           "outcome Checking cancelled": [
@@ -380,6 +639,37 @@
               "file": "returns.feature",
               "line": 47,
               "scenario": "A check that fails leaves the return unchecked"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
+            }
+          ],
+          "outcome Refunding cancelled": [
+            {
+              "file": "staff.feature",
+              "line": 46,
+              "scenario": "A refund called off leaves the return for staff"
+            }
+          ],
+          "outcome Refunding done": [
+            {
+              "file": "staff.feature",
+              "line": 29,
+              "scenario": "A return staff accept is accepted once its refund is scheduled"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
+            }
+          ],
+          "outcome Refunding failed": [
+            {
+              "file": "staff.feature",
+              "line": 38,
+              "scenario": "A refund that cannot be scheduled leaves the return for staff"
             }
           ],
           "start": [
@@ -417,6 +707,61 @@
               "file": "returns.feature",
               "line": 55,
               "scenario": "A check called off leaves the return unchecked"
+            },
+            {
+              "file": "staff.feature",
+              "line": 11,
+              "scenario": "Staff see a customer's return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 15,
+              "scenario": "Staff accept a return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 21,
+              "scenario": "Staff refuse a return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 29,
+              "scenario": "A return staff accept is accepted once its refund is scheduled"
+            },
+            {
+              "file": "staff.feature",
+              "line": 38,
+              "scenario": "A refund that cannot be scheduled leaves the return for staff"
+            },
+            {
+              "file": "staff.feature",
+              "line": 46,
+              "scenario": "A refund called off leaves the return for staff"
+            },
+            {
+              "file": "support.feature",
+              "line": 12,
+              "scenario": "The agent fills in a return from the customer's email"
+            },
+            {
+              "file": "support.feature",
+              "line": 17,
+              "scenario": "The agent sends a return with a reason to be checked"
+            },
+            {
+              "file": "support.feature",
+              "line": 22,
+              "scenario": "The agent cannot send a return with no reason"
+            },
+            {
+              "file": "support.feature",
+              "line": 28,
+              "scenario": "The agent may not accept a return"
+            },
+            {
+              "file": "support.feature",
+              "line": 35,
+              "scenario": "Staff accept a return the agent sent and the check could not decide"
             }
           ],
           "view returns": [
@@ -444,6 +789,31 @@
               "file": "returns.feature",
               "line": 55,
               "scenario": "A check called off leaves the return unchecked"
+            },
+            {
+              "file": "staff.feature",
+              "line": 11,
+              "scenario": "Staff see a customer's return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 15,
+              "scenario": "Staff accept a return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 21,
+              "scenario": "Staff refuse a return the check could not decide"
+            },
+            {
+              "file": "staff.feature",
+              "line": 29,
+              "scenario": "A return staff accept is accepted once its refund is scheduled"
+            },
+            {
+              "file": "support.feature",
+              "line": 12,
+              "scenario": "The agent fills in a return from the customer's email"
             }
           ]
         }
@@ -460,7 +830,9 @@
               "labels": {
                 "Accepted": "Accepted",
                 "Checking": "Being checked",
+                "Declined": "Refused",
                 "Draft": "Not sent",
+                "Refunding": "Being refunded",
                 "Refused": "Refused",
                 "Unchecked": "Not checked yet"
               }
@@ -469,7 +841,8 @@
           "readers": {
             "roles": [
               [
-                "Customer"
+                "Customer",
+                "Staff"
               ]
             ]
           },
@@ -492,11 +865,27 @@
           "roles": [
             "Customer"
           ]
+        },
+        "staff": {
+          "noun": "a staff member",
+          "roles": [
+            "Staff"
+          ]
+        },
+        "support": {
+          "noun": "the support agent",
+          "roles": [
+            "SupportAgent"
+          ]
         }
       },
       "machines": {
         "order-return": {
           "ownedBy": "customer",
+          "readBy": [
+            "staff",
+            "support"
+          ],
           "noun": "return",
           "start": "has a return",
           "initial": "Draft",
@@ -519,7 +908,9 @@
             "Checking": "is being checked",
             "Accepted": "is accepted",
             "Refused": "was refused",
-            "Unchecked": "could not be checked"
+            "Unchecked": "could not be checked",
+            "Refunding": "is being refunded",
+            "Declined": "was declined"
           },
           "triggers": {
             "Describe": {
@@ -554,10 +945,28 @@
                     }
                   }
                 ]
-              }
+              },
+              "movedBy": [
+                "support"
+              ]
             },
             "Send": {
-              "phrase": "sends {subject}"
+              "phrase": "sends {subject}",
+              "movedBy": [
+                "support"
+              ]
+            },
+            "Accept": {
+              "phrase": "accepts {subject}",
+              "movedBy": [
+                "staff"
+              ]
+            },
+            "Refuse": {
+              "phrase": "refuses {subject}",
+              "movedBy": [
+                "staff"
+              ]
             }
           },
           "guards": {
@@ -621,6 +1030,44 @@
                   "accepted": false
                 }
               }
+            },
+            "Refunding": {
+              "train": "Shopfront.Trains.ApproveReturn.IApproveReturnTrain",
+              "input": {
+                "orderId": "orderId",
+                "reason": "reason",
+                "customerId": "$owner"
+              },
+              "output": [
+                {
+                  "name": "accepted",
+                  "type": "boolean",
+                  "nullable": false,
+                  "constraints": []
+                }
+              ],
+              "outcomes": {
+                "the refund is scheduled": {
+                  "outcome": "done",
+                  "when": {
+                    "rule": "boolEquals",
+                    "source": "input",
+                    "field": "accepted",
+                    "value": true
+                  }
+                },
+                "the refund cannot be scheduled": {
+                  "outcome": "failed"
+                },
+                "the refund is called off": {
+                  "outcome": "cancelled"
+                }
+              },
+              "examples": {
+                "the refund is scheduled": {
+                  "accepted": true
+                }
+              }
             }
           }
         }
@@ -640,7 +1087,9 @@
                 "Checking": "Being checked",
                 "Accepted": "Accepted",
                 "Refused": "Refused",
-                "Unchecked": "Not checked yet"
+                "Unchecked": "Not checked yet",
+                "Refunding": "Being refunded",
+                "Declined": "Refused"
               }
             },
             "reason": {

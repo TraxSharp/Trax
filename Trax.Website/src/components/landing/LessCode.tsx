@@ -1,8 +1,10 @@
 import DemoSection from "./DemoSection";
+import OneChange from "./OneChange";
 import WrittenTwice from "./WrittenTwice";
 
-// The book's shop written twice, with Trax and by hand, counted line by line (WrittenTwice). Placed after
-// the features walk, which shows what the scenarios become; this shows what they save.
+// The book's shop written twice, with Trax and by hand, counted line by line (WrittenTwice), and what one
+// change to it costs on each side (OneChange). Placed after the features walk, which shows what the
+// scenarios become; this shows what they save.
 export default function LessCode() {
   return (
     <DemoSection
@@ -26,6 +28,7 @@ export default function LessCode() {
       ]}
     >
       <WrittenTwice />
+      <OneChange />
     </DemoSection>
   );
 }

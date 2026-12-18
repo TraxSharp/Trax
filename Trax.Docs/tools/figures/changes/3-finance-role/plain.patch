@@ -1,0 +1,235 @@
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/Roles.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/Roles.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/Roles.cs	2026-12-18 10:34:59.986123209 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/Roles.cs	2026-12-18 11:21:26.127036124 -0700
+@@ -5,4 +5,7 @@
+     public const string Customer = "Customer";
+     public const string Staff = "Staff";
+     public const string SupportAgent = "SupportAgent";
++
++    // Reads every order and every return, and moves none of them.
++    public const string Finance = "Finance";
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/RunCaller.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/RunCaller.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/RunCaller.cs	2026-12-18 10:53:29.184491695 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Auth/RunCaller.cs	2026-12-18 11:21:26.127224820 -0700
+@@ -8,4 +8,5 @@
+ {
+     public string? CustomerId { get; set; }
+     public bool IsStaff => false;
++    public bool IsFinance => false;
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/IShopCaller.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/IShopCaller.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/IShopCaller.cs	2026-12-18 10:53:29.184813823 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/IShopCaller.cs	2026-12-18 11:21:26.127123939 -0700
+@@ -5,4 +5,5 @@
+ {
+     string? CustomerId { get; }
+     bool IsStaff { get; }
++    bool IsFinance { get; }
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs	2026-12-18 10:53:29.184927237 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs	2026-12-18 11:21:26.127179254 -0700
+@@ -7,4 +7,5 @@
+ 
+     public string? CustomerId => null;
+     public bool IsStaff => false;
++    public bool IsFinance => false;
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs	2026-12-18 10:26:07.513925032 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs	2026-12-18 11:21:26.127340297 -0700
+@@ -47,17 +47,21 @@
+         modelBuilder.HasDefaultSchema("shop");
+         modelBuilder.Entity<Refund>().HasKey(r => r.ReturnId);
+ 
+-        // A customer reads their own orders; staff read them all; nobody else reads any.
++        // A customer reads their own orders; staff and finance read them all; nobody else reads
++        // any.
+         modelBuilder
+             .Entity<Order>()
+             .HasQueryFilter(o =>
+-                caller.IsStaff || (caller.CustomerId != null && o.CustomerId == caller.CustomerId)
++                caller.IsStaff
++                || caller.IsFinance
++                || (caller.CustomerId != null && o.CustomerId == caller.CustomerId)
+             );
+         // An item is readable exactly when its order is.
+         modelBuilder
+             .Entity<OrderItem>()
+             .HasQueryFilter(i =>
+                 caller.IsStaff
++                || caller.IsFinance
+                 || Set<Order>()
+                     .Any(o =>
+                         o.Id == i.OrderId
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/HttpShopCaller.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/HttpShopCaller.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/HttpShopCaller.cs	2026-12-18 10:53:29.187583857 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/HttpShopCaller.cs	2026-12-18 11:21:26.127279543 -0700
+@@ -9,4 +9,6 @@
+         http.HttpContext?.User.Identity is { IsAuthenticated: true, Name: { } name } ? name : null;
+ 
+     public bool IsStaff => http.HttpContext?.User.IsInRole(Roles.Staff) == true;
++
++    public bool IsFinance => http.HttpContext?.User.IsInRole(Roles.Finance) == true;
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/StaffOnlyFilter.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/StaffOnlyFilter.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/StaffOnlyFilter.cs	2026-12-18 10:53:29.187583857 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Auth/StaffOnlyFilter.cs	2026-12-18 11:21:26.127413766 -0700
+@@ -18,4 +18,29 @@
+             );
+         return group;
+     }
++
++    // Signed in as staff or finance, who read every customer's returns.
++    public static RouteHandlerBuilder StaffOrFinanceOnly(this RouteHandlerBuilder endpoint)
++    {
++        endpoint.AddEndpointFilter(
++            (context, next) =>
++                context.HttpContext.User.IsInRole(Roles.Staff)
++                || context.HttpContext.User.IsInRole(Roles.Finance)
++                    ? next(context)
++                    : ValueTask.FromResult<object?>(Problems.Forbidden())
++        );
++        return endpoint;
++    }
++
++    // Staff only, on one route of a group open to more.
++    public static RouteHandlerBuilder StaffOnly(this RouteHandlerBuilder endpoint)
++    {
++        endpoint.AddEndpointFilter(
++            (context, next) =>
++                context.HttpContext.User.IsInRole(Roles.Staff)
++                    ? next(context)
++                    : ValueTask.FromResult<object?>(Problems.Forbidden())
++        );
++        return endpoint;
++    }
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/StaffReturnsEndpoints.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/StaffReturnsEndpoints.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/StaffReturnsEndpoints.cs	2026-12-18 10:35:25.668568667 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/StaffReturnsEndpoints.cs	2026-12-18 11:21:46.935774853 -0700
+@@ -6,18 +6,19 @@
+ 
+ namespace ShopfrontPlain.Returns;
+ 
+-// Staff read every customer's returns, and accept or refuse the ones the check could not decide.
++// Staff and finance read every customer's returns; staff accept or refuse the ones the check
++// could not decide.
+ // Each read of a customer's return is recorded, and each move is in the return's history under
+ // the staff member who made it.
+ public static class StaffReturnsEndpoints
+ {
+     public static RouteGroupBuilder MapStaffReturns(this IEndpointRouteBuilder app)
+     {
+-        var group = app.MapGroup("/api/staff/returns").StaffOnly();
+-        group.MapGet("/", List);
+-        group.MapGet("/{id:guid}", Get);
+-        group.MapPost("/{id:guid}/accept", Accept);
+-        group.MapPost("/{id:guid}/refuse", Refuse);
++        var group = app.MapGroup("/api/staff/returns").RequireAuthorization();
++        group.MapGet("/", List).StaffOrFinanceOnly();
++        group.MapGet("/{id:guid}", Get).StaffOrFinanceOnly();
++        group.MapPost("/{id:guid}/accept", Accept).StaffOnly();
++        group.MapPost("/{id:guid}/refuse", Refuse).StaffOnly();
+         return group;
+     }
+ 
+@@ -59,7 +60,7 @@
+             return Problems.NotFound();
+         ReadAudit.Record(db, ret, user, clock.GetUtcNow().UtcDateTime);
+         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+-        return Results.Ok(ReturnDto.From(ret, staff: true));
++        return Results.Ok(ReturnDto.From(ret, staff: user.IsInRole(Roles.Staff)));
+     }
+ 
+     // Accepted, the return is refunded: the worker schedules its refund, queued with the move.
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Hosting/HostTests.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Hosting/HostTests.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Hosting/HostTests.cs	2026-12-18 10:53:29.188910439 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Hosting/HostTests.cs	2026-12-18 11:21:46.936021207 -0700
+@@ -117,6 +117,7 @@
+ 
+         (await Owners(SignedIn("grace", Roles.Customer))).Should().Equal("grace");
+         (await Owners(SignedIn("lin", Roles.Staff))).Should().BeEquivalentTo(["ada", "grace"]);
++        (await Owners(SignedIn("fay", Roles.Finance))).Should().BeEquivalentTo(["ada", "grace"]);
+     }
+ 
+     [Test]
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Orders/OrderFilterTests.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Orders/OrderFilterTests.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Orders/OrderFilterTests.cs	2026-12-18 10:53:29.189107611 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Orders/OrderFilterTests.cs	2026-12-18 11:21:46.935958479 -0700
+@@ -57,6 +57,10 @@
+         (await OwnersSeenBy(TestCaller.Staff)).Should().Equal("ada", "grace");
+ 
+     [Test]
++    public async Task Orders_Finance_SeeEveryOrder() =>
++        (await OwnersSeenBy(TestCaller.Finance)).Should().Equal("ada", "grace");
++
++    [Test]
+     public async Task Orders_Nobody_SeesNothing() =>
+         (await OwnersSeenBy(NoShopCaller.Instance)).Should().BeEmpty();
+ 
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.Finance.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.Finance.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.Finance.cs	1969-12-31 17:00:00.000000000 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.Finance.cs	2026-12-18 11:21:46.936134431 -0700
+@@ -0,0 +1,16 @@
++using Reqnroll;
++using ShopfrontPlain.Auth;
++
++namespace ShopfrontPlain.Tests.Returns;
++
++// The step of Shopfront's features/finance.feature that the others do not have. Finance read the
++// staff routes' list, so the person reads the view as staff do.
++public sealed partial class ReturnSteps
++{
++    [Given(@"^(\w+) is a finance clerk$")]
++    public void IsAFinanceClerk(string person)
++    {
++        people[person] = ReturnsHost.ClientFor($"{person}-{Guid.NewGuid():N}", Roles.Finance);
++        staff.Add(person);
++    }
++}
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ShopfrontPlain.Tests.csproj Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ShopfrontPlain.Tests.csproj
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ShopfrontPlain.Tests.csproj	2026-12-18 10:36:21.952775233 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ShopfrontPlain.Tests.csproj	2026-12-18 11:21:46.936090448 -0700
+@@ -9,7 +9,7 @@
+   </PropertyGroup>
+ 
+   <ItemGroup>
+-    <!-- Shopfront's returns, staff and support features, the same files, run against the plain
++    <!-- Shopfront's returns, staff, support and finance features, the same files, run against the plain
+          hub by the step bindings in Returns/. Reqnroll writes a test class for each. -->
+     <ReqnrollFeatureFiles
+       Include="..\..\..\Shopfront\features\returns.feature"
+@@ -23,6 +23,10 @@
+       Include="..\..\..\Shopfront\features\support.feature"
+       Link="Features\%(Filename)%(Extension)"
+     />
++    <ReqnrollFeatureFiles
++      Include="..\..\..\Shopfront\features\finance.feature"
++      Link="Features\%(Filename)%(Extension)"
++    />
+   </ItemGroup>
+ 
+   <ItemGroup>
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestCaller.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestCaller.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestCaller.cs	2026-12-18 10:53:29.189676714 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/TestCaller.cs	2026-12-18 11:21:46.935893005 -0700
+@@ -2,9 +2,16 @@
+ 
+ namespace ShopfrontPlain.Tests;
+ 
+-internal sealed record TestCaller(string? CustomerId, bool IsStaff) : IShopCaller
++internal sealed record TestCaller(string? CustomerId, bool IsStaff, bool IsFinance = false)
++    : IShopCaller
+ {
+     public static readonly TestCaller Staff = new(CustomerId: null, IsStaff: true);
+ 
++    public static readonly TestCaller Finance = new(
++        CustomerId: null,
++        IsStaff: false,
++        IsFinance: true
++    );
++
+     public static TestCaller Customer(string id) => new(id, IsStaff: false);
+ }

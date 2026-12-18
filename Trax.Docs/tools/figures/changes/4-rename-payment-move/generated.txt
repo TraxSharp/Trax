@@ -1,0 +1,6 @@
+Trax.Samples/book/Shopfront/machines/checkout/checkout.ir.json
+Trax.Samples/book/Shopfront/machines/checkout/differential.json
+Trax.Samples/book/Shopfront/web/src/trax/checkout/checkout.client.g.ts
+Trax.Samples/book/Shopfront/web/src/trax/checkout/checkout.contexts.g.ts
+Trax.Samples/book/Shopfront/web/src/trax/checkout/checkout.machine.g.ts
+Trax.Samples/book/Shopfront/web/src/trax/manifest.json

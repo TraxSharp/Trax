@@ -190,7 +190,15 @@ export default function PackageList() {
         <p className="mt-2 text-text-muted">
           {total} packages in one repository, released together at one version,
           all on NuGet and all MIT licensed. There is no commercial edition, and
-          there will not be one.
+          there will not be one. Trax is maintained by{" "}
+          <a href="https://github.com/Theauxm" className="font-medium text-accent hover:text-accent-hover">
+            Theauxm
+          </a>
+          ; issues and pull requests go to{" "}
+          <a href="https://github.com/TraxSharp/Trax" className="font-medium text-accent hover:text-accent-hover">
+            the repository
+          </a>
+          .
         </p>
         <p className="mt-2 text-text-muted">
           Trax needs .NET 10. Runs are recorded in Postgres, or in SQLite or memory while you try it. RabbitMQ is only for

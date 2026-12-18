@@ -1,0 +1,264 @@
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/Checkout.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/Checkout.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/Checkout.cs	2026-12-18 10:53:29.184605530 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/Checkout.cs	2026-12-18 11:15:09.653269862 -0700
+@@ -12,6 +12,7 @@
+     public IReadOnlyList<OrderLine>? Lines { get; set; }
+     public string? Address { get; set; }
+     public string? PaymentToken { get; set; }
++    public string? GiftMessage { get; set; }
+     public Guid? OrderId { get; set; }
+ 
+     // The run Placing queued. Only its outcome moves the checkout on.
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs	2026-12-18 10:53:29.184605530 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs	2026-12-18 11:15:09.653345675 -0700
+@@ -2,9 +2,11 @@
+ 
+ namespace ShopfrontPlain.Checkouts;
+ 
+-// What an event carries: SetLines the lines, SetAddress the address, ChoosePayment the token.
++// What an event carries: SetLines the lines, SetAddress the address, ChoosePayment the token
++// and an optional gift message.
+ public sealed record CheckoutInput(
+     IReadOnlyList<OrderLine>? Lines = null,
+     string? Address = null,
+-    string? PaymentToken = null
++    string? PaymentToken = null,
++    string? GiftMessage = null
+ );
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs	2026-12-18 10:53:29.184605530 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs	2026-12-18 11:15:09.653412020 -0700
+@@ -13,6 +13,8 @@
+     public const string NeedsCartAndAddress =
+         "Put something in the cart and give an address to send it to.";
+     public const string NeedsPayment = "Choose how to pay.";
++    public const string GiftMessageTooLong = "A gift message is at most 200 characters.";
++    public const int GiftMessageMaxLength = 200;
+ 
+     // A cart left alone this long is abandoned. Every entry to Cart restarts the timer.
+     public static readonly TimeSpan CartTimeout = TimeSpan.FromHours(2);
+@@ -51,6 +53,8 @@
+                 when checkout.Lines is not { Count: > 0 } || string.IsNullOrEmpty(input.Address) =>
+                 NeedsCartAndAddress,
+             ChoosePayment when string.IsNullOrEmpty(input.PaymentToken) => NeedsPayment,
++            ChoosePayment when input.GiftMessage?.Length > GiftMessageMaxLength =>
++                GiftMessageTooLong,
+             _ => null,
+         };
+ 
+@@ -99,11 +103,13 @@
+                 break;
+             case ChoosePayment:
+                 checkout.PaymentToken = input.PaymentToken;
++                checkout.GiftMessage = input.GiftMessage;
+                 break;
+             case StartOver:
+                 checkout.Lines = null;
+                 checkout.Address = null;
+                 checkout.PaymentToken = null;
++                checkout.GiftMessage = null;
+                 break;
+             case CheckoutTrigger.PlaceOrder or Retry:
+                 var run = Run.Queued(
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0007_gift_message.sql Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0007_gift_message.sql
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0007_gift_message.sql	1969-12-31 17:00:00.000000000 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0007_gift_message.sql	2026-12-18 11:15:09.653493654 -0700
+@@ -0,0 +1,2 @@
++-- A checkout's optional gift message, given with the payment.
++ALTER TABLE shop."Checkouts" ADD COLUMN "GiftMessage" text NULL;
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutContextDto.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutContextDto.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutContextDto.cs	2026-12-18 10:53:29.187708562 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutContextDto.cs	2026-12-18 11:15:09.653537076 -0700
+@@ -7,6 +7,7 @@
+     IReadOnlyList<OrderLine>? Lines,
+     string? Address,
+     string? PaymentToken,
++    string? GiftMessage,
+     Guid? OrderId,
+     Guid? ParcelId
+ );
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutDto.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutDto.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutDto.cs	2026-12-18 10:53:29.187758647 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Checkouts/CheckoutDto.cs	2026-12-18 11:15:09.653584996 -0700
+@@ -16,7 +16,14 @@
+             c.Id,
+             c.Revision,
+             c.State.ToString(),
+-            new CheckoutContextDto(c.Lines, c.Address, c.PaymentToken, c.OrderId, c.ParcelId),
++            new CheckoutContextDto(
++                c.Lines,
++                c.Address,
++                c.PaymentToken,
++                c.GiftMessage,
++                c.OrderId,
++                c.ParcelId
++            ),
+             c.DueAt,
+             c.CreatedAt,
+             [.. CheckoutRules.AvailableEvents(c.State).Select(e => e.ToString())],
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs	2026-12-18 10:53:29.188765616 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs	2026-12-18 11:15:25.302131911 -0700
+@@ -204,4 +204,38 @@
+ 
+         (await Get(ada, id)).State.Should().Be("Delivered");
+     }
++
++    // Takes a new checkout of two mugs to Address, and pays with this gift message.
++    private static async Task<HttpResponseMessage> PayWith(HttpClient client, string giftMessage)
++    {
++        var id = await Start(client).ConfigureAwait(false);
++        await Send(client, id, "SetLines", new([new OrderLine("MUG", 2)])).ConfigureAwait(false);
++        await Send(client, id, "SetAddress", new(Address: "1 Main St")).ConfigureAwait(false);
++        return await Send(
++                client,
++                id,
++                "ChoosePayment",
++                new(PaymentToken: "tok_visa", GiftMessage: giftMessage)
++            )
++            .ConfigureAwait(false);
++    }
++
++    [Test]
++    public async Task ChoosePayment_WithAGiftMessage_ShowsItInTheContext()
++    {
++        var paid = await Read<CheckoutDto>(await PayWith(SignedIn("ada"), "Happy birthday"));
++
++        paid.Context.GiftMessage.Should().Be("Happy birthday");
++    }
++
++    [Test]
++    public async Task ChoosePayment_WithAGiftMessageOver200Characters_IsRefusedWithTheReason()
++    {
++        var refused = await PayWith(SignedIn("ada"), new string('x', 201));
++
++        var problem = await refused.Content.ReadFromJsonAsync<Problem>();
++        problem
++            .Should()
++            .Be(new Problem("GUARD_FAILED", "A gift message is at most 200 characters."));
++    }
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts
+--- Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts	2026-12-18 10:53:29.190218746 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts	2026-12-18 11:15:09.653685616 -0700
+@@ -31,6 +31,8 @@
+     return { code: "GUARD_FAILED", message: "Put something in the cart and give an address to send it to." };
+   if (move.event === "ChoosePayment" && !move.input.paymentToken)
+     return { code: "GUARD_FAILED", message: "Choose how to pay." };
++  if (move.event === "ChoosePayment" && (move.input.giftMessage?.length ?? 0) > 200)
++    return { code: "GUARD_FAILED", message: "A gift message is at most 200 characters." };
+   return null;
+ }
+ 
+@@ -47,13 +49,16 @@
+     case "Back":
+       return { state: state === "Payment" ? "Address" : "Cart", context };
+     case "ChoosePayment":
+-      return { state: "Payment", context: { ...context, paymentToken: move.input.paymentToken } };
++      return {
++        state: "Payment",
++        context: { ...context, paymentToken: move.input.paymentToken, giftMessage: move.input.giftMessage ?? null },
++      };
+     case "PlaceOrder":
+     case "Retry":
+       return { state: "Placing", context };
+     case "Track":
+       return { state: "Shipping", context };
+     case "StartOver":
+-      return { state: "Cart", context: { ...context, lines: null, address: null, paymentToken: null } };
++      return { state: "Cart", context: { ...context, lines: null, address: null, paymentToken: null, giftMessage: null } };
+   }
+ }
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts
+--- Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts	2026-12-18 10:27:59.024215467 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts	2026-12-18 11:15:09.653799381 -0700
+@@ -62,7 +62,7 @@
+   SetLines: { lines: OrderLine[] };
+   SetAddress: { address: string };
+   Back: undefined;
+-  ChoosePayment: { paymentToken: string };
++  ChoosePayment: { paymentToken: string; giftMessage?: string | null };
+   PlaceOrder: undefined;
+   Retry: undefined;
+   StartOver: undefined;
+@@ -75,6 +75,7 @@
+   lines?: OrderLine[] | null;
+   address?: string | null;
+   paymentToken?: string | null;
++  giftMessage?: string | null;
+   orderId?: string | null;
+   parcelId?: string | null;
+ };
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/checkout.test.ts Trax.Samples/book/ShopfrontPlain/web/src/checkout.test.ts
+--- Trax.Samples/book/ShopfrontPlain/web/src/checkout.test.ts	2026-12-18 10:53:29.190218746 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/checkout.test.ts	2026-12-18 11:15:18.086758584 -0700
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import { CheckoutController, type CheckoutServer } from "./api/checkout";
+-import type { CheckoutContext, CheckoutEvent, CheckoutSnapshot } from "./api/types";
++import type { CheckoutContext, CheckoutEvent, CheckoutSnapshot, CheckoutState } from "./api/types";
+ 
+ // A server that answers with `snapshot`, records the events it is sent, and never answers one, so
+ // what the page shows is the controller's prediction.
+@@ -17,8 +17,8 @@
+   return { server, events };
+ }
+ 
+-async function open(context: CheckoutContext) {
+-  const { server, events } = host({ id: "c-1", revision: 1, state: "Cart", context });
++async function open(context: CheckoutContext, state: CheckoutState = "Cart") {
++  const { server, events } = host({ id: "c-1", revision: 1, state, context });
+   const controller = new CheckoutController(server);
+   await controller.start();
+   return { controller, events };
+@@ -40,6 +40,14 @@
+     controller.dispose();
+   });
+ 
++  it("takes a gift message of at most 200 characters with the payment", async () => {
++    const { controller } = await open({ lines: [{ sku: "MUG", quantity: 2 }], address: "1 Main St" }, "Address");
++
++    expect(controller.can("ChoosePayment", { paymentToken: "tok_visa", giftMessage: "Happy birthday" })).toBe(true);
++    expect(controller.can("ChoosePayment", { paymentToken: "tok_visa", giftMessage: "x".repeat(201) })).toBe(false);
++    controller.dispose();
++  });
++
+   it("shows new lines at once, and sends the server the event", async () => {
+     const { controller, events } = await open({ lines: [] });
+ 
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx
+--- Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx	2026-12-18 10:53:29.190089713 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx	2026-12-18 11:15:18.086671179 -0700
+@@ -21,6 +21,7 @@
+ 
+ export function Checkout({ checkout }: { checkout: CheckoutView }) {
+   const [address, setAddress] = useState("");
++  const [giftMessage, setGiftMessage] = useState("");
+   const { status, error, snapshot, state, pending, problem, send, can, forget } = checkout;
+ 
+   if (status === "loading") return <p>Loading your checkout...</p>;
+@@ -53,8 +54,13 @@
+       )}
+       {state === "Address" && (
+         <>
+-          <button onClick={() => send("ChoosePayment", { paymentToken: "tok_visa" })}>Pay by card</button>
+-          <button onClick={() => send("ChoosePayment", { paymentToken: "tok_chargeDeclined" })}>
++          <input
++            value={giftMessage}
++            onChange={(e) => setGiftMessage(e.target.value)}
++            placeholder="A gift message (optional)"
++          />
++          <button onClick={() => send("ChoosePayment", { paymentToken: "tok_visa", giftMessage })}>Pay by card</button>
++          <button onClick={() => send("ChoosePayment", { paymentToken: "tok_chargeDeclined", giftMessage })}>
+             Pay with a test card that declines
+           </button>
+           <button onClick={() => send("Back")}>Back</button>
+@@ -62,6 +68,7 @@
+       )}
+       {state === "Payment" && (
+         <>
++          {checkout.context?.giftMessage && <p>Gift message: {checkout.context.giftMessage}</p>}
+           <button onClick={() => send("PlaceOrder")}>Place order</button>
+           <button onClick={() => send("Back")}>Back</button>
+         </>

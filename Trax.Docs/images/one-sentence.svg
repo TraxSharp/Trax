@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 400" width="768" height="400" role="img" aria-labelledby="title">
-  <title id="title">One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers may send a return, and anyone else is turned away. Operations: each return's history, Not sent, Being checked, Accepted, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.</title>
+  <title id="title">One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers and the support agent may send a return, and anyone else is turned away. Operations: each return's history, Not sent, Being checked, Accepted, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.</title>
   <defs><marker id="a686560" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#686560"/></marker></defs>
 <rect width="768" height="400" fill="#151515"/>
   <text x="134" y="24" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12px;font-weight:400;fill:#a09d96">returns.feature</text>
@@ -39,7 +39,7 @@
   <text x="336" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:10.5px;font-weight:700;fill:#f2a7c3;letter-spacing:0.6px">SECURITY</text>
   <rect x="324" y="210" width="120" height="84" rx="6" fill="#181818" stroke="#2a2a28" stroke-width="1"/>
   <text x="334" y="230" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#e4e2de">Send a return</tspan></text>
-  <text x="334" y="247" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#a09d96">customers only</tspan></text>
+  <text x="334" y="247" xml:space="preserve" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px"><tspan fill="#a09d96">customers and support</tspan></text>
   <text x="326" y="316" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">Anyone else is</text>
   <text x="326" y="333" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#a09d96">turned away.</text>
   <path d="M533,146 L533,166" fill="none" stroke="#686560" stroke-width="1.5" marker-end="url(#a686560)"/>

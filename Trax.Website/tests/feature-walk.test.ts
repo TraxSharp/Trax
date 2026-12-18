@@ -78,7 +78,7 @@ test("every access line a moment lights or shows is in access.txt", () => {
     for (const p of s.lit) if (p.startsWith("access:")) assert.ok(lines.includes(p.slice(7)), p);
     if (s.derived.from === "access") for (const l of s.derived.lines) assert.ok(lines.includes(l), l);
   }
-  for (const l of ["@customer: roles Customer", "order-return start: customer", "order-return Describe: customer", "order-return Send: customer", "view returns: customer"])
+  for (const l of ["@customer: roles Customer", "order-return start: customer", "order-return Describe: customer, support", "order-return Send: customer, support", "view returns: customer, staff"])
     assert.ok(lines.includes(l), l);
 });
 

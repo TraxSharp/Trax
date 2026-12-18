@@ -462,7 +462,7 @@ def rich(f, x, y, parts, size=13, mono=False, anchor="start"):
     f.add(f'<text x="{x}" y="{y}"{extra} xml:space="preserve" style="font-family:{fam};font-size:{size}px">{spans}</text>')
 
 
-f = Fig("one-sentence", 400, "One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers may send a return, and anyone else is turned away. Operations: each return's history, Not sent, Being checked, Accepted, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.")
+f = Fig("one-sentence", 400, "One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers and the support agent may send a return, and anyone else is turned away. Operations: each return's history, Not sent, Being checked, Accepted, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.")
 f.text(134, 24, "returns.feature", 12, MUTED, mono=True)
 f.rect(134, 32, 500, 92, fill="#13241d", stroke=STATE, sw=1.2, rx=10)
 rich(f, 150, 54, [("Scenario: A return with no reason is refused", MUTED)], 12.5, True)
@@ -476,7 +476,7 @@ cols = [
      ["The calls to the", "server are written", "for you. The page", "is yours."]),
     ("QA", [[("✓ ", STATE), ("A return with no", TEXT)], [("reason is refused", TEXT)]],
      ["Runs against the", "real server on", "every change."]),
-    ("SECURITY", [[("Send a return", TEXT)], [("customers only", MUTED)]],
+    ("SECURITY", [[("Send a return", TEXT)], [("customers and support", MUTED)]],
      ["Anyone else is", "turned away."]),
     ("OPERATIONS", [[("● ", LINE), ("Not sent", TEXT)], [("● ", "#d4a24c"), ("Being checked", TEXT)], [("● ", STATE), ("Accepted", TEXT)]],
      ["Each return's", "history, in the", "dashboard Trax", "ships with."]),
@@ -538,9 +538,11 @@ rows = [
     ("Placing an order", "price, stock, fraud, pay once",
      "a service per step, the endpoints", files(f"{PC}/PlaceOrder/*.cs", f"{PC}/Fraud/*.cs", f"{PC}/Payments/*.cs", f"{PH}/Orders/*.cs"),
      "one workflow and its steps", files(f"{SC}/Trains/PlaceOrder/**/*.cs", f"{SC}/Fraud/*.cs", f"{SC}/Payments/*.cs", f"{SC}/Machines/InvokedRuns.cs")),
-    ("Returns", "who may, the states, the reason",
-     "the rules, a job, the endpoints", files(f"{PC}/Returns/*.cs", f"{PH}/Returns/*.cs"),
-     "a feature file, one step", files(f"{SHOP}/features/returns.feature", f"{SHOP}/features/returns.lexicon", f"{SC}/Trains/ReturnOrder/**/*.cs")),
+    ("Returns", "who may, the states, staff and the agent",
+     "the rules, two jobs, the endpoints", files(f"{PC}/Returns/*.cs", f"{PH}/Returns/*.cs"),
+     "three feature files, two steps", files(f"{SHOP}/features/returns.feature", f"{SHOP}/features/staff.feature",
+                                            f"{SHOP}/features/support.feature", f"{SHOP}/features/returns.lexicon",
+                                          f"{SC}/Trains/ReturnOrder/**/*.cs", f"{SC}/Trains/ApproveReturn/**/*.cs")),
     ("Refunds", "two answers, retried, never twice",
      "a job, saved progress, backoff", files(f"{PC}/Refunds/*.cs", f"{PC}/Mail/*.cs"),
      "a workflow, a checkpoint", files(f"{SC}/Trains/RefundReturn/**/*.cs", f"{SC}/Returns/*.cs", f"{SC}/Mail/*.cs")),
@@ -622,4 +624,82 @@ f.text(RX, y + 32, str(trax_total), 20, STATE, 600)
 f.lines(16, y + 60, [f"Counted with wc -l, blank lines and comments included. Trax also writes {generated} lines for you (the TypeScript client, its schema and the",
                      "migration), counted on neither side. The plain side leaves out the operations console, the deploy tool, live updates,",
                      "safe repeats of a request and more; its README lists them all."], 11.5, MUTED, 16)
+f.write()
+
+# ---------------------------------------------------------------- one change
+# Four changes made to both shops, each a patch in changes/ (its README says how they were made). Counted from the
+# patches on every run: the lines each side adds and removes by hand, and the files it touches, leaving out the files
+# changes/<change>/generated.txt lists, which a command wrote.
+CHANGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "changes")
+# (folder, the change, why Trax costs more where it does; empty where it does not)
+CHANGE_ROWS = [
+    ("1-return-window", "Returns close 30 days after the order",
+     "The order's date is not in the return, so Trax needs a lookup class besides the rule and the scenario."),
+    ("2-gift-message", "An optional gift message at checkout",
+     "Trax costs more only in its tests, which spell out their GraphQL; the shop's own code is smaller."),
+    ("3-finance-role", "A finance role that reads every order and return", ""),
+    ("4-rename-payment-move", "Rename ChoosePayment to SetPayment", ""),
+]
+
+
+def patch_counts(path, generated):
+    # Lines added and removed by hand, the files they are in, and what a command wrote, from a unified diff.
+    files, cur = {}, None
+    with open(path, encoding="utf-8") as fh:
+        for line in fh.read().split("\n"):
+            if line.startswith("diff "):
+                cur = None
+            elif line.startswith("+++ "):
+                cur = line[4:].split("\t")[0].strip()
+                files[cur] = [0, 0]
+            elif line.startswith("--- ") or cur is None:
+                continue
+            elif line.startswith("+"):
+                files[cur][0] += 1
+            elif line.startswith("-"):
+                files[cur][1] += 1
+    hand = {k: v for k, v in files.items() if k not in generated}
+    made = {k: v for k, v in files.items() if k in generated}
+    return ({"added": sum(v[0] for v in hand.values()), "removed": sum(v[1] for v in hand.values()), "files": len(hand)},
+            {"lines": sum(v[0] + v[1] for v in made.values()), "files": len(made)})
+
+
+changes = []
+for folder, title, note in CHANGE_ROWS:
+    with open(os.path.join(CHANGES, folder, "generated.txt"), encoding="utf-8") as fh:
+        made = set(fh.read().split())
+    trax, written = patch_counts(os.path.join(CHANGES, folder, "trax.patch"), made)
+    plain, _ = patch_counts(os.path.join(CHANGES, folder, "plain.patch"), set())
+    changes.append({"folder": folder, "change": title, "note": note, "plain": plain, "trax": trax, "generated": written})
+
+with open(os.path.join(ROOT, "Trax.Website/src/data/one-change.json"), "w") as fh:
+    json.dump({"generator": "Trax.Docs/tools/figures/draw.py", "changes": changes}, fh, indent=1)
+    fh.write("\n")
+
+changed = lambda side: side["added"] + side["removed"]
+H_ROW = 58
+f = Fig("one-change", 44 + H_ROW * len(changes) + 40,
+        "What one change costs in the book's shop, written twice: lines added and removed by hand, plain ASP.NET Core against Trax. "
+        + " ".join(f"{c['change']}: {changed(c['plain'])} lines in {c['plain']['files']} files against "
+                   f"{changed(c['trax'])} lines in {c['trax']['files']} files." for c in changes)
+        + " What a command writes for Trax is counted on neither side.")
+LX, RX, BAR = 236, 506, 160
+PX = BAR / max(max(changed(c["plain"]), changed(c["trax"])) for c in changes)
+f.text(LX, 28, "Plain ASP.NET Core", 14, TEXT, 600)
+f.text(RX, 28, "With Trax", 14, STATE, 600)
+y = 44
+for c in changes:
+    cut = c["change"].rfind(" ", 0, 26) if len(c["change"]) > 26 else len(c["change"])
+    f.text(16, y + 14, c["change"][:cut], 13.5)
+    f.text(16, y + 30, c["change"][cut + 1:], 13.5)
+    for x, side, col in ((LX, c["plain"], LINE), (RX, c["trax"], STATE)):
+        w = max(round(changed(side) * PX), 3)
+        f.add(f'<rect x="{x}" y="{y + 3}" width="{w}" height="14" rx="3" fill="{col}" fill-opacity="0.4" stroke="{col}"/>')
+        f.text(x + w + 8, y + 15, f"{changed(side)}", 12.5)
+        f.text(x, y + 33, f"+{side['added']} -{side['removed']}, {side['files']} files", 11, MUTED, mono=True)
+    if c["note"]:
+        f.text(16, y + 49, c["note"], 11, MUTED)
+    y += H_ROW
+f.lines(16, y + 6, ["Lines added and removed by hand, from the same starting point on each side. What a command writes for Trax (the",
+                     "machine files and the TypeScript client) is counted on neither side."], 11.5, MUTED, 16)
 f.write()

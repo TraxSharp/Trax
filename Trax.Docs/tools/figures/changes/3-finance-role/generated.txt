@@ -1,0 +1,3 @@
+Trax.Samples/book/Shopfront/machines/from-features/access.txt
+Trax.Samples/book/Shopfront/machines/from-features/glossary.json
+Trax.Samples/book/Shopfront/machines/from-features/host.json

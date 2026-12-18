@@ -140,7 +140,7 @@ export const roles: Role[] = [
     id: "security",
     who: "Security",
     hue: "pink",
-    preview: [{ text: "Send a return" }, { text: "customers only", tone: "muted" }],
+    preview: [{ text: "Send a return" }, { text: "customers and support", tone: "muted" }],
     caption: "Anyone else is turned away, by the server.",
     provides: [
       "The glossary says who a customer is: anyone signed in with the Customer role. The role comes from the sign-in the app already has; Trax reads the roles ASP.NET Core hands it. Each move goes only to the people the scenarios have make it.",
@@ -151,7 +151,7 @@ export const roles: Role[] = [
       {
         source: `${SHOP}/machines/from-features/access.txt`,
         label: "every grant, generated from the scenarios, in",
-        lines: ["@customer: roles Customer", "order-return Send: customer", "order-return read: customer"],
+        lines: ["@customer: roles Customer", "@support: roles SupportAgent", "order-return Send: customer, support", "order-return read: customer"],
       },
       {
         source: "Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/CallerRules.cs",
