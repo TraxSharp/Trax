@@ -89,6 +89,8 @@ app.MapRunOperations();
 app.MapScheduling();
 app.MapCheckouts();
 app.MapReturns();
+app.MapStaffReturns();
+app.MapSupportReturns();
 
 app.MapHealthChecks("/health/live", new() { Predicate = check => check.Tags.Contains("live") })
     .AllowAnonymous();

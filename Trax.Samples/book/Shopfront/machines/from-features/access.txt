@@ -1,6 +1,15 @@
 @customer: roles Customer
-order-return Describe: customer
-order-return Send: customer
+@staff: roles Staff
+@support: roles SupportAgent
+order-return Accept moved by: staff
+order-return Accept: staff
+order-return Describe moved by: support
+order-return Describe: customer, support
+order-return Refuse moved by: staff
+order-return Refuse: staff
+order-return Send moved by: support
+order-return Send: customer, support
+order-return read by: staff, support
 order-return read: customer
 order-return start: customer
-view returns: customer
+view returns: customer, staff

@@ -10,7 +10,9 @@ public sealed record ReturnDto(
     IReadOnlyList<string> AvailableMoves
 )
 {
-    public static ReturnDto From(OrderReturn ret) =>
+    // The moves are the ones the reader may make: a customer's on their draft, staff's on a return
+    // the check could not decide.
+    public static ReturnDto From(OrderReturn ret, bool staff = false) =>
         new(
             ret.Id,
             ret.Revision,
@@ -18,6 +20,6 @@ public sealed record ReturnDto(
             ret.OrderId,
             ret.Reason,
             ret.CreatedAt,
-            ReturnRules.AvailableMoves(ret.State)
+            ReturnRules.AvailableMoves(ret.State, staff)
         );
 }

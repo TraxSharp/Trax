@@ -405,7 +405,9 @@ type OrderReturnMachineResult {
 enum OrderReturnMachineState {
   Accepted
   Checking
+  Declined
   Draft
+  Refunding
   Refused
   Unchecked
 }
@@ -632,7 +634,7 @@ type ReturnsOrderReturnRow {
 
 "The view 'returns': what it reads, for the caller."
 type ReturnsView {
-  "The caller's own instances of 'order-return'."
+  "The instances of 'order-return' the caller may read: their own, and every owner's for a role the machine is read by."
   orderReturn: [ReturnsOrderReturnRow!]!
 }
 

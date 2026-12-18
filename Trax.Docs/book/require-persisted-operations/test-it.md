@@ -293,7 +293,7 @@ The hub runs the documents it registered and nothing else: the storefront's, the
 for its machines and for following runs, and the console's. A document sent as text is refused in
 every environment, unless a developer turns that off on their own machine.
 
-The last chapter deploys Shopfront.
+The next chapter deploys Shopfront.
 
 ## SDK Reference
 

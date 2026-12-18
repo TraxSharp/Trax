@@ -43,6 +43,8 @@ quick start, and each chapter compiles as the whole project so far.
 | | [18. Checkout in the browser](/docs/book/checkout-in-the-browser) | checkout in React | the TypeScript twin |
 | | [19. Require persisted operations](/docs/book/require-persisted-operations) | only known documents run | persisted operations |
 | Shipping it | [20. Deploy](/docs/book/deploy) | a hub and its workers, deployed | `trax deploy`, migrations, drains, health checks |
+| People in the loop | [21. Staff decide returns](/docs/book/staff-decide-returns) | a staff page | reading and moving across owners, pushed views |
+| | [22. A support agent](/docs/book/a-support-agent) | an agent that files returns from emails | an agent held to the features' grants |
 
 [What Trax does](/docs/what-trax-does) has the same features grouped by capability, with the page
 that explains each.
@@ -241,6 +243,25 @@ new version over a running one, and decide what guards the console.
 You learn: the [deployment topologies](/docs/reference/deployment-topologies), EF migrations
 beside Trax's own, broadcasting runs between processes, health checks, what each process reports it
 needs, `trax.deploy.json`, the drain before a release, egress, and a rollback on a cluster.
+
+## Part 8: People in the loop
+
+### [21. Staff decide returns](/docs/book/staff-decide-returns)
+
+Give staff a page that lists every order and every return as it changes, where they accept or
+refuse the returns the check could not decide. The features grant staff the read and the two
+moves; another customer still sees nothing of Ada's.
+
+You learn: `Read by:` and `Moved by:`, a role granted a move on someone else's instance, and a
+view pushed to the page as it changes.
+
+### [22. A support agent](/docs/book/a-support-agent)
+
+Add a support agent that fills in and sends customers' returns from their emails. It is granted
+those two moves and no others: a return with no reason is refused it as it is refused a customer,
+and accepting one is staff's.
+
+You learn: an agent as an actor with its own role, held to the same rules as people.
 
 ## Where to go next
 

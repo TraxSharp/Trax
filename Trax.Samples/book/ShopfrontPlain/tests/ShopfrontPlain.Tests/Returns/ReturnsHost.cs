@@ -16,6 +16,8 @@ internal static class ReturnsHost
 
     public static FakeOrderCheck Check { get; } = new();
 
+    public static FakeRefundScheduler Refunds { get; } = new();
+
     public static async Task Start()
     {
         await TestDatabase.Reset(TestDatabase.Features).ConfigureAwait(false);
@@ -28,6 +30,7 @@ internal static class ReturnsHost
             .AddShop(TestDatabase.Features)
             .AddReturnChecks()
             .AddSingleton<IOrderCheck>(Check)
+            .AddSingleton<IRefundScheduler>(Refunds)
             .BuildServiceProvider();
     }
 
@@ -54,6 +57,13 @@ internal static class ReturnsHost
     public static async Task RunChecks()
     {
         var runner = Started(worker).GetRequiredService<ReturnCheckRunner>();
+        while (await runner.RunOnceAsync(CancellationToken.None).ConfigureAwait(false)) { }
+    }
+
+    // Runs every return staff accepted, as the worker process would.
+    public static async Task RunApprovals()
+    {
+        var runner = Started(worker).GetRequiredService<ReturnApprovalRunner>();
         while (await runner.RunOnceAsync(CancellationToken.None).ConfigureAwait(false)) { }
     }
 

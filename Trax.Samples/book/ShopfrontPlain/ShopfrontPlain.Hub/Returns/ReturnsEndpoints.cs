@@ -102,23 +102,17 @@ public static class ReturnsEndpoints
         ShopDbContext db,
         TimeProvider clock,
         CancellationToken ct
-    )
-    {
-        if (body?.OrderId is null || body.Reason is null)
-            return Problems.InvalidInput("orderId and reason are required.");
-
-        var ret = await FindOwned(db, id, user, ct).ConfigureAwait(false);
-        if (ret is null)
-            return Problems.NotFound();
-        if (ret.State != ReturnState.Draft)
-            return Problems.NoTransition(ret.State.ToString(), ReturnRules.Describe);
-
-        ret.OrderId = body.OrderId;
-        ret.Reason = body.Reason;
-        var now = clock.GetUtcNow().UtcDateTime;
-        ReturnRules.Move(db, ret, ReturnState.Draft, ReturnRules.Describe, ret.CustomerId, now);
-        return await Save(db, ret, ct).ConfigureAwait(false);
-    }
+    ) =>
+        await ReturnMoves
+            .Describe(
+                db,
+                body,
+                await FindOwned(db, id, user, ct).ConfigureAwait(false),
+                CustomerId(user),
+                clock,
+                ct
+            )
+            .ConfigureAwait(false);
 
     private static async Task<IResult> Send(
         Guid id,
@@ -126,31 +120,16 @@ public static class ReturnsEndpoints
         ShopDbContext db,
         TimeProvider clock,
         CancellationToken ct
-    )
-    {
-        var ret = await FindOwned(db, id, user, ct).ConfigureAwait(false);
-        if (ret is null)
-            return Problems.NotFound();
-        if (ret.State != ReturnState.Draft)
-            return Problems.NoTransition(ret.State.ToString(), ReturnRules.Send);
-        if (!ReturnRules.HasReason(ret))
-            return Problems.GuardFailed(ReturnRules.NoReason);
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        ReturnRules.Move(db, ret, ReturnState.Checking, ReturnRules.Send, ret.CustomerId, now);
-        // Queued in the same transaction as the move: no job without the state, and no state
-        // without the job.
-        db.ReturnCheckJobs.Add(
-            new ReturnCheckJob
-            {
-                ReturnId = ret.Id,
-                CustomerId = ret.CustomerId,
-                OrderId = ret.OrderId,
-                EnqueuedAt = now,
-            }
-        );
-        return await Save(db, ret, ct).ConfigureAwait(false);
-    }
+    ) =>
+        await ReturnMoves
+            .Send(
+                db,
+                await FindOwned(db, id, user, ct).ConfigureAwait(false),
+                CustomerId(user),
+                clock,
+                ct
+            )
+            .ConfigureAwait(false);
 
     // Someone else's return reads as missing, so an id gives nothing away.
     private static Task<OrderReturn?> FindOwned(
@@ -165,19 +144,5 @@ public static class ReturnsEndpoints
             r => r.Id == id && r.CustomerId == customerId,
             ct
         );
-    }
-
-    private static async Task<IResult> Save(ShopDbContext db, OrderReturn ret, CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // Another request moved it first, a second send say. This one changes nothing.
-            return Problems.Conflict();
-        }
-        return Results.Ok(ReturnDto.From(ret));
     }
 }

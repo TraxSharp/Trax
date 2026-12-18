@@ -16,3 +16,12 @@ export const sendReturn = (id: string) => call<OrderReturn>("POST", `${path(id)}
 
 // The "returns" view: the caller's returns, newest first.
 export const listReturns = () => call<ReturnRow[]>("GET", "/api/returns");
+
+// Staff: every customer's returns, and the two moves on one the check could not decide.
+const staffPath = (id: string) => `/api/staff/returns/${encodeURIComponent(id)}`;
+
+export const listEveryReturn = () => call<ReturnRow[]>("GET", "/api/staff/returns");
+
+export const acceptReturn = (id: string) => call<OrderReturn>("POST", `${staffPath(id)}/accept`);
+
+export const refuseReturn = (id: string) => call<OrderReturn>("POST", `${staffPath(id)}/refuse`);

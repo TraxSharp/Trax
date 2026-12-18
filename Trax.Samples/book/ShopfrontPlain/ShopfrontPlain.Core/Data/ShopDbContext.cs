@@ -31,6 +31,8 @@ public sealed class ShopDbContext : DbContext
     public DbSet<ReturnTransition> ReturnTransitions => Set<ReturnTransition>();
     public DbSet<ReturnCheckJob> ReturnCheckJobs => Set<ReturnCheckJob>();
     public DbSet<ReturnCheckRun> ReturnCheckRuns => Set<ReturnCheckRun>();
+    public DbSet<ReturnApprovalJob> ReturnApprovalJobs => Set<ReturnApprovalJob>();
+    public DbSet<StaffRead> StaffReads => Set<StaffRead>();
     public DbSet<Checkout> Checkouts => Set<Checkout>();
     public DbSet<CheckoutTransition> CheckoutTransitions => Set<CheckoutTransition>();
     public DbSet<Run> Runs => Set<Run>();

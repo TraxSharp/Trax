@@ -7,4 +7,6 @@ public enum ReturnState
     Accepted = 2,
     Refused = 3,
     Unchecked = 4,
+    Refunding = 5,
+    Declined = 6,
 }

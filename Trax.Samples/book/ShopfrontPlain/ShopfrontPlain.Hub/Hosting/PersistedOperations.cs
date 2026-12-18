@@ -38,6 +38,15 @@ public static class PersistedOperations
         ("GET", "/api/dead-letters"),
         ("POST", "/api/dead-letters/{id}/requeue"),
         ("POST", "/api/dead-letters/{id}/acknowledge"),
+        // The staff page's.
+        ("GET", "/api/staff/returns"),
+        ("GET", "/api/staff/returns/{id}"),
+        ("POST", "/api/staff/returns/{id}/accept"),
+        ("POST", "/api/staff/returns/{id}/refuse"),
+        // The support agent's.
+        ("GET", "/api/support/returns/{id}"),
+        ("POST", "/api/support/returns/{id}/describe"),
+        ("POST", "/api/support/returns/{id}/send"),
     ];
 
     public static IApplicationBuilder UsePersistedOperations(

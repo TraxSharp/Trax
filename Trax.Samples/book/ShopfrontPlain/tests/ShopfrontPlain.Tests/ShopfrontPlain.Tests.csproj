@@ -9,10 +9,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Shopfront's returns feature, the same file, run against the plain hub by the step bindings
-         in Returns/. Reqnroll writes a test class for it. -->
+    <!-- Shopfront's returns, staff and support features, the same files, run against the plain
+         hub by the step bindings in Returns/. Reqnroll writes a test class for each. -->
     <ReqnrollFeatureFiles
       Include="..\..\..\Shopfront\features\returns.feature"
+      Link="Features\%(Filename)%(Extension)"
+    />
+    <ReqnrollFeatureFiles
+      Include="..\..\..\Shopfront\features\staff.feature"
+      Link="Features\%(Filename)%(Extension)"
+    />
+    <ReqnrollFeatureFiles
+      Include="..\..\..\Shopfront\features\support.feature"
       Link="Features\%(Filename)%(Extension)"
     />
   </ItemGroup>

@@ -96,7 +96,7 @@ both `headers` (HTTP) and `connectionParams` (the socket: a browser's WebSocket 
 the signed-in user's id; the remembered machines are kept under it.
 
 ```ts from=Trax.Samples/book/Shopfront/web/src/connection.ts
-export async function signIn(user: string): Promise<void> {
+export async function signIn(user: string, staff = false): Promise<void> {
 // ...
   configureTrax({
     url: `${HUB}/trax/graphql`,

@@ -94,7 +94,14 @@ export type Checkout = CheckoutSnapshot & {
   invokedRunId: string | null;
 };
 
-export type ReturnState = "Draft" | "Checking" | "Accepted" | "Refused" | "Unchecked";
+export type ReturnState =
+  | "Draft"
+  | "Checking"
+  | "Accepted"
+  | "Refused"
+  | "Unchecked"
+  | "Refunding"
+  | "Declined";
 
 export type OrderReturn = {
   id: string;
@@ -103,12 +110,12 @@ export type OrderReturn = {
   orderId: string | null;
   reason: string | null;
   created: string;
-  availableMoves: ("Describe" | "Send")[];
+  availableMoves: ("Describe" | "Send" | "Accept" | "Refuse")[];
 };
 
 // A row of the "returns" view.
 export type ReturnRow = {
   id: string;
-  status: "Not sent" | "Being checked" | "Accepted" | "Refused" | "Not checked yet";
+  status: "Not sent" | "Being checked" | "Accepted" | "Refused" | "Not checked yet" | "Being refunded";
   reason: string | null;
 };

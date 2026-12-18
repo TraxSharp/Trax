@@ -35,6 +35,13 @@ return reader's answers and the refund once each is had, so a retry after a fail
 back rather than asking again or refunding twice. A failed refund is tried twice more, with the
 same doubling delay.
 
+Staff decide the returns the check could not (`/api/staff/returns`). They list every customer's
+returns, and each read of a customer's return is a row in `shop."StaffReads"`. Accepting one
+moves it to Refunding and queues `shop."ReturnApprovalJobs"`, whose job schedules the refund as
+an accepted check does and moves it to Accepted, or back to Unchecked when it cannot. Refusing
+moves it to Declined. A customer keeps their own endpoints, and another's return reads as missing
+there.
+
 Deployed, the hub is run once with `--migrate` before any process of the new version starts;
 each process serves `/health/live`, and the hub `/health/ready` (the database answers).
 
@@ -56,10 +63,10 @@ storefront finds the hub at `VITE_HUB_URL`, or `http://localhost:5080`.
 ## Tests
 
 `trax-test book-sample-plain` builds the solution and runs `tests/ShopfrontPlain.Tests` against
-the suite's Postgres. `returns.feature` is Shopfront's own file, linked from
+the suite's Postgres. `returns.feature` and `staff.feature` are Shopfront's own files, linked from
 `../Shopfront/features`, run through hand-written Reqnroll bindings against the hub and the
-worker's job runner. The scenarios Shopfront runs in memory only run here too, with a fake order
-check deciding the outcome. The same run then lints, tests (`web/src/checkout.test.ts`, the
+worker's job runners. The scenarios Shopfront runs in memory only run here too, with a fake order
+check and a fake refund scheduling deciding the outcome. The same run then lints, tests (`web/src/checkout.test.ts`, the
 checkout's rules in the page) and builds the storefront.
 
 ## Trax also does, not written here
@@ -70,7 +77,8 @@ checkout's rules in the page) and builds the storefront.
   needs of the app, the migrate step and the health endpoints.
 - Live push to the browser: a return's or a checkout's changes, and a run's steps as they
   happen. The storefront reads a checkout again every second while it is Placing or Shipping,
-  and a run until it ends. A cart the timer abandons shows as Abandoned after the next move the
+  a run until it ends, and the returns lists, the customer's and the staff page's, every two
+  seconds. A cart the timer abandons shows as Abandoned after the next move the
   hub refuses, not as it happens.
 - Request ids on start, describe and send, so a retried request is not applied twice.
 - A client-side copy of the return's rules. The checkout's is written by hand in
@@ -78,8 +86,8 @@ checkout's rules in the page) and builds the storefront.
   definition or differential corpus checks that the two agree.
 - Telling an open page that the hub's checkout rules changed since it was built
   (`CLIENT_OUTDATED`), so it reloads.
-- React hooks for a return. The storefront has no returns page; `web/src/api/returns.ts` is the
-  calls alone.
+- React hooks for a return. The pages list returns and staff decide one with the calls in
+  `web/src/api/returns.ts`; nothing on the page knows which moves a return allows.
 - Recording every decision in a table of its own. Here the fraud answer, the candidate's answer
   and whether they agreed are the output of the run's `LooksFraudulent` step.
 - Recovery of a return's check whose worker died after claiming it: that job stays claimed and

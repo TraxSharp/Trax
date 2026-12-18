@@ -215,8 +215,7 @@ reaches it.
 
 Shopfront, deployed with `trax deploy`: a hub that serves the storefront and the console, workers
 that run the jobs, the two sharing one Postgres and one RabbitMQ, every process held to what it may
-reach, and a release that drains first. The same file runs it on one machine and on a cluster. That
-is the end of the book.
+reach, and a release that drains first. The same file runs it on one machine and on a cluster.
 
 ## SDK Reference
 
@@ -224,4 +223,4 @@ is the end of the book.
 
 ---
 
-That is the end of the book. [Back to the contents](/docs/book).
+Next: [21. Staff decide returns](/docs/book/staff-decide-returns)

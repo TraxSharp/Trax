@@ -72,7 +72,7 @@ web/src/trax/
 ├── progress.g.ts         readRunProgress, followRunProgress, useRunProgress
 ├── checkout/             the checkout machine's client, for the next chapter
 ├── order-return/         the client of the returns machine chapter 14 derived
-├── views.g.ts            readReturnsView, the returns view chapter 14 serves
+├── views.g.ts            readReturnsView and watchReturnsView, the returns view chapter 14 serves
 ├── types.g.ts            the input types and enums
 ├── trax.documents.json   the documents, which the hub registers
 ├── manifest.json         the manifest it was generated from

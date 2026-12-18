@@ -6,6 +6,17 @@
 import { typedMachineFromIr, type IrDocument } from "@traxsharp/state-machine";
 import type { OrderReturnSpec } from "./order-return.contexts.g";
 
+const sharedOutput0 = {
+  "fields": [
+    {
+      "constraints": [],
+      "name": "accepted",
+      "nullable": false,
+      "type": "boolean"
+    }
+  ]
+};
+
 const ir = {
   "irFormat": 1,
   "committedStates": [],
@@ -42,7 +53,39 @@ const ir = {
         }
       ]
     },
+    "Declined": {
+      "fields": [
+        {
+          "constraints": [],
+          "name": "orderId",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "constraints": [],
+          "name": "reason",
+          "nullable": false,
+          "type": "string"
+        }
+      ]
+    },
     "Draft": {
+      "fields": [
+        {
+          "constraints": [],
+          "name": "orderId",
+          "nullable": false,
+          "type": "string"
+        },
+        {
+          "constraints": [],
+          "name": "reason",
+          "nullable": false,
+          "type": "string"
+        }
+      ]
+    },
+    "Refunding": {
       "fields": [
         {
           "constraints": [],
@@ -147,16 +190,7 @@ const ir = {
         }
       ],
       "outcome": "done",
-      "output": {
-        "fields": [
-          {
-            "constraints": [],
-            "name": "accepted",
-            "nullable": false,
-            "type": "boolean"
-          }
-        ]
-      },
+      "output": sharedOutput0,
       "state": "Checking"
     },
     "Checking.failed": {
@@ -167,12 +201,48 @@ const ir = {
       ],
       "outcome": "failed",
       "state": "Checking"
+    },
+    "Refunding.cancelled": {
+      "edges": [
+        {
+          "to": "Unchecked"
+        }
+      ],
+      "outcome": "cancelled",
+      "state": "Refunding"
+    },
+    "Refunding.done": {
+      "edges": [
+        {
+          "guard": {
+            "field": "accepted",
+            "rule": "boolEquals",
+            "source": "input",
+            "value": true
+          },
+          "to": "Accepted"
+        }
+      ],
+      "outcome": "done",
+      "output": sharedOutput0,
+      "state": "Refunding"
+    },
+    "Refunding.failed": {
+      "edges": [
+        {
+          "to": "Unchecked"
+        }
+      ],
+      "outcome": "failed",
+      "state": "Refunding"
     }
   },
   "states": [
     "Accepted",
     "Checking",
+    "Declined",
     "Draft",
+    "Refunding",
     "Refused",
     "Unchecked"
   ],
@@ -209,17 +279,29 @@ const ir = {
       "guardMessage": "Say why you are sending it back.",
       "to": "Checking",
       "trigger": "Send"
+    },
+    {
+      "from": "Unchecked",
+      "to": "Refunding",
+      "trigger": "Accept"
+    },
+    {
+      "from": "Unchecked",
+      "to": "Declined",
+      "trigger": "Refuse"
     }
   ],
   "triggers": [
+    "Accept",
     "Describe",
+    "Refuse",
     "Send"
   ],
   "version": 1
 } as IrDocument;
 
 /** SHA-256 of this machine's IR — the version-skew handshake token (matches C#'s IMachine.SchemaHash). */
-export const irHash = "5df046e87fcc3200f378f705b2a0c9dc7655ca8388920e2278874371fcd7628f";
+export const irHash = "361f294b3c2514aebd7b3c7831dd53821eea40bcd1804addf17527f84d77f9d8";
 
 /** The order-return machine, built from the IR and typed by OrderReturnSpec. No hand-written twin. */
 export const orderReturn = typedMachineFromIr<OrderReturnSpec>(ir, irHash);

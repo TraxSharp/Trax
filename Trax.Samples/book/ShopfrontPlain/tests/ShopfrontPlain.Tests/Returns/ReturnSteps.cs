@@ -7,14 +7,16 @@ using ShopfrontPlain.Returns;
 namespace ShopfrontPlain.Tests.Returns;
 
 // The steps of Shopfront's features/returns.feature, against the plain hub. Every person of every
-// scenario signs in as a user of their own, so no scenario sees another's returns.
+// scenario signs in as a user of their own, so no scenario sees another's returns. The staff
+// feature's own steps are in ReturnSteps.Staff.cs.
 [Binding]
-public sealed class ReturnSteps
+public sealed partial class ReturnSteps
 {
     private const string AnOrder = "3f2b8c1e-5d4a-4f7b-9c2e-1a6d8e0b7f45";
 
     private readonly Dictionary<string, HttpClient> people = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Guid> returns = new(StringComparer.Ordinal);
+    private readonly HashSet<string> staff = new(StringComparer.Ordinal);
     private HttpResponseMessage? lastAnswer;
 
     [BeforeTestRun]
@@ -64,7 +66,8 @@ public sealed class ReturnSteps
     }
 
     [Then(
-        @"^(\w+)'s return (is a draft|is still a draft|is being checked|is accepted|was refused|could not be checked)$"
+        @"^(\w+)'s return (is a draft|is still a draft|is being checked|is accepted|was refused|"
+            + "could not be checked|is being refunded|was declined)$"
     )]
     public async Task ReturnIs(string person, string phrase) =>
         (await Return(person).ConfigureAwait(false))
@@ -76,6 +79,8 @@ public sealed class ReturnSteps
                     "is being checked" => nameof(ReturnState.Checking),
                     "is accepted" => nameof(ReturnState.Accepted),
                     "was refused" => nameof(ReturnState.Refused),
+                    "is being refunded" => nameof(ReturnState.Refunding),
+                    "was declined" => nameof(ReturnState.Declined),
                     _ => nameof(ReturnState.Unchecked),
                 }
             );
@@ -121,11 +126,15 @@ public sealed class ReturnSteps
         return await Read<ReturnDto>(response).ConfigureAwait(false);
     }
 
+    // The row of the person's return in the view as they read it; for staff, who have none of
+    // their own, the scenario's one return.
     private async Task<ReturnRow> Row(string person)
     {
-        var response = await people[person].GetAsync("/api/returns").ConfigureAwait(false);
+        var path = staff.Contains(person) ? "/api/staff/returns" : "/api/returns";
+        var response = await people[person].GetAsync(path).ConfigureAwait(false);
         var rows = await Read<List<ReturnRow>>(response).ConfigureAwait(false);
-        return rows.Single(r => r.Id == returns[person]);
+        var id = returns.TryGetValue(person, out var own) ? own : returns.Values.Single();
+        return rows.Single(r => r.Id == id);
     }
 
     private static async Task<T> Read<T>(HttpResponseMessage response)

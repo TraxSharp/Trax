@@ -8,4 +8,4 @@ export { catalogue, type CatalogueResult } from "./documents/catalogue.g";
 export { myOrders, type MyOrdersResult } from "./documents/myOrders.g";
 export { placeOrder, type PlaceOrderResult } from "./documents/placeOrder.g";
 export { readRunProgress, followRunProgress, useRunProgress, runProgressDocumentId, runProgressEventsDocumentId, type RunProgress, type RunProgressEvent, type RunProgressView } from "./progress.g";
-export { readReturnsView, type ReturnsViewResult, returnsViewDocumentId } from "./views.g";
+export { readReturnsView, type ReturnsViewResult, returnsViewDocumentId, watchReturnsView, returnsViewPushDocumentId } from "./views.g";
