@@ -292,11 +292,19 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// context the target refuses; <c>INTERNAL_ERROR</c> when a custom handler threw.
     /// </returns>
     internal AdvanceResult ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome) =>
+        ApplyOutcome(snapshot, outcome, Facts.None);
+
+    /// <summary>
+    /// Applies <paramref name="outcome"/> as <see cref="ApplyOutcome(Snapshot, InvokeOutcome)"/> does, with the
+    /// move's <paramref name="facts"/>: the time an <c>OnDone</c> guard that compares an age reads. Never throws.
+    /// </summary>
+    internal AdvanceResult ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome, Facts facts) =>
         ApplyOutcomeCore(
             snapshot,
             outcome.Kind,
             outcome is InvokeOutcome.Done done ? done.Output : null,
-            triggerState: null
+            triggerState: null,
+            facts
         );
 
     /// <summary>
@@ -306,7 +314,7 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// </summary>
     internal AdvanceResult AdvanceOutcome(Snapshot snapshot, string trigger, JsonNode? input) =>
         OutcomeTriggers.TryParse(trigger, out var state, out var kind)
-            ? ApplyOutcomeCore(snapshot, kind, input, state)
+            ? ApplyOutcomeCore(snapshot, kind, input, state, Facts.None)
             : new AdvanceResult.Rejected(RefusalCode.NoTransition, $"Unknown trigger '{trigger}'.");
 
     /// <summary>Whether <paramref name="trigger"/> names one of this machine's outcome triggers.</summary>
@@ -319,7 +327,8 @@ public sealed class SnapshotMachine<TState, TTrigger>
         Snapshot snapshot,
         InvokeOutcomeKind kind,
         JsonNode? input,
-        string? triggerState
+        string? triggerState,
+        Facts facts
     )
     {
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
@@ -356,7 +365,9 @@ public sealed class SnapshotMachine<TState, TTrigger>
             var context = snapshot.Context;
             var chosen = invoke
                 .EdgesFor(kind)
-                .FirstOrDefault(e => e.CompiledGuard is null || e.CompiledGuard(context, input));
+                .FirstOrDefault(e =>
+                    e.CompiledGuard is null || e.CompiledGuard(context, input, facts)
+                );
             // An output no OnDone edge accepts has nowhere to go. It is not a guard the caller can satisfy by
             // sending something else, so it is a no-transition rather than a guard-failed.
             if (chosen is null)

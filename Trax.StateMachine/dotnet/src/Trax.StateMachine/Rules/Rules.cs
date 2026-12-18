@@ -35,6 +35,17 @@ public static class Rules
     /// </summary>
     public static FieldMatcher Lookup(string name) => new(RuleSource.Lookup, name);
 
+    // The names of the lookups a rule reads, itself or through a rule it holds.
+    internal static IEnumerable<string> LookupNames(Rule? rule) =>
+        rule switch
+        {
+            null => [],
+            Rule.All a => a.Rules.SelectMany(LookupNames),
+            Rule.Any a => a.Rules.SelectMany(LookupNames),
+            _ when RuleEvaluator.ReadsLookup(rule) => [RuleEvaluator.FieldOf(rule)],
+            _ => [],
+        };
+
     // Whether a rule is, or holds, one that reads the move's facts: the time of the move, or a lookup.
     internal static bool ReadsFacts(Rule? rule) =>
         rule switch

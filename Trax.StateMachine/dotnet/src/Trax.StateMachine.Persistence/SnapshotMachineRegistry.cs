@@ -112,8 +112,21 @@ internal sealed class SnapshotMachineRegistry : ISnapshotMachineRegistry
         }
         else
             service = found.CreateService(_store, _claims);
+        Wire(machine, found, service);
+        _serviceCache[machine] = service;
+        return service;
+    }
+
+    // Hands a new draft service what it reaches the host through: the effect runner, what gathers each move's facts,
+    // and what tells a parent its spawned instance ended.
+    private void Wire(string machine, IMachine found, ISnapshotDraftService service)
+    {
         if (service is IEffectRunnerSlot slot)
             slot.EffectRunner = () => EffectRunner(machine);
+        // Every move gets the host's clock and the lookups it reads.
+        if (found is IMachineInternals gathering && service is IMoveFactsSlot factsSlot)
+            factsSlot.FactsFor = (snapshot, trigger, input, cancellationToken) =>
+                gathering.FactsFor(snapshot, trigger, input, _services, cancellationToken);
         // A machine another machine's state may spawn tells its parent when an advance ends it.
         if (
             found is IMachineInternals { Ends.Count: > 0 } child
@@ -130,8 +143,6 @@ internal sealed class SnapshotMachineRegistry : ISnapshotMachineRegistry
                     cancellationToken
                 );
         }
-        _serviceCache[machine] = service;
-        return service;
     }
 
     /// <inheritdoc/>

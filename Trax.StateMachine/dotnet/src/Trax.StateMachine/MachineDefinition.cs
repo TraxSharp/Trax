@@ -49,7 +49,7 @@ public sealed class MachineDefinition<TState, TTrigger>
 
     /// <summary>
     /// The states that invoke a train, keyed by state, with where each outcome goes. Empty for a machine that
-    /// invokes nothing. Only <see cref="SnapshotMachine{TState,TTrigger}.ApplyOutcome"/> reaches these edges;
+    /// invokes nothing. Only <see cref="SnapshotMachine{TState,TTrigger}.ApplyOutcome(Snapshot, InvokeOutcome)"/> reaches these edges;
     /// <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> never fires them.
     /// </summary>
     internal IReadOnlyDictionary<TState, InvokeDefinition<TState>> Invokes { get; init; } =

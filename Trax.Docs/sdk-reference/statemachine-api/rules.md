@@ -13,6 +13,7 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/FieldMatcher.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/SetBuilder.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/MemberPath.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/IMachineLookup.cs
 ---
 
 # Rules
@@ -128,6 +129,14 @@ A transition or an outcome edge takes one reduction, so one that fills several f
 - A selector (`i => i.Coin`) is an expression tree, resolved to the member's JSON key: its `[JsonPropertyName]` when it has
   one, else its name in camelCase. A rename of the record's member renames the rule with it.
 - Every predicate is total: a missing or wrong-typed field is `false`, never an exception.
+- A lookup is bound in `Configure` with `.Lookup<TLookup>("deliveredAt")`, where `TLookup` is a class implementing
+  `IMachineLookup`. Before a move whose guard or checks read it, the host resolves the class from a scope of its
+  own, calls `LookAsync(context, input, cancellationToken)` and compares the value it returns like a field; null
+  reads as a missing field. `Build` refuses a machine that reads a lookup with no class bound, a state requirement
+  that reads one, and an `OnDone` guard that reads one: an outcome is applied when its train ends, so the train
+  returns the value in its output instead.
+- A rule that compares an age (`Within`, `OlderThan`) reads the time of the move from the host's `TimeProvider`, and
+  an `OnDone` guard reads the time the outcome is applied.
 - The vocabulary is fixed. Logic outside it is `new Rule.Custom(name)` or `new Reduction.Custom(name)`, records you construct, with a handler bound by
   `CustomGuard` or `CustomReducer`; see [Delegates and declarative rules](/docs/statemachine/delegates-and-declarative-rules).
 
@@ -139,6 +148,27 @@ var guard = All(
     Field((CheckoutContext c) => c.Receipt).Absent());
 
 var reduce = Set((PaidContext p) => p.Receipt).FromInput((PayInput i) => i.Receipt);
+```
+
+A lookup, bound to the class that fetches it:
+
+```csharp fragment
+public sealed class DeliveredAt(ShopDb db) : IMachineLookup
+{
+    public async ValueTask<JsonNode?> LookAsync(
+        JsonObject context, JsonNode? input, CancellationToken cancellationToken)
+    {
+        var order = await db.Orders.FindAsync([context["orderId"]?.GetValue<Guid>()], cancellationToken);
+        return order?.DeliveredAt is { } at ? JsonValue.Create(at) : null;
+    }
+}
+
+m.Lookup<DeliveredAt>("deliveredAt");
+m.In(ReturnState.Draft)
+    .On(ReturnTrigger.Send)
+    .When(Lookup("deliveredAt").Within(TimeSpan.FromDays(30)))
+    .Because("The return window has closed.")
+    .To(ReturnState.Sent);
 ```
 
 On a transition, from the State Machine sample:

@@ -65,6 +65,12 @@ public static class RuleEvaluator
             _ => null,
         };
 
+    // The field a rule on one field reads.
+    internal static string FieldOf(Rule rule) =>
+        LeafOf(rule) is { } leaf
+            ? leaf.Field
+            : throw new ArgumentException($"{rule.GetType().Name} reads no field.", nameof(rule));
+
     /// <summary>Whether <paramref name="rule"/> reads a lookup, itself or through a rule it holds.</summary>
     internal static bool ReadsLookup(Rule rule) =>
         rule switch

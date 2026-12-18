@@ -194,6 +194,29 @@ public sealed record BuiltMachine<TState, TTrigger>(
     /// </summary>
     internal MachineRules Rules { get; init; } = MachineRules.None;
 
+    /// <summary>The <see cref="IMachineLookup"/> type bound to each lookup the machine's rules read, by name.</summary>
+    internal IReadOnlyDictionary<string, Type> Lookups { get; init; } =
+        new Dictionary<string, Type>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The lookups the moves out of <paramref name="state"/> on <paramref name="trigger"/> read, in their guards and
+    /// checks: what the host fetches before such a move.
+    /// </summary>
+    internal IReadOnlyList<string> LookupsFor(string state, string trigger) =>
+        Declarative is null
+            ? []
+            :
+            [
+                .. Declarative
+                    .Transitions.Where(t =>
+                        string.Equals(t.From.ToString(), state, StringComparison.Ordinal)
+                        && string.Equals(t.Trigger.ToString(), trigger, StringComparison.Ordinal)
+                    )
+                    .SelectMany(t => t.Checks.Select(c => c.Rule).Prepend(t.Guard))
+                    .SelectMany(Trax.StateMachine.Rules.LookupNames)
+                    .Distinct(StringComparer.Ordinal),
+            ];
+
     /// <summary>
     /// The triggers with an edge whose guard or reducer is a delegate rather than a declarative rule or reduction,
     /// which the IR and its hash do not describe.

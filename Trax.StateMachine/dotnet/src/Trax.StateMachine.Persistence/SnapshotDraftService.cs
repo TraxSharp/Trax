@@ -20,7 +20,11 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
     IEffectClaimStore? effectClaims = null,
     Func<string, Guid, IEnumerable<string>>? effectKeysOnReset = null,
     IReadOnlyList<EffectBinding<TState, TTrigger>>? effects = null
-) : ISnapshotDraftService, IEffectRunnerSlot, ISnapshotWatchAccess, IEndNotifierSlot
+) : ISnapshotDraftService,
+        IEffectRunnerSlot,
+        ISnapshotWatchAccess,
+        IEndNotifierSlot,
+        IMoveFactsSlot
     where TState : struct, Enum
     where TTrigger : struct, Enum
 {
@@ -122,6 +126,15 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
 
     /// <inheritdoc/>
     public Func<string, Guid, CancellationToken, Task>? EndNotifier { get; set; }
+
+    /// <inheritdoc/>
+    public Func<
+        Snapshot,
+        string,
+        JsonNode?,
+        CancellationToken,
+        ValueTask<Facts>
+    >? FactsFor { get; set; }
 
     private static readonly HashSet<string> TriggerNames = new(
         Enum.GetNames<TTrigger>(),
@@ -1570,10 +1583,15 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         CancellationToken cancellationToken
     )
     {
+        // The time of the move and the lookups it reads, gathered before anything is computed or written.
+        var facts = FactsFor is { } gather
+            ? await gather(current, trigger, input, cancellationToken).ConfigureAwait(false)
+            : Facts.None;
         var (computed, computedWire, refusedNext) = ComputeNext(
             current,
             trigger,
             input,
+            facts,
             clientResult,
             refusalOnly
         );
@@ -1677,6 +1695,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         Snapshot current,
         string trigger,
         JsonNode? input,
+        Facts facts,
         string? clientResult,
         bool refusalOnly
     )
@@ -1684,7 +1703,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         // Compute the advance and check it in full before anything is written, so a refusal below leaves the
         // stored draft exactly as it was.
         Snapshot next;
-        switch (machine.Advance(current, trigger, input))
+        switch (machine.Advance(current, trigger, input, facts))
         {
             case AdvanceResult.Rejected rejected:
                 return (

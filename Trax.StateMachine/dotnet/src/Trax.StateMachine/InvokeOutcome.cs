@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 namespace Trax.StateMachine;
 
 /// <summary>
-/// One run's outcome, as the persistence layer hands it to <see cref="SnapshotMachine{TState,TTrigger}.ApplyOutcome"/>.
+/// One run's outcome, as the persistence layer hands it to <see cref="SnapshotMachine{TState,TTrigger}.ApplyOutcome(Snapshot, InvokeOutcome)"/>.
 /// </summary>
 internal abstract record InvokeOutcome
 {

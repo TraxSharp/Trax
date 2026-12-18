@@ -45,6 +45,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     );
     private readonly Dictionary<string, Func<JsonObject, JsonNode?, JsonObject>> _customReducers =
         new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Type> _lookups = new(StringComparer.Ordinal);
     private bool _usedDeclarative;
     private bool _systemOwned;
     private readonly HashSet<TTrigger> _serverOnly = [];
@@ -152,6 +153,23 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     )
     {
         _customGuards[name] = guard;
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IMachineBuilder<TState, TTrigger> Lookup(string name, Type lookupType)
+    {
+        ArgumentNullException.ThrowIfNull(lookupType);
+        if (
+            !typeof(IMachineLookup).IsAssignableFrom(lookupType)
+            || lookupType.IsAbstract
+            || lookupType.IsInterface
+        )
+            throw new InvalidOperationException(
+                $"The lookup '{name}' is bound to {lookupType.Name}, which is not a class that implements "
+                    + "IMachineLookup."
+            );
+        _lookups[name] = lookupType;
         return this;
     }
 
@@ -529,6 +547,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             Start = _start,
             ServerWrites = serverWrites,
             BindsCustomHandlers = _customGuards.Count > 0 || _customReducers.Count > 0,
+            Lookups = new Dictionary<string, Type>(_lookups, StringComparer.Ordinal),
             Decisions = new Dictionary<TState, Features.DeclaredDecision>(_decisions),
         };
     }
@@ -1321,6 +1340,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             .ToList();
         var rules = _declarativeTransitions
             .Select(t => t.Guard)
+            .Concat(_declarativeTransitions.SelectMany(t => t.Checks.Select(c => c.Rule)))
             .Concat(_stateInvariants.Values.SelectMany(list => list))
             .Concat(outcomeEdges.Select(e => e.Guard))
             .OfType<Rule>();
@@ -1329,6 +1349,12 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 throw new InvalidOperationException(
                     $"The machine uses the custom rule '{name}', but no C# handler is bound to it. "
                         + $"Add `.CustomGuard(\"{name}\", (context, input) => ...)` in Configure."
+                );
+        foreach (var name in rules.SelectMany(Rules.LookupNames).Distinct(StringComparer.Ordinal))
+            if (!_lookups.ContainsKey(name))
+                throw new InvalidOperationException(
+                    $"The machine reads the lookup '{name}', but no lookup is bound to it. "
+                        + $"Add `.Lookup<TLookup>(\"{name}\")` in Configure, with an IMachineLookup."
                 );
 
         foreach (
@@ -1696,25 +1722,34 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         // Compiled the way a transition's declarative When/Reduce are, so an outcome edge runs the same rule and
         // reduction interpreters as every other edge, and exports as the same data.
+        // An outcome is applied when the train ends, with the time and nothing the server looks up: the train can
+        // fetch what its outcome depends on and return it in its output.
         private OutcomeEdge<TState> Edge(TState target, Rule? when, Reduction? reduce) =>
-            new(
-                target,
-                when,
-                reduce,
-                when is null
-                    ? null
-                    : (ctx, input) => RuleEvaluator.Evaluate(when, ctx, input, owner._customGuards),
-                reduce is null
-                    ? null
-                    : (ctx, input) =>
-                        ReductionEvaluator.Apply(
-                            reduce,
-                            ctx,
-                            input,
-                            owner._initialContext?.Invoke() ?? new JsonObject(),
-                            owner._customReducers
-                        )
-            );
+            Rules.LookupNames(when).FirstOrDefault() is { } lookup
+                ? throw new InvalidOperationException(
+                    $"The machine '{owner._id}' guards an outcome of {draft.State} with the lookup '{lookup}'. An outcome "
+                        + "is applied when its train ends, with no lookup: return the value in the train's output "
+                        + "and compare the output instead."
+                )
+                : new(
+                    target,
+                    when,
+                    reduce,
+                    when is null
+                        ? null
+                        : (ctx, input, facts) =>
+                            RuleEvaluator.Evaluate(when, ctx, input, owner._customGuards, facts),
+                    reduce is null
+                        ? null
+                        : (ctx, input) =>
+                            ReductionEvaluator.Apply(
+                                reduce,
+                                ctx,
+                                input,
+                                owner._initialContext?.Invoke() ?? new JsonObject(),
+                                owner._customReducers
+                            )
+                );
 
         public IStateBuilder<TState, TTrigger> Holds(Func<JsonObject, string?> validator) =>
             state.Holds(validator);

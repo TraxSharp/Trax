@@ -303,7 +303,11 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
 
     string IMachineInternals.Serialize(Snapshot snapshot) => Built.Engine.Serialize(snapshot);
 
-    AdvanceResult IMachineInternals.ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome)
+    AdvanceResult IMachineInternals.ApplyOutcome(
+        Snapshot snapshot,
+        InvokeOutcome outcome,
+        Facts facts
+    )
     {
         // The startup check refuses a sensitive output and the launch refuses to queue its train; this refuses the
         // output again, fail-closed, so it never reaches the context, which is stored as plain JSON. The delivery
@@ -326,11 +330,23 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
                 ),
             };
 
-        return Built.Engine.ApplyOutcome(snapshot, outcome);
+        return Built.Engine.ApplyOutcome(snapshot, outcome, facts);
     }
 
-    AdvanceResult IMachineInternals.Advance(Snapshot snapshot, string trigger, JsonNode? input) =>
-        Built.Engine.Advance(snapshot, trigger, input);
+    AdvanceResult IMachineInternals.Advance(
+        Snapshot snapshot,
+        string trigger,
+        JsonNode? input,
+        Facts facts
+    ) => Built.Engine.Advance(snapshot, trigger, input, facts);
+
+    ValueTask<Facts> IMachineInternals.FactsFor(
+        Snapshot snapshot,
+        string trigger,
+        JsonNode? input,
+        IServiceProvider services,
+        CancellationToken cancellationToken
+    ) => MoveFacts.Gather(Built, snapshot, trigger, input, services, cancellationToken);
 
     IReadOnlyList<string> IMachineInternals.TriggersOpenFrom(string state, JsonObject context) =>
         Built.TriggersOpenFrom(state, context);

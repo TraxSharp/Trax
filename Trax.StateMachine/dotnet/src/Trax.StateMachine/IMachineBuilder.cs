@@ -85,6 +85,18 @@ public interface IMachineBuilder<TState, TTrigger>
         );
 
     /// <summary>
+    /// Bind the <see cref="IMachineLookup"/> type the host runs for the lookup <paramref name="name"/>, which a guard
+    /// reads with <see cref="Rules.Lookup(string)"/>. The host resolves it from the request's services before each move
+    /// whose rules read it. Build refuses a machine that reads a lookup with no type bound.
+    /// </summary>
+    IMachineBuilder<TState, TTrigger> Lookup(string name, Type lookupType) =>
+        throw new NotSupportedException($"{GetType().Name} does not support lookups.");
+
+    /// <summary>Bind <typeparamref name="TLookup"/> as the lookup <paramref name="name"/>.</summary>
+    IMachineBuilder<TState, TTrigger> Lookup<TLookup>(string name)
+        where TLookup : IMachineLookup => Lookup(name, typeof(TLookup));
+
+    /// <summary>
     /// Bind the C# handler for a <see cref="Reduction.Custom"/> named <paramref name="name"/>: it receives
     /// the current context and the trigger input and returns the destination context. The TypeScript
     /// twin's <c>customReducers</c> is the other half. Build refuses a machine that names a custom

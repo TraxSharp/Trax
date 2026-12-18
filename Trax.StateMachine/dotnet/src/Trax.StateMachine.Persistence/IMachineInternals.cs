@@ -80,11 +80,29 @@ internal interface IMachineInternals
     /// <summary>The canonical JSON <paramref name="snapshot"/> is stored and measured as.</summary>
     string Serialize(Snapshot snapshot);
 
-    /// <summary>Applies an invoked run's <paramref name="outcome"/> to <paramref name="snapshot"/>. Never throws.</summary>
-    AdvanceResult ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome);
+    /// <summary>
+    /// Applies an invoked run's <paramref name="outcome"/> to <paramref name="snapshot"/> at the time
+    /// <paramref name="facts"/> holds. Never throws.
+    /// </summary>
+    AdvanceResult ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome, Facts facts);
 
-    /// <summary>Fires <paramref name="trigger"/> on <paramref name="snapshot"/> through the engine. Never throws.</summary>
-    AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input);
+    /// <summary>
+    /// Fires <paramref name="trigger"/> on <paramref name="snapshot"/> through the engine, with the move's
+    /// <paramref name="facts"/>. Never throws.
+    /// </summary>
+    AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input, Facts facts);
+
+    /// <summary>
+    /// The facts of moving <paramref name="snapshot"/> on <paramref name="trigger"/>: the time from the container's
+    /// clock, and the value of each lookup the move's rules read, run with <paramref name="services"/>.
+    /// </summary>
+    ValueTask<Facts> FactsFor(
+        Snapshot snapshot,
+        string trigger,
+        JsonNode? input,
+        IServiceProvider services,
+        CancellationToken cancellationToken
+    );
 
     /// <summary>
     /// The client triggers an instance in <paramref name="state"/> with <paramref name="context"/> could fire now: an

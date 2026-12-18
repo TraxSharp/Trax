@@ -17,7 +17,10 @@ public static class LookupMachine
     private static BuiltMachine<WindowState, WindowTrigger> Build()
     {
         var m = new MachineBuilder<WindowState, WindowTrigger>();
-        m.Id("lookup").Version(1).StartsAt(WindowState.Delivered, () => new JsonObject());
+        m.Id("lookup")
+            .Version(1)
+            .StartsAt(WindowState.Delivered, () => new JsonObject())
+            .Lookup<DeliveredAtLookup>("deliveredAt");
 
         m.In(WindowState.Delivered)
             .Context()

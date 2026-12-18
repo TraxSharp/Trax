@@ -56,7 +56,10 @@ internal static class ServerFire
             return new Fired.Failed("this host cannot read it");
 
         var current = readable.Snapshot;
-        switch (machine.Advance(current, trigger, input))
+        var facts = await machine
+            .FactsFor(current, trigger, input, services, cancellationToken)
+            .ConfigureAwait(false);
+        switch (machine.Advance(current, trigger, input, facts))
         {
             case AdvanceResult.Transitioned transitioned:
                 var next = transitioned.Snapshot;
