@@ -1,16 +1,16 @@
 ---
-title: "18.4 What stops working"
-description: "Chapter 18 of the Trax book, section 4: What stops working."
+title: "19.4 What stops working"
+description: "Chapter 19 of the Trax book, section 4: What stops working."
 type: tutorial
 area: general
-parent: "18. Require persisted operations"
+parent: "19. Require persisted operations"
 grand_parent: The Trax book
 nav_order: 4
 snippet_context: none
 follows: book/require-persisted-operations/what-a-caller-sees
 ---
 
-# 18.4 What stops working
+# 19.4 What stops working
 
 - **`curl` with a document written as text**, which every earlier chapter used. In Development,
   start the hub with `PersistedOperations__Require=false` to explore by hand again.
@@ -23,4 +23,4 @@ follows: book/require-persisted-operations/what-a-caller-sees
 
 ---
 
-Next: [18.5 Test it](/docs/book/require-persisted-operations/test-it)
+Next: [19.5 Test it](/docs/book/require-persisted-operations/test-it)

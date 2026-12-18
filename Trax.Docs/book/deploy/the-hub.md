@@ -1,16 +1,16 @@
 ---
-title: "19.3 The hub"
-description: "Chapter 19 of the Trax book, section 3: The hub."
+title: "20.3 The hub"
+description: "Chapter 20 of the Trax book, section 3: The hub."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 3
 snippet_context: none
 follows: book/deploy/migrate-the-shops-schema
 ---
 
-# 19.3 The hub
+# 20.3 The hub
 
 `Shopfront.Hub/Program.cs`:
 
@@ -388,4 +388,4 @@ What changed:
 
 ---
 
-Next: [19.4 The worker](/docs/book/deploy/the-worker)
+Next: [20.4 The worker](/docs/book/deploy/the-worker)

@@ -1,16 +1,16 @@
 ---
-title: "18.3 What a caller sees"
-description: "Chapter 18 of the Trax book, section 3: What a caller sees."
+title: "19.3 What a caller sees"
+description: "Chapter 19 of the Trax book, section 3: What a caller sees."
 type: tutorial
 area: general
-parent: "18. Require persisted operations"
+parent: "19. Require persisted operations"
 grand_parent: The Trax book
 nav_order: 3
 snippet_context: none
 follows: book/require-persisted-operations/make-the-hub-refuse
 ---
 
-# 18.3 What a caller sees
+# 19.3 What a caller sees
 
 Start the hub, and send the catalogue's document as text, as chapter 7 did:
 
@@ -60,4 +60,4 @@ entry page names the ids:
 
 ---
 
-Next: [18.4 What stops working](/docs/book/require-persisted-operations/what-stops-working)
+Next: [19.4 What stops working](/docs/book/require-persisted-operations/what-stops-working)

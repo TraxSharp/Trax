@@ -73,7 +73,7 @@ console's live views of the worker's runs, stay quiet until you read them again.
 recorded; only the push is missing. Both processes need the same
 [broadcaster](/docs/sdk-reference/configuration/use-broadcaster) for it, a RabbitMQ exchange each
 registers with `UseBroadcaster(b => b.UseRabbitMq(...))`, and
-[chapter 19](/docs/book/deploy/the-worker) adds one when Shopfront is deployed.
+[chapter 20](/docs/book/deploy/the-worker) adds one when Shopfront is deployed.
 
 ## SDK Reference
 

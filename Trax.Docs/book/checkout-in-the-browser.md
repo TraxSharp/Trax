@@ -1,13 +1,13 @@
 ---
-title: "17. Checkout in the browser"
-description: "Chapter 17 of the Trax book: drive the checkout machine from React with the generated hook, which predicts each move with the machine's twin."
+title: "18. Checkout in the browser"
+description: "Chapter 18 of the Trax book: drive the checkout machine from React with the generated hook, which predicts each move with the machine's twin."
 type: tutorial
 area: general
 parent: The Trax book
-nav_order: 27
+nav_order: 28
 ---
 
-# 17. Checkout in the browser
+# 18. Checkout in the browser
 
 The storefront buys one product at a time. In this chapter it gets a cart, and the customer goes
 through the checkout machine from chapter 12 in the browser: fill the cart, give an address,
@@ -16,7 +16,7 @@ choose how to pay, place the order and follow the parcel.
 Nothing new is generated. `trax client` already wrote the checkout's client in the last chapter,
 because the hub serves the machine: `web/src/trax/checkout/` holds it.
 
-This chapter starts from the end of [chapter 16](/docs/book/a-generated-client).
+This chapter starts from the end of [chapter 17](/docs/book/a-generated-client).
 
 ## In this chapter
 
@@ -31,4 +31,4 @@ This chapter starts from the end of [chapter 16](/docs/book/a-generated-client).
 
 ---
 
-Next: [17.1 The twin and the hook](/docs/book/checkout-in-the-browser/the-twin-and-the-hook)
+Next: [18.1 The twin and the hook](/docs/book/checkout-in-the-browser/the-twin-and-the-hook)

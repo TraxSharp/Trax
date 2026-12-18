@@ -1,16 +1,16 @@
 ---
-title: "18.2 Make the hub refuse"
-description: "Chapter 18 of the Trax book, section 2: Make the hub refuse."
+title: "19.2 Make the hub refuse"
+description: "Chapter 19 of the Trax book, section 2: Make the hub refuse."
 type: tutorial
 area: general
-parent: "18. Require persisted operations"
+parent: "19. Require persisted operations"
 grand_parent: The Trax book
 nav_order: 2
 snippet_context: none
 follows: book/require-persisted-operations/what-the-hub-registers
 ---
 
-# 18.2 Make the hub refuse
+# 19.2 Make the hub refuse
 
 `Shopfront.Hub/Program.cs`:
 
@@ -211,4 +211,4 @@ What changed:
 
 ---
 
-Next: [18.3 What a caller sees](/docs/book/require-persisted-operations/what-a-caller-sees)
+Next: [19.3 What a caller sees](/docs/book/require-persisted-operations/what-a-caller-sees)

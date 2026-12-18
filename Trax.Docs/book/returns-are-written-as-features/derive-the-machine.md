@@ -131,6 +131,7 @@ rest of the folder, never edited.
           "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain",
           "input": {
             "orderId": "orderId",
+            "reason": "reason",
             "customerId": "$owner"
           },
           "output": [

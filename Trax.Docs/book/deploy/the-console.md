@@ -1,16 +1,16 @@
 ---
-title: "19.9 The console"
-description: "Chapter 19 of the Trax book, section 9: The console."
+title: "20.9 The console"
+description: "Chapter 20 of the Trax book, section 9: The console."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 9
 snippet_context: none
 follows: book/deploy/the-storefront
 ---
 
-# 19.9 The console
+# 20.9 The console
 
 The console is served at `/trax/dashboard` with `AllowAnonymousShell()`, and the hub warns about it
 every time it starts:
@@ -34,4 +34,4 @@ tailnet (19.10).
 
 ---
 
-Next: [19.10 Before it takes real orders](/docs/book/deploy/before-it-takes-real-orders)
+Next: [20.10 Before it takes real orders](/docs/book/deploy/before-it-takes-real-orders)

@@ -379,7 +379,12 @@ public class CheckTheOrderJunctionTests
         await using (db.ConfigureAwait(false))
         {
             var output = await new CheckTheOrderJunction(db)
-                .Run(new ReturnOrderInput { OrderId = orderId, CustomerId = customerId })
+                .Run(new ReturnOrderInput
+                    {
+                        OrderId = orderId,
+                        Reason = "It arrived broken",
+                        CustomerId = customerId,
+                    })
                 .ConfigureAwait(false);
             return output.Accepted;
         }

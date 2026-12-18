@@ -1,16 +1,16 @@
 ---
-title: "16.4 The hub serves the storefront"
-description: "Chapter 16 of the Trax book, section 4: The hub serves the storefront."
+title: "17.4 The hub serves the storefront"
+description: "Chapter 17 of the Trax book, section 4: The hub serves the storefront."
 type: tutorial
 area: general
-parent: "16. A generated client"
+parent: "17. A generated client"
 grand_parent: The Trax book
 nav_order: 4
 snippet_context: none
 follows: book/a-generated-client/the-documents
 ---
 
-# 16.4 The hub serves the storefront
+# 17.4 The hub serves the storefront
 
 Three things change in the hub. It registers the storefront's documents, it lets the storefront's
 origin call it, and it can write its client manifest.
@@ -280,4 +280,4 @@ What changed:
 
 ---
 
-Next: [16.5 Generate the client](/docs/book/a-generated-client/generate-the-client)
+Next: [17.5 Generate the client](/docs/book/a-generated-client/generate-the-client)

@@ -1,16 +1,16 @@
 ---
-title: "19.2 Migrate the shop's schema"
-description: "Chapter 19 of the Trax book, section 2: Migrate the shop's schema."
+title: "20.2 Migrate the shop's schema"
+description: "Chapter 20 of the Trax book, section 2: Migrate the shop's schema."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 2
 snippet_context: none
 follows: book/deploy/the-shape
 ---
 
-# 19.2 Migrate the shop's schema
+# 20.2 Migrate the shop's schema
 
 Since chapter 4, `EnsureSchemaCreatedAsync` has created the shop's tables. It creates what is
 missing and changes nothing that exists, which suits a schema that is still being written. A
@@ -116,6 +116,7 @@ keeps it out of everything that references the library: only the tools use it.
     <PackageReference Include="Trax.Effect.Data.Postgres" />
     <PackageReference Include="Trax.StateMachine.Persistence" />
     <PackageReference Include="Trax.Mediator" />
+    <PackageReference Include="Trax.Scheduler" />
   </ItemGroup>
 
   <ItemGroup>
@@ -182,7 +183,9 @@ using Shopfront.Data;
 using Shopfront.Failures;
 using Shopfront.Fraud;
 using Shopfront.Inventory;
+using Shopfront.Mail;
 using Shopfront.Payments;
+using Shopfront.Returns;
 using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Shopfront.Warehouse;
@@ -210,10 +213,16 @@ public static class ShopfrontServiceCollectionExtensions
             )
             .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
-            .AddSingleton<IPaymentProvider, FakePaymentProvider>()
+            .AddSingleton<FakePaymentProvider>()
+            .AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())
+            .AddSingleton<IRefundProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())
             .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()
             .AddSingleton<IDecider>(FraudRules.Live())
             .AddSingleton<ICandidateFraudDecider, StricterFraudRules>()
+            // The refund's questions go to the return reader, named on the step that asks them.
+            .AddSingleton<ReturnReader>()
+            .AddSingleton<FakeCustomerMailer>()
+            .AddSingleton<ICustomerMailer>(sp => sp.GetRequiredService<FakeCustomerMailer>())
             .AddSingleton<IStaffNotifier, LoggingStaffNotifier>()
             .AddSingleton<FakeSupplier>()
             .AddSingleton<ISupplier>(sp => sp.GetRequiredService<FakeSupplier>())
@@ -248,4 +257,4 @@ create it again, or [record the first migration as applied](/docs/effect/move-a-
 
 ---
 
-Next: [19.3 The hub](/docs/book/deploy/the-hub)
+Next: [20.3 The hub](/docs/book/deploy/the-hub)

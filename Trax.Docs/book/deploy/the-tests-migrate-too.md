@@ -1,16 +1,16 @@
 ---
-title: "19.5 The tests migrate too"
-description: "Chapter 19 of the Trax book, section 5: The tests migrate too."
+title: "20.5 The tests migrate too"
+description: "Chapter 20 of the Trax book, section 5: The tests migrate too."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 5
 snippet_context: none
 follows: book/deploy/the-worker
 ---
 
-# 19.5 The tests migrate too
+# 20.5 The tests migrate too
 
 The test database is migrated as the hub's is, so the tests run against the schema the migrations
 build, and a model change without a migration fails them.
@@ -261,4 +261,4 @@ Passed!  - Failed:     0, Passed:    76, Skipped:     0, Total:    76 - Shopfron
 
 ---
 
-Next: [19.6 Describe the deployment](/docs/book/deploy/describe-the-deployment)
+Next: [20.6 Describe the deployment](/docs/book/deploy/describe-the-deployment)

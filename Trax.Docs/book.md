@@ -38,10 +38,11 @@ quick start, and each chapter compiles as the whole project so far.
 | | [13. The machine places the order](/docs/book/the-machine-places-the-order) | checkout runs the order | invoking a train, child machines |
 | | [14. Returns are written as features](/docs/book/returns-are-written-as-features) | returns | machines derived from Gherkin features |
 | Composition | [15. Checks in parallel, and resuming](/docs/book/checks-in-parallel-and-resuming) | courier rates side by side | `Parallel`, checkpoints |
-| The storefront | [16. A generated client](/docs/book/a-generated-client) | a React storefront | generated clients |
-| | [17. Checkout in the browser](/docs/book/checkout-in-the-browser) | checkout in React | the TypeScript twin |
-| | [18. Require persisted operations](/docs/book/require-persisted-operations) | only known documents run | persisted operations |
-| Shipping it | [19. Deploy](/docs/book/deploy) | a hub and its workers, deployed | `trax deploy`, migrations, drains, health checks |
+| | [16. Refunding a return](/docs/book/refunding-a-return) | refunds for accepted returns | one-off jobs, decisions replayed on retry |
+| The storefront | [17. A generated client](/docs/book/a-generated-client) | a React storefront | generated clients |
+| | [18. Checkout in the browser](/docs/book/checkout-in-the-browser) | checkout in React | the TypeScript twin |
+| | [19. Require persisted operations](/docs/book/require-persisted-operations) | only known documents run | persisted operations |
+| Shipping it | [20. Deploy](/docs/book/deploy) | a hub and its workers, deployed | `trax deploy`, migrations, drains, health checks |
 
 [What Trax does](/docs/what-trax-does) has the same features grouped by capability, with the page
 that explains each.
@@ -193,9 +194,19 @@ checkpoint after the label is bought, so a fulfilment that fails later resumes t
 You learn: `Parallel` and its branches, checkpoints, and resuming a run from the console and from
 GraphQL.
 
+### [16. Refunding a return](/docs/book/refunding-a-return)
+
+Refund a return once the shop accepts it, in a run of its own on the worker. The refund asks
+whether the order went wrong or the customer changed their mind, and whether it can be paid
+without a person checking it. A refund that fails is retried with the same answers, and a
+checkpoint keeps the retry from refunding twice.
+
+You learn: scheduling a one-off job with retries, `Decide` with two questions, a decider, answers
+replayed on a retry, and what a step after a checkpoint may take.
+
 ## Part 6: The storefront
 
-### [16. A generated client](/docs/book/a-generated-client)
+### [17. A generated client](/docs/book/a-generated-client)
 
 Write the storefront's GraphQL documents, export the client manifest from the host and generate a
 typed React client with `trax client`. Build the catalogue page and the order page.
@@ -203,14 +214,14 @@ typed React client with `trax client`. Build the catalogue page and the order pa
 You learn: client documents, the client manifest, `trax client`, typed functions, following a run
 from the browser, and `--check` in CI.
 
-### [17. Checkout in the browser](/docs/book/checkout-in-the-browser)
+### [18. Checkout in the browser](/docs/book/checkout-in-the-browser)
 
 Drive checkout from React with the generated hooks. The browser predicts each move with the
 machine's twin and the server confirms it.
 
 You learn: the TypeScript twin and the generated machine hooks.
 
-### [18. Require persisted operations](/docs/book/require-persisted-operations)
+### [19. Require persisted operations](/docs/book/require-persisted-operations)
 
 Turn persisted operations from logging to refusing. Shopfront then runs only the documents its
 storefront wrote, the ones it generates for its machines, and the console's.
@@ -220,7 +231,7 @@ working when text is refused.
 
 ## Part 7: Shipping it
 
-### [19. Deploy](/docs/book/deploy)
+### [20. Deploy](/docs/book/deploy)
 
 Deploy the hub and its workers with `trax deploy`, against one Postgres and RabbitMQ, in
 Production: as a compose stack on your machine, then on a Kubernetes cluster from the same file.

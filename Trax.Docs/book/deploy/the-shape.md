@@ -1,16 +1,16 @@
 ---
-title: "19.1 The shape"
-description: "Chapter 19 of the Trax book, section 1: The shape."
+title: "20.1 The shape"
+description: "Chapter 20 of the Trax book, section 1: The shape."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 1
 snippet_context: none
 follows: book/require-persisted-operations/test-it
 ---
 
-# 19.1 The shape
+# 20.1 The shape
 
 This is the [hub and distributed workers](/docs/reference/deployment-topologies) topology, which
 chapter 11 set up on one machine:
@@ -47,4 +47,4 @@ what the code cannot say (19.6). The same file runs Shopfront as a compose stack
 
 ---
 
-Next: [19.2 Migrate the shop's schema](/docs/book/deploy/migrate-the-shops-schema)
+Next: [20.2 Migrate the shop's schema](/docs/book/deploy/migrate-the-shops-schema)

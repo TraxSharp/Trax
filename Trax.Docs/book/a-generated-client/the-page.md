@@ -1,16 +1,16 @@
 ---
-title: "16.6 The page"
-description: "Chapter 16 of the Trax book, section 6: The page."
+title: "17.6 The page"
+description: "Chapter 17 of the Trax book, section 6: The page."
 type: tutorial
 area: general
-parent: "16. A generated client"
+parent: "17. A generated client"
 grand_parent: The Trax book
 nav_order: 6
 snippet_context: none
 follows: book/a-generated-client/generate-the-client
 ---
 
-# 16.6 The page
+# 17.6 The page
 
 `connection.ts` signs in and points the client at the hub. In Development the token comes from the
 hub's `/dev/token` endpoint, as it has for `curl`. A socket cannot carry a header, so the token goes
@@ -181,4 +181,4 @@ export function MyOrders() {
 
 ---
 
-Next: [16.7 Run it](/docs/book/a-generated-client/run-it)
+Next: [17.7 Run it](/docs/book/a-generated-client/run-it)

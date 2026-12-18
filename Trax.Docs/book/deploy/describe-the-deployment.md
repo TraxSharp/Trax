@@ -1,9 +1,9 @@
 ---
-title: "19.6 Describe the deployment"
-description: "Chapter 19 of the Trax book, section 6: describe Shopfront's deployment in trax.deploy.json, and what the hub and the worker report they need."
+title: "20.6 Describe the deployment"
+description: "Chapter 20 of the Trax book, section 6: describe Shopfront's deployment in trax.deploy.json, and what the hub and the worker report they need."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 6
 snippet_context: none
@@ -12,7 +12,7 @@ redirect_from:
   - /docs/book/deploy/containers
 ---
 
-# 19.6 Describe the deployment
+# 20.6 Describe the deployment
 
 `trax deploy` builds Shopfront's deployment from two sources. Each process reports what its code
 needs: trax runs it once with `--trax-export-deploy`, in Production, and reads the report. A file
@@ -129,4 +129,4 @@ compose.yaml
 
 ---
 
-Next: [19.7 Run it as deployed](/docs/book/deploy/run-it-as-deployed)
+Next: [20.7 Run it as deployed](/docs/book/deploy/run-it-as-deployed)

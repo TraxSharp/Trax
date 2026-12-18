@@ -1,16 +1,16 @@
 ---
-title: "19.7 Run it as deployed"
-description: "Chapter 19 of the Trax book, section 7: deploy Shopfront on this machine with trax deploy and podman compose, then release a new version over it."
+title: "20.7 Run it as deployed"
+description: "Chapter 20 of the Trax book, section 7: deploy Shopfront on this machine with trax deploy and podman compose, then release a new version over it."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 7
 snippet_context: none
 follows: book/deploy/describe-the-deployment
 ---
 
-# 19.7 Run it as deployed
+# 20.7 Run it as deployed
 
 The `local` environment is a compose stack on this machine, run by rootless podman: Postgres,
 RabbitMQ, the hub and a worker. You need podman with `podman compose`. podman's runtime must be
@@ -185,7 +185,7 @@ otherwise. So:
   `Auth:Audience`. The Development key is refused outside Development, and `/dev/token` answers
   `404`.
 - **Only registered documents run**, and `PersistedOperations:Require` is ignored. A document sent
-  as text gets `PERSISTED_OPERATION_REQUIRED`, as in chapter 18.
+  as text gets `PERSISTED_OPERATION_REQUIRED`, as in chapter 19.
 - **The GraphQL IDE and schema download are not served.**
 - **Development's short timeouts and fast retries are off**: a run whose worker died is failed
   after more than an hour, not a minute, and the restock runs hourly.
@@ -261,4 +261,4 @@ To stop it, `podman compose down`; the database's volume stays, and `down -v` re
 
 ---
 
-Next: [19.8 The storefront](/docs/book/deploy/the-storefront)
+Next: [20.8 The storefront](/docs/book/deploy/the-storefront)

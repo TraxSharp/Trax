@@ -6,7 +6,7 @@
   },
   "lexicon": {
     "file": "features/returns.lexicon",
-    "text": "# What the returns features' words mean. `dotnet trax machine from-gherkin` elaborates it to\n# machines/from-features/glossary.json, with the machine it derives.\nVersion: 1\n\nActor: customer \"a customer\"\n  Roles: Customer\n\nMachine: order-return \"return\"\n  Owned by: customer\n  Started by: \"has a return\"\n\n  State: Draft     \"is a draft\"\n  State: Checking  \"is being checked\"\n  State: Accepted  \"is accepted\"\n  State: Refused   \"was refused\"\n  State: Unchecked \"could not be checked\"\n\n  Trigger: Describe \"fills in {subject} for order {orderId} because {reason}\"\n    Input: orderId is a string\n    Input: reason is a string\n    Sets: orderId, reason\n  Trigger: Send \"sends {subject}\"\n\n  Guard: hasReason when reason is not empty\n    Holds: \"has a reason\"\n    Fails: \"has no reason\"\n\n  Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking\n    Takes: orderId\n    Input: customerId from the owner\n    Returns: accepted is a boolean\n    Outcome: \"the return is accepted\"       when accepted is true\n    Outcome: \"the return is refused\"        when accepted is false\n    Outcome: \"the return cannot be checked\" when it fails\n    Outcome: \"the return is called off\"     when it is called off\n\nView: \"returns\"\n  Reads: order-return\n  Field: status from order-return's state\n    Label: Draft     \"Not sent\"\n    Label: Checking  \"Being checked\"\n    Label: Accepted  \"Accepted\"\n    Label: Refused   \"Refused\"\n    Label: Unchecked \"Not checked yet\"\n  Field: reason from order-return's reason\n"
+    "text": "# What the returns features' words mean. `dotnet trax machine from-gherkin` elaborates it to\n# machines/from-features/glossary.json, with the machine it derives.\nVersion: 1\n\nActor: customer \"a customer\"\n  Roles: Customer\n\nMachine: order-return \"return\"\n  Owned by: customer\n  Started by: \"has a return\"\n\n  State: Draft     \"is a draft\"\n  State: Checking  \"is being checked\"\n  State: Accepted  \"is accepted\"\n  State: Refused   \"was refused\"\n  State: Unchecked \"could not be checked\"\n\n  Trigger: Describe \"fills in {subject} for order {orderId} because {reason}\"\n    Input: orderId is a string\n    Input: reason is a string\n    Sets: orderId, reason\n  Trigger: Send \"sends {subject}\"\n\n  Guard: hasReason when reason is not empty\n    Holds: \"has a reason\"\n    Fails: \"has no reason\"\n\n  Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking\n    Takes: orderId, reason\n    Input: customerId from the owner\n    Returns: accepted is a boolean\n    Outcome: \"the return is accepted\"       when accepted is true\n    Outcome: \"the return is refused\"        when accepted is false\n    Outcome: \"the return cannot be checked\" when it fails\n    Outcome: \"the return is called off\"     when it is called off\n\nView: \"returns\"\n  Reads: order-return\n  Field: status from order-return's state\n    Label: Draft     \"Not sent\"\n    Label: Checking  \"Being checked\"\n    Label: Accepted  \"Accepted\"\n    Label: Refused   \"Refused\"\n    Label: Unchecked \"Not checked yet\"\n  Field: reason from order-return's reason\n"
   },
   "access": {
     "file": "machines/from-features/access.txt",
@@ -234,7 +234,8 @@
             "Checking": {
               "input": {
                 "customerId": "$owner",
-                "orderId": "orderId"
+                "orderId": "orderId",
+                "reason": "reason"
               },
               "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain"
             }
@@ -575,6 +576,7 @@
               "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain",
               "input": {
                 "orderId": "orderId",
+                "reason": "reason",
                 "customerId": "$owner"
               },
               "output": [

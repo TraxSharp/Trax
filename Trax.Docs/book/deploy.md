@@ -1,13 +1,13 @@
 ---
-title: "19. Deploy"
-description: "Chapter 19 of the Trax book: deploy the hub and its workers with trax deploy, on this machine and then on a cluster, with migrations, drains and health checks."
+title: "20. Deploy"
+description: "Chapter 20 of the Trax book: deploy the hub and its workers with trax deploy, on this machine and then on a cluster, with migrations, drains and health checks."
 type: tutorial
 area: general
 parent: The Trax book
-nav_order: 29
+nav_order: 30
 ---
 
-# 19. Deploy
+# 20. Deploy
 
 Shopfront has run on one machine, in Development, from `dotnet run`. In this chapter `trax deploy`
 runs it as it would deployed: a hub and its workers in hardened containers, one Postgres, and
@@ -19,7 +19,7 @@ and the same file runs Shopfront on this machine and on a Kubernetes cluster, dr
 release, holding each process to what it may reach, and on the cluster rolling a release back that
 cannot start.
 
-This chapter starts from the end of [chapter 18](/docs/book/require-persisted-operations).
+This chapter starts from the end of [chapter 19](/docs/book/require-persisted-operations).
 
 ## In this chapter
 
@@ -40,4 +40,4 @@ This chapter starts from the end of [chapter 18](/docs/book/require-persisted-op
 
 ---
 
-Next: [19.1 The shape](/docs/book/deploy/the-shape)
+Next: [20.1 The shape](/docs/book/deploy/the-shape)

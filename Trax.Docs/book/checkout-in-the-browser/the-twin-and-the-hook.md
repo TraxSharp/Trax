@@ -1,16 +1,16 @@
 ---
-title: "17.1 The twin and the hook"
-description: "Chapter 17 of the Trax book, section 1: The twin and the hook."
+title: "18.1 The twin and the hook"
+description: "Chapter 18 of the Trax book, section 1: The twin and the hook."
 type: tutorial
 area: general
-parent: "17. Checkout in the browser"
+parent: "18. Checkout in the browser"
 grand_parent: The Trax book
 nav_order: 1
 snippet_context: none
 follows: book/a-generated-client/test-it
 ---
 
-# 17.1 The twin and the hook
+# 18.1 The twin and the hook
 
 `checkout.machine.g.ts` is the machine's **twin**: the same states, events, guards and reducers,
 in TypeScript, generated from the definition the hub exported. It never decides anything. It
@@ -45,4 +45,4 @@ once.
 
 ---
 
-Next: [17.2 The checkout](/docs/book/checkout-in-the-browser/the-checkout)
+Next: [18.2 The checkout](/docs/book/checkout-in-the-browser/the-checkout)

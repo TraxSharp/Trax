@@ -1,16 +1,16 @@
 ---
-title: "19.10 Before it takes real orders"
-description: "Chapter 19 of the Trax book, section 10: the same trax.deploy.json on a Kubernetes cluster, a release that drains, one that is rolled back, and what is left."
+title: "20.10 Before it takes real orders"
+description: "Chapter 20 of the Trax book, section 10: the same trax.deploy.json on a Kubernetes cluster, a release that drains, one that is rolled back, and what is left."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 10
 snippet_context: none
 follows: book/deploy/the-console
 ---
 
-# 19.10 Before it takes real orders
+# 20.10 Before it takes real orders
 
 The compose stack is one machine, and its hub is down for the seconds a release replaces it. The
 `cluster` environment in `trax.deploy.json` takes the same services to Kubernetes, where a release

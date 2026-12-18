@@ -26,7 +26,7 @@ Machine: order-return "return"
     Fails: "has no reason"
 
   Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking
-    Takes: orderId
+    Takes: orderId, reason
     Input: customerId from the owner
     Returns: accepted is a boolean
     Outcome: "the return is accepted"       when accepted is true

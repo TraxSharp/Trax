@@ -226,4 +226,4 @@ React, from a client Trax generates.
 
 ---
 
-Next: [16. A generated client](/docs/book/a-generated-client)
+Next: [16. Refunding a return](/docs/book/refunding-a-return)

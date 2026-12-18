@@ -1,16 +1,16 @@
 ---
-title: "16.2 The storefront's place"
-description: "Chapter 16 of the Trax book, section 2: The storefront's place."
+title: "17.2 The storefront's place"
+description: "Chapter 17 of the Trax book, section 2: The storefront's place."
 type: tutorial
 area: general
-parent: "16. A generated client"
+parent: "17. A generated client"
 grand_parent: The Trax book
 nav_order: 2
 snippet_context: none
 follows: book/a-generated-client/how-it-fits-together
 ---
 
-# 16.2 The storefront's place
+# 17.2 The storefront's place
 
 The storefront is `web/`, beside the hub, a Vite and React project in TypeScript. Make the folder
 by hand rather than with a template: create `web/` in the solution folder and write the five files
@@ -128,4 +128,4 @@ dist
 
 ---
 
-Next: [16.3 The documents](/docs/book/a-generated-client/the-documents)
+Next: [17.3 The documents](/docs/book/a-generated-client/the-documents)

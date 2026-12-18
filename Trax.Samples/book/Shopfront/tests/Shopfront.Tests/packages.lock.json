@@ -1221,6 +1221,7 @@
           "Trax.Effect": "[1.99.99, )",
           "Trax.Effect.Data.Postgres": "[1.99.99, )",
           "Trax.Mediator": "[1.99.99, )",
+          "Trax.Scheduler": "[1.99.99, )",
           "Trax.StateMachine.Persistence": "[1.99.99, )"
         }
       },

@@ -61,8 +61,8 @@ install ([Packages](/docs/reference/packages) has the full list).
 | Authorization | Nothing is served until a rule says who may call it; an unguarded train stops the host. | [Chapter 6](/docs/book/customers-and-staff) | [Authorization rules](/docs/security/authorization-rules) | `Trax.Effect` (the attributes), `Trax.Api.Auth` (sign-in) |
 | GraphQL | Trains become typed queries and mutations, and query models become filterable queries. | [Chapter 7](/docs/book/serve-it-over-graphql) | [The GraphQL API](/docs/api) | `Trax.Api.GraphQL` |
 | The operations console | Every run, schedule, dead letter and machine in one place, with requeue and cancel. | [Chapter 8](/docs/book/the-operations-console) | [Operations console](/docs/dashboard) | `Trax.Api.Dashboard` |
-| Generated clients | A typed TypeScript client generated from the documents your frontend writes. | [Chapter 16](/docs/book/a-generated-client) | [Trax CLI](/docs/reference/cli) | the `trax` tool |
-| Persisted operations | The server runs only the GraphQL documents you registered and refuses the rest. | [Chapter 18](/docs/book/require-persisted-operations) | [Persisted operations](/docs/api/persisted-operations) | `Trax.Api.GraphQL.PersistedOperations` |
+| Generated clients | A typed TypeScript client generated from the documents your frontend writes. | [Chapter 17](/docs/book/a-generated-client) | [Trax CLI](/docs/reference/cli) | the `trax` tool |
+| Persisted operations | The server runs only the GraphQL documents you registered and refuses the rest. | [Chapter 19](/docs/book/require-persisted-operations) | [Persisted operations](/docs/api/persisted-operations) | `Trax.Api.GraphQL.PersistedOperations` |
 
 ## Walk a user through a process
 
@@ -70,15 +70,15 @@ install ([Packages](/docs/reference/packages) has the full list).
 |---|---|---|---|---|
 | State machines | A long-lived flow (a checkout, a form) as named states the server and the browser agree on. | [Chapter 12](/docs/book/checkout-is-a-state-machine) | [State machines](/docs/statemachine) | `Trax.StateMachine` |
 | A machine runs a train | A state starts a train and moves on with its result. | [Chapter 13](/docs/book/the-machine-places-the-order) | [Train or machine](/docs/statemachine/train-or-machine) | `Trax.StateMachine` |
-| The browser twin | The same machine in TypeScript, so the browser predicts each move before the server confirms it. | [Chapter 17](/docs/book/checkout-in-the-browser) | [State machines](/docs/statemachine) | `@traxsharp/state-machine` |
+| The browser twin | The same machine in TypeScript, so the browser predicts each move before the server confirms it. | [Chapter 18](/docs/book/checkout-in-the-browser) | [State machines](/docs/statemachine) | `@traxsharp/state-machine` |
 
 ## Ship it
 
 | Capability | In plain words | Learn it | Understand it | Package |
 |---|---|---|---|---|
-| Deployment | One host, or a hub and workers against one Postgres and RabbitMQ, with health checks. | [Chapter 19](/docs/book/deploy) | [Deployment topologies](/docs/reference/deployment-topologies) | |
-| Run anywhere Kubernetes runs | One file deploys the app to a compose stack, one host under systemd, any Kubernetes cluster or AWS, built from what each process reports it needs. | [Chapter 19](/docs/book/deploy), [A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s) | [How a deploy works](/docs/reference/how-a-deploy-works) | the `trax` tool |
-| Releases with no outage | Every release drains the running hosts first; on a cluster or ECS the new hub starts beside the old one, and a release that cannot start is rolled back. | [Chapter 19](/docs/book/deploy), [A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s) | [Drain before a deploy](/docs/reference/drain-before-a-deploy) | the `trax` tool, `Trax.Effect` |
+| Deployment | One host, or a hub and workers against one Postgres and RabbitMQ, with health checks. | [Chapter 20](/docs/book/deploy) | [Deployment topologies](/docs/reference/deployment-topologies) | |
+| Run anywhere Kubernetes runs | One file deploys the app to a compose stack, one host under systemd, any Kubernetes cluster or AWS, built from what each process reports it needs. | [Chapter 20](/docs/book/deploy), [A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s) | [How a deploy works](/docs/reference/how-a-deploy-works) | the `trax` tool |
+| Releases with no outage | Every release drains the running hosts first; on a cluster or ECS the new hub starts beside the old one, and a release that cannot start is rolled back. | [Chapter 20](/docs/book/deploy), [A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s) | [Drain before a deploy](/docs/reference/drain-before-a-deploy) | the `trax` tool, `Trax.Effect` |
 | A locked-down deployment | On compose and Kubernetes, every container hardened and in a user namespace, the app's pods closed to the rest of the cluster, nothing published, and each service held to the domains it names. | [Deploy a Trax app](/docs/reference/deploy-a-trax-app) | [Deployment security](/docs/security/deployment-security) | the `trax` tool, the egress image |
 | Private access on a tailnet | The hub reachable only from your tailnet's devices, signing people in by their tailnet login. | [Exposed on a tailnet](/docs/reference/cli#exposed-on-a-tailnet) | [Tailnet sign-in](/docs/security/tailnet-sign-in) | `Trax.Api.Auth.Tailscale` |
 | Architecture guards | Tests your build runs to keep trains, junctions and registrations in the shape Trax expects. | [Chapter 2](/docs/book/testing-place-order) | [Architecture guards](/docs/reference/architecture-guards) | `Trax.Core.Testing` |

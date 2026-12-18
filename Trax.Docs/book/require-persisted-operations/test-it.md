@@ -1,16 +1,16 @@
 ---
-title: "18.5 Test it"
-description: "Chapter 18 of the Trax book, section 5: Test it."
+title: "19.5 Test it"
+description: "Chapter 19 of the Trax book, section 5: Test it."
 type: tutorial
 area: general
-parent: "18. Require persisted operations"
+parent: "19. Require persisted operations"
 grand_parent: The Trax book
 nav_order: 5
 snippet_context: none
 follows: book/require-persisted-operations/what-stops-working
 ---
 
-# 18.5 Test it
+# 19.5 Test it
 
 The host tests write their documents as text. A fixture for the folder sets the Development-only
 switch for the whole run:
@@ -301,4 +301,4 @@ The last chapter deploys Shopfront.
 
 ---
 
-Next: [19. Deploy](/docs/book/deploy)
+Next: [20. Deploy](/docs/book/deploy)

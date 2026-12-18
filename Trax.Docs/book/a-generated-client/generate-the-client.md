@@ -1,16 +1,16 @@
 ---
-title: "16.5 Generate the client"
-description: "Chapter 16 of the Trax book, section 5: Generate the client."
+title: "17.5 Generate the client"
+description: "Chapter 17 of the Trax book, section 5: Generate the client."
 type: tutorial
 area: general
-parent: "16. A generated client"
+parent: "17. A generated client"
 grand_parent: The Trax book
 nav_order: 5
 snippet_context: none
 follows: book/a-generated-client/the-hub-serves-the-storefront
 ---
 
-# 16.5 Generate the client
+# 17.5 Generate the client
 
 Build the hub, and export its manifest into the storefront:
 
@@ -27,7 +27,7 @@ info: Trax.Api.GraphQL.PersistedOperations.Extensions.TraxClientManifestExtensio
 ```
 
 The warning is about the console: since chapter 8 anyone may load its page, and the GraphQL
-endpoint decides what it shows. Chapter 19 comes back to it.
+endpoint decides what it shows. Chapter 20 comes back to it.
 
 The path is relative to the hub's project folder, where `dotnet run` starts it. Then, from `web/`,
 install the packages and generate the client:
@@ -107,4 +107,4 @@ dotnet build
 
 ---
 
-Next: [16.6 The page](/docs/book/a-generated-client/the-page)
+Next: [17.6 The page](/docs/book/a-generated-client/the-page)

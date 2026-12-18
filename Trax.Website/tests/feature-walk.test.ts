@@ -112,10 +112,10 @@ test("filling in keeps the return a draft and stores the order and reason the fe
   assert.equal(glossary.views.returns.fields.reason.from, "order-return.reason");
 });
 
-test("the order check runs while the return is checked, on the owner's id, and its answer decides the return", () => {
+test("the order check runs while the return is checked, on the owner's id with the reason, and its answer decides the return", () => {
   const train = "Shopfront.Trains.ReturnOrder.IReturnOrderTrain";
   assert.equal(machine.invokes?.Checking.train, train);
-  assert.deepEqual(walk.host.host.machines["order-return"].invokes?.Checking, { input: { customerId: "$owner", orderId: "orderId" }, train });
+  assert.deepEqual(walk.host.host.machines["order-return"].invokes?.Checking, { input: { customerId: "$owner", orderId: "orderId", reason: "reason" }, train });
   assert.ok(existsSync(sampleDir + "Shopfront.Core/Trains/ReturnOrder/Junctions/CheckTheOrderJunction.cs"));
   const done = ir.outcomes?.["Checking.done"];
   const to = (accepted: boolean) => done?.edges.find((e) => (e.guard as { value?: unknown } | undefined)?.value === accepted)?.to;

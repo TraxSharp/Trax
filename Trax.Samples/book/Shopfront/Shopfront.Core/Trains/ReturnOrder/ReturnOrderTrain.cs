@@ -11,5 +11,5 @@ namespace Shopfront.Trains.ReturnOrder;
 public class ReturnOrderTrain : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>, IReturnOrderTrain
 {
     protected override Task<Either<Exception, ReturnOrderOutput>> Junctions() =>
-        Chain<CheckTheOrderJunction>().Resolve();
+        Chain<CheckTheOrderJunction>().Chain<ScheduleRefundJunction>().Resolve();
 }
