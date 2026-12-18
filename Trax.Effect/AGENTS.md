@@ -91,6 +91,11 @@ These are this folder's own: `MigrationsIntegrityTests`, `ModelPersistentPairing
 a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact`, central `docs/0060`), and
 `PostgresEnumVocabularyTests`, which checks that the three Postgres enum mappings name the same
 enums and that each enum's members match its migrations (`0006`).
+Two more test the code Trax.Effect hands to the compiler of every project that references it,
+`src/Trax.Effect.Generators`, packed into Trax.Effect under `analyzers/dotnet/cs`:
+`TrainInterfaceGeneratorTests` (a `partial` train with no interface gets `I<Train>`, same
+namespace and visibility) and `InlineStepCaptureAnalyzerTests` (`TRAX001` refuses an inline
+`Chain(name, step)` lambda that captures a local, a parameter or the train).
 
 The census is on: every guard class under that folder is either credited to an ADR or
 carries `Not ADR-enforcing:` with a reason, and the `adr-guard` job checks it. A new guard is

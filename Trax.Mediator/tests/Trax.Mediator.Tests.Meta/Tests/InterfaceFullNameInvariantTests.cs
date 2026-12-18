@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Trax.Core.Extensions;
 using Trax.Effect.Extensions;
+using Trax.Mediator.Testing;
 
 namespace Trax.Mediator.Tests.Meta.Tests;
 
@@ -101,6 +102,41 @@ public class InterfaceFullNameInvariantTests
                     + "must produce the same value: the interface FullName."
             );
         first.Should().Be(typeof(IFakeRoute).FullName);
+    }
+
+    [Test]
+    public void APartialTrain_IsNamedByTheInterfaceWrittenForIt()
+    {
+        typeof(IGeneratedNameTrain)
+            .FullName.Should()
+            .Be(
+                "Trax.Mediator.Tests.Meta.Tests.IGeneratedNameTrain",
+                "the interface Trax.Effect writes for a partial train has the full name a "
+                    + "hand-written one would, so a train moved to it keeps its canonical name. See "
+                    + "Trax.Docs/adr/0007-the-canonical-train-name-is-the-interface-fullname.md."
+            );
+
+        var services = new ServiceCollection();
+        services.AddScopedTraxRoute<IGeneratedNameTrain, GeneratedNameTrain>();
+
+        using var sp = services.BuildServiceProvider();
+        using var scope = sp.CreateScope();
+
+        var train = scope.ServiceProvider.GetRequiredService<IGeneratedNameTrain>();
+
+        train.Should().BeOfType<GeneratedNameTrain>();
+        ((GeneratedNameTrain)train).CanonicalName.Should().Be(typeof(IGeneratedNameTrain).FullName);
+    }
+
+    [Test]
+    public void APartialTrain_HasTheInterfaceEveryTrainNeeds()
+    {
+        var result = TrainGuards.EveryTrainHasInterface([typeof(GeneratedNameTrain).Assembly]);
+
+        result.Inspected.Should().BeGreaterThan(0);
+        result
+            .Offenders.Should()
+            .NotContain(o => o.Contains(nameof(GeneratedNameTrain), StringComparison.Ordinal));
     }
 
     [Test]

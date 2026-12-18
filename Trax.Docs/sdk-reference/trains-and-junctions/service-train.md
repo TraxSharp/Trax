@@ -8,6 +8,7 @@ namespace: Trax.Effect.Services.ServiceTrain
 source:
   - Trax.Effect/src/Trax.Effect/Services/ServiceTrain/ServiceTrain.cs
   - Trax.Effect/src/Trax.Effect/Services/ServiceTrain/IServiceTrain.cs
+  - Trax.Effect/src/Trax.Effect.Generators/TrainInterfaceGenerator.cs
 parent: Trains and Junctions
 grand_parent: SDK Reference
 nav_order: 2
@@ -17,7 +18,7 @@ nav_order: 2
 
 The train base class applications derive from. It extends [Train](/docs/sdk-reference/trains-and-junctions/train) with a metadata row per run, effect providers, junction effects, lifecycle hooks, and a container its junctions are built from. The mediator, the scheduler and the GraphQL API run `ServiceTrain`s.
 
-A service train implements its own interface, which derives from `IServiceTrain<TIn, TOut>`. That interface is how the train is registered, resolved, named and dispatched.
+A service train implements its own interface, which derives from `IServiceTrain<TIn, TOut>`. That interface is how the train is registered, resolved, named and dispatched. A train declared `partial` with no such interface gets one written for it (see [A partial train's interface](#a-partial-trains-interface)).
 
 ## Signature
 
@@ -121,6 +122,18 @@ A service train cannot be a singleton: `AddSingletonTraxRoute` refuses one with 
 
 Resolving the concrete class instead of the interface skips the property injection, and `Run` then throws because the framework services are `null`.
 
+### A partial train's interface
+
+Trax.Effect ships a source generator, in its package under `analyzers/dotnet/cs`, so every project that references Trax.Effect, directly or through another Trax package, runs it. For each top-level, non-abstract, non-generic class declared `partial` that derives from `ServiceTrain<TIn, TOut>` and implements no train interface of its own, it writes:
+
+```csharp fragment
+public interface IRefundTrain : IServiceTrain<RefundCase, RefundOutcome> { }
+
+partial class RefundTrain : IRefundTrain { }
+```
+
+The interface is in the train's namespace, named `I` and the class's name, and is `internal` when the class is. Its full name is the one a hand-written interface would have, so the train is registered, authorized and recorded under the same name either way, and a manifest or a `[TraxAuthorize]` written against it keeps working. Nothing is written for a train that is not `partial`, that already implements a train interface, that is nested in another type, or whose namespace already declares a type of that name; those need a hand-written interface as before.
+
 ### Dispose
 
 `Dispose()` clears the in-memory input and output, disposes the effect, junction effect and lifecycle hook runners (and through them their providers) and the metadata, and drops the logger and service provider. The instance cannot run again afterwards. The container disposes a transient or scoped train for you.
@@ -151,6 +164,21 @@ public class CreateOrderTrain(IOrderAlerts alerts)
 ```
 
 The train's own dependencies, `IOrderAlerts` here, come through its constructor like any other service. The junctions take theirs through their own constructors.
+
+The same train declared `partial`, with no interface file:
+
+```csharp compile
+using Trax.Core.Functional;
+using Trax.Effect.Services.ServiceTrain;
+
+public partial class CancelOrderTrain : ServiceTrain<CreateOrderInput, OrderResult>
+{
+    protected override Task<Either<Exception, OrderResult>> Junctions() =>
+        Chain<ValidateOrder>().Chain<ChargePayment>().Chain<PersistOrder>().Resolve();
+}
+```
+
+`AddMediator` registers it under `ICancelOrderTrain`, and callers inject that.
 
 ## See also
 
