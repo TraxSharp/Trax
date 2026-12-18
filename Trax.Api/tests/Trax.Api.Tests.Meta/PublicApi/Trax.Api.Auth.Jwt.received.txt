@@ -8,6 +8,7 @@ namespace Trax.Api.Auth.Jwt
     public static class JwtAuthServiceCollectionExtensions
     {
         public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddTraxJwtAuth(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Trax.Api.Auth.Jwt.JwtBuilder> configure) { }
+        public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddTraxJwtAuth(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, Microsoft.Extensions.Configuration.IConfiguration configuration, Microsoft.Extensions.Hosting.IHostEnvironment environment) { }
         public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddTraxJwtAuth(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, string authority, string audience) { }
         public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddTraxJwtAuth(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, string schemeName, System.Action<Trax.Api.Auth.Jwt.JwtBuilder> configure) { }
         public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddTraxJwtAuth<TResolver>(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Trax.Api.Auth.Jwt.JwtBuilder> configure)
@@ -70,5 +71,19 @@ namespace Trax.Api.Auth.Jwt
         public JwtTokenInput(System.Security.Claims.ClaimsPrincipal Principal, Microsoft.IdentityModel.Tokens.SecurityToken SecurityToken) { }
         public System.Security.Claims.ClaimsPrincipal Principal { get; init; }
         public Microsoft.IdentityModel.Tokens.SecurityToken SecurityToken { get; init; }
+    }
+    public static class TraxDevTokenEndpoints
+    {
+        public const string DefaultPattern = "/dev/token";
+        public static Microsoft.AspNetCore.Builder.IEndpointConventionBuilder? MapTraxDevTokens(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern = "/dev/token") { }
+    }
+    public sealed class TraxDevTokenIssuer
+    {
+        public const string DevelopmentAudience = "trax-dev";
+        public const string DevelopmentIssuer = "trax-dev";
+        public static readonly System.TimeSpan Lifetime;
+        public string Audience { get; }
+        public string Issuer { get; }
+        public string Mint(string name, params string[] roles) { }
     }
 }
