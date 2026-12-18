@@ -28,7 +28,7 @@ namespace Trax.StateMachine
     }
     public sealed class ClientManifest : System.IEquatable<Trax.StateMachine.ClientManifest>
     {
-        public const int CurrentFormat = 4;
+        public const int CurrentFormat = 5;
         public ClientManifest() { }
         public System.Collections.Generic.IReadOnlyList<string> FilterInputs { get; init; }
         public int Format { get; init; }
@@ -37,6 +37,7 @@ namespace Trax.StateMachine
         public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.ClientManifestQueryModel> QueryModels { get; init; }
         public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.ClientManifestTrain> Trains { get; init; }
         public string Types { get; init; }
+        public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.ClientManifestDocument> ViewPushes { get; init; }
         public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.ClientManifestDocument> Views { get; init; }
         public static Trax.StateMachine.ClientManifest Read(string text) { }
         public static string Write(Trax.StateMachine.ClientManifest manifest) { }
@@ -275,6 +276,7 @@ namespace Trax.StateMachine
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Lookup<TLookup>(string name)
             where TLookup : Trax.StateMachine.IMachineLookup;
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> MigrateFrom(int fromVersion, System.Func<string, System.Text.Json.Nodes.JsonObject, Trax.StateMachine.MigrationResult> migrate);
+        Trax.StateMachine.IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Start<TStartInput>(System.Action<Trax.StateMachine.IStartBuilder<TStartInput>> configure);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> StartsAt(TState state, System.Func<System.Text.Json.Nodes.JsonObject> initialContext);
@@ -407,6 +409,7 @@ namespace Trax.StateMachine
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> InvokedRunLimit(int limit) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Lookup(string name, System.Type lookupType) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> MigrateFrom(int fromVersion, System.Func<string, System.Text.Json.Nodes.JsonObject, Trax.StateMachine.MigrationResult> migrate) { }
+        public Trax.StateMachine.IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Start<TStartInput>(System.Action<Trax.StateMachine.IStartBuilder<TStartInput>> configure) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> StartsAt(TState state, System.Func<System.Text.Json.Nodes.JsonObject> initialContext) { }

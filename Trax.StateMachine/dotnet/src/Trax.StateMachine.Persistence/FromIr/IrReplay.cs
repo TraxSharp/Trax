@@ -300,6 +300,8 @@ internal sealed class IrReplay(
         // Roles that read every owner's instances: one set, each role an alternative, as the derivation writes it.
         if (host.ReadBy is { } readBy)
             m.ReadBy(readBy.RoleSets[0].ToArray());
+        foreach (var (trigger, rule) in host.MovedBy)
+            m.MovedBy(Enum.Parse<TTrigger>(trigger), rule.RoleSets[0].ToArray());
     }
 
     private static void StartWith<TState, TTrigger, TStart>(

@@ -71,6 +71,7 @@ internal static class LexiconSyntax
         new("Reduces with:", "Reduces with: <reduction>", [Block.Trigger]),
         new("Guarded by:", "Guarded by: <guard>", [Block.Trigger]),
         new("Also guarded by:", "Also guarded by: <guard>", [Block.Trigger]),
+        new("Moved by:", "Moved by: <actor>, <actor>", [Block.Trigger]),
         new(
             "Effect:",
             "Effect: <Type>, key prefix \"<prefix>\", example \"<receipt>\"",

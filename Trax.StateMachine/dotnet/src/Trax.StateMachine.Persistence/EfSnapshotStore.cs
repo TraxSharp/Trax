@@ -181,7 +181,7 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
         await MachineReads
             .Record(db, [new(machine, id, row, owner, readerKey, via)], _time, cancellationToken)
             .ConfigureAwait(false);
-        return stored;
+        return stored with { OwnerKey = owner };
     }
 
     private async Task<StoredSnapshot?> Read(

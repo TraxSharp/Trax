@@ -227,4 +227,16 @@ public interface IMachineBuilder<TState, TTrigger>
     /// <param name="roles">The roles, at least one; a caller holding any of them reads every instance.</param>
     IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles) =>
         throw new NotSupportedException($"{GetType().Name} does not support ReadBy.");
+
+    /// <summary>
+    /// Let a caller in any of <paramref name="roles"/> fire <paramref name="trigger"/> on every owner's instances, as
+    /// staff accept a customer's return. Each role must also be granted <see cref="ReadBy"/>, and the trigger's own rule
+    /// must admit the caller as it does for an owner. Every such move is recorded (<c>trax.machine_read</c>, via
+    /// <c>move:&lt;trigger&gt;</c>) before it is made, and a store that cannot record one makes none. Every other
+    /// trigger moves only the caller's own instance.
+    /// </summary>
+    /// <param name="trigger">The trigger the roles fire on any owner's instance.</param>
+    /// <param name="roles">The roles, at least one, each also granted <see cref="ReadBy"/>.</param>
+    IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles) =>
+        throw new NotSupportedException($"{GetType().Name} does not support MovedBy.");
 }

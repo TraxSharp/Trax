@@ -96,9 +96,15 @@ internal static class Satisfy
         JsonNode? value = Date(age, holds, now);
         var facts = new Facts(now)
         {
-            Lookups = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { [age.Field] = value },
+            Lookups = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+            {
+                [age.Field] = value,
+            },
         };
-        if (RuleEvaluator.Evaluate(rule, new JsonObject(), input: null, customGuards: null, facts) != holds)
+        if (
+            RuleEvaluator.Evaluate(rule, new JsonObject(), input: null, customGuards: null, facts)
+            != holds
+        )
             why = $"No time makes '{phrase}' {(holds ? "hold" : "fail")}.";
         return (age.Field, value);
     }

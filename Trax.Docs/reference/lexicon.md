@@ -122,7 +122,7 @@ problem at its `Has:` line.
 | Keyword | Form | Glossary |
 | --- | --- | --- |
 | `Owned by:` | `Owned by: member, clerk` | `ownedBy`, a string for one actor and a list for several |
-| `Read by:` | `Read by: staff, support` | `readBy`, the actors whose people read every owner's instances (get, the push, views), each read recorded. Each names roles, is no owner and holds no owner's role. Reading only: a move stays the owner's |
+| `Read by:` | `Read by: staff, support` | `readBy`, the actors whose people read every owner's instances (get, the push, views), each read recorded. Each names roles, is no owner and holds no owner's role. A move stays the owner's, except by a trigger's `Moved by:` |
 | `System` | alone on its line | `system: "<id>/main"` |
 | `System at:` | `System at: flight/tx101` | `system: "flight/tx101"` |
 | `System keyed by:` | `System keyed by: shopId, tillId` | `system: { "keyedBy": [...] }` |
@@ -164,6 +164,7 @@ A machine has `Owned by:` or one of the three `System` lines, and is refused wit
 | `Reduces with:` | `Reduces with: checkout:add-item` | `reduce: custom` |
 | `Guarded by:` | `Guarded by: hasLoaves` | `guard` |
 | `Also guarded by:` | `Also guarded by: underTenLoaves`, one per line, after `Guarded by:` | `checks` |
+| `Moved by:` | `Moved by: staff`, under a `Trigger:` | `movedBy`, the actors whose people fire the trigger on every owner's instances, each move recorded. Each is also under `Read by:`; not on an effect's trigger. A reader who fires a trigger that does not name them on another's instance is refused `FORBIDDEN`, and a scenario may say so (`Then Bo is not allowed`) |
 | `Effect:` | `Effect: Shop.Effects.ICharge, key prefix "checkout:charge", example "rcpt-1"`; the key prefix may be left out | `effect` |
 
 A trigger reduces once: one of `Sets:`, `Keeps`, `Clears`, `Resets` and `Reduces with:`.

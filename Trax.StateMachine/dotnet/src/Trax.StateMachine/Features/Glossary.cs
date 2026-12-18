@@ -395,7 +395,7 @@ internal sealed partial record Glossary(
 
     private static GlossaryTrigger ReadTrigger(At at, string name, JsonObject trigger)
     {
-        at.Closed(trigger, "phrase", "input", "reduce", "effect", "guard", "checks");
+        at.Closed(trigger, "phrase", "input", "reduce", "effect", "guard", "checks", "movedBy");
         var phrase = Names.PhraseAt(at["phrase"], at.Required(trigger, "phrase"));
         var (input, inputNames) = trigger.ContainsKey("input")
             ? IrShapes.Fields(at["input"], trigger["input"])
@@ -412,11 +412,15 @@ internal sealed partial record Glossary(
         var checks = trigger.ContainsKey("checks")
             ? at["checks"].Distinct(at.Required(trigger, "checks"), 1, Names.WordAt)
             : [];
+        var movedBy = trigger.ContainsKey("movedBy")
+            ? at["movedBy"].Distinct(at.Required(trigger, "movedBy"), 1, Names.WordAt)
+            : [];
         return new GlossaryTrigger(name, phrase, input, inputNames, reduce)
         {
             Effect = effect,
             Guard = guard,
             Checks = checks,
+            MovedBy = movedBy,
         };
     }
 
@@ -607,6 +611,25 @@ internal sealed partial record Glossary(
             FirstPerson(where, phrase);
     }
 
+    // Who fires a trigger on every owner's instances: readers of the machine, each checked as one when it is read.
+    private static void CheckMovedBy(At m, GlossaryMachine machine)
+    {
+        foreach (var (name, trigger) in machine.Triggers)
+        {
+            if (trigger.MovedBy.Count > 0 && trigger.Effect is not null)
+                throw m["triggers"]
+                    [name]["movedBy"]
+                    .Fail("is on a trigger that runs an effect, which its owner sends.");
+            for (var i = 0; i < trigger.MovedBy.Count; i++)
+                if (!machine.ReadBy.Contains(trigger.MovedBy[i], StringComparer.Ordinal))
+                    throw m["triggers"]
+                        [name]["movedBy"][i]
+                        .Fail(
+                            $"'{trigger.MovedBy[i]}' is not under the machine's 'readBy': an actor that moves an instance it does not own reads it too."
+                        );
+        }
+    }
+
     // Who reads every owner's instances: actors named by roles, never the owners themselves, and only on a user's machine.
     private void CheckReadBy(At m, GlossaryMachine machine)
     {
@@ -648,6 +671,7 @@ internal sealed partial record Glossary(
             if (!Actors.ContainsKey(owner))
                 throw m["ownedBy"].Fail($"'{owner}' is not an actor.");
         CheckReadBy(m, machine);
+        CheckMovedBy(m, machine);
         if (
             machine.SystemKey is { } key
             && !key.StartsWith(machine.Id + "/", StringComparison.Ordinal)
@@ -870,8 +894,7 @@ internal sealed partial record Glossary(
             .Guards.Values.SelectMany(g => Rules.LookupNames(IrMachine.ReadRule(g.Rule)))
             .ToHashSet(StringComparer.Ordinal);
         foreach (
-            var name in read
-                .Where(n => !machine.Lookups.ContainsKey(n))
+            var name in read.Where(n => !machine.Lookups.ContainsKey(n))
                 .Order(StringComparer.Ordinal)
         )
             throw m["lookups"].Fail($"has no '{name}', a lookup a guard reads.");
@@ -881,13 +904,17 @@ internal sealed partial record Glossary(
             if (shape.Requires is { } requires && Rules.ReadsFacts(IrMachine.ReadRule(requires)))
                 throw m["states"]
                     [state]["requires"]
-                    .Fail("compares an age or reads a lookup, and a state's requirement holds at any time.");
+                    .Fail(
+                        "compares an age or reads a lookup, and a state's requirement holds at any time."
+                    );
         foreach (var (state, invoke) in machine.Invokes)
         foreach (var (name, outcome) in invoke.Outcomes)
             if (outcome.When is { } when && Rules.LookupNames(IrMachine.ReadRule(when)).Any())
                 throw m["invokes"]
                     [state]["outcomes"][name]["when"]
-                    .Fail("reads a lookup, and an outcome is applied with none: compare the train's output.");
+                    .Fail(
+                        "reads a lookup, and an outcome is applied with none: compare the train's output."
+                    );
     }
 
     private static void CheckEffects(At m, GlossaryMachine machine)

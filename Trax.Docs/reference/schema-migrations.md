@@ -770,7 +770,8 @@ builds. Nothing is backfilled, and nothing changes for a host on the previous ve
 machine may name roles whose callers read every owner's instances (`Read by:` in the lexicon, `ReadBy` in the builder),
 and the store records each such read in the read itself, so a read it cannot record is not served. Each row holds the
 `machine`, the `instance_id` and its row (`draft_row_id`), the `owner_key` and the `reader_key`, `via` (`get`,
-`changed` for the push, or `view:<name>`) and `read_at`. Unlike the other machine tables it names users, because a
+`changed` for the push, `view:<name>`, `move:<trigger>` for a move by a trigger's `Moved by:` role, or `refused:<trigger>` for a
+reader refused a trigger that does not name their role) and `read_at`. Unlike the other machine tables it names users, because a
 record of who read whose instance has to. There is no foreign key: the record outlives the instance. Nothing deletes a
 row; `ix_machine_read_owner` on `(owner_key, read_at)` and `ix_machine_read_reader` on `(reader_key, read_at)` serve
 reading it and pruning it, which is the host's to do.

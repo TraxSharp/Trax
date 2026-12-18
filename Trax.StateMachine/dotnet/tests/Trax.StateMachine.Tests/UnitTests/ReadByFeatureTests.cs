@@ -98,11 +98,7 @@ public class ReadByFeatureTests
             )
             .ConfigureAwait(false);
 
-        report
-            .Scenarios.Should()
-            .ContainSingle()
-            .Which.Status.Should()
-            .Be(ScenarioStatus.Passed);
+        report.Scenarios.Should().ContainSingle().Which.Status.Should().Be(ScenarioStatus.Passed);
     }
 
     [Test]

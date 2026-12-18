@@ -70,7 +70,19 @@ internal static class CallerRules
         MachineRules rules,
         CancellationToken cancellationToken
     ) =>
-        rules.ReadBy is { } rule
+        rules.ReadBy is { } rule ? Admits(client, rule, cancellationToken) : Task.FromResult(false);
+
+    /// <summary>
+    /// Whether <paramref name="client"/> fires <paramref name="trigger"/> on every owner's instances of a machine with
+    /// <paramref name="rules"/>: the trigger names roles (<c>MovedBy</c>, <c>Moved by:</c>) and the client holds one.
+    /// </summary>
+    public static Task<bool> MovesAcross(
+        Actor.Client client,
+        MachineRules rules,
+        string trigger,
+        CancellationToken cancellationToken
+    ) =>
+        rules.MovedBy.TryGetValue(trigger, out var rule)
             ? Admits(client, rule, cancellationToken)
             : Task.FromResult(false);
 

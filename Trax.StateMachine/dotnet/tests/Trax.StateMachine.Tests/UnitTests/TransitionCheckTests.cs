@@ -69,7 +69,12 @@ public class TransitionCheckTests
 
         edge["guardMessage"].NotNull().GetValue<string>().Should().Be(GiftMachine.NoAddress);
         checks.Should().ContainSingle();
-        checks[0].NotNull()["message"].NotNull().GetValue<string>().Should().Be(GiftMachine.LongMessage);
+        checks[0]
+            .NotNull()["message"]
+            .NotNull()
+            .GetValue<string>()
+            .Should()
+            .Be(GiftMachine.LongMessage);
     }
 
     [Test]
@@ -104,9 +109,6 @@ public class TransitionCheckTests
         var built = m.Build();
 
         built.Definition.Transitions[0].Checks.Should().BeEmpty();
-        built
-            .Engine.Advance(Cart, "SetAddress")
-            .Should()
-            .BeOfType<AdvanceResult.Transitioned>();
+        built.Engine.Advance(Cart, "SetAddress").Should().BeOfType<AdvanceResult.Transitioned>();
     }
 }

@@ -84,7 +84,11 @@ public class CheckDerivationTests
         var derived = await Derive(Works, NoAddress, LongMessage).ConfigureAwait(false);
 
         derived.Problems.Should().BeEmpty();
-        var edge = JsonNode.Parse(derived.Irs["order"]).NotNull()["transitions"].NotNull()[0].NotNull();
+        var edge = JsonNode
+            .Parse(derived.Irs["order"])
+            .NotNull()["transitions"]
+            .NotNull()[0]
+            .NotNull();
         edge["guardMessage"].NotNull().GetValue<string>().Should().Be("Give an address.");
         var checks = edge["checks"].NotNull().AsArray();
         checks.Should().ContainSingle();

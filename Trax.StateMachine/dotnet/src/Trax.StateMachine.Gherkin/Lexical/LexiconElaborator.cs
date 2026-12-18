@@ -982,6 +982,13 @@ internal sealed class LexiconElaborator
             json["guard"] = guard;
             Map(P(at, "guard"), trigger.GuardLine);
         }
+        AddWho(at, trigger, json);
+        return json;
+    }
+
+    // The guards a trigger also needs after its guard, and the actors who move another owner's instance with it.
+    private void AddWho(string at, LxTrigger trigger, JsonObject json)
+    {
         if (trigger.Checks.Count > 0)
         {
             json["checks"] = new JsonArray(
@@ -994,7 +1001,11 @@ internal sealed class LexiconElaborator
                     trigger.Checks[i].Line
                 );
         }
-        return json;
+        if (trigger.MovedBy is { } movedBy)
+        {
+            json["movedBy"] = Strings(movedBy);
+            Map(P(at, "movedBy"), trigger.MovedByLine);
+        }
     }
 
     // A reduction: set steps from a field of the source (the trigger's input, the train's output), a constant or a

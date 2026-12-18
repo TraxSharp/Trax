@@ -106,11 +106,22 @@ internal sealed class MemoryDriver(
                 || access.Client is not { } rule
             )
                 return new(new Answer.NotServed($"no client fires {key.Machine} {trigger}"));
+            // Another's instance is moved only with a trigger the person's actor moves across owners. A reader of
+            // every owner's instances is told FORBIDDEN, as the server tells them; anyone else, NOT_FOUND.
             if (
                 key.Owner is not null
                 && !string.Equals(key.Owner, person.Name, StringComparison.Ordinal)
+                && !(
+                    entry.MovedBy.TryGetValue(trigger, out var moved) && Admits(moved, person.Actor)
+                )
             )
-                return new(new Answer.Refused(RefusalCode.NotFound, NotFoundMessage));
+                return new(
+                    entry.ReadBy is { } readBy
+                    && Admits(readBy, person.Actor)
+                    && _snapshots.ContainsKey(key)
+                        ? new Answer.Refused(RefusalCode.Forbidden, ForbiddenMessage)
+                        : new Answer.Refused(RefusalCode.NotFound, NotFoundMessage)
+                );
             if (key.Owner is not null && !_snapshots.ContainsKey(key))
                 return new(new Answer.Refused(RefusalCode.NotFound, NotFoundMessage));
             if (!Admits(rule, person.Actor))

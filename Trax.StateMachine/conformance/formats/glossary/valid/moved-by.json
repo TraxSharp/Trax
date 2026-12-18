@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "roles": [
+        "customer"
+      ]
+    },
+    "staff": {
+      "noun": "a staff member",
+      "roles": [
+        "staff"
+      ]
+    },
+    "support": {
+      "noun": "a support agent",
+      "roles": [
+        "support"
+      ]
+    }
+  },
+  "machines": {
+    "return": {
+      "ownedBy": "customer",
+      "readBy": [
+        "staff",
+        "support"
+      ],
+      "noun": "return",
+      "initial": "Draft",
+      "states": {
+        "Draft": "is a draft",
+        "Accepted": "is accepted",
+        "Refused": "is refused"
+      },
+      "triggers": {
+        "Accept": {
+          "phrase": "accepts {subject}",
+          "movedBy": [
+            "staff"
+          ]
+        },
+        "Refuse": {
+          "phrase": "refuses {subject}",
+          "movedBy": [
+            "staff"
+          ]
+        }
+      }
+    }
+  }
+}

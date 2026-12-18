@@ -69,10 +69,18 @@ public class ReturnWindowFeatureTests
             .ConfigureAwait(false);
 
         derived.Problems.Should().BeEmpty();
-        var edge = JsonNode.Parse(derived.Irs["return"]).NotNull()["transitions"].NotNull()[0].NotNull();
+        var edge = JsonNode
+            .Parse(derived.Irs["return"])
+            .NotNull()["transitions"]
+            .NotNull()[0]
+            .NotNull();
         edge["guard"].NotNull()["rule"].NotNull().GetValue<string>().Should().Be("age");
         edge["guard"].NotNull()["source"].NotNull().GetValue<string>().Should().Be("lookup");
-        edge["guardMessage"].NotNull().GetValue<string>().Should().Be("The return window has closed.");
+        edge["guardMessage"]
+            .NotNull()
+            .GetValue<string>()
+            .Should()
+            .Be("The return window has closed.");
         JsonNode
             .Parse(derived.Host.NotNull())
             .NotNull()["machines"]

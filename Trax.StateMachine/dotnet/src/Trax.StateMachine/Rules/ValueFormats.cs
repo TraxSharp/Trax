@@ -167,9 +167,10 @@ internal static partial class ValueFormats
                 * (string.Equals(sign.Value, "-", StringComparison.Ordinal) ? -1 : 1)
             : 0;
         var seconds = ((MinuteOf(m) - offset) * 60) + Number(m, 6);
-        var digits = value.Length > 19 && value[19] == '.'
-            ? new string([.. value.Skip(20).TakeWhile(char.IsAsciiDigit)])
-            : "";
+        var digits =
+            value.Length > 19 && value[19] == '.'
+                ? new string([.. value.Skip(20).TakeWhile(char.IsAsciiDigit)])
+                : "";
         var fraction = long.Parse(digits.PadRight(7, '0'), CultureInfo.InvariantCulture);
         return (seconds * TimeSpan.TicksPerSecond) + fraction;
     }

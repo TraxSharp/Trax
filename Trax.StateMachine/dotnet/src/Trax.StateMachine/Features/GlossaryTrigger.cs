@@ -25,4 +25,10 @@ internal sealed record GlossaryTrigger(
     /// message of the scenarios refused because that guard fails.
     /// </summary>
     internal IReadOnlyList<string> Checks { get; init; } = [];
+
+    /// <summary>
+    /// The actors whose people fire the trigger on every owner's instances (<c>Moved by:</c>), each also a reader of the
+    /// machine (<c>Read by:</c>); empty when only an owner fires it, on their own.
+    /// </summary>
+    internal IReadOnlyList<string> MovedBy { get; init; } = [];
 }

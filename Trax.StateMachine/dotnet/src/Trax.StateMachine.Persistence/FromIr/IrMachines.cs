@@ -291,7 +291,9 @@ internal static class IrMachines
             typeof(IMachineLookup).IsAssignableFrom(type) && !type.IsAbstract && !type.IsInterface
             ? type
             : throw new InvalidOperationException(
-                refuse($"the lookup '{lookup}' is {name}, which is not a class implementing IMachineLookup.")
+                refuse(
+                    $"the lookup '{lookup}' is {name}, which is not a class implementing IMachineLookup."
+                )
             );
     }
 

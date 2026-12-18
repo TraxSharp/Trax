@@ -53,8 +53,7 @@ public static class MachinePredictor
             string trigger,
             JsonNode? input,
             Facts facts
-        ) =>
-            machine.Advance(snapshot, trigger, input, facts);
+        ) => machine.Advance(snapshot, trigger, input, facts);
 
         public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts) =>
             machine.CanFire(snapshot, trigger, input, facts);
@@ -108,8 +107,7 @@ public static class MachinePredictor
             string trigger,
             JsonNode? input,
             Facts facts
-        ) =>
-            _engine.Advance(snapshot, trigger, input, facts);
+        ) => _engine.Advance(snapshot, trigger, input, facts);
 
         public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts) =>
             _engine.CanFire(snapshot, trigger, input, facts);

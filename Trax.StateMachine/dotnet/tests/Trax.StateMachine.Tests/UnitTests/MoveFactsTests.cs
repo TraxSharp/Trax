@@ -1,7 +1,7 @@
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
-using Microsoft.Extensions.DependencyInjection;
 using Ingest.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Trax.Core.Extensions;
 using Trax.StateMachine.Persistence;
@@ -64,7 +64,10 @@ public class MoveFactsTests
 
         var facts = await MoveFacts.Gather(
             LookupMachine.Built,
-            Delivered with { State = "Returning" },
+            Delivered with
+            {
+                State = "Returning",
+            },
             "SendReturn",
             input: null,
             services,

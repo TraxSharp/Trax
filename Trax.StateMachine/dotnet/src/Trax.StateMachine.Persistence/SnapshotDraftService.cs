@@ -20,11 +20,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
     IEffectClaimStore? effectClaims = null,
     Func<string, Guid, IEnumerable<string>>? effectKeysOnReset = null,
     IReadOnlyList<EffectBinding<TState, TTrigger>>? effects = null
-) : ISnapshotDraftService,
-        IEffectRunnerSlot,
-        ISnapshotWatchAccess,
-        IEndNotifierSlot,
-        IMoveFactsSlot
+) : ISnapshotDraftService, IEffectRunnerSlot, ISnapshotWatchAccess, IEndNotifierSlot, IMoveFactsSlot
     where TState : struct, Enum
     where TTrigger : struct, Enum
 {
@@ -1296,7 +1292,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         ArgumentNullException.ThrowIfNull(actor);
         if (CallerRules.UserOf(actor) is not { } userKey)
             return CallerRules.Forbidden();
-        return await AdvanceCore(
+        var outcome = await AdvanceCore(
                 userKey,
                 id,
                 trigger,
@@ -1309,6 +1305,54 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
                 cancellationToken
             )
             .ConfigureAwait(false);
+        if (outcome is not AdvanceOutcome.NotFound || actor is not Actor.Client client)
+            return outcome;
+        // Not the caller's own: another owner's, for a caller in a role the trigger lets move every owner's. The store
+        // finds the owner and records the move before it is made; the trigger's own rule is still checked.
+        if (
+            !await CallerRules
+                .MovesAcross(client, Rules, trigger, cancellationToken)
+                .ConfigureAwait(false)
+        )
+            return await RefuseReader(client, id, trigger, outcome, cancellationToken)
+                .ConfigureAwait(false);
+        var across = await store
+            .GetAcross(userKey, _machineId, id, $"move:{trigger}", cancellationToken)
+            .ConfigureAwait(false);
+        if (across?.OwnerKey is not { } owner)
+            return outcome;
+        return await AdvanceCore(
+                owner,
+                id,
+                trigger,
+                input,
+                requestId,
+                clientResult,
+                actor,
+                effectRan: false,
+                expectedToken: null,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+    }
+
+    // A caller who reads every owner's instances but may not move this one is told so: the instance is one they can
+    // read, so NOT_FOUND would hide nothing. The refused attempt is recorded as a read across. Anyone else, and an id
+    // that names no instance, keeps the NOT_FOUND an owner's miss gives.
+    private async Task<AdvanceOutcome> RefuseReader(
+        Actor.Client client,
+        Guid id,
+        string trigger,
+        AdvanceOutcome notFound,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!await CallerRules.ReadsAcross(client, Rules, cancellationToken).ConfigureAwait(false))
+            return notFound;
+        var across = await store
+            .GetAcross(client.UserKey, _machineId, id, $"refused:{trigger}", cancellationToken)
+            .ConfigureAwait(false);
+        return across is null ? notFound : CallerRules.Forbidden();
     }
 
     /// <inheritdoc/>

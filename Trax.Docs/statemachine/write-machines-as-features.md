@@ -313,12 +313,12 @@ Some designs need something the lexicon has no word for. Each of these is a limi
 - **A view does not show a timer's `dueAt`.** A view's field is a state or a context field. A user's own instance
   carries `dueAt` on its machine's `get` and push ([Machines root](/docs/sdk-reference/graphql-api/machines)), but a
   system machine read through a view does not, so a page cannot count down to its timer on the server's clock.
-- **The server has no supported read of other users' instances.** A view shows the caller's own instances and the
-  system's. `IMachineInstances` starts and moves system instances, and the operations service lists instances by
-  machine and state without their context or owner. A train that needs every user's instances (to score every
-  answer, say) reads the snapshot table through `IDataContext.SnapshotDrafts` itself, and is then tied to how the
-  features name machines, states and fields: renaming one in the lexicon breaks the train, and derivation does not
-  notice.
+- **Only a person reads across owners.** A role the machine is read by (`Read by:`) sees every owner's instances in a
+  view, and a trigger's `Moved by:` lets that role move them; both are audited. Host code has no such read:
+  `IMachineInstances` starts and moves system instances, and the operations service lists instances by machine and
+  state without their context or owner. A train that needs every user's instances (to score every answer, say)
+  reads the snapshot table through `IDataContext.SnapshotDrafts` itself, and is then tied to how the features name
+  machines, states and fields: renaming one in the lexicon breaks the train, and derivation does not notice.
 
 ## SDK Reference
 

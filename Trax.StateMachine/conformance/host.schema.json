@@ -171,6 +171,29 @@
           },
           "additionalProperties": false
         },
+        "movedBy": {
+          "description": "The client triggers roles fire on every owner's instances, each with its roles, any one of them; every role is also under readBy, and each such move is recorded. Absent: a trigger moves only the caller's own instance.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/member" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["roles"],
+            "properties": {
+              "roles": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "triggers": {
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/member" },

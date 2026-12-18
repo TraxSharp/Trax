@@ -24,6 +24,14 @@ internal sealed record MachineRules(
     /// </summary>
     public CallerRule? ReadBy { get; init; }
 
+    /// <summary>
+    /// The triggers a caller in one of their roles fires on every owner's instances (<c>MovedBy</c>,
+    /// <c>Moved by:</c>), each as a rule met by holding one of them. A trigger with no entry moves only the caller's own
+    /// instance. The trigger's own rule in <see cref="Events"/> still has to admit the caller.
+    /// </summary>
+    public IReadOnlyDictionary<string, CallerRule> MovedBy { get; init; } =
+        new Dictionary<string, CallerRule>(StringComparer.Ordinal);
+
     /// <summary>A machine that declares no rule at all.</summary>
     public static readonly MachineRules None = new(
         new Dictionary<string, CallerRule>(StringComparer.Ordinal),
@@ -39,7 +47,8 @@ internal sealed record MachineRules(
         || Get is not null
         || Watch is not null
         || Discard is not null
-        || ReadBy is not null;
+        || ReadBy is not null
+        || MovedBy.Count > 0;
 
     /// <summary>Whether any event, or the start, is gated: names a role or a policy.</summary>
     public bool AnyGated => Events.Values.Any(r => r.Gated) || Start is { Gated: true };
@@ -59,5 +68,7 @@ internal sealed record MachineRules(
             yield return ("discard", Discard);
         if (ReadBy is not null)
             yield return ("read by", ReadBy);
+        foreach (var (trigger, rule) in MovedBy)
+            yield return ($"{trigger} moved by", rule);
     }
 }

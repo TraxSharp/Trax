@@ -146,7 +146,11 @@ internal static class Missing
                     e["to"].NotNull().GetValue<string>(),
                     e["guard"],
                     // A check's rule decides the move as its guard does.
-                    [.. (e["checks"] as JsonArray ?? []).Select(c => c.NotNull()["rule"].NotNull())]
+                    [
+                        .. (e["checks"] as JsonArray ?? []).Select(c =>
+                            c.NotNull()["rule"].NotNull()
+                        ),
+                    ]
                 ))
                 .ToList();
             var reached = edges
@@ -171,17 +175,12 @@ internal static class Missing
         // A guard decides a move when the derived edge carries its rule and a scenario shows it refusing there:
         // the scenarios showed it holding on the move and failing on the refusal, whether a Given set it up or
         // the When's value did. A guard the trigger names is on its edge with no refusal shown, which shows nothing.
-        private bool Decides(
-            string m,
-            List<Edge> edges,
-            GlossaryGuard guard
-        ) =>
+        private bool Decides(string m, List<Edge> edges, GlossaryGuard guard) =>
             edges.Exists(e =>
                 (
                     (e.Guard is not null && JsonNode.DeepEquals(e.Guard, guard.Rule))
                     || e.Checks.Exists(c => JsonNode.DeepEquals(c, guard.Rule))
-                )
-                && Shown(m, $"guard {e.From} {e.Trigger}")
+                ) && Shown(m, $"guard {e.From} {e.Trigger}")
             );
 
         private async Task TriggersAsync(GlossaryMachine machine, HashSet<string> reached)
@@ -255,10 +254,7 @@ internal static class Missing
                         .ConfigureAwait(false);
         }
 
-        private async Task GuardsAsync(
-            GlossaryMachine machine,
-            List<Edge> edges
-        )
+        private async Task GuardsAsync(GlossaryMachine machine, List<Edge> edges)
         {
             var m = machine.Id;
             foreach (
@@ -288,10 +284,7 @@ internal static class Missing
                         .ConfigureAwait(false);
         }
 
-        private async Task RefusalsAsync(
-            GlossaryMachine machine,
-            List<Edge> edges
-        )
+        private async Task RefusalsAsync(GlossaryMachine machine, List<Edge> edges)
         {
             var m = machine.Id;
             // A move no scenario shows refused: a guarded edge, or one a guard is shown holding for and never failing.

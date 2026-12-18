@@ -46,7 +46,11 @@ public class MachineRead
         set;
     }
 
-    /// <summary>How: <c>get</c>, <c>changed</c> (the push), or <c>view:&lt;name&gt;</c> for a row a view returned.</summary>
+    /// <summary>
+    /// How: <c>get</c>, <c>changed</c> (the push), <c>view:&lt;name&gt;</c> for a row a view returned,
+    /// <c>move:&lt;trigger&gt;</c> for a move by a trigger's <c>MovedBy</c> role, or <c>refused:&lt;trigger&gt;</c> for a
+    /// reader refused a trigger that does not name their role.
+    /// </summary>
     [Column("via")]
     public string Via
     {

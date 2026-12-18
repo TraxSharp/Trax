@@ -471,6 +471,7 @@ namespace Trax.StateMachine.Persistence
         public string? LastRequestFromState { get; init; }
         public string? LastRequestId { get; init; }
         public string? LastRequestTrigger { get; init; }
+        public string? OwnerKey { get; init; }
         public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.Persistence.RecordedRequest>? RecentRequests { get; init; }
         public long? Revision { get; init; }
         public long? RowId { get; init; }

@@ -127,6 +127,7 @@ internal sealed record HostFile(
             "start",
             "read",
             "readBy",
+            "movedBy",
             "triggers",
             "invokes",
             "effects",
@@ -139,9 +140,7 @@ internal sealed record HostFile(
 
         var start = machine.ContainsKey("start") ? ReadRule(at["start"], machine["start"]) : null;
         var read = machine.ContainsKey("read") ? ReadRule(at["read"], machine["read"]) : null;
-        var readBy = machine.ContainsKey("readBy")
-            ? ReadReaders(at["readBy"], machine["readBy"])
-            : null;
+        var (readBy, movedBy) = ReadGrants(at, machine);
 
         var triggers = ReadTriggers(at, machine);
         var invokes = ReadInvokes(at, machine);
@@ -173,6 +172,7 @@ internal sealed record HostFile(
             Migrations = migrations,
             KeyedBy = keyedBy,
             ReadBy = readBy,
+            MovedBy = movedBy,
         };
     }
 
@@ -331,6 +331,35 @@ internal sealed record HostFile(
                 "is not a version a migration steps from: a whole number from 1, with no leading zero."
             );
 
+    // Who reads every owner's instances, and which triggers roles fire on them: each a reader, so a move across owners
+    // never answers with what its caller may not read.
+    private static (AccessRule? ReadBy, Dictionary<string, AccessRule> MovedBy) ReadGrants(
+        At at,
+        JsonObject machine
+    )
+    {
+        var readBy = machine.ContainsKey("readBy")
+            ? ReadReaders(at["readBy"], machine["readBy"])
+            : null;
+        var movedBy = new Dictionary<string, AccessRule>(StringComparer.Ordinal);
+        if (!machine.ContainsKey("movedBy"))
+            return (readBy, movedBy);
+        var readers = readBy?.RoleSets[0] ?? [];
+        foreach (var (trigger, node) in at["movedBy"].Object(machine["movedBy"]))
+        {
+            var t = at["movedBy"][trigger];
+            Names.MemberAt(t, JsonValue.Create(trigger));
+            var rule = ReadReaders(t, node);
+            foreach (var role in rule.RoleSets[0])
+                if (!readers.Contains(role, StringComparer.Ordinal))
+                    throw t.Fail(
+                        $"names the role '{role}', which 'readBy' does not: a mover reads too."
+                    );
+            movedBy[trigger] = rule;
+        }
+        return (readBy, movedBy);
+    }
+
     // The roles whose callers read every owner's instances: one set, any of whose roles grants the read. Anyone signed
     // in is refused, and two sets would each have to be met, which no derivation writes.
     private static AccessRule ReadReaders(At at, JsonNode? node)
@@ -419,6 +448,7 @@ internal sealed record HostFile(
         foreach (var machine in Machines.Values)
         {
             var m = at["machines"][machine.Id];
+            CheckMovedBy(m, machine);
             if (!machine.IsSystem)
                 continue;
             CheckSystemMachine(m, machine);
@@ -463,6 +493,25 @@ internal sealed record HostFile(
                 throw at["provenance"][machine].Fail($"'{machine}' is not a machine here.");
     }
 
+    // A trigger moved across owners is one a client fires, never the server's alone or an effect's: its own rule still
+    // has to admit the mover.
+    private static void CheckMovedBy(At m, HostMachine machine)
+    {
+        foreach (var trigger in machine.MovedBy.Keys)
+        {
+            if (!machine.Triggers.TryGetValue(trigger, out var access) || access.IsServer)
+                throw m["movedBy"]
+                    [trigger]
+                    .Fail(
+                        "is moved across owners, so it is a trigger a client fires: give it a client rule."
+                    );
+            if (machine.Effects.ContainsKey(trigger))
+                throw m["movedBy"]
+                    [trigger]
+                    .Fail("runs an effect, which its owner sends; it is not moved across owners.");
+        }
+    }
+
     private static void CheckSystemMachine(At m, HostMachine machine)
     {
         // A person sends an effect's trigger, and no person sends a system machine anything.
@@ -481,6 +530,8 @@ internal sealed record HostFile(
             throw m["read"].Fail("a system machine is read through a view, never directly.");
         if (machine.ReadBy is not null)
             throw m["readBy"].Fail("a system machine is read through a view, never directly.");
+        if (machine.MovedBy.Count > 0)
+            throw m["movedBy"].Fail("a system machine is moved by the server alone.");
         foreach (var (name, access) in machine.Triggers)
             if (!access.IsServer)
                 throw m["triggers"]

@@ -55,7 +55,7 @@ internal static class GlossaryWriter
             "migrations",
         ],
         ["state"] = ["phrase", "committed", "requires", "context"],
-        ["trigger"] = ["phrase", "input", "reduce", "effect", "guard", "checks"],
+        ["trigger"] = ["phrase", "input", "reduce", "effect", "guard", "checks", "movedBy"],
         ["effect"] = ["type", "keyPrefix", "example"],
         ["handler"] = ["type", "example"],
         ["guard"] = ["holds", "fails", "rule"],

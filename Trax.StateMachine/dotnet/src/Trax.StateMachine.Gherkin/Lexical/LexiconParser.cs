@@ -510,6 +510,26 @@ internal sealed class LexiconParser
         trigger.GuardLine = line;
     }
 
+    // What a trigger needs to move and who fires it: its guard, the guards it also needs, the actors who move another
+    // owner's instance with it.
+    private static object? Who(LexLine line, Cursor c, LxTrigger trigger, int n)
+    {
+        switch (line.Keyword.Text)
+        {
+            case "Guarded by:":
+                GuardedBy(trigger, c.Word("a guard"), n);
+                return null;
+            case "Also guarded by:":
+                trigger.Checks.Add((c.Word("a guard"), n));
+                return null;
+        }
+        if (trigger.MovedBy is not null)
+            throw Again("Moved by:", trigger.MovedByLine);
+        trigger.MovedBy = c.Words("an actor");
+        trigger.MovedByLine = n;
+        return null;
+    }
+
     private static object? ReadTrigger(LexLine line, Cursor c, LxTrigger trigger)
     {
         var n = line.Number;
@@ -545,11 +565,9 @@ internal sealed class LexiconParser
                 Reduce(new LxReduce("custom", Steps: null, c.Word("a reduction"), n));
                 return null;
             case "Guarded by:":
-                GuardedBy(trigger, c.Word("a guard"), n);
-                return null;
             case "Also guarded by:":
-                trigger.Checks.Add((c.Word("a guard"), n));
-                return null;
+            case "Moved by:":
+                return Who(line, c, trigger, n);
             case "Effect:":
             {
                 if (trigger.Effect is { } earlier)

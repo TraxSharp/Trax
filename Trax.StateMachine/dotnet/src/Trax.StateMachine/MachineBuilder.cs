@@ -67,6 +67,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     private CallerRuleDraft? _getRule;
     private CallerRuleDraft? _watchRule;
     private CallerRuleDraft? _readByRule;
+    private readonly Dictionary<TTrigger, CallerRuleDraft> _movedBy = [];
     private CallerRuleDraft? _discardRule;
 
     // States whose validator is a Holds delegate (not rebuilt from Context/Requires since), so the IR exporter
@@ -233,6 +234,15 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     {
         _readByRule = new CallerRuleDraft($"The machine '{_id}' ReadBy", read: false);
         _readByRule.Requires(roles);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles)
+    {
+        var rule = new CallerRuleDraft($"The machine '{_id}' MovedBy({trigger})", read: false);
+        rule.Requires(roles);
+        _movedBy[trigger] = rule;
         return this;
     }
 
@@ -643,11 +653,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     private MachineRules BuildRules()
     {
         var problems = new List<string>();
-        if (_systemOwned && _readByRule is not null)
-            problems.Add(
-                "it is system-owned and declares ReadBy: a system instance has no owner to read across, and is read "
-                    + "through a view."
-            );
+        var movedBy = BuildMovedBy(problems);
         var events = new Dictionary<string, CallerRule>(StringComparer.Ordinal);
         foreach (var group in _edgeRules.GroupBy(e => e.Trigger))
         {
@@ -700,7 +706,38 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         )
         {
             ReadBy = _readByRule?.Build(),
+            MovedBy = movedBy,
         };
+    }
+
+    // The triggers roles fire on every owner's instances: each role is also a reader, since a move answers with the
+    // instance, and a system instance has no owner to move across.
+    private Dictionary<string, CallerRule> BuildMovedBy(List<string> problems)
+    {
+        if (_systemOwned && _readByRule is not null)
+            problems.Add(
+                "it is system-owned and declares ReadBy: a system instance has no owner to read across, and is read "
+                    + "through a view."
+            );
+        var movedBy = new Dictionary<string, CallerRule>(StringComparer.Ordinal);
+        var readers =
+            _readByRule?.Build()?.RoleSets.SelectMany(s => s).ToHashSet(StringComparer.Ordinal)
+            ?? [];
+        foreach (var (trigger, draft) in _movedBy)
+        {
+            var rule = draft.Build().NotNull();
+            if (_systemOwned)
+                problems.Add(
+                    $"it is system-owned and declares MovedBy({trigger}): a system instance has no owner."
+                );
+            foreach (var role in rule.RoleSets.SelectMany(s => s).Where(r => !readers.Contains(r)))
+                problems.Add(
+                    $"MovedBy({trigger}) names the role '{role}', which ReadBy does not: a role that moves an "
+                        + "instance it does not own reads it too. Add it to ReadBy."
+                );
+            movedBy[trigger.ToString()] = rule;
+        }
+        return movedBy;
     }
 
     // One trigger's input as an edge declared it with WithInput, or nothing.
@@ -1837,6 +1874,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             _guardRule = null;
             _guardMessage = null;
         }
+
         private Func<JsonObject, JsonNode?, JsonObject>? _reduce;
         private Type? _effectType;
         private string? _effectKeyPrefix;
@@ -1932,12 +1970,10 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         ) =>
             (
                 [
-                    .. checks.Select(c =>
-                        new TransitionCheck(c.Guard, c.Message.NotNull())
-                        {
-                            GuardWithFacts = Timed(c.Rule),
-                        }
-                    ),
+                    .. checks.Select(c => new TransitionCheck(c.Guard, c.Message.NotNull())
+                    {
+                        GuardWithFacts = Timed(c.Rule),
+                    }),
                 ],
                 [.. checks.Select(c => new DeclarativeCheck(c.Rule, c.Message.NotNull()))]
             );

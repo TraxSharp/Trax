@@ -191,7 +191,9 @@ internal static class IrShapes
                 at["op"].OneOf(at.Required(rule, "op"), Ops);
                 if (!IsoDuration.TryParse(at["value"].Text(at.Required(rule, "value")), out _))
                     throw at["value"]
-                        .Fail("is not a duration of days, hours, minutes and seconds (P30D, PT2H).");
+                        .Fail(
+                            "is not a duration of days, hours, minutes and seconds (P30D, PT2H)."
+                        );
                 break;
         }
     }

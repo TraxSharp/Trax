@@ -51,6 +51,7 @@ internal sealed class HostDriver(
             $"The lookup '{name}' is the host's own, and a scenario run against a host cannot set it. Run this "
                 + "scenario in memory, or arrange what the host's lookup reads."
         );
+
     private readonly Dictionary<InstanceKey, Guid> _ids = [];
 
     // A credential is made for a person as one actor: a person named again as another actor gets another.

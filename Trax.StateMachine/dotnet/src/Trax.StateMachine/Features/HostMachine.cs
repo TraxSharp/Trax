@@ -28,6 +28,13 @@ internal sealed record HostMachine(
     /// </summary>
     internal AccessRule? ReadBy { get; init; }
 
+    /// <summary>
+    /// The triggers whose roles fire them on every owner's instances (<c>"movedBy"</c>), each one list of roles that
+    /// <see cref="ReadBy"/> also names; empty when every trigger moves only the caller's own.
+    /// </summary>
+    internal IReadOnlyDictionary<string, AccessRule> MovedBy { get; init; } =
+        new Dictionary<string, AccessRule>(StringComparer.Ordinal);
+
     /// <summary>Whether the system owns the machine's instances, at a fixed key or keyed.</summary>
     internal bool IsSystem => SystemKey is not null || KeyedBy is not null;
 
