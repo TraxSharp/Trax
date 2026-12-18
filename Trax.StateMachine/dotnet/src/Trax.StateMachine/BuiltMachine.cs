@@ -199,6 +199,24 @@ public sealed record BuiltMachine<TState, TTrigger>(
         new Dictionary<string, Type>(StringComparer.Ordinal);
 
     /// <summary>
+    /// Whether a move out of <paramref name="state"/> on <paramref name="trigger"/> reads what a client lacks: the time
+    /// of the move, or a lookup; with <paramref name="clock"/>, a lookup only.
+    /// </summary>
+    internal bool ReadsFacts(string state, string trigger, bool clock) =>
+        Declarative is not null
+        && Declarative
+            .Transitions.Where(t =>
+                string.Equals(t.From.ToString(), state, StringComparison.Ordinal)
+                && string.Equals(t.Trigger.ToString(), trigger, StringComparison.Ordinal)
+            )
+            .SelectMany(t => t.Checks.Select(c => c.Rule).Prepend(t.Guard))
+            .Any(r =>
+                clock
+                    ? Trax.StateMachine.Rules.LookupNames(r).Any()
+                    : Trax.StateMachine.Rules.ReadsFacts(r)
+            );
+
+    /// <summary>
     /// The lookups the moves out of <paramref name="state"/> on <paramref name="trigger"/> read, in their guards and
     /// checks: what the host fetches before such a move.
     /// </summary>

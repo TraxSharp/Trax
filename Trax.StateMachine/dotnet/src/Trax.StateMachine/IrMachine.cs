@@ -42,6 +42,7 @@ public sealed class IrMachine
     private readonly Dictionary<string, ContextSchema> _contexts;
     private readonly Dictionary<string, Rule> _invariants;
     private readonly HashSet<(string State, string Trigger)> _undetermined;
+    private readonly HashSet<(string State, string Trigger)> _clocked;
 
     private sealed record Edge(
         string From,
@@ -131,6 +132,7 @@ public sealed class IrMachine
 
         _serverGuards = ServerGuards();
         _undetermined = FindUndetermined();
+        _clocked = _undetermined.Except(FindUndetermined(clock: true)).ToHashSet();
     }
 
     // Refuses an IR nested too deep, or in a format this engine does not read.
@@ -231,13 +233,15 @@ public sealed class IrMachine
         return trusted;
     }
 
-    private HashSet<(string State, string Trigger)> FindUndetermined() =>
+    // The moves an edge of which rests on what this machine lacks: a custom handler, a lookup, and, without a clock,
+    // the time of the move.
+    private HashSet<(string State, string Trigger)> FindUndetermined(bool clock = false) =>
         _transitions
             .Where(t =>
-                NamesUnhandled(t.Guard)
-                || t.Checks.Any(c => NamesUnhandled(c.Rule))
+                NamesUnhandled(t.Guard, clock)
+                || t.Checks.Any(c => NamesUnhandled(c.Rule, clock))
                 || (t.Reduce is Reduction.Custom r && !_reducers.ContainsKey(r.Name))
-                || NamesUnhandled(_invariants.GetValueOrDefault(t.To))
+                || NamesUnhandled(_invariants.GetValueOrDefault(t.To), clock)
             )
             .Select(t => (t.From, t.Trigger))
             .ToHashSet();
@@ -533,15 +537,22 @@ public sealed class IrMachine
         && !_outcomes.ContainsKey(trigger)
         && !_timers.Values.Any(t => string.Equals(t.Trigger, trigger, StringComparison.Ordinal));
 
-    private bool NamesUnhandled(Rule? rule) =>
+    private bool NamesUnhandled(Rule? rule, bool clock) =>
         rule switch
         {
             Rule.Custom c => !_guards.ContainsKey(c.Name),
-            Rule.All a => a.Rules.Any(NamesUnhandled),
-            Rule.Any a => a.Rules.Any(NamesUnhandled),
-            // A plan has no time of the move, and no lookup, to read.
-            _ => Rules.ReadsFacts(rule),
+            Rule.All a => a.Rules.Any(r => NamesUnhandled(r, clock)),
+            Rule.Any a => a.Rules.Any(r => NamesUnhandled(r, clock)),
+            // A plan has no time of the move, and no lookup, to read; a client's clock gives it the time.
+            _ => clock ? Rules.LookupNames(rule).Any() : Rules.ReadsFacts(rule),
         };
+
+    /// <summary>
+    /// Whether every edge out of <paramref name="state"/> on <paramref name="trigger"/> that rests on what this machine
+    /// lacks rests on the time of the move alone, and one does: a client with a clock predicts it with the clock, to
+    /// show, and sends no prediction, since the server decides with its own.
+    /// </summary>
+    internal bool Clocked(string state, string trigger) => _clocked.Contains((state, trigger));
 
     // ── The engine ─────────────────────────────────────────────────────────────────────────────
 

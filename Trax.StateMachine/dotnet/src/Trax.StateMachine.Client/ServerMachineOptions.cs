@@ -44,6 +44,10 @@ public sealed record ServerMachineOptions
     /// </summary>
     public IReadOnlyList<TimeSpan>? RetryDelays { get; init; }
 
-    // The clock retry delays are waited on; the system's when null. A test pins it.
-    internal TimeProvider? Time { get; init; }
+    /// <summary>
+    /// The device's clock: retry delays are waited on it, and the predictor reads it for a rule that compares an age.
+    /// Such an event is predicted with it, to show, and sent with no prediction, since the server decides with its own
+    /// clock. The system's when null.
+    /// </summary>
+    public TimeProvider? Time { get; init; }
 }

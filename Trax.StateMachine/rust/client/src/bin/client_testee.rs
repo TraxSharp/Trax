@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::Mutex;
@@ -340,6 +340,10 @@ fn open(request: &Value, headers_panic: &Arc<AtomicBool>) -> Result<Opened, Stri
         next_request_id(&minted)
     }));
     options.retry_delays = delays("retryDelays");
+    if let Some(now) = request.get("now").and_then(|n| n.as_str()) {
+        let at = instant(now).ok_or_else(|| format!("now '{now}' is not a UTC instant"))?;
+        options.now = Some(Arc::new(move || at));
+    }
     let controller = ServerMachineController::new(options).map_err(|e| e.to_string())?;
     Ok(Opened {
         controller,
@@ -486,4 +490,24 @@ async fn write(out: &Out, id: Value, mut answer: Map) {
     let mut out = out.lock().await;
     let _ = out.write_all(line.as_bytes()).await;
     let _ = out.flush().await;
+}
+
+// A UTC instant written `YYYY-MM-DDTHH:MM:SSZ`, the form a transcript's `now` takes, as a clock reading.
+fn instant(text: &str) -> Option<SystemTime> {
+    let b = text.as_bytes();
+    if b.len() != 20 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' || b[13] != b':' || b[16] != b':' || b[19] != b'Z'
+    {
+        return None;
+    }
+    let num = |from: usize, to: usize| text.get(from..to)?.parse::<i64>().ok();
+    let (y, m, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    let seconds = num(11, 13)? * 3600 + num(14, 16)? * 60 + num(17, 19)?;
+    // Days from 1970-01-01 to the date, by the civil calendar.
+    let (y, m) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y.div_euclid(400);
+    let year = y - era * 400;
+    let day = (153 * m + 2) / 5 + d - 1;
+    let days = era * 146_097 + year * 365 + year / 4 - year / 100 + day - 719_468;
+    let total = u64::try_from(days * 86_400 + seconds).ok()?;
+    Some(SystemTime::UNIX_EPOCH + Duration::from_secs(total))
 }

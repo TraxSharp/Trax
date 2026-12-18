@@ -47,6 +47,20 @@ impl Facts {
         })
     }
 
+    /// The facts of a move made at `now`, a clock's reading.
+    pub fn at_time(now: std::time::SystemTime) -> Facts {
+        // Ticks of 100 ns from 0001-01-01, the unit the age rule compares in.
+        const UNIX_EPOCH_TICKS: i128 = 621_355_968_000_000_000;
+        let since = match now.duration_since(std::time::UNIX_EPOCH) {
+            Ok(after) => (after.as_nanos() / 100) as i128,
+            Err(before) => -((before.duration().as_nanos() / 100) as i128),
+        };
+        Facts {
+            now: Some(UNIX_EPOCH_TICKS + since),
+            lookups: Map::new(),
+        }
+    }
+
     /// These facts with the value the lookup `name` gave for the move; a rule that reads a lookup the facts do not
     /// hold counts as failed.
     pub fn with_lookup(mut self, name: &str, value: Value) -> Facts {
@@ -845,6 +859,18 @@ impl Machine {
     /// one. The engine counts such a guard as failed and such a reduction as keeping the context, which is not what the
     /// server does, so a prediction or a plan through that edge would be a guess.
     pub fn rests_on_unhandled_rule(&self, state: &str, trigger: &str) -> bool {
+        self.rests_on(state, trigger, false)
+    }
+
+    /// Whether every edge out of `state` on `trigger` that rests on something this machine lacks rests on the time of
+    /// the move alone, and one does. A client with a clock predicts such an event with it, to show, and sends no
+    /// prediction with it: the server decides with its own clock.
+    pub fn rests_on_the_clock(&self, state: &str, trigger: &str) -> bool {
+        self.rests_on(state, trigger, false) && !self.rests_on(state, trigger, true)
+    }
+
+    // Whether an edge out of `state` on `trigger` rests on what this machine lacks; with `clock`, the time is not lacked.
+    fn rests_on(&self, state: &str, trigger: &str, clock: bool) -> bool {
         // Asked for every edge of every snapshot a plan expands, so it walks the edges without collecting them.
         self.edges
             .iter()
@@ -856,9 +882,9 @@ impl Machine {
                     .context_validators
                     .get(&e.to)
                     .and_then(|v| v.invariant.as_ref())
-                    .is_some_and(|r| self.names_unhandled(r));
-                e.guard.as_ref().is_some_and(|g| self.names_unhandled(g))
-                    || e.checks.iter().any(|c| self.names_unhandled(&c.rule))
+                    .is_some_and(|r| self.names_unhandled(r, clock));
+                e.guard.as_ref().is_some_and(|g| self.names_unhandled(g, clock))
+                    || e.checks.iter().any(|c| self.names_unhandled(&c.rule, clock))
                     || reduction
                     || requirement
             })
@@ -870,12 +896,18 @@ impl Machine {
     }
 
     // Whether a rule is, or holds, a custom rule with no handler bound.
-    fn names_unhandled(&self, rule: &Rule) -> bool {
+    fn names_unhandled(&self, rule: &Rule, clock: bool) -> bool {
         match rule {
             Rule::Custom(name) => !self.custom.guards.contains_key(name),
-            Rule::All(rules) | Rule::Any(rules) => rules.iter().any(|r| self.names_unhandled(r)),
-            // A plan has no time of the move, and no lookup, to read.
-            Rule::Leaf { .. } => ir::reads_facts(rule),
+            Rule::All(rules) | Rule::Any(rules) => rules.iter().any(|r| self.names_unhandled(r, clock)),
+            // A plan has no time of the move, and no lookup, to read; a client's clock gives it the time.
+            Rule::Leaf { .. } => {
+                if clock {
+                    ir::reads_lookup(rule)
+                } else {
+                    ir::reads_facts(rule)
+                }
+            }
         }
     }
 

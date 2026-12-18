@@ -5,6 +5,7 @@
 pub struct Facts {}
 impl Facts {
     pub fn at(now: &str) -> Option<Facts> {}
+    pub fn at_time(now: std::time::SystemTime) -> Facts {}
     pub fn with_lookup(mut self, name: &str, value: Value) -> Facts {}
 }
 pub type GuardFn = dyn Fn(&Map, Option<&Value>) -> bool + Send + Sync;
@@ -112,6 +113,7 @@ impl Machine {
     ) -> bool {}
     pub fn available_triggers(&self, snapshot: &Snapshot) -> Vec<String> {}
     pub fn rests_on_unhandled_rule(&self, state: &str, trigger: &str) -> bool {}
+    pub fn rests_on_the_clock(&self, state: &str, trigger: &str) -> bool {}
 }
 impl Machine {
     pub fn plan(

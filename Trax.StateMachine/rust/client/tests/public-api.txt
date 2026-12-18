@@ -1,6 +1,7 @@
 // The public surface of trax-state-machine-client, as tests/support/surface.rs reads it from the source. A test compares
 // it; after a deliberate change, run `TRAX_UPDATE_PUBLIC_API=1 cargo test --workspace` and commit the diff.
 
+pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigError(pub String);
 impl std::fmt::Display for ConfigError {}
@@ -184,6 +185,7 @@ pub struct ServerMachineOptions<S> {
     pub new_request_id: Option<Box<dyn FnMut() -> String + Send>>,
     pub retry_delays: Option<Vec<Duration>>,
     pub runtime: Option<tokio::runtime::Handle>,
+    pub now: Option<Clock>,
 }
 impl<S> ServerMachineOptions<S> {
     pub fn new(ir: Value, ir_hash: impl Into<String>, server: S) -> Self {}

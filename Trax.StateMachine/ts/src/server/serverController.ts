@@ -5,6 +5,7 @@ import type { PlannedEvent } from '../plan';
 import { newRequestId as defaultRequestId } from './requestId';
 import { requireDelays } from '../client/transport';
 import { MAX_NESTING, nestsTooDeep } from '../nesting';
+import { ownMember } from '../rules/interpreter';
 import type { InputArgs, MachineSpec, StateOf, TriggerOf, TypedMachine, TypedSnapshot } from '../typed';
 
 // The server-authoritative controller: the server owns the instance, the twin only predicts. Every event goes
@@ -182,6 +183,12 @@ export interface ServerMachineOptions<Spec extends MachineSpec> {
    * Each is from 0 to 2^31 - 1 ms; any other throws when the controller is built.
    */
   retryDelays?: readonly number[];
+  /**
+   * The device's clock, which the twin reads for a rule that compares an age (`Within`, `OlderThan`). Such an event is
+   * predicted with it, to show, and sent with no prediction: the server decides with its own clock. Defaults to the
+   * system clock.
+   */
+  now?: () => Date;
 }
 
 /** What one `send` came to. */
@@ -308,6 +315,7 @@ export class ServerMachineController<Spec extends MachineSpec> {
   private readonly startInput: unknown;
   private startRequestId: string | undefined;
   private readonly newRequestId: () => string;
+  private readonly now: () => Date;
   private readonly retryDelays: readonly number[];
   private readonly listeners = new Set<() => void>();
 
@@ -365,6 +373,7 @@ export class ServerMachineController<Spec extends MachineSpec> {
     this.startInput = options.startInput;
     this.startRequestId = options.startRequestId;
     this.newRequestId = options.newRequestId ?? defaultRequestId;
+    this.now = options.now ?? (() => new Date());
     requireDelays(options.retryDelays, 'retryDelays');
     this.retryDelays = options.retryDelays ?? DEFAULT_RETRY_DELAYS;
     this.view = this.buildView();
@@ -624,6 +633,9 @@ export class ServerMachineController<Spec extends MachineSpec> {
     // An effect-bound trigger's guard reads an input only the server's effect runner has, so its rules on that input
     // count as passing and its rules on the context still decide.
     if (this.machine.isEffectBound(trigger)) return this.couldFireWithoutInput(shown, trigger);
+    // An edge that rests on the time of the move is judged with the device's clock.
+    if (this.clocked(shown.state, trigger))
+      return this.machine.core.canFire(shown, trigger, input[0], { now: this.now() });
     // An edge that rests on a custom rule the twin holds no handler for is the server's to judge.
     if (!this.machine.predicts(shown.state, trigger)) return this.machine.available(shown).includes(trigger);
     return this.machine.can(shown, trigger, ...input);
@@ -1187,6 +1199,27 @@ export class ServerMachineController<Spec extends MachineSpec> {
     return !this.machine.isEffectBound(trigger) && this.machine.predicts(from.state, trigger);
   }
 
+  // Whether every edge `trigger` may take from `state` rests on nothing the twin lacks but the time of the move.
+  private clocked(state: string, trigger: string): boolean {
+    return (ownMember(this.machine.core.definition.clocked ?? {}, state) ?? []).includes(trigger);
+  }
+
+  // What the twin shows `trigger` leads to from `from`: predicted with the device's clock when the edge reads the time.
+  private shownAfter(
+    from: TypedSnapshot<Spec>,
+    trigger: TriggerOf<Spec>,
+    input: readonly unknown[],
+  ): TypedSnapshot<Spec> | null {
+    if (this.machine.isEffectBound(trigger)) return null;
+    if (this.clocked(from.state, trigger)) {
+      const next = this.machine.core.advance(from, trigger, input[0], { now: this.now() });
+      return next.outcome === 'transitioned' ? (next.snapshot as TypedSnapshot<Spec>) : from;
+    }
+    if (!this.machine.predicts(from.state, trigger)) return null;
+    const next = this.machine.advance(from, trigger, ...(input as InputArgs<Spec, TriggerOf<Spec>>));
+    return next.outcome === 'transitioned' ? next.snapshot : from;
+  }
+
   // The confirmed snapshot with every pending event the twin allows applied in order, up to the first effect-bound
   // one or one that rests on a custom rule it cannot evaluate: what the page will show if the server agrees. An event the twin refuses leaves it as it is; the server still
   // decides.
@@ -1197,13 +1230,9 @@ export class ServerMachineController<Spec extends MachineSpec> {
     for (const queued of this.queue) {
       // Nothing is predicted through an effect-bound event, nor past it: what follows depends on the effect. Nor through
       // one that rests on a custom rule the twin cannot evaluate.
-      if (!this.predicts(shown, queued.trigger as TriggerOf<Spec>)) break;
-      const next = this.machine.advance(
-        shown,
-        queued.trigger as TriggerOf<Spec>,
-        ...(queued.input as InputArgs<Spec, TriggerOf<Spec>>),
-      );
-      if (next.outcome === 'transitioned') shown = next.snapshot;
+      const next = this.shownAfter(shown, queued.trigger as TriggerOf<Spec>, queued.input);
+      if (next === null) break;
+      shown = next;
     }
     return shown;
   }

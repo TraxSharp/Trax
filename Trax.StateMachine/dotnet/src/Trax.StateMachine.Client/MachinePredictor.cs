@@ -46,6 +46,19 @@ public static class MachinePredictor
 
         public bool Predicts(string state, string trigger) => machine.Determines(state, trigger);
 
+        public bool Clocked(string state, string trigger) => machine.Clocked(state, trigger);
+
+        public AdvanceResult Advance(
+            Snapshot snapshot,
+            string trigger,
+            JsonNode? input,
+            Facts facts
+        ) =>
+            machine.Advance(snapshot, trigger, input, facts);
+
+        public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts) =>
+            machine.CanFire(snapshot, trigger, input, facts);
+
         public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input) =>
             machine.Advance(snapshot, trigger, input);
 
@@ -69,8 +82,10 @@ public static class MachinePredictor
         ) => machine.Plan(snapshot, target, fields, navigation, maxDepth);
     }
 
+    // A compiled machine binds its custom handlers, but holds neither the server's lookups nor its clock.
     private sealed class EnginePredictor<TState, TTrigger>(BuiltMachine<TState, TTrigger> machine)
-        : IMachinePredictor
+        : IMachinePredictor,
+            IPartialPredictor
         where TState : struct, Enum
         where TTrigger : struct, Enum
     {
@@ -80,6 +95,24 @@ public static class MachinePredictor
 
         public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input) =>
             _engine.Advance(snapshot, trigger, input);
+
+        public bool Predicts(string state, string trigger) =>
+            !machine.ReadsFacts(state, trigger, clock: false);
+
+        public bool Clocked(string state, string trigger) =>
+            machine.ReadsFacts(state, trigger, clock: false)
+            && !machine.ReadsFacts(state, trigger, clock: true);
+
+        public AdvanceResult Advance(
+            Snapshot snapshot,
+            string trigger,
+            JsonNode? input,
+            Facts facts
+        ) =>
+            _engine.Advance(snapshot, trigger, input, facts);
+
+        public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts) =>
+            _engine.CanFire(snapshot, trigger, input, facts);
 
         public RehydrationResult Rehydrate(string json) => _engine.Rehydrate(json);
 

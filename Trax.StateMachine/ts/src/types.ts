@@ -123,6 +123,13 @@ export interface MachineDefinition<S extends string, T extends string> {
    */
   unpredictable?: Readonly<Record<string, readonly string[]>>;
   /**
+   * Of the `unpredictable` triggers, per state, those whose edges rest on nothing but the time of the move. A client
+   * that has a clock predicts them with it, to show, but sends no prediction with the event: the server decides with
+   * its own clock, and a device whose clock is off would otherwise be refused as a divergence. `machineFromIr` fills
+   * it in.
+   */
+  clocked?: Readonly<Record<string, readonly string[]>>;
+  /**
    * The timers of timed states, keyed by the timed state. Only the server fires one, through `applyTimer` here as
    * there: `advance` refuses a timer trigger as `TIMER_BOUND`, `canFire` is false for it and `availableTriggers`
    * never offers it. A transition into a state whose timer reads its duration from the context refuses a duration

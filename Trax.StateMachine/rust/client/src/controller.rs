@@ -16,13 +16,13 @@ use std::hash::{BuildHasher, Hasher};
 use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use futures_util::FutureExt;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use trax_state_machine::{
-    canonical_wire, IrError, JsString, Machine, Map, PlanAnswer, PlanEvent, PlanInvalid, Snapshot, Value,
+    canonical_wire, Facts, IrError, JsString, Machine, Map, PlanAnswer, PlanEvent, PlanInvalid, Snapshot, Value,
 };
 
 use crate::graphql::MAX_DELAY;
@@ -198,7 +198,13 @@ pub struct ServerMachineOptions<S> {
     /// The tokio runtime the controller's task and its requests run on. `None` takes the runtime `new` is called
     /// from; a binding that builds the controller on a thread of its host's passes one it owns.
     pub runtime: Option<tokio::runtime::Handle>,
+    /// The device's clock, which the machine reads for a rule that compares an age. Such an event is predicted with
+    /// it, to show, and sent with no prediction: the server decides with its own clock. The system clock when `None`.
+    pub now: Option<Clock>,
 }
+
+/// A clock the controller reads for the time of a move.
+pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 
 impl<S> ServerMachineOptions<S> {
     /// Options for the machine `ir`, whose manifest hash is `ir_hash`, served by `server`, with every other choice left
@@ -214,6 +220,7 @@ impl<S> ServerMachineOptions<S> {
             new_request_id: None,
             retry_delays: None,
             runtime: None,
+            now: None,
         }
     }
 }
@@ -237,6 +244,7 @@ pub struct ServerMachineController {
     commands: mpsc::UnboundedSender<Msg>,
     view: watch::Receiver<Arc<MachineView>>,
     machine: Arc<Machine>,
+    now: Clock,
 }
 
 impl ServerMachineController {
@@ -297,7 +305,9 @@ impl ServerMachineController {
             unsaved: false,
         });
         let (publish, view) = watch::channel(initial);
+        let now: Clock = options.now.unwrap_or_else(|| Arc::new(SystemTime::now));
         let actor = Actor {
+            now: now.clone(),
             machine: machine.clone(),
             runtime: runtime.clone(),
             server: Arc::new(options.server),
@@ -347,6 +357,7 @@ impl ServerMachineController {
             commands,
             view,
             machine,
+            now,
         })
     }
 
@@ -450,7 +461,12 @@ impl ServerMachineController {
         let view = self.view();
         match (&view.snapshot, view.status) {
             (Some(shown), status) if status != MachineStatus::Stopped => {
-                if self.machine.effect_triggers().iter().any(|t| t == trigger)
+                if self.machine.rests_on_the_clock(&shown.state, trigger)
+                    && !self.machine.effect_triggers().iter().any(|t| t == trigger)
+                {
+                    self.machine
+                        .can_fire_with(shown, trigger, input, &Facts::at_time((self.now)()))
+                } else if self.machine.effect_triggers().iter().any(|t| t == trigger)
                     || self.machine.rests_on_unhandled_rule(&shown.state, trigger)
                 {
                     self.machine.available_triggers(shown).iter().any(|t| t == trigger)
@@ -732,6 +748,7 @@ enum Source {
 }
 
 struct Actor<S> {
+    now: Clock,
     machine: Arc<Machine>,
     runtime: Handle,
     server: Arc<S>,
@@ -2000,10 +2017,20 @@ impl<S: MachineServer> Actor<S> {
         }
         let mut shown = confirmed;
         for queued in &self.queue {
-            if !self.predicts(&shown.state, &queued.trigger) {
+            // An event that reads the time is shown as the device's clock has it; the server's clock decides.
+            let facts = if self.is_effect(&queued.trigger) {
                 break;
-            }
-            if let Ok(next) = self.machine.advance(&shown, &queued.trigger, queued.input.as_ref()) {
+            } else if self.machine.rests_on_the_clock(&shown.state, &queued.trigger) {
+                Facts::at_time((self.now)())
+            } else if self.predicts(&shown.state, &queued.trigger) {
+                Facts::default()
+            } else {
+                break;
+            };
+            if let Ok(next) = self
+                .machine
+                .advance_with(&shown, &queued.trigger, queued.input.as_ref(), &facts)
+            {
                 shown = next;
             }
         }

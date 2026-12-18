@@ -14,8 +14,8 @@ mod graphql;
 mod server;
 
 pub use controller::{
-    codes, ir_hash, without_nulls, MachineError, MachineProblem, MachineStatus, MachineView, ProblemKind, SendOutcome,
-    ServerMachineController, ServerMachineOptions, SyncOutcome, DEFAULT_RETRY_DELAYS,
+    codes, ir_hash, without_nulls, Clock, MachineError, MachineProblem, MachineStatus, MachineView, ProblemKind,
+    SendOutcome, ServerMachineController, ServerMachineOptions, SyncOutcome, DEFAULT_RETRY_DELAYS,
 };
 pub use graphql::{
     event_field, machine_field, ConfigError, ConnectionParams, GraphQLMachineServer, GraphQLMachineServerOptions,

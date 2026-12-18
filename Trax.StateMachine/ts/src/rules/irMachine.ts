@@ -255,19 +255,30 @@ export function machineFromIr(
       ...(t.field !== undefined ? { field: { ...t.field } } : {}),
     };
 
-  // The edges whose outcome rests on a custom rule bound to no handler here: the twin cannot tell what they lead to.
+  // The edges whose outcome rests on a custom rule bound to no handler here, a lookup, or the time of the move: the
+  // twin cannot tell what they lead to without them. Those that rest on the time alone are also `clocked`: a client
+  // with a clock can tell, though not as surely as the server.
   const unpredictable: Record<string, string[]> = Object.create(null);
-  for (const t of ir.transitions) {
+  const withClock: Record<string, string[]> = Object.create(null);
+  const rests = (t: (typeof ir.transitions)[number], clock: boolean): boolean => {
     const requirement = ownMember(ir.invariants, t.to);
-    if (
-      (t.guard !== undefined && namesUnhandled(t.guard, customGuards)) ||
-      (t.checks ?? []).some((c) => namesUnhandled(c.rule, customGuards)) ||
+    return (
+      (t.guard !== undefined && namesUnhandled(t.guard, customGuards, clock)) ||
+      (t.checks ?? []).some((c) => namesUnhandled(c.rule, customGuards, clock)) ||
       (t.reduce?.reduce === "custom" && !Object.prototype.hasOwnProperty.call(customReducers, t.reduce.name)) ||
-      (requirement !== undefined && namesUnhandled(requirement, customGuards))
-    ) {
-      const triggers = (unpredictable[t.from] ??= []);
-      if (!triggers.includes(t.trigger)) triggers.push(t.trigger);
-    }
+      (requirement !== undefined && namesUnhandled(requirement, customGuards, clock))
+    );
+  };
+  for (const t of ir.transitions)
+    for (const [into, clock] of [[unpredictable, false], [withClock, true]] as const)
+      if (rests(t, clock)) {
+        const triggers = (into[t.from] ??= []);
+        if (!triggers.includes(t.trigger)) triggers.push(t.trigger);
+      }
+  const clocked: Record<string, string[]> = Object.create(null);
+  for (const [state, triggers] of Object.entries(unpredictable)) {
+    const timed = triggers.filter((trigger) => !(ownMember(withClock, state) ?? []).includes(trigger));
+    if (timed.length > 0) clocked[state] = timed;
   }
 
   return {
@@ -281,6 +292,7 @@ export function machineFromIr(
     outcomeTriggers,
     effectTriggers: [...effectBound].sort(),
     unpredictable,
+    clocked,
     timers,
     inputValidators,
     contextValidators,
@@ -409,11 +421,11 @@ function trustUnhandled(rule: Rule, bound: CustomGuards): CustomGuards {
 }
 
 // Whether `rule` is, or holds, a custom rule with no handler in `bound`.
-function namesUnhandled(rule: Rule, bound: CustomGuards): boolean {
+function namesUnhandled(rule: Rule, bound: CustomGuards, clock = false): boolean {
   if (rule.rule === "custom") return !Object.prototype.hasOwnProperty.call(bound, rule.name);
-  if (rule.rule === "all" || rule.rule === "any") return rule.rules.some((r) => namesUnhandled(r, bound));
-  // A plan has no time of the move, and no lookup, to read.
-  return rule.rule === "age" || ("source" in rule && rule.source === "lookup");
+  if (rule.rule === "all" || rule.rule === "any") return rule.rules.some((r) => namesUnhandled(r, bound, clock));
+  // A plan has no time of the move, and no lookup, to read; a client's clock gives it the time.
+  return (rule.rule === "age" && !clock) || ("source" in rule && rule.source === "lookup");
 }
 
 // What an effect-bound trigger that declares no record takes: the receipt the effect runner hands it, or nothing.

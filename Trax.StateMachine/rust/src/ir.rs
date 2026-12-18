@@ -410,6 +410,15 @@ pub(crate) fn reads_facts(rule: &Rule) -> bool {
     }
 }
 
+// Whether a rule is, or holds, one that reads a lookup.
+pub(crate) fn reads_lookup(rule: &Rule) -> bool {
+    match rule {
+        Rule::Leaf { source, .. } => *source == Source::Lookup,
+        Rule::All(rules) | Rule::Any(rules) => rules.iter().any(reads_lookup),
+        Rule::Custom(_) => false,
+    }
+}
+
 fn reduction(value: &Value, what: &str) -> Result<Reduction, IrError> {
     let map = object(value, what)?;
     Ok(match required_text(map, "reduce", what)?.as_str() {

@@ -157,6 +157,7 @@ namespace Trax.StateMachine.Client
         public required Trax.StateMachine.Client.IMachineServer Server { get; init; }
         public System.Text.Json.Nodes.JsonNode? StartInput { get; init; }
         public string? StartRequestId { get; init; }
+        public System.TimeProvider? Time { get; init; }
     }
     public sealed class ServerProblem : System.IEquatable<Trax.StateMachine.Client.ServerProblem>
     {
