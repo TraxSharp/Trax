@@ -162,6 +162,12 @@ namespace Trax.StateMachine
         public TState To { get; init; }
         public TTrigger Trigger { get; init; }
     }
+    public sealed class Facts : System.IEquatable<Trax.StateMachine.Facts>
+    {
+        public Facts(System.DateTimeOffset? Now) { }
+        public System.DateTimeOffset? Now { get; init; }
+        public static Trax.StateMachine.Facts None { get; }
+    }
     public sealed class FieldMatcher
     {
         public FieldMatcher(Trax.StateMachine.RuleSource source, string field) { }
@@ -181,7 +187,9 @@ namespace Trax.StateMachine
         public Trax.StateMachine.Rule LessThan(double value) { }
         public Trax.StateMachine.Rule NonEmpty() { }
         public Trax.StateMachine.Rule OfType(Trax.StateMachine.JsonFieldType type) { }
+        public Trax.StateMachine.Rule OlderThan(System.TimeSpan duration) { }
         public Trax.StateMachine.Rule Present() { }
+        public Trax.StateMachine.Rule Within(System.TimeSpan duration) { }
     }
     public sealed class FieldSchema : System.IEquatable<Trax.StateMachine.FieldSchema>
     {
@@ -347,10 +355,13 @@ namespace Trax.StateMachine
         public System.Collections.Generic.IReadOnlySet<string> TimedStates { get; }
         public int Version { get; }
         public Trax.StateMachine.AdvanceResult Advance(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input = null) { }
+        public Trax.StateMachine.AdvanceResult Advance(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input, Trax.StateMachine.Facts facts) { }
         public Trax.StateMachine.AdvanceResult ApplyOutcome(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input = null) { }
+        public Trax.StateMachine.AdvanceResult ApplyOutcome(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input, Trax.StateMachine.Facts facts) { }
         public Trax.StateMachine.AdvanceResult ApplyTimer(Trax.StateMachine.Snapshot snapshot, string trigger) { }
         public System.Collections.Generic.IReadOnlyList<string> AvailableTriggers(Trax.StateMachine.Snapshot snapshot) { }
         public bool CanFire(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input = null) { }
+        public bool CanFire(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input, Trax.StateMachine.Facts facts) { }
         public Trax.StateMachine.Snapshot CreateInitialSnapshot() { }
         public Trax.StateMachine.PlanResult Plan(Trax.StateMachine.Snapshot snapshot, string target, Trax.StateMachine.PlannedEvent? fields, System.Collections.Generic.IReadOnlyList<string> navigation, int? maxDepth = default) { }
         public Trax.StateMachine.RehydrationResult Rehydrate(string json) { }
@@ -571,6 +582,14 @@ namespace Trax.StateMachine
             public string Field { get; init; }
             public Trax.StateMachine.RuleSource Source { get; init; }
         }
+        public sealed class Age : Trax.StateMachine.Rule, System.IEquatable<Trax.StateMachine.Rule.Age>
+        {
+            public Age(Trax.StateMachine.RuleSource Source, string Field, Trax.StateMachine.CompareOp Op, System.TimeSpan Duration) { }
+            public System.TimeSpan Duration { get; init; }
+            public string Field { get; init; }
+            public Trax.StateMachine.CompareOp Op { get; init; }
+            public Trax.StateMachine.RuleSource Source { get; init; }
+        }
         public sealed class All : Trax.StateMachine.Rule, System.IEquatable<Trax.StateMachine.Rule.All>
         {
             public All(System.Collections.Generic.IReadOnlyList<Trax.StateMachine.Rule> Rules) { }
@@ -654,6 +673,7 @@ namespace Trax.StateMachine
     public static class RuleEvaluator
     {
         public static bool Evaluate(Trax.StateMachine.Rule rule, System.Text.Json.Nodes.JsonObject context, System.Text.Json.Nodes.JsonNode? input, System.Collections.Generic.IReadOnlyDictionary<string, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool>>? customGuards = null) { }
+        public static bool Evaluate(Trax.StateMachine.Rule rule, System.Text.Json.Nodes.JsonObject context, System.Text.Json.Nodes.JsonNode? input, System.Collections.Generic.IReadOnlyDictionary<string, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool>>? customGuards, Trax.StateMachine.Facts facts) { }
     }
     public enum RuleSource
     {
@@ -701,8 +721,10 @@ namespace Trax.StateMachine
         public SnapshotMachine(Trax.StateMachine.MachineDefinition<TState, TTrigger> definition) { }
         public Trax.StateMachine.MachineDefinition<TState, TTrigger> Definition { get; }
         public Trax.StateMachine.AdvanceResult Advance(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input = null) { }
+        public Trax.StateMachine.AdvanceResult Advance(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input, Trax.StateMachine.Facts facts) { }
         public System.Collections.Generic.IReadOnlyList<string> AvailableTriggers(Trax.StateMachine.Snapshot snapshot) { }
         public bool CanFire(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input = null) { }
+        public bool CanFire(Trax.StateMachine.Snapshot snapshot, string trigger, System.Text.Json.Nodes.JsonNode? input, Trax.StateMachine.Facts facts) { }
         public System.Text.Json.Nodes.JsonObject Describe() { }
         public Trax.StateMachine.RehydrationResult Rehydrate(string json) { }
         public string Serialize(Trax.StateMachine.Snapshot snapshot) { }
@@ -715,6 +737,7 @@ namespace Trax.StateMachine
     {
         public TransitionCheck(System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> Guard, string Message) { }
         public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> Guard { get; init; }
+        public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, Trax.StateMachine.Facts, bool>? GuardWithFacts { get; init; }
         public string Message { get; init; }
     }
     public sealed class TransitionDefinition<TState, TTrigger>
@@ -726,6 +749,7 @@ namespace Trax.StateMachine
         public required TState From { get; init; }
         public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool>? Guard { get; init; }
         public string? GuardMessage { get; init; }
+        public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, Trax.StateMachine.Facts, bool>? GuardWithFacts { get; init; }
         public System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject>? Reduce { get; init; }
         public required TState To { get; init; }
         public required TTrigger Trigger { get; init; }

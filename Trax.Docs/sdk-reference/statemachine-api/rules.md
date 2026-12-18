@@ -72,6 +72,8 @@ Terminal methods on `FieldMatcher`, each returning a `Rule`:
 | `LengthAtLeast(int value)` | a string whose length is at least `value` |
 | `IsTrue()` / `IsFalse()` | a boolean field equal to `true` / `false` |
 | `ArrayOf(JsonFieldType type)` | an array whose every element is of `type` |
+| `Within(TimeSpan duration)` | a date-time with a zone at most `duration` before the time of the move (an `age` rule, `lte`) |
+| `OlderThan(TimeSpan duration)` | a date-time with a zone more than `duration` before the time of the move (an `age` rule, `gt`) |
 
 The numeric comparisons export as a `compare` rule whose `op` is `gt`, `gte`, `lt`, `lte` or `eq`
 ([the IR format](/docs/sdk-reference/statemachine-api/ir-format)). There is no negation rule: write the

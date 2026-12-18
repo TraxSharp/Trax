@@ -1512,6 +1512,13 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public IStateBuilder<TState, TTrigger> Requires(Rule constraint)
         {
+            // A requirement holds at any time, and a stored snapshot is read against it long after its move.
+            if (Rules.ReadsNow(constraint))
+                throw new InvalidOperationException(
+                    $"The machine '{owner._id}' requires of {state} a rule that compares an age. A state's "
+                        + "requirement holds at any time, so it cannot read the time of a move: put the rule on a "
+                        + "transition's When(...) instead."
+                );
             owner._usedDeclarative = true;
             if (!owner._stateInvariants.TryGetValue(state, out var list))
                 owner._stateInvariants[state] = list = [];
@@ -1867,6 +1874,32 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return this;
         }
 
+        // The conditions after the first, as the engine asks them and as the IR writes them.
+        private (List<TransitionCheck> Engine, List<DeclarativeCheck> Declared) ChecksOf(
+            List<Condition> checks
+        ) =>
+            (
+                [
+                    .. checks.Select(c =>
+                        new TransitionCheck(c.Guard, c.Message.NotNull())
+                        {
+                            GuardWithFacts = Timed(c.Rule),
+                        }
+                    ),
+                ],
+                [.. checks.Select(c => new DeclarativeCheck(c.Rule, c.Message.NotNull()))]
+            );
+
+        // A rule that reads the time of the move, as the engine asks it with the facts; null for any other rule.
+        private Func<JsonObject, JsonNode?, Facts, bool>? Timed(Rule? rule)
+        {
+            if (rule is null || !Rules.ReadsNow(rule))
+                return null;
+            var guards = owner._customGuards;
+            return (context, input, facts) =>
+                RuleEvaluator.Evaluate(rule, context, input, guards, facts);
+        }
+
         public IStateBuilder<TState, TTrigger> To(TState target)
         {
             // Every condition, closed or still open, in order: the first is the guard, the rest are checks, and a
@@ -1881,15 +1914,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                         + "so a refusal can say which condition failed."
                 );
             var first = conditions.Count > 0 ? conditions[0] : null;
-            var checks = conditions.Skip(1).ToList();
-            List<TransitionCheck> engineChecks =
-            [
-                .. checks.Select(c => new TransitionCheck(c.Guard, c.Message.NotNull())),
-            ];
-            List<DeclarativeCheck> declarativeChecks =
-            [
-                .. checks.Select(c => new DeclarativeCheck(c.Rule, c.Message.NotNull())),
-            ];
+            var (engineChecks, declarativeChecks) = ChecksOf([.. conditions.Skip(1)]);
             owner._transitions.Add(
                 new TransitionDefinition<TState, TTrigger>
                 {
@@ -1897,6 +1922,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                     Trigger = trigger,
                     To = target,
                     Guard = first?.Guard,
+                    GuardWithFacts = Timed(first?.Rule),
                     // A Because with no When before it is kept, as it always was, though no guard reads it.
                     GuardMessage = first is null ? _guardMessage : first.Message,
                     Checks = engineChecks,

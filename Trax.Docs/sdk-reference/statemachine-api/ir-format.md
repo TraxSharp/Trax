@@ -153,7 +153,7 @@ Each transition carries its structure plus its guard and reducer as data:
 | `effect` | object | the edge binds `RunsOnce<T>`; `{ "keyPrefix": <string> }`. The effect's type is not exported: the IR reaches every client |
 
 A rule is a tagged object keyed by `rule` (`present`, `absent`, `ofType`, `nonEmpty`, `oneOf`, `compare`,
-`count`, `length`, `boolEquals`, `arrayOf`, `all`, `any`, `custom`); a reduction is keyed by `reduce` (`keep`,
+`count`, `length`, `boolEquals`, `arrayOf`, `age`, `all`, `any`, `custom`); a reduction is keyed by `reduce` (`keep`,
 `clear`, `reset`, `set`, `custom`).
 See the [data model](/docs/sdk-reference/statemachine-api/declarative-data-model) for each shape.
 
@@ -166,6 +166,14 @@ itself, `count` an array's length and `length` a string's:
 { "rule": "compare", "source": "input", "field": "rank", "op": "lt", "value": 13 }
 { "rule": "count", "source": "context", "field": "items", "op": "gte", "value": 1 }
 ```
+
+`age` compares the time from a date-time with a zone (`2026-11-20T12:00:00Z`, `...+01:00`) to the time of the move
+with a duration of days, hours, minutes and seconds (`P30D`, `PT12H`), to the tick: it holds within 30 days of
+delivery as `{ "rule": "age", "source": "context", "field": "deliveredAt", "op": "lte", "value": "P30D" }`. A
+date-time without a zone names no instant, so the rule is false; a month or a year has no fixed length, so a reader
+refuses one. The time of the move is not in the snapshot: the server passes its own, a twin the device's. With none,
+the rule counts as failed, and a plan treats it as a custom rule with no handler, leaving the move to the server. A
+state's requirement and a field's constraint hold at any time, so a reader refuses an `age` in either.
 
 A `set` reduction is a list of steps, each writing one context field. A step's `value` is either an input field
 (`{ "input": <field> }`, from `.FromInput(...)`) or a constant (`{ "const": <JSON value> }`, from `.ToValue(...)`):

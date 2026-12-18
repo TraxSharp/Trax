@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Trax.Core.Extensions;
 using Trax.StateMachine.Tests.Fakes;
@@ -27,6 +28,7 @@ public sealed class ConformanceTestee(bool fromIr = false)
         ["strict"] = Served.Of(StrictInputMachine.Built),
         ["vault"] = Served.Of(VaultMachine.Built),
         ["wait"] = Served.Of(WaitMachine.Built),
+        ["window"] = Served.Of(WindowMachine.Built),
     };
 
     // The machines the kit serves without the handlers of their custom rules (PROTOCOL.md): a compiled machine has
@@ -104,13 +106,15 @@ public sealed class ConformanceTestee(bool fromIr = false)
                     StringComparison.Ordinal
                 )
                     ? Nested()
-                    : request["input"]
+                    : request["input"],
+                FactsOf(request)
             ),
             "timer" => machine.Step(
                 op,
                 Deepened(request, SnapshotOf(request)),
                 Trigger(request),
-                input: null
+                input: null,
+                Facts.None
             ),
             "rehydrate" => machine.Rehydrate(
                 request["text"].NotNull().GetValue<string>(),
@@ -327,13 +331,19 @@ public sealed class ConformanceTestee(bool fromIr = false)
         );
     }
 
+    // The time of the move, when the case fixes one (conformance/PROTOCOL.md, advance, now).
+    private static Facts FactsOf(JsonObject request) =>
+        request["now"]?.GetValue<string>() is { } now
+            ? new Facts(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture))
+            : Facts.None;
+
     private static string FromUnits(JsonArray units) =>
         new(units.Select(u => (char)u.NotNull().GetValue<int>()).ToArray());
 
     /// <summary>One served machine, its type arguments closed over.</summary>
     private sealed record Served(
         string Ir,
-        Func<string, Snapshot, string, JsonNode?, AdvanceResult> Apply,
+        Func<string, Snapshot, string, JsonNode?, Facts, AdvanceResult> Apply,
         Func<string, bool, RehydrationResult> Read,
         Func<Snapshot, string> Write,
         Func<
@@ -350,12 +360,12 @@ public sealed class ConformanceTestee(bool fromIr = false)
             var engine = built.Engine;
             return new Served(
                 IrExporter.Export(built),
-                (op, snapshot, trigger, input) =>
+                (op, snapshot, trigger, input, facts) =>
                     op switch
                     {
                         "outcome" => engine.AdvanceOutcome(snapshot, trigger, input?.DeepClone()),
                         "timer" => engine.AdvanceTimer(snapshot, trigger),
-                        _ => engine.Advance(snapshot, trigger, input?.DeepClone()),
+                        _ => engine.Advance(snapshot, trigger, input?.DeepClone(), facts),
                     },
                 // Every custom rule of a compiled machine has its handler, so a snapshot from the server reads the same.
                 (text, _) => engine.Rehydrate(text),
@@ -367,12 +377,17 @@ public sealed class ConformanceTestee(bool fromIr = false)
         public static Served Of(IrMachine machine) =>
             new(
                 "",
-                (op, snapshot, trigger, input) =>
+                (op, snapshot, trigger, input, facts) =>
                     op switch
                     {
-                        "outcome" => machine.ApplyOutcome(snapshot, trigger, input?.DeepClone()),
+                        "outcome" => machine.ApplyOutcome(
+                            snapshot,
+                            trigger,
+                            input?.DeepClone(),
+                            facts
+                        ),
                         "timer" => machine.ApplyTimer(snapshot, trigger),
-                        _ => machine.Advance(snapshot, trigger, input?.DeepClone()),
+                        _ => machine.Advance(snapshot, trigger, input?.DeepClone(), facts),
                     },
                 machine.Rehydrate,
                 machine.Serialize,
@@ -380,8 +395,14 @@ public sealed class ConformanceTestee(bool fromIr = false)
                     machine.Plan(snapshot, p.Target, p.Fields, p.Navigation, p.MaxDepth)
             );
 
-        public JsonObject Step(string op, Snapshot snapshot, string trigger, JsonNode? input) =>
-            Apply(op, snapshot, trigger, input) switch
+        public JsonObject Step(
+            string op,
+            Snapshot snapshot,
+            string trigger,
+            JsonNode? input,
+            Facts facts
+        ) =>
+            Apply(op, snapshot, trigger, input, facts) switch
             {
                 AdvanceResult.Transitioned t => new JsonObject
                 {

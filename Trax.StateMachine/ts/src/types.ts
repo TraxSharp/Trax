@@ -13,13 +13,23 @@ export interface Snapshot {
 /**
  * Whether an edge may be taken. `options.inputUnknown` is set when the input is one only the server has (an
  * effect-bound trigger's receipt): a guard built from the IR then counts every rule on the input as passing and
- * still reads the context. A guard that ignores it is read with no input.
+ * still reads the context. A guard that ignores it is read with no input. `options.now` is the time of the move, in
+ * ticks of 100 ns from 0001-01-01T00:00:00Z, when the caller gave one.
  */
 export type Guard = (
   context: Record<string, unknown>,
   input: unknown,
-  options?: { inputUnknown?: boolean },
+  options?: { inputUnknown?: boolean; now?: bigint },
 ) => boolean;
+
+/**
+ * What a move may read besides the context and the input: `now`, the time of the move, as a `Date` or an ISO-8601
+ * date-time with a zone. Without it, or with a string that is not one, a rule that reads the time counts as failed,
+ * as a custom rule with no handler does, and the server decides.
+ */
+export interface Facts {
+  now?: Date | string;
+}
 export type Reduce = (context: Record<string, unknown>, input: unknown) => Record<string, unknown>;
 /**
  * Checks a context against its state: null when it is legal there, else a message. `fromServer` is set when the

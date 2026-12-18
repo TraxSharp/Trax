@@ -39,6 +39,7 @@ function opFor(ir, trigger) {
 function step(name, machine, op, given, when, expect, tooDeep) {
   const request = { op, machine, snapshot: given, trigger: when.trigger };
   if (op !== "timer" && when.input !== undefined) request.input = when.input;
+  if (op !== "timer" && when.now !== undefined) request.now = when.now;
   if (tooDeep !== undefined) request.tooDeep = tooDeep;
   return {
     name,

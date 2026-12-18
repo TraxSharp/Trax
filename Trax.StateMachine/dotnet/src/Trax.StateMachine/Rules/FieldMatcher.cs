@@ -80,4 +80,15 @@ public sealed class FieldMatcher(RuleSource source, string field)
 
     /// <summary>An array field whose every element is of the given JSON type.</summary>
     public Rule ArrayOf(JsonFieldType type) => new Rule.ArrayOf(source, field, type);
+
+    /// <summary>
+    /// A date-time field (with a zone) at most <paramref name="duration"/> before the time of the move:
+    /// <c>Field((ReturnContext c) =&gt; c.DeliveredAt).Within(TimeSpan.FromDays(30))</c>.
+    /// </summary>
+    public Rule Within(TimeSpan duration) =>
+        new Rule.Age(source, field, CompareOp.LessOrEqual, duration);
+
+    /// <summary>A date-time field (with a zone) more than <paramref name="duration"/> before the time of the move.</summary>
+    public Rule OlderThan(TimeSpan duration) =>
+        new Rule.Age(source, field, CompareOp.GreaterThan, duration);
 }

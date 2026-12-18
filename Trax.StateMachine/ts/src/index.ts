@@ -25,7 +25,7 @@
 // contract — the C# engine returns the same strings — while `detail` text is free to differ.
 
 export type { Snapshot, MachineDefinition, TransitionDefinition, MigrationResult, MachineTimer } from './types';
-export type { Guard, Reduce, ContextValidator, InputValidator } from './types';
+export type { Guard, Reduce, ContextValidator, InputValidator, Facts } from './types';
 export {
   RefusalCode,
   ClientProblemCode,
@@ -99,6 +99,7 @@ export type {
   CompareOp,
   CustomGuards,
   CustomReducers,
+  RuleOptions,
 } from './rules/interpreter';
 export { generateContextTypes, generateMachineFactory } from './rules/generateTypes';
 // The same machine's typed view for a .NET client (Trax.StateMachine.Client), from the same model of the IR.

@@ -87,7 +87,9 @@ compiled machine and then serves it from the IR, with only the kit's two handler
 Some loads must be refused: the IRs in `unreadable-ir/cases.json` each name one construct no engine knows (a rule, a
 reduction, a field type, a comparison or a rule source), one field no engine holds (a field, a rule's path or a set
 step's source named `__proto__`, `constructor` or `prototype` in any segment), a transition with `checks` and no
-`guard` and `guardMessage` before them, or an `irFormat` past the newest or
+`guard` and `guardMessage` before them, an `age` rule whose duration no engine reads (a month or a year) or that a
+state's requirement or a field's constraint holds (those hold at any time, so they cannot read the time of a move), or
+an `irFormat` past the newest or
 before the oldest format the engines read, or nest more than 512 deep: for a case with `"tooDeep": "ir"` the testee
 sets the IR's `initialContext` member `deep` to 600 arrays nested one in another before it builds the machine. A testee
 that builds machines from an IR answers each with `error`. Any `error` passes, since the message is the engine's own;
@@ -102,7 +104,9 @@ timer (`Review.after`) through the timer path. `snapshot` is an object (`machine
 refusal code. A case may send a trigger through an entry point that does not own it, to pin the refusal
 (`OUTCOME_BOUND`, `TIMER_BOUND`, `NO_TRANSITION`). `tooDeep`, when given, is `input` or `context`: the testee builds
 600 arrays nested one in another, in memory, and steps with them as the input, or as the context member `deep`. Every
-engine refuses either before it looks at anything else, as `INVALID_INPUT` or `INVALID_CONTEXT`.
+engine refuses either before it looks at anything else, as `INVALID_INPUT` or `INVALID_CONTEXT`. `now`, when given on
+an `advance` or an `outcome`, is the time of the move, a date-time with a zone, which an `age` rule reads; without it an
+`age` rule counts as a custom rule with no handler, failed, as a twin with no clock would count it.
 
 ```json
 { "id": 2, "op": "advance", "machine": "turnstile", "snapshot": { ... }, "trigger": "Coin", "input": { "coin": "quarter" } }

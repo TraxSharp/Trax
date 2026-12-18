@@ -30,7 +30,8 @@ public sealed record BuiltMachine<TState, TTrigger>(
     /// <summary>
     /// Finds the events that take <paramref name="snapshot"/> to the state <paramref name="target"/> with the page's
     /// fields applied, as <see cref="IrMachine.Plan"/> does for the machine built from this one's IR. Every custom rule
-    /// of a compiled machine has its handler, so it never answers <see cref="PlanResult.Undetermined"/>. Never throws.
+    /// of a compiled machine has its handler, so it answers <see cref="PlanResult.Undetermined"/> only on an edge whose
+    /// rule reads the time of the move, which a plan has none of. Never throws.
     /// </summary>
     /// <param name="snapshot">Where the server is.</param>
     /// <param name="target">The state the page is in.</param>
@@ -54,12 +55,19 @@ public sealed record BuiltMachine<TState, TTrigger>(
             .Where(t => t.Kind == TriggerKind.Client && fired.Contains(t.Name))
             .Select(t => t.Name)
             .ToHashSet(StringComparer.Ordinal);
+        // A plan has no time of the move, so an edge whose rule reads it is left to the server.
+        var timed = Definition
+            .Transitions.Where(t =>
+                t.GuardWithFacts is not null || t.Checks.Any(c => c.GuardWithFacts is not null)
+            )
+            .Select(t => (t.From.ToString().NotNull(), t.Trigger.ToString().NotNull()))
+            .ToHashSet();
         return EventPlanner.Plan(
             new PlanGraph(
                 states.Count,
                 states.Contains,
                 clientTriggers.Contains,
-                static (_, _) => true,
+                (state, trigger) => !timed.Contains((state, trigger)),
                 Engine.Advance,
                 Engine.Serialize
             ),

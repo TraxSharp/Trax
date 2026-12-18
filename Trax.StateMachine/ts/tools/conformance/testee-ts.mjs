@@ -65,8 +65,10 @@ export function createTestee(engine) {
       machines.set(r.machine, new SnapshotMachine(machineFromIr(ir, kitGuards, kitReducers)));
       return { loaded: true };
     },
-    advance: (r, core) => step(core, core.advance(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined)),
-    outcome: (r, core) => step(core, core.applyOutcome(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined)),
+    advance: (r, core) =>
+      step(core, core.advance(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined, { now: r.now })),
+    outcome: (r, core) =>
+      step(core, core.applyOutcome(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined, { now: r.now })),
     timer: (r, core) => step(core, core.applyTimer(deepened(r).snapshot, r.trigger)),
     rehydrate: (r, core) => {
       const result = core.rehydrate(r.text, r.fromServer === true ? { fromServer: true } : undefined);

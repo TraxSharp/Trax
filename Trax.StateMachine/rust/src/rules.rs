@@ -4,9 +4,9 @@
 
 use std::cmp::Ordering;
 
-use crate::formats::{is_one_of, matches_format};
+use crate::formats::{instant_ticks, is_one_of, matches_format};
 use crate::ir::{CompareOp, FieldSchema, FieldType, Reduction, Rule, Schema, Source, Test, ValueSchema, ValueSource};
-use crate::machine::CustomRules;
+use crate::machine::{CustomRules, Facts};
 use crate::value::{JsString, Map, Value};
 
 /// How a custom rule with no bound handler counts: false wherever the engine predicts (it cannot tell that the rule
@@ -21,20 +21,48 @@ pub(crate) fn evaluate(
     rule: &Rule,
     context: &Map,
     input: Option<&Value>,
+    facts: &Facts,
     custom: &CustomRules,
     unhandled: Unhandled,
 ) -> bool {
     match rule {
-        Rule::All(rules) => rules.iter().all(|r| evaluate(r, context, input, custom, unhandled)),
-        Rule::Any(rules) => rules.iter().any(|r| evaluate(r, context, input, custom, unhandled)),
+        Rule::All(rules) => rules
+            .iter()
+            .all(|r| evaluate(r, context, input, facts, custom, unhandled)),
+        Rule::Any(rules) => rules
+            .iter()
+            .any(|r| evaluate(r, context, input, facts, custom, unhandled)),
         Rule::Custom(name) => match custom.guards.get(name) {
             Some(guard) => guard(context, input),
             None => unhandled == Unhandled::Passes,
         },
         Rule::Leaf { source, field, test } => {
             let value = read(*source, field, context, input);
-            leaf(test, value)
+            match (test, facts.now) {
+                // Without the time of the move, a rule that reads it counts as a custom rule with no handler.
+                (Test::Age(..), None) => unhandled == Unhandled::Passes,
+                (Test::Age(op, duration), Some(now)) => age(value, now).is_some_and(|age| {
+                    let duration = *duration as i128;
+                    match op {
+                        CompareOp::Gt => age > duration,
+                        CompareOp::Gte => age >= duration,
+                        CompareOp::Lt => age < duration,
+                        CompareOp::Lte => age <= duration,
+                        CompareOp::Eq => age == duration,
+                    }
+                }),
+                _ => leaf(test, value),
+            }
         }
+    }
+}
+
+// The ticks from the instant a date-time with a zone names to `now`, negative when it is later; `None` when the value
+// is no such date-time.
+fn age(value: Option<&Value>, now: i128) -> Option<i128> {
+    match value {
+        Some(Value::String(s)) => s.as_str().and_then(instant_ticks).map(|at| now - at),
+        _ => None,
     }
 }
 
@@ -69,6 +97,8 @@ fn leaf(test: &Test, value: Option<&Value>) -> bool {
             Some(Value::Array(items)) => items.iter().all(|v| matches_type(v, *ty)),
             _ => false,
         },
+        // Read in `evaluate`, which holds the time of the move.
+        Test::Age(..) => false,
     }
 }
 
@@ -179,7 +209,14 @@ fn validate_object(fields: &[FieldSchema], obj: &Map, path: &str) -> Option<Stri
         // both read this object. It is evaluated with no custom handlers, as the TypeScript engine evaluates it.
         let as_input = (!field.constraints.is_empty()).then(|| Value::Object(obj.clone()));
         for constraint in &field.constraints {
-            if !evaluate(constraint, obj, as_input.as_ref(), &no_custom, Unhandled::Fails) {
+            if !evaluate(
+                constraint,
+                obj,
+                as_input.as_ref(),
+                &Facts::default(),
+                &no_custom,
+                Unhandled::Fails,
+            ) {
                 return Some(format!("'{name}' failed a constraint."));
             }
         }

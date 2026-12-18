@@ -28,6 +28,16 @@ public static class Rules
     /// <summary>At least one sub-rule holds (logical OR).</summary>
     public static Rule Any(params Rule[] rules) => new Rule.Any(rules);
 
+    // Whether a rule is, or holds, one that reads the time of the move.
+    internal static bool ReadsNow(Rule? rule) =>
+        rule switch
+        {
+            Rule.Age => true,
+            Rule.All a => a.Rules.Any(ReadsNow),
+            Rule.Any a => a.Rules.Any(ReadsNow),
+            _ => false,
+        };
+
     /// <summary>Produce an empty context.</summary>
     public static Reduction Clear() => new Reduction.Clear();
 

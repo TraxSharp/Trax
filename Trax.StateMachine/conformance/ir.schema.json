@@ -575,6 +575,44 @@
             "rule",
             "source",
             "field",
+            "op",
+            "value"
+          ],
+          "description": "The time from the field's date-time (with a zone) to the time of the move, compared with an ISO-8601 duration of days, hours, minutes and seconds. Reads the time of the move, so a state's requirement or a field's constraint may not use it.",
+          "properties": {
+            "rule": {
+              "const": "age"
+            },
+            "source": {
+              "enum": [
+                "context",
+                "input"
+              ]
+            },
+            "field": {
+              "$ref": "#/$defs/fieldName"
+            },
+            "op": {
+              "enum": [
+                "gt",
+                "gte",
+                "lt",
+                "lte",
+                "eq"
+              ]
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "rule",
+            "source",
+            "field",
             "value"
           ],
           "properties": {

@@ -1,0 +1,19 @@
+{
+  "name": "Delivered + SendReturn delivered 30 days and 100 ns before is refused",
+  "given": {
+    "machine": "window",
+    "version": 1,
+    "state": "Delivered",
+    "context": {
+      "deliveredAt": "2026-11-17T11:59:59.9999999Z"
+    }
+  },
+  "when": {
+    "trigger": "SendReturn",
+    "now": "2026-12-17T12:00:00Z"
+  },
+  "expect": {
+    "outcome": "rejected",
+    "reason": "GUARD_FAILED"
+  }
+}

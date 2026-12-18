@@ -10,6 +10,7 @@ import type {
   TransitionDefinition,
 } from "../types";
 import { requireReadableIrFormat } from "./irFormat";
+import { durationTicks } from "../duration";
 import { nestsTooDeep } from "../nesting";
 import {
   applyReduction,
@@ -23,6 +24,7 @@ import {
   type FieldSchema,
   type Reduction,
   type Rule,
+  type RuleOptions,
   type ValueSchema,
 } from "./interpreter";
 
@@ -159,7 +161,7 @@ export function machineFromIr(
             guard: (
               ctx: Record<string, unknown>,
               input: unknown,
-              options?: { inputUnknown?: boolean },
+              options?: RuleOptions,
             ) => evaluateRule(c.rule, ctx, input, customGuards, options),
             message: c.message,
           })),
@@ -301,6 +303,7 @@ const LEAF_RULES = new Set([
   "length",
   "boolEquals",
   "arrayOf",
+  "age",
 ]);
 const REDUCTIONS = new Set(["keep", "clear", "reset", "set", "custom"]);
 // Names an engine that keeps a context as a plain object cannot hold as a field: assigning one would reach the
@@ -323,10 +326,10 @@ export function checkIr(ir: IrDocument): void {
     if (typeof type !== "string" || !FIELD_TYPES.has(type))
       fail(`${where} names an unknown type '${String(type)}'.`);
   };
-  const rule = (r: Rule, where: string): void => {
+  const rule = (r: Rule, where: string, timeless = false): void => {
     const raw = r as unknown as Record<string, unknown>;
     if (r.rule === "all" || r.rule === "any") {
-      for (const inner of r.rules ?? []) rule(inner, where);
+      for (const inner of r.rules ?? []) rule(inner, where, timeless);
       return;
     }
     if (r.rule === "custom") return;
@@ -336,9 +339,14 @@ export function checkIr(ir: IrDocument): void {
     if (!LEAF_RULES.has(raw.rule as string))
       fail(`${where} is an unknown rule '${String(raw.rule)}'.`);
     if (r.rule === "ofType" || r.rule === "arrayOf") fieldType(r.type, where);
-    if (r.rule === "compare" || r.rule === "count" || r.rule === "length")
+    if (r.rule === "compare" || r.rule === "count" || r.rule === "length" || r.rule === "age")
       if (typeof r.op !== "string" || !COMPARE_OPS.has(r.op))
         fail(`${where} names an unknown operator '${String(r.op)}'.`);
+    if (r.rule === "age" && durationTicks(r.value) === null)
+      fail(`${where} compares an age with '${String(r.value)}', which is not a duration.`);
+    // A state's requirement or a field's constraint holds at any time, so it may not read the time of a move.
+    if (r.rule === "age" && timeless)
+      fail(`${where} compares an age, which reads the time of a move; a state's requirement or a field's constraint holds at any time, so it may not.`);
   };
   const reduction = (r: Reduction, where: string): void => {
     if (!REDUCTIONS.has(r.reduce))
@@ -358,7 +366,7 @@ export function checkIr(ir: IrDocument): void {
   const field = (f: FieldSchema, where: string): void => {
     fieldName(f.name, where);
     value(f, where);
-    for (const c of f.constraints ?? []) rule(c, where);
+    for (const c of f.constraints ?? []) rule(c, where, true);
   };
   const schema = (s: ContextSchema | undefined, where: string): void => {
     for (const f of s?.fields ?? []) field(f, `${where}.${f.name}`);
@@ -366,7 +374,7 @@ export function checkIr(ir: IrDocument): void {
 
   for (const [state, s] of Object.entries(ir.context ?? {})) schema(s, `the context of ${state}`);
   for (const [trigger, s] of Object.entries(ir.inputs ?? {})) schema(s, `the input of ${trigger}`);
-  for (const [state, r] of Object.entries(ir.invariants ?? {})) rule(r, `the requirement of ${state}`);
+  for (const [state, r] of Object.entries(ir.invariants ?? {})) rule(r, `the requirement of ${state}`, true);
   for (const t of ir.transitions ?? []) {
     const where = `the transition ${t.from} --${t.trigger}--> ${t.to}`;
     if (t.guard) rule(t.guard, where);
@@ -404,7 +412,8 @@ function trustUnhandled(rule: Rule, bound: CustomGuards): CustomGuards {
 function namesUnhandled(rule: Rule, bound: CustomGuards): boolean {
   if (rule.rule === "custom") return !Object.prototype.hasOwnProperty.call(bound, rule.name);
   if (rule.rule === "all" || rule.rule === "any") return rule.rules.some((r) => namesUnhandled(r, bound));
-  return false;
+  // A plan has no time of the move to read.
+  return rule.rule === "age";
 }
 
 // What an effect-bound trigger that declares no record takes: the receipt the effect runner hands it, or nothing.

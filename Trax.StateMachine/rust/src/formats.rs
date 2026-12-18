@@ -268,6 +268,41 @@ fn is_date_time(b: &[u8], zoneless: bool) -> bool {
     }
 }
 
+/// The instant `text` names, in ticks of 100 ns from 0001-01-01T00:00:00Z, or `None` when it is not a date-time
+/// with a zone (`Z` or `+hh:mm`) that a DateTimeOffset holds. A date-time without a zone names no instant.
+pub(crate) fn instant_ticks(text: &str) -> Option<i128> {
+    let b = text.as_bytes();
+    if !is_date_time(b, false) || is_zoneless(b) {
+        return None;
+    }
+    let (year, month, day) = ymd(b, 0)?;
+    let (hour, minute, second, end) = hms(b, 11)?;
+    let mut fraction: i128 = 0;
+    if b.get(19) == Some(&b'.') {
+        let digits = &b[20..end];
+        fraction = i128::from(number(digits)) * 10_i128.pow(7 - digits.len() as u32);
+    }
+    let offset_minutes: i128 = match &b[end..] {
+        [sign @ (b'+' | b'-'), rest @ ..] => {
+            let minutes = i128::from(fixed(rest, 0, 2)? * 60 + fixed(rest, 3, 2)?);
+            if *sign == b'-' {
+                -minutes
+            } else {
+                minutes
+            }
+        }
+        _ => 0,
+    };
+    let seconds = i128::from(day_of(year, month, day)) * 86_400 + i128::from(hour * 3_600 + minute * 60 + second)
+        - offset_minutes * 60;
+    Some(seconds * 10_000_000 + fraction)
+}
+
+// Whether a date-time that `is_date_time` accepted ends without a zone.
+fn is_zoneless(b: &[u8]) -> bool {
+    hms(b, 11).is_some_and(|(_, _, _, end)| end == b.len())
+}
+
 // ---- URIs ----
 
 // The longest string System.Uri reads.

@@ -35,6 +35,7 @@ describe("the conformance kit", () => {
       "turnstile",
       "vault",
       "wait",
+      "window",
       "strict",
       "wizard",
       "notebook",

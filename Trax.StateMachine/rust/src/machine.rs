@@ -8,7 +8,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::formats::duration_ticks;
-use crate::ir::{self, FieldType, IrError, Reduction, Rule, Schema};
+use crate::ir::{self, FieldType, IrError, Reduction, Rule, Schema, Test};
 use crate::refusal::{Refusal, RefusalCode};
 use crate::rules::{self, Unhandled};
 use crate::stored::{stored_text_problems, unstorable};
@@ -27,6 +27,21 @@ pub type MigrationFn = dyn Fn(&str, Map) -> (String, Map) + Send + Sync;
 pub(crate) struct CustomRules {
     pub(crate) guards: HashMap<String, Box<GuardFn>>,
     pub(crate) reducers: HashMap<String, Box<ReducerFn>>,
+}
+
+/// What a rule may read besides the context and the input: the time of the move. Without it, a rule that reads the
+/// time counts as a custom rule with no handler: failed wherever the engine predicts, so the server decides.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Facts {
+    pub(crate) now: Option<i128>,
+}
+
+impl Facts {
+    /// The facts of a move made at `now`, an ISO-8601 date-time with a zone (`2026-12-17T09:30:00Z`), or `None`
+    /// when it is not one.
+    pub fn at(now: &str) -> Option<Facts> {
+        crate::formats::instant_ticks(now).map(|ticks| Facts { now: Some(ticks) })
+    }
 }
 
 /// The language-neutral state of an instance, the only thing that crosses the wire or lands in a row.
@@ -500,7 +515,21 @@ impl Machine {
     /// that does not match the trigger's schema (`INVALID_INPUT`); a guard that declines (`GUARD_FAILED`); a target
     /// whose timer reads a duration the successor context does not hold within bounds (`INVALID_INPUT`); a successor
     /// context the target refuses (`INVALID_CONTEXT`). An input of `null` is no input.
+    ///
+    /// A rule that reads the time of the move counts as failed: call [`Machine::advance_with`] with [`Facts`] to give
+    /// it one.
     pub fn advance(&self, snapshot: &Snapshot, trigger: &str, input: Option<&Value>) -> Result<Snapshot, Refusal> {
+        self.advance_with(snapshot, trigger, input, &Facts::default())
+    }
+
+    /// [`Machine::advance`], with what a rule may read besides the context and the input.
+    pub fn advance_with(
+        &self,
+        snapshot: &Snapshot,
+        trigger: &str,
+        input: Option<&Value>,
+        facts: &Facts,
+    ) -> Result<Snapshot, Refusal> {
         let input = input.filter(|v| !v.is_null());
         too_deep(snapshot, input)?;
         if !self.state_set.contains(&snapshot.state) {
@@ -536,7 +565,7 @@ impl Machine {
             // says the first refused edge's message without asking a guard again.
             let mut detail = None;
             for e in &matches {
-                match self.failure(e, &snapshot.context, input) {
+                match self.failure(e, &snapshot.context, input, facts) {
                     None => return self.take(&snapshot.context, e, input),
                     Some(message) => detail = detail.or(message),
                 }
@@ -563,6 +592,17 @@ impl Machine {
         trigger: &str,
         output: Option<&Value>,
     ) -> Result<Snapshot, Refusal> {
+        self.apply_outcome_with(snapshot, trigger, output, &Facts::default())
+    }
+
+    /// [`Machine::apply_outcome`], with what a rule may read besides the context and the output.
+    pub fn apply_outcome_with(
+        &self,
+        snapshot: &Snapshot,
+        trigger: &str,
+        output: Option<&Value>,
+        facts: &Facts,
+    ) -> Result<Snapshot, Refusal> {
         let output = output.filter(|v| !v.is_null());
         too_deep(snapshot, output)?;
         if !self.state_set.contains(&snapshot.state) {
@@ -588,7 +628,10 @@ impl Machine {
             return refuse(RefusalCode::InvalidInput, problem);
         }
         shielded(|| {
-            match matches.iter().find(|e| self.guard_passes(e, &snapshot.context, output)) {
+            match matches
+                .iter()
+                .find(|e| self.guard_passes(e, &snapshot.context, output, facts))
+            {
                 Some(chosen) => self.take(&snapshot.context, chosen, output),
                 // Not a guard a caller could satisfy by sending something else: the output has nowhere to go.
                 None => refuse(
@@ -749,6 +792,11 @@ impl Machine {
     /// Whether [`Machine::advance`] would take `trigger` with `input`: false for an outcome or a timer, an input that
     /// does not match, or no edge whose guard passes.
     pub fn can_fire(&self, snapshot: &Snapshot, trigger: &str, input: Option<&Value>) -> bool {
+        self.can_fire_with(snapshot, trigger, input, &Facts::default())
+    }
+
+    /// [`Machine::can_fire`], with what a rule may read besides the context and the input.
+    pub fn can_fire_with(&self, snapshot: &Snapshot, trigger: &str, input: Option<&Value>, facts: &Facts) -> bool {
         let input = input.filter(|v| !v.is_null());
         if too_deep(snapshot, input).is_err()
             || !self.state_set.contains(&snapshot.state)
@@ -761,7 +809,7 @@ impl Machine {
         shielded(|| {
             self.matches(&snapshot.state, trigger)
                 .iter()
-                .any(|e| self.guard_passes(e, &snapshot.context, input))
+                .any(|e| self.guard_passes(e, &snapshot.context, input, facts))
         })
         .unwrap_or(false)
     }
@@ -815,7 +863,8 @@ impl Machine {
         match rule {
             Rule::Custom(name) => !self.custom.guards.contains_key(name),
             Rule::All(rules) | Rule::Any(rules) => rules.iter().any(|r| self.names_unhandled(r)),
-            Rule::Leaf { .. } => false,
+            // A plan has no time of the move to read.
+            Rule::Leaf { test, .. } => matches!(test, Test::Age(..)),
         }
     }
 
@@ -827,14 +876,14 @@ impl Machine {
     }
 
     // An edge is taken when its guard and every one of its checks hold.
-    fn guard_passes(&self, edge: &Edge, context: &Map, input: Option<&Value>) -> bool {
-        self.failure(edge, context, input).is_none()
+    fn guard_passes(&self, edge: &Edge, context: &Map, input: Option<&Value>, facts: &Facts) -> bool {
+        self.failure(edge, context, input, facts).is_none()
     }
 
     // None when the edge's guard and every check hold; else the first that fails, as what the refusal says: the
     // guard's message when the guard failed, else the failing check's. Stops at the first failure.
-    fn failure(&self, edge: &Edge, context: &Map, input: Option<&Value>) -> Option<Option<String>> {
-        let holds = |r: &Rule| rules::evaluate(r, context, input, &self.custom, Unhandled::Fails);
+    fn failure(&self, edge: &Edge, context: &Map, input: Option<&Value>, facts: &Facts) -> Option<Option<String>> {
+        let holds = |r: &Rule| rules::evaluate(r, context, input, facts, &self.custom, Unhandled::Fails);
         if edge.guard.as_ref().is_some_and(|g| !holds(g)) {
             return Some(edge.guard_message.clone());
         }
@@ -918,7 +967,9 @@ impl Machine {
             Unhandled::Fails
         };
         match &validator.invariant {
-            Some(invariant) if !rules::evaluate(invariant, context, None, &self.custom, unhandled) => {
+            Some(invariant)
+                if !rules::evaluate(invariant, context, None, &Facts::default(), &self.custom, unhandled) =>
+            {
                 Some("A state requirement was not satisfied.".to_owned())
             }
             _ => None,

@@ -22,6 +22,7 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeTransition.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeCheck.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/TransitionCheck.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/Facts.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DifferentialModel.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/RuleEvaluator.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/ReductionEvaluator.cs
@@ -65,9 +66,19 @@ A guard or a field constraint, as data. `abstract record Rule` with these cases:
 | `Length` | `Source`, `Field`, `Op`, `Value` (`int`) | a string whose length is in the `Op` relation to `Value` |
 | `BoolEquals` | `Source`, `Field`, `Value` (`bool`) | a boolean field equals `Value` |
 | `ArrayOf` | `Source`, `Field`, `ElementType` | an array whose every element is of `ElementType` |
+| `Age` | `Source`, `Field`, `Op`, `Duration` (`TimeSpan`) | a date-time with a zone whose time to the move is in the `Op` relation to `Duration`. It reads the time of the move from `Facts`; without one it is false. A state's requirement or a field's constraint may not use it |
 | `All` | `Rules` | every sub-rule holds (empty is true) |
 | `Any` | `Rules` | at least one sub-rule holds (empty is false) |
 | `Custom` | `Name` | the handler bound with `CustomGuard(name, fn)` resolves it (the escape hatch) |
+
+## Facts
+
+`sealed record Facts(DateTimeOffset? Now)`: what a move may read besides the context and the input. `Now` is the time
+of the move, which an `Age` rule reads. `Facts.None` has none, and an `Age` rule then counts as failed, as a custom
+rule with no handler does, so a prediction never guesses past it. Each engine's `Advance`, `ApplyOutcome` and
+`CanFire` take it in an overload; the server passes the time from its `TimeProvider`. A guard built from a rule that
+reads the time carries a `GuardWithFacts` beside its `Guard`, on `TransitionDefinition` and `TransitionCheck`, and
+the engine asks that one with the facts.
 
 ## Reduction
 

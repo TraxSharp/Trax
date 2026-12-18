@@ -50,7 +50,7 @@ public sealed class MachineDefinition<TState, TTrigger>
     /// <summary>
     /// The states that invoke a train, keyed by state, with where each outcome goes. Empty for a machine that
     /// invokes nothing. Only <see cref="SnapshotMachine{TState,TTrigger}.ApplyOutcome"/> reaches these edges;
-    /// <see cref="SnapshotMachine{TState,TTrigger}.Advance"/> never fires them.
+    /// <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> never fires them.
     /// </summary>
     internal IReadOnlyDictionary<TState, InvokeDefinition<TState>> Invokes { get; init; } =
         new Dictionary<TState, InvokeDefinition<TState>>();
@@ -66,7 +66,7 @@ public sealed class MachineDefinition<TState, TTrigger>
 
     /// <summary>
     /// The states with a timer, keyed by state. Empty for a machine with none. Only
-    /// <see cref="SnapshotMachine{TState,TTrigger}.AdvanceTimer"/> fires one; <see cref="SnapshotMachine{TState,TTrigger}.Advance"/>
+    /// <see cref="SnapshotMachine{TState,TTrigger}.AdvanceTimer"/> fires one; <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/>
     /// refuses a timer trigger as <c>TIMER_BOUND</c>.
     /// </summary>
     internal IReadOnlyDictionary<TState, TimerDefinition<TState>> Timers { get; init; } =

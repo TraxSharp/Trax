@@ -101,7 +101,7 @@ public sealed class IrMachine
             _triggers = Names(ir["triggers"], "triggers");
             CommittedStates = Names(ir["committedStates"], "committedStates");
             _contexts = Map(ir["context"], ReadSchema);
-            _invariants = Map(ir["invariants"], ReadRule);
+            _invariants = Map(ir["invariants"], ReadTimeless);
             foreach (var (trigger, schema) in Map(ir["inputs"], ReadSchema))
                 _inputs[trigger] = schema;
 
@@ -271,10 +271,14 @@ public sealed class IrMachine
         };
 
     /// <summary>
-    /// Applies a client's trigger, as <see cref="SnapshotMachine{TState,TTrigger}.Advance"/> does: the same refusals in the
-    /// same order. Never throws.
+    /// Applies a client's trigger, as <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, JsonNode?)"/>
+    /// does: the same refusals in the same order. A rule that reads the time of the move counts as failed. Never throws.
     /// </summary>
-    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        Advance(snapshot, trigger, input, Facts.None);
+
+    /// <summary>Applies a client's trigger with what its rules may read besides the context and the input. Never throws.</summary>
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input, Facts facts)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
@@ -316,7 +320,7 @@ public sealed class IrMachine
             string? message = null;
             foreach (var t in matches)
             {
-                var (failed, said) = Failure(t, snapshot.Context, input);
+                var (failed, said) = Failure(t, snapshot.Context, input, facts);
                 if (!failed)
                 {
                     chosen = t;
@@ -339,7 +343,16 @@ public sealed class IrMachine
     /// <paramref name="input"/>: the first edge whose guard holds for the output is taken. The server applies outcomes;
     /// a client uses this only to replay one. Never throws.
     /// </summary>
-    public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        ApplyOutcome(snapshot, trigger, input, Facts.None);
+
+    /// <summary>Applies an invoked train's outcome with what its rules may read besides the context and the output. Never throws.</summary>
+    public AdvanceResult ApplyOutcome(
+        Snapshot snapshot,
+        string trigger,
+        JsonNode? input,
+        Facts facts
+    )
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
@@ -364,7 +377,7 @@ public sealed class IrMachine
         return Guarded(() =>
         {
             var chosen = outcome.Edges.FirstOrDefault(e =>
-                Passes(e.Guard, snapshot.Context, input)
+                Passes(e.Guard, snapshot.Context, input, facts)
             );
             if (chosen is null)
                 return Rejected(
@@ -435,7 +448,11 @@ public sealed class IrMachine
     }
 
     /// <summary>Whether a client's <paramref name="trigger"/> fires from the snapshot with <paramref name="input"/>. Never throws.</summary>
-    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        CanFire(snapshot, trigger, input, Facts.None);
+
+    /// <summary>Whether a client's <paramref name="trigger"/> fires, with what its rules may read besides the context and the input. Never throws.</summary>
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (!_states.Contains(snapshot.State) || !_triggers.Contains(trigger))
@@ -447,7 +464,7 @@ public sealed class IrMachine
             return _transitions.Exists(t =>
                 string.Equals(t.From, snapshot.State, StringComparison.Ordinal)
                 && string.Equals(t.Trigger, trigger, StringComparison.Ordinal)
-                && Passes(t, snapshot.Context, input)
+                && Passes(t, snapshot.Context, input, facts)
             );
         }
         catch (Exception)
@@ -522,6 +539,8 @@ public sealed class IrMachine
             Rule.Custom c => !_guards.ContainsKey(c.Name),
             Rule.All a => a.Rules.Any(NamesUnhandled),
             Rule.Any a => a.Rules.Any(NamesUnhandled),
+            // A plan has no time of the move to read.
+            Rule.Age => true,
             _ => false,
         };
 
@@ -673,21 +692,26 @@ public sealed class IrMachine
         return null;
     }
 
-    private bool Passes(Rule? guard, JsonObject context, JsonNode? input) =>
-        guard is null || RuleEvaluator.Evaluate(guard, context, input, _guards);
+    private bool Passes(Rule? guard, JsonObject context, JsonNode? input, Facts facts) =>
+        guard is null || RuleEvaluator.Evaluate(guard, context, input, _guards, facts);
 
     // An edge is taken when its guard and every one of its checks hold.
-    private bool Passes(Edge edge, JsonObject context, JsonNode? input) =>
-        !Failure(edge, context, input).Failed;
+    private bool Passes(Edge edge, JsonObject context, JsonNode? input, Facts facts) =>
+        !Failure(edge, context, input, facts).Failed;
 
     // Whether the edge's guard or a check fails, and what the refusal then says: the guard's message when the guard
     // failed, else the failing check's. Stops at the first failure.
-    private (bool Failed, string? Message) Failure(Edge edge, JsonObject context, JsonNode? input)
+    private (bool Failed, string? Message) Failure(
+        Edge edge,
+        JsonObject context,
+        JsonNode? input,
+        Facts facts
+    )
     {
-        if (!Passes(edge.Guard, context, input))
+        if (!Passes(edge.Guard, context, input, facts))
             return (true, edge.GuardMessage);
         foreach (var (rule, message) in edge.Checks)
-            if (!Passes(rule, context, input))
+            if (!Passes(rule, context, input, facts))
                 return (true, message);
         return (false, null);
     }
@@ -851,7 +875,7 @@ public sealed class IrMachine
             FieldType(Text(f["type"], "type")),
             f["nullable"]?.GetValue<bool>() ?? false,
             (f["constraints"] as JsonArray ?? [])
-                .Select(c => ReadRule(c.NotNull().AsObject()))
+                .Select(c => ReadTimeless(c.NotNull().AsObject()))
                 .ToList()
         )
         {
@@ -919,8 +943,33 @@ public sealed class IrMachine
                 r["value"].NotNull().GetValue<bool>()
             ),
             "arrayOf" => new Rule.ArrayOf(source, field, FieldType(Text(r["type"], "type"))),
+            "age" => ReadAge(source, field, r),
             _ => throw new FormatException($"'{kind}' is not a rule."),
         };
+    }
+
+    // A rule that must hold whatever the time: a state's requirement or a field's constraint, which a stored snapshot
+    // is read against long after its move, so it may not read the time of one.
+    private static Rule ReadTimeless(JsonObject r)
+    {
+        var rule = ReadRule(r);
+        return Rules.ReadsNow(rule)
+            ? throw new FormatException(
+                "A state's requirement or a field's constraint compares an age, which reads the time of a move; "
+                    + "it holds at any time, so it may not."
+            )
+            : rule;
+    }
+
+    // An age compared with a duration of days, hours, minutes and seconds: a month or a year has no fixed length.
+    private static Rule.Age ReadAge(RuleSource source, string field, JsonObject r)
+    {
+        var text = Text(r["value"], "value");
+        return IsoDuration.TryParse(text, out var duration)
+            ? new Rule.Age(source, field, Op(r["op"]), duration)
+            : throw new FormatException(
+                $"An age is compared with '{text}', which is not a duration of days, hours, minutes and seconds."
+            );
     }
 
     private static List<Rule> ReadRules(JsonNode? node) =>

@@ -1,5 +1,5 @@
 {
-  "_comment": "IRs every engine that builds machines from an IR must refuse to load, each naming one construct no engine knows, a field no engine holds (`__proto__`, `constructor` or `prototype`), or an IR format no engine reads. Interpreting one instead would run a guard that never holds or a reduction that does nothing. Each is the turnstile with one part replaced, except checks-without-guard, the gift machine with its guard taken away: its first check would be read as the guard, and the machine would export a different IR than it was built from. See PROTOCOL.md.",
+  "_comment": "IRs every engine that builds machines from an IR must refuse to load, each naming one construct no engine knows, a field no engine holds (`__proto__`, `constructor` or `prototype`), an IR format no engine reads, or an age where none may be. Interpreting one instead would run a guard that never holds or a reduction that does nothing. The age-* cases are the window machine comparing an age with a duration no engine reads, or where the time of a move is not there to read. Each other is the turnstile with one part replaced, except checks-without-guard, the gift machine with its guard taken away: its first check would be read as the guard, and the machine would export a different IR than it was built from. See PROTOCOL.md.",
   "cases": [
     {
       "name": "unknown-rule",
@@ -844,6 +844,197 @@
         ],
         "triggers": [
           "SetAddress"
+        ],
+        "version": 1
+      }
+    },
+    {
+      "name": "age-in-months",
+      "description": "An age compared with P1M: a month has no fixed length, so no engine reads it",
+      "ir": {
+        "committedStates": [],
+        "context": {
+          "Delivered": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "deliveredAt",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          },
+          "Returning": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "deliveredAt",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "id": "window",
+        "initialContext": {
+          "deliveredAt": "2026-11-20T12:00:00Z"
+        },
+        "initialState": "Delivered",
+        "inputs": {},
+        "states": [
+          "Delivered",
+          "Returning"
+        ],
+        "transitions": [
+          {
+            "from": "Delivered",
+            "guard": {
+              "field": "deliveredAt",
+              "op": "lte",
+              "rule": "age",
+              "source": "context",
+              "value": "P1M"
+            },
+            "guardMessage": "The return window has closed.",
+            "to": "Returning",
+            "trigger": "SendReturn"
+          }
+        ],
+        "triggers": [
+          "SendReturn"
+        ],
+        "version": 1
+      }
+    },
+    {
+      "name": "age-in-a-requirement",
+      "description": "A state requirement that compares an age: a requirement holds at any time, so it may not read the time of a move",
+      "ir": {
+        "committedStates": [],
+        "context": {
+          "Delivered": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "deliveredAt",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          },
+          "Returning": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "deliveredAt",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "id": "window",
+        "initialContext": {
+          "deliveredAt": "2026-11-20T12:00:00Z"
+        },
+        "initialState": "Delivered",
+        "inputs": {},
+        "states": [
+          "Delivered",
+          "Returning"
+        ],
+        "transitions": [
+          {
+            "from": "Delivered",
+            "guard": {
+              "field": "deliveredAt",
+              "op": "lte",
+              "rule": "age",
+              "source": "context",
+              "value": "P30D"
+            },
+            "guardMessage": "The return window has closed.",
+            "to": "Returning",
+            "trigger": "SendReturn"
+          }
+        ],
+        "triggers": [
+          "SendReturn"
+        ],
+        "version": 1,
+        "invariants": {
+          "Returning": {
+            "field": "deliveredAt",
+            "op": "lte",
+            "rule": "age",
+            "source": "context",
+            "value": "P30D"
+          }
+        }
+      }
+    },
+    {
+      "name": "age-in-a-constraint",
+      "description": "A field constraint that compares an age: a constraint holds at any time, so it may not read the time of a move",
+      "ir": {
+        "committedStates": [],
+        "context": {
+          "Delivered": {
+            "fields": [
+              {
+                "constraints": [
+                  {
+                    "field": "deliveredAt",
+                    "op": "lte",
+                    "rule": "age",
+                    "source": "context",
+                    "value": "P30D"
+                  }
+                ],
+                "name": "deliveredAt",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          },
+          "Returning": {
+            "fields": [
+              {
+                "constraints": [],
+                "name": "deliveredAt",
+                "nullable": false,
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "id": "window",
+        "initialContext": {
+          "deliveredAt": "2026-11-20T12:00:00Z"
+        },
+        "initialState": "Delivered",
+        "inputs": {},
+        "states": [
+          "Delivered",
+          "Returning"
+        ],
+        "transitions": [
+          {
+            "from": "Delivered",
+            "guard": {
+              "field": "deliveredAt",
+              "op": "lte",
+              "rule": "age",
+              "source": "context",
+              "value": "P30D"
+            },
+            "guardMessage": "The return window has closed.",
+            "to": "Returning",
+            "trigger": "SendReturn"
+          }
+        ],
+        "triggers": [
+          "SendReturn"
         ],
         "version": 1
       }

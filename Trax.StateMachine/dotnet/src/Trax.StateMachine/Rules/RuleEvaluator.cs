@@ -23,6 +23,24 @@ public static class RuleEvaluator
         JsonObject context,
         JsonNode? input,
         IReadOnlyDictionary<string, Func<JsonObject, JsonNode?, bool>>? customGuards = null
+    ) => Evaluate(rule, context, input, customGuards, Facts.None);
+
+    /// <summary>
+    /// Evaluates <paramref name="rule"/> with what a move may read besides the context and the input; never throws.
+    /// A <see cref="Rule.Age"/> with no <see cref="Facts.Now"/> is false.
+    /// </summary>
+    /// <param name="rule">The predicate to evaluate.</param>
+    /// <param name="context">The snapshot context that <see cref="RuleSource.Context"/> fields read from.</param>
+    /// <param name="input">The trigger input that <see cref="RuleSource.Input"/> fields read from; null when the trigger has none.</param>
+    /// <param name="customGuards">Handlers for <see cref="Rule.Custom"/> by name; a missing name evaluates to false.</param>
+    /// <param name="facts">The time of the move.</param>
+    /// <returns>Whether the rule holds.</returns>
+    public static bool Evaluate(
+        Rule rule,
+        JsonObject context,
+        JsonNode? input,
+        IReadOnlyDictionary<string, Func<JsonObject, JsonNode?, bool>>? customGuards,
+        Facts facts
     ) =>
         rule switch
         {
@@ -42,8 +60,13 @@ public static class RuleEvaluator
                 && b.GetValueKind() == (r.Value ? JsonValueKind.True : JsonValueKind.False),
             Rule.ArrayOf r => Read(r.Source, r.Field, context, input) is JsonArray arr
                 && arr.All(e => MatchesType(e, r.ElementType)),
-            Rule.All r => r.Rules.All(x => Evaluate(x, context, input, customGuards)),
-            Rule.Any r => r.Rules.Any(x => Evaluate(x, context, input, customGuards)),
+            Rule.Age r => facts.Now is { } now
+                && Read(r.Source, r.Field, context, input) is { } at
+                && at.GetValueKind() == JsonValueKind.String
+                && ValueFormats.InstantTicks(at.GetValue<string>()) is { } ticks
+                && Compare(now.UtcTicks - ticks, r.Op, r.Duration.Ticks),
+            Rule.All r => r.Rules.All(x => Evaluate(x, context, input, customGuards, facts)),
+            Rule.Any r => r.Rules.Any(x => Evaluate(x, context, input, customGuards, facts)),
             Rule.Custom r => customGuards is not null
                 && customGuards.TryGetValue(r.Name, out var g)
                 && g(context, input),
@@ -98,6 +121,18 @@ public static class RuleEvaluator
     }
 
     private static bool Compare(double actual, CompareOp op, double target) =>
+        op switch
+        {
+            CompareOp.GreaterThan => actual > target,
+            CompareOp.GreaterOrEqual => actual >= target,
+            CompareOp.LessThan => actual < target,
+            CompareOp.LessOrEqual => actual <= target,
+            CompareOp.EqualTo => actual == target,
+            _ => false,
+        };
+
+    // Exact, in ticks: a double cannot tell two ages a tick apart once they are years long.
+    private static bool Compare(long actual, CompareOp op, long target) =>
         op switch
         {
             CompareOp.GreaterThan => actual > target,

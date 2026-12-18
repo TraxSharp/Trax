@@ -276,3 +276,27 @@ describe("a move with a guard and a check after it, built from the IR", () => {
     });
   });
 });
+
+describe("a guard that reads the time of the move, built from the IR", () => {
+  const ir = JSON.parse(fs.readFileSync(irFile("window"), "utf8")) as IrDocument;
+  const machine = new SnapshotMachine(machineFromIr(ir));
+  const delivered = machine.createInitialSnapshot();
+
+  it("reads a Date as the device's clock gives it", () => {
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now: new Date("2026-12-17T12:00:00Z") })).toBe(true);
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now: new Date("2026-12-21T12:00:00Z") })).toBe(false);
+  });
+
+  it("counts the rule as failed with no time, or a time without a zone, and says why", () => {
+    expect(machine.advance(delivered, "SendReturn")).toEqual({
+      outcome: "rejected",
+      reason: "GUARD_FAILED",
+      detail: "The return window has closed.",
+    });
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now: "2026-12-17T12:00:00" })).toBe(false);
+  });
+
+  it("leaves a plan through the rule to the server", () => {
+    expect(machineFromIr(ir).unpredictable?.Delivered).toEqual(["SendReturn"]);
+  });
+});

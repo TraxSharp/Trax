@@ -32,6 +32,12 @@ public sealed class TransitionDefinition<TState, TTrigger>
     public Func<JsonObject, JsonNode?, bool>? Guard { get; init; }
 
     /// <summary>
+    /// <see cref="Guard"/> as it reads <see cref="Facts"/>, the time of the move, besides the context and the input.
+    /// When set, the engine asks it in place of <see cref="Guard"/>; the builder sets it for a rule that reads the time.
+    /// </summary>
+    public Func<JsonObject, JsonNode?, Facts, bool>? GuardWithFacts { get; init; }
+
+    /// <summary>
     /// Optional human-readable explanation surfaced as the rejection detail when this transition's
     /// guard declines — so a <c>GUARD_FAILED</c> can say "recipients must be non-empty" instead of a
     /// generic message. Useful both for debugging and as the GraphQL rejection detail. This text is

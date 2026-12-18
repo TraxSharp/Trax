@@ -497,6 +497,8 @@ public static class IrExporter
                 return WriteCount(r);
             case Rule.Length r:
                 return WriteLength(r);
+            case Rule.Age r:
+                return WriteAge(r);
             case Rule.BoolEquals r:
             {
                 var o = FieldRule("boolEquals", r.Source, r.Field);
@@ -551,6 +553,14 @@ public static class IrExporter
         var o = FieldRule("length", r.Source, r.Field);
         o["op"] = OpName(r.Op);
         o["value"] = r.Value;
+        return o;
+    }
+
+    private static JsonObject WriteAge(Rule.Age r)
+    {
+        var o = FieldRule("age", r.Source, r.Field);
+        o["op"] = OpName(r.Op);
+        o["value"] = IsoDuration.Format(r.Duration);
         return o;
     }
 

@@ -149,6 +149,31 @@ internal static partial class ValueFormats
             || (local >= 24 * 60 && local <= LastMinute - 24 * 60);
     }
 
+    /// <summary>
+    /// The instant <paramref name="value"/> names, in ticks of 100 ns from 0001-01-01T00:00:00Z, or null when it is
+    /// not a date-time with a zone (<c>Z</c> or <c>+hh:mm</c>) that a DateTimeOffset holds. A date-time without a
+    /// zone names no instant. Exact to the tick, as the TypeScript and Rust engines read it.
+    /// </summary>
+    public static long? InstantTicks(string value)
+    {
+        if (!IsDateTime(value, zoneless: false))
+            return null;
+        var m = DateTimePattern.Match(value);
+        var sign = m.Groups["sign"];
+        if (!m.Groups["utc"].Success && !sign.Success)
+            return null;
+        var offset = sign.Success
+            ? (Number(m, 9) * 60 + Number(m, 10))
+                * (string.Equals(sign.Value, "-", StringComparison.Ordinal) ? -1 : 1)
+            : 0;
+        var seconds = ((MinuteOf(m) - offset) * 60) + Number(m, 6);
+        var digits = value.Length > 19 && value[19] == '.'
+            ? new string([.. value.Skip(20).TakeWhile(char.IsAsciiDigit)])
+            : "";
+        var fraction = long.Parse(digits.PadRight(7, '0'), CultureInfo.InvariantCulture);
+        return (seconds * TimeSpan.TicksPerSecond) + fraction;
+    }
+
     // The minute 9999-12-31T23:59 is from 0001-01-01T00:00, the last a DateTime holds.
     private static readonly long LastMinute = (DayOf(9999, 12, 31) * 24 * 60) + (23 * 60) + 59;
 

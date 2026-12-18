@@ -1,7 +1,7 @@
 namespace Trax.StateMachine;
 
 /// <summary>
-/// The total result of an <see cref="SnapshotMachine{TState,TTrigger}.Advance"/>. Exactly one of
+/// The total result of an <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/>. Exactly one of
 /// <see cref="Transitioned"/> or <see cref="Rejected"/> — never an exception.
 /// </summary>
 public abstract record AdvanceResult

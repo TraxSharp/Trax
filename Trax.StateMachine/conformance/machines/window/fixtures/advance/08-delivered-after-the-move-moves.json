@@ -1,0 +1,26 @@
+{
+  "name": "Delivered + SendReturn a delivery time after the move is a negative age, within the window",
+  "given": {
+    "machine": "window",
+    "version": 1,
+    "state": "Delivered",
+    "context": {
+      "deliveredAt": "2026-12-18T12:00:00Z"
+    }
+  },
+  "when": {
+    "trigger": "SendReturn",
+    "now": "2026-12-17T12:00:00Z"
+  },
+  "expect": {
+    "outcome": "transitioned",
+    "snapshot": {
+      "machine": "window",
+      "version": 1,
+      "state": "Returning",
+      "context": {
+        "deliveredAt": "2026-12-18T12:00:00Z"
+      }
+    }
+  }
+}
