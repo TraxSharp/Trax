@@ -1,73 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 512" width="768" height="512" role="img" aria-labelledby="title">
-  <title id="title">The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 549 against 461. Returns: 482 against 163. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1096 against 697. Pages: 236 against 246. Calls from the page: 503 against 34. Tests: 2375 against 2116. In all, 7587 lines against 4575. Trax also writes 3231 lines for you, the TypeScript client, its schema and the migration, counted on neither side.</title>
-  <rect width="768" height="512" fill="#151515"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 546" width="768" height="546" role="img" aria-labelledby="title">
+  <title id="title">The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 580 against 492. Returns: 521 against 215. Refunds: 324 against 312. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1124 against 705. Pages: 236 against 246. Calls from the page: 503 against 34. Tests: 2630 against 2285. In all, 8264 lines against 5147. Trax also writes 3231 lines for you, the TypeScript client, its schema and the migration, counted on neither side.</title>
+  <rect width="768" height="546" fill="#151515"/>
   <text x="236" y="28" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:14px;font-weight:600;fill:#e4e2de">Plain ASP.NET Core</text>
   <text x="506" y="28" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:14px;font-weight:600;fill:#5fc9b5">With Trax</text>
   <text x="16" y="58" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Checkout</text>
   <text x="16" y="73" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">nine states, who may move, two guards</text>
-  <rect x="236" y="47" width="46" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="290" y="59" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">545</text>
-  <rect x="506" y="47" width="24" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="538" y="59" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">290</text>
+  <rect x="236" y="47" width="41" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="285" y="59" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">545</text>
+  <rect x="506" y="47" width="22" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="536" y="59" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">290</text>
   <text x="16" y="92" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Placing an order</text>
   <text x="16" y="107" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">price, stock, fraud, pay once</text>
-  <rect x="236" y="81" width="46" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="290" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">549</text>
-  <rect x="506" y="81" width="39" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="553" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">461</text>
+  <rect x="236" y="81" width="44" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="288" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">580</text>
+  <rect x="506" y="81" width="37" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="551" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">492</text>
   <text x="16" y="126" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Returns</text>
   <text x="16" y="141" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">who may, the states, the reason</text>
-  <rect x="236" y="115" width="41" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="285" y="127" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">482</text>
-  <rect x="506" y="115" width="14" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="528" y="127" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">163</text>
-  <text x="16" y="160" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Fulfilment</text>
-  <text x="16" y="175" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">label, box, parcel</text>
-  <rect x="236" y="149" width="29" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="273" y="161" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">341</text>
-  <rect x="506" y="149" width="21" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="535" y="161" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">254</text>
-  <text x="16" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Scheduled work</text>
-  <text x="16" y="209" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">restock, stock report, low stock</text>
-  <rect x="236" y="183" width="68" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="312" y="195" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">811</text>
-  <rect x="506" y="183" width="22" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="536" y="195" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">260</text>
-  <text x="16" y="228" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Runs and failures</text>
-  <text x="16" y="243" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">every run kept, retries, dead letters</text>
-  <rect x="236" y="217" width="55" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="299" y="229" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">649</text>
-  <rect x="506" y="217" width="5" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="519" y="229" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">54</text>
-  <text x="16" y="262" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Data, sign-in, hosts</text>
-  <text x="16" y="277" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">database, roles, the two processes</text>
-  <rect x="236" y="251" width="92" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="336" y="263" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">1096</text>
-  <rect x="506" y="251" width="59" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="573" y="263" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">697</text>
-  <text x="16" y="296" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Pages</text>
-  <text x="16" y="311" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">the storefront</text>
-  <rect x="236" y="285" width="20" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="264" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">236</text>
-  <rect x="506" y="285" width="21" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="535" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">246</text>
-  <text x="16" y="330" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Calls from the page</text>
-  <text x="16" y="345" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">TypeScript for the frontend</text>
-  <rect x="236" y="319" width="42" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="286" y="331" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">503</text>
-  <rect x="506" y="319" width="3" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="517" y="331" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">34</text>
-  <text x="16" y="364" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Tests</text>
-  <text x="16" y="379" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">the same checks on both sides</text>
-  <rect x="236" y="353" width="200" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="444" y="365" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">2375</text>
-  <rect x="506" y="353" width="178" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="692" y="365" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">2116</text>
-  <line x1="16" y1="388" x2="752" y2="388" stroke="#2a2a28" stroke-width="1"/>
-  <text x="16" y="414" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Lines written</text>
-  <text x="236" y="416" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#e4e2de">7587</text>
-  <text x="506" y="416" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#5fc9b5">4575</text>
-  <text x="16" y="444" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">Counted with wc -l, blank lines and comments included. Trax also writes 3231 lines for you (the TypeScript client, its schema and the</text>
-  <text x="16" y="460" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">migration), counted on neither side. The plain side leaves out the operations console, the deploy tool, live updates,</text>
-  <text x="16" y="476" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">safe repeats of a request and more; its README lists them all.</text>
+  <rect x="236" y="115" width="40" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="284" y="127" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">521</text>
+  <rect x="506" y="115" width="16" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="530" y="127" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">215</text>
+  <text x="16" y="160" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Refunds</text>
+  <text x="16" y="175" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">two answers, retried, never twice</text>
+  <rect x="236" y="149" width="25" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="269" y="161" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">324</text>
+  <rect x="506" y="149" width="24" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="538" y="161" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">312</text>
+  <text x="16" y="194" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Fulfilment</text>
+  <text x="16" y="209" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">label, box, parcel</text>
+  <rect x="236" y="183" width="26" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="270" y="195" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">341</text>
+  <rect x="506" y="183" width="19" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="533" y="195" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">254</text>
+  <text x="16" y="228" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Scheduled work</text>
+  <text x="16" y="243" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">restock, stock report, low stock</text>
+  <rect x="236" y="217" width="62" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="306" y="229" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">811</text>
+  <rect x="506" y="217" width="20" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="534" y="229" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">260</text>
+  <text x="16" y="262" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Runs and failures</text>
+  <text x="16" y="277" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">every run kept, retries, dead letters</text>
+  <rect x="236" y="251" width="49" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="293" y="263" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">649</text>
+  <rect x="506" y="251" width="4" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="518" y="263" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">54</text>
+  <text x="16" y="296" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Data, sign-in, hosts</text>
+  <text x="16" y="311" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">database, roles, the two processes</text>
+  <rect x="236" y="285" width="85" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="329" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">1124</text>
+  <rect x="506" y="285" width="54" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="568" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">705</text>
+  <text x="16" y="330" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Pages</text>
+  <text x="16" y="345" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">the storefront</text>
+  <rect x="236" y="319" width="18" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="262" y="331" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">236</text>
+  <rect x="506" y="319" width="19" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="533" y="331" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">246</text>
+  <text x="16" y="364" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Calls from the page</text>
+  <text x="16" y="379" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">TypeScript for the frontend</text>
+  <rect x="236" y="353" width="38" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="282" y="365" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">503</text>
+  <rect x="506" y="353" width="3" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="517" y="365" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">34</text>
+  <text x="16" y="398" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Tests</text>
+  <text x="16" y="413" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">the same checks on both sides</text>
+  <rect x="236" y="387" width="200" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="444" y="399" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">2630</text>
+  <rect x="506" y="387" width="174" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="688" y="399" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">2285</text>
+  <line x1="16" y1="422" x2="752" y2="422" stroke="#2a2a28" stroke-width="1"/>
+  <text x="16" y="448" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Lines written</text>
+  <text x="236" y="450" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#e4e2de">8264</text>
+  <text x="506" y="450" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#5fc9b5">5147</text>
+  <text x="16" y="478" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">Counted with wc -l, blank lines and comments included. Trax also writes 3231 lines for you (the TypeScript client, its schema and the</text>
+  <text x="16" y="494" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">migration), counted on neither side. The plain side leaves out the operations console, the deploy tool, live updates,</text>
+  <text x="16" y="510" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">safe repeats of a request and more; its README lists them all.</text>
 </svg>

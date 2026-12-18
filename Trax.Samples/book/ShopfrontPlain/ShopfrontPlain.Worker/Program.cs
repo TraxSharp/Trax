@@ -2,6 +2,7 @@ using ShopfrontPlain.Checkouts;
 using ShopfrontPlain.Fulfilment;
 using ShopfrontPlain.Hosting;
 using ShopfrontPlain.PlaceOrder;
+using ShopfrontPlain.Refunds;
 using ShopfrontPlain.Returns;
 using ShopfrontPlain.Runs;
 using ShopfrontPlain.Scheduling;
@@ -19,6 +20,7 @@ builder.Services.AddShop(connectionString);
 builder.Services.AddPlaceOrder();
 builder.Services.AddCheckoutRuns();
 builder.Services.AddReturnChecks();
+builder.Services.AddRefunds();
 builder.Services.AddFulfilment();
 builder.Services.AddScheduledWork();
 

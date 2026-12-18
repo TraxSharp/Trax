@@ -151,11 +151,15 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/FakePaymentProvider.cs",
-      "lines": 39
+      "lines": 62
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/IPaymentProvider.cs",
       "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/IRefundProvider.cs",
+      "lines": 7
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Payments/PaymentDeclinedException.cs",
@@ -195,7 +199,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PlaceOrderServiceCollectionExtensions.cs",
-      "lines": 22
+      "lines": 23
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/PlaceOrder/PriceCart.cs",
@@ -268,11 +272,15 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/FakePaymentProvider.cs",
-      "lines": 38
+      "lines": 61
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/IPaymentProvider.cs",
       "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/IRefundProvider.cs",
+      "lines": 8
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Payments/PaymentDeclinedException.cs",
@@ -372,6 +380,10 @@
       "lines": 18
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/QueueRefund.cs",
+      "lines": 27
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnCheckJob.cs",
       "lines": 14
      },
@@ -381,7 +393,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnCheckRunner.cs",
-      "lines": 105
+      "lines": 117
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs",
@@ -429,8 +441,12 @@
       "lines": 25
      },
      {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/Junctions/ScheduleRefundJunction.cs",
+      "lines": 51
+     },
+     {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/ReturnOrderInput.cs",
-      "lines": 9
+      "lines": 10
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/ReturnOrder/ReturnOrderOutput.cs",
@@ -447,6 +463,128 @@
      {
       "path": "Trax.Samples/book/Shopfront/features/returns.lexicon",
       "lines": 45
+     }
+    ]
+   }
+  },
+  {
+   "job": "Refunds",
+   "covers": "two answers, retried, never twice",
+   "plain": {
+    "note": "a job, saved progress, backoff",
+    "files": [
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Mail/FakeCustomerMailer.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Mail/ICustomerMailer.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/IReturnReader.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/Refund.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/RefundRunner.cs",
+      "lines": 194
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/RefundState.cs",
+      "lines": 8
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/RefundsServiceCollectionExtensions.cs",
+      "lines": 22
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/ReturnReader.cs",
+      "lines": 32
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/ReturnReading.cs",
+      "lines": 5
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Refunds/WhatWentWrong.cs",
+      "lines": 8
+     }
+    ]
+   },
+   "trax": {
+    "note": "a workflow, a checkpoint",
+    "files": [
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Mail/FakeCustomerMailer.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Mail/ICustomerMailer.cs",
+      "lines": 7
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Returns/ReturnReader.cs",
+      "lines": 50
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/IRefundReturnTrain.cs",
+      "lines": 6
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Junctions/AskStaffJunction.cs",
+      "lines": 31
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Junctions/EmailCustomerJunction.cs",
+      "lines": 24
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Junctions/IssueRefundJunction.cs",
+      "lines": 24
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Junctions/LoadRefundCaseJunction.cs",
+      "lines": 20
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Junctions/RefundInFullJunction.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Junctions/RefundLessPostageJunction.cs",
+      "lines": 18
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Models/RefundAmount.cs",
+      "lines": 4
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Models/RefundCase.cs",
+      "lines": 11
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Models/RefundOutcome.cs",
+      "lines": 12
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Models/RefundWithoutACheck.cs",
+      "lines": 10
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/Models/WhatWentWrong.cs",
+      "lines": 14
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/RefundReturnInput.cs",
+      "lines": 17
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/RefundReturn/RefundReturnTrain.cs",
+      "lines": 33
      }
     ]
    }
@@ -960,6 +1098,10 @@
       "lines": 51
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/Migrations/0005_refunds.sql",
+      "lines": 21
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/NoShopCaller.cs",
       "lines": 10
      },
@@ -969,7 +1111,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Data/ShopDbContext.cs",
-      "lines": 104
+      "lines": 109
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Hosting/IJobRunner.cs",
@@ -1049,7 +1191,7 @@
      },
      {
       "path": "Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Worker/Program.cs",
-      "lines": 46
+      "lines": 48
      }
     ]
    },
@@ -1106,7 +1248,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs",
-      "lines": 45
+      "lines": 53
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Inventory/Catalogue.cs",
@@ -1358,6 +1500,18 @@
       "lines": 124
      },
      {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Refunds/CountingReader.cs",
+      "lines": 19
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Refunds/RefundRunnerTests.cs",
+      "lines": 207
+     },
+     {
+      "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Refunds/ReturnReaderTests.cs",
+      "lines": 29
+     },
+     {
       "path": "Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Restock/RestockTests.cs",
       "lines": 81
      },
@@ -1467,6 +1621,10 @@
       "lines": 177
      },
      {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/RefundReturnTrainTests.cs",
+      "lines": 102
+     },
+     {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/ScheduleTests.cs",
       "lines": 62
      },
@@ -1488,7 +1646,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/CheckTheOrderJunctionTests.cs",
-      "lines": 53
+      "lines": 58
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/CheckoutMachineTests.cs",
@@ -1525,6 +1683,10 @@
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ReturnFeaturesTests.cs",
       "lines": 92
+     },
+     {
+      "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ReturnReaderTests.cs",
+      "lines": 62
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/ShopfrontFailureClassifierTests.cs",

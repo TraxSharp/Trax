@@ -23,10 +23,10 @@ on the app:
 ![One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers may send a return, and anyone else is turned away. Operations: each return's history, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.](/docs-images/one-sentence.svg)
 
 The book's shop is written twice with the same behaviour and the same tests, once with Trax and once
-by hand in plain ASP.NET Core, and CI builds and tests both. By hand it takes 7587 lines. With Trax it
-takes 4575:
+by hand in plain ASP.NET Core, and CI builds and tests both. By hand it takes 8264 lines. With Trax it
+takes 5147:
 
-![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 549 against 461. Returns: 482 against 163. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1096 against 697. Pages: 236 against 246. Calls from the page: 503 against 34. Tests: 2375 against 2116. In all, 7587 lines against 4575. Trax also writes 3231 lines for you, the TypeScript client, its schema and the migration, counted on neither side.](/docs-images/with-and-without.svg)
+![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 580 against 492. Returns: 521 against 215. Refunds: 324 against 312. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1124 against 705. Pages: 236 against 246. Calls from the page: 503 against 34. Tests: 2630 against 2285. In all, 8264 lines against 5147. Trax also writes 3231 lines for you, the TypeScript client, its schema and the migration, counted on neither side.](/docs-images/with-and-without.svg)
 
 **New here?** Read [Trax in five minutes](/docs/introduction): what Trax is for, in pictures, with
 no code.

@@ -13,8 +13,8 @@ Npgsql, SQL migrations, a hosted service in a worker process.
   staff's), outside Development always. It also runs the schedules (`Scheduling/`), and fails
   runs whose worker died.
 - `ShopfrontPlain.Worker`: a separate process that runs the jobs the hub queues in Postgres: a
-  checkout's order, an order's fulfilment, a return's check, the stock report, the low-stock
-  check and the restock, and the timers of carts and parcels. In Development
+  checkout's order, an order's fulfilment, a return's check and its refund, the stock report,
+  the low-stock check and the restock, and the timers of carts and parcels. In Development
   `/dev/supplier/{up|down}` flips its fake supplier.
 - `web/`: the storefront, React over `fetch`. `src/api/` is what Shopfront's `trax client`
   generates, written by hand: the request and answer types, the calls, the returns client, a copy
@@ -29,6 +29,11 @@ time per order. Fulfilment stores the label it bought on the run, so staff can r
 one from there (`POST /api/runs/{id}/resume`) or run it again from the top (`.../requeue`). A
 failed scheduled run is retried with a doubling delay; past its retries it is a dead letter, staff
 are told, and it waits for staff to requeue or acknowledge it (`/api/dead-letters`).
+
+An accepted return queues its refund in `shop."Refunds"`, one row per return. The row keeps the
+return reader's answers and the refund once each is had, so a retry after a failure reads them
+back rather than asking again or refunding twice. A failed refund is tried twice more, with the
+same doubling delay.
 
 Deployed, the hub is run once with `--migrate` before any process of the new version starts;
 each process serves `/health/live`, and the hub `/health/ready` (the database answers).

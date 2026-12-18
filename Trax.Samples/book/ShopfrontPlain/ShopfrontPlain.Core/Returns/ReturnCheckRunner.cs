@@ -44,7 +44,19 @@ public sealed class ReturnCheckRunner(
                 .ConfigureAwait(false);
             var end = clock.GetUtcNow().UtcDateTime;
             if (ret.State == ReturnState.Checking)
+            {
                 ReturnRules.Move(db, ret, to, outcome, "return-check-worker", end);
+                // An accepted return is refunded, against the order the check just found.
+                if (
+                    to == ReturnState.Accepted
+                    && Guid.TryParse(job.OrderId, out var orderId)
+                    && await db
+                        .Orders.SingleOrDefaultAsync(o => o.Id == orderId, CancellationToken.None)
+                        .ConfigureAwait(false)
+                        is { } order
+                )
+                    QueueRefund.Add(db, ret, order, end);
+            }
             job.DoneAt = end;
             run.EndedAt = end;
             run.Outcome = outcome;

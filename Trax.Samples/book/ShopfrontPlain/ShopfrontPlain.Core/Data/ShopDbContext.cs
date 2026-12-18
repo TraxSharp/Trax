@@ -6,6 +6,7 @@ using ShopfrontPlain.Failures;
 using ShopfrontPlain.Orders;
 using ShopfrontPlain.Parcels;
 using ShopfrontPlain.PlaceOrder;
+using ShopfrontPlain.Refunds;
 using ShopfrontPlain.Returns;
 using ShopfrontPlain.Runs;
 using ShopfrontPlain.Scheduling;
@@ -37,10 +38,12 @@ public sealed class ShopDbContext : DbContext
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<DeadLetter> DeadLetters => Set<DeadLetter>();
     public DbSet<Parcel> Parcels => Set<Parcel>();
+    public DbSet<Refund> Refunds => Set<Refund>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("shop");
+        modelBuilder.Entity<Refund>().HasKey(r => r.ReturnId);
 
         // A customer reads their own orders; staff read them all; nobody else reads any.
         modelBuilder
@@ -100,5 +103,7 @@ public sealed class ShopDbContext : DbContext
         configurationBuilder.Properties<FailureClass>().HaveConversion<string>();
         configurationBuilder.Properties<DeadLetterStatus>().HaveConversion<string>();
         configurationBuilder.Properties<ParcelState>().HaveConversion<string>();
+        configurationBuilder.Properties<RefundState>().HaveConversion<string>();
+        configurationBuilder.Properties<WhatWentWrong>().HaveConversion<string>();
     }
 }

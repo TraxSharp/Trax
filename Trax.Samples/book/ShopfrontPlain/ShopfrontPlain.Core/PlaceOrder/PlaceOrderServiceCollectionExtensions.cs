@@ -16,7 +16,8 @@ public static class PlaceOrderServiceCollectionExtensions
             .AddScoped<TakePayment>()
             .AddScoped<ConfirmOrder>()
             .AddScoped<PlaceOrderService>()
-            .AddSingleton<IPaymentProvider, FakePaymentProvider>()
+            .AddSingleton<FakePaymentProvider>()
+            .AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())
             .AddSingleton(FraudRules.Live())
             .AddSingleton<ICandidateFraudDecider, StricterFraudRules>();
 }
