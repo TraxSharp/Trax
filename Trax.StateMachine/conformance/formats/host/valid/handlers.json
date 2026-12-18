@@ -27,6 +27,9 @@
         },
         "reductions": {
           "checkout:add-item": "Shop.Rules.AddItem"
+        },
+        "lookups": {
+          "deliveredAt": "Shop.Lookups.DeliveredAt"
         }
       },
       "migrations": {

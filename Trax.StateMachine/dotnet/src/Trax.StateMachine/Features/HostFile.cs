@@ -150,7 +150,7 @@ internal sealed record HostFile(
                 effects[trigger] = Names.TrainAt(at["effects"][trigger], type);
             }
 
-        var (rules, reductions) = ReadHandlers(at, machine);
+        var (rules, reductions, lookups) = ReadHandlers(at, machine);
 
         var migrations = new SortedDictionary<int, string>();
         if (machine.ContainsKey("migrations"))
@@ -165,6 +165,7 @@ internal sealed record HostFile(
             Effects = effects,
             Rules = rules,
             Reductions = reductions,
+            Lookups = lookups,
             Migrations = migrations,
             KeyedBy = keyedBy,
         };
@@ -284,17 +285,26 @@ internal sealed record HostFile(
 
     private static (
         SortedDictionary<string, string> Rules,
-        SortedDictionary<string, string> Reductions
+        SortedDictionary<string, string> Reductions,
+        SortedDictionary<string, string> Lookups
     ) ReadHandlers(At at, JsonObject machine)
     {
         var rules = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var reductions = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var lookups = new SortedDictionary<string, string>(StringComparer.Ordinal);
         if (machine.ContainsKey("handlers"))
         {
             var h = at["handlers"];
             var handlers = h.Object(machine["handlers"]);
-            h.Closed(handlers, "rules", "reductions");
-            foreach (var (kind, into) in new[] { ("rules", rules), ("reductions", reductions) })
+            h.Closed(handlers, "rules", "reductions", "lookups");
+            foreach (
+                var (kind, into) in new[]
+                {
+                    ("rules", rules),
+                    ("reductions", reductions),
+                    ("lookups", lookups),
+                }
+            )
                 if (handlers.ContainsKey(kind))
                     foreach (var (name, type) in h[kind].Object(handlers[kind]))
                     {
@@ -302,7 +312,7 @@ internal sealed record HostFile(
                         into[name] = Names.TrainAt(h[kind][name], type);
                     }
         }
-        return (rules, reductions);
+        return (rules, reductions, lookups);
     }
 
     /// <summary>The version a migration steps from, as a key: a whole number from 1, with no sign or leading zero.</summary>

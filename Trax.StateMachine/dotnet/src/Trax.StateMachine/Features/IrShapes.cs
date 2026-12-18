@@ -32,7 +32,7 @@ internal static class IrShapes
         "char",
     ];
 
-    private static readonly string[] Sources = ["context", "input"];
+    private static readonly string[] Sources = ["context", "input", "lookup"];
     private static readonly string[] Ops = ["gt", "gte", "lt", "lte", "eq"];
 
     /// <summary>A list of fields; returns a copy, and the names in it.</summary>
@@ -129,6 +129,7 @@ internal static class IrShapes
                 "count",
                 "length",
                 "boolEquals",
+                "age",
                 "all",
                 "any",
                 "custom"
@@ -158,7 +159,7 @@ internal static class IrShapes
         {
             "ofType" or "arrayOf" => ["type"],
             "oneOf" => ["values"],
-            "compare" or "count" or "length" => ["op", "value"],
+            "compare" or "count" or "length" or "age" => ["op", "value"],
             "boolEquals" => ["value"],
             _ => [],
         };
@@ -185,6 +186,12 @@ internal static class IrShapes
                 break;
             case "boolEquals":
                 at["value"].Boolean(at.Required(rule, "value"));
+                break;
+            case "age":
+                at["op"].OneOf(at.Required(rule, "op"), Ops);
+                if (!IsoDuration.TryParse(at["value"].Text(at.Required(rule, "value")), out _))
+                    throw at["value"]
+                        .Fail("is not a duration of days, hours, minutes and seconds (P30D, PT2H).");
                 break;
         }
     }

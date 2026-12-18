@@ -132,6 +132,9 @@ internal sealed partial record Glossary(
             : new(StringComparer.Ordinal);
         var rules = ReadHandlers(at, machine, "rules", rule: true);
         var reductions = ReadHandlers(at, machine, "reductions", rule: false);
+        var lookups = machine.ContainsKey("lookups")
+            ? Map(at["lookups"], machine["lookups"], 0, Names.WordAt, ReadLookup)
+            : new(StringComparer.Ordinal);
         var migrations = ReadMigrations(at, machine);
 
         return new GlossaryMachine(
@@ -157,8 +160,17 @@ internal sealed partial record Glossary(
             Shapes = shapes,
             Rules = rules,
             Reductions = reductions,
+            Lookups = lookups,
             Migrations = migrations,
         };
+    }
+
+    // A lookup's IMachineLookup class, and the value an in-memory run gives in its place.
+    private static GlossaryLookup ReadLookup(At at, string name, JsonObject lookup)
+    {
+        at.Closed(lookup, "type", "example");
+        var type = Names.TrainAt(at["type"], at.Required(lookup, "type"));
+        return new GlossaryLookup(name, type, at.Required(lookup, "example")?.DeepClone());
     }
 
     // What a machine is and who owns it: everything it gives before its states.
@@ -193,6 +205,7 @@ internal sealed partial record Glossary(
             "differential",
             "rules",
             "reductions",
+            "lookups",
             "migrations"
         );
 
@@ -802,9 +815,38 @@ internal sealed partial record Glossary(
             throw m["rules"][name].Fail("is a custom rule nothing in the machine names.");
         foreach (var name in machine.Reductions.Keys.Where(n => !reductions.Contains(n)))
             throw m["reductions"][name].Fail("is a custom reduction nothing in the machine names.");
+        CheckLookups(m, machine);
 
         CheckEffects(m, machine);
         CheckMigrations(m, machine);
+    }
+
+    // Every lookup a guard reads is bound, and every one bound is read. A state's requirement holds at any time and an
+    // outcome is applied with no lookup, so neither reads one; nor does a requirement compare an age.
+    private static void CheckLookups(At m, GlossaryMachine machine)
+    {
+        var read = machine
+            .Guards.Values.SelectMany(g => Rules.LookupNames(IrMachine.ReadRule(g.Rule)))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (
+            var name in read
+                .Where(n => !machine.Lookups.ContainsKey(n))
+                .Order(StringComparer.Ordinal)
+        )
+            throw m["lookups"].Fail($"has no '{name}', a lookup a guard reads.");
+        foreach (var name in machine.Lookups.Keys.Where(n => !read.Contains(n)))
+            throw m["lookups"][name].Fail("is a lookup no guard reads.");
+        foreach (var (state, shape) in machine.Shapes)
+            if (shape.Requires is { } requires && Rules.ReadsFacts(IrMachine.ReadRule(requires)))
+                throw m["states"]
+                    [state]["requires"]
+                    .Fail("compares an age or reads a lookup, and a state's requirement holds at any time.");
+        foreach (var (state, invoke) in machine.Invokes)
+        foreach (var (name, outcome) in invoke.Outcomes)
+            if (outcome.When is { } when && Rules.LookupNames(IrMachine.ReadRule(when)).Any())
+                throw m["invokes"]
+                    [state]["outcomes"][name]["when"]
+                    .Fail("reads a lookup, and an outcome is applied with none: compare the train's output.");
     }
 
     private static void CheckEffects(At m, GlossaryMachine machine)

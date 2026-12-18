@@ -293,13 +293,8 @@ internal sealed class LexiconElaborator
             json["differential"] = true;
             Map(P(at, "differential"), m.DifferentialLine);
         }
-        AddRules(json, m, at);
-        AddReductions(json, m, at, shapes);
+        AddHandlers(json, m, at, shapes);
         AddMigrations(json, m, at);
-        if (m.Rules.Count == 0)
-            Map(P(at, "rules"), m.Line);
-        if (m.Reductions.Count == 0)
-            Map(P(at, "reductions"), m.Line);
         if (m.Migrations.Count == 0)
             Map(P(at, "migrations"), m.VersionLine == 0 ? m.Line : m.VersionLine);
         return json;
@@ -561,6 +556,47 @@ internal sealed class LexiconElaborator
             json["reductions"] = reductions;
             Map(P(at, "reductions"), m.Reductions[0].Line);
         }
+    }
+
+    // The C# classes the machine binds names to: custom rules, custom reductions and lookups. A problem with one the
+    // machine has none of is reported at the machine's line.
+    private void AddHandlers(
+        JsonObject json,
+        LxMachine m,
+        string at,
+        Dictionary<string, JsonObject> shapes
+    )
+    {
+        AddRules(json, m, at);
+        AddReductions(json, m, at, shapes);
+        AddLookups(json, m, at);
+        if (m.Rules.Count == 0)
+            Map(P(at, "rules"), m.Line);
+        if (m.Reductions.Count == 0)
+            Map(P(at, "reductions"), m.Line);
+        if (m.Lookups.Count == 0)
+            Map(P(at, "lookups"), m.Line);
+    }
+
+    private void AddLookups(JsonObject json, LxMachine m, string at)
+    {
+        if (m.Lookups.Count == 0)
+            return;
+        var lookups = new JsonObject();
+        var seen = new Dictionary<string, LxLookup>(StringComparer.Ordinal);
+        foreach (var lookup in m.Lookups)
+            if (Once(seen, lookup.Name, lookup, lookup.Line, l => l.Line, "the lookup"))
+            {
+                Map(P(P(at, "lookups"), lookup.Name), lookup.Line);
+                lookups[lookup.Name] = new JsonObject
+                {
+                    ["type"] = lookup.Type,
+                    // A lookup's example has no field to type it: it is whatever the lookup returns.
+                    ["example"] = Untyped(lookup.Example),
+                };
+            }
+        json["lookups"] = lookups;
+        Map(P(at, "lookups"), m.Lookups[0].Line);
     }
 
     private void AddMigrations(JsonObject json, LxMachine m, string at)
@@ -1939,6 +1975,8 @@ internal sealed class LexiconElaborator
                 return Leaf(atom.Kind, json, ("type", JsonValue.Create(atom.Type)));
             case "compare" or "count" or "length":
                 return Compared(atom, shape, json);
+            case "age":
+                return Aged(atom, shape, json);
             default:
                 return Leaf(atom.Kind, json);
         }
@@ -1968,6 +2006,25 @@ internal sealed class LexiconElaborator
         if (shape is null)
             Problem(atom.Line, $"'{atom.Field}' is not a context field ({Names(context.Keys)}).");
         return shape;
+    }
+
+    // An age is measured from a date, which a string field holds.
+    private JsonObject Aged(LxAtom atom, JsonObject? shape, JsonObject json)
+    {
+        if (
+            shape is not null
+            && !string.Equals(shape["type"]?.GetValue<string>(), "string", StringComparison.Ordinal)
+        )
+            Problem(
+                atom.Line,
+                $"'{atom.Field}' is {Describe(shape)}, so it holds no date to measure an age from."
+            );
+        return Leaf(
+            "age",
+            json,
+            ("op", JsonValue.Create(atom.Op)),
+            ("value", JsonValue.Create(((LxText)atom.Value.NotNull()).Text))
+        );
     }
 
     private JsonObject Compared(LxAtom atom, JsonObject? shape, JsonObject json)

@@ -61,6 +61,7 @@ internal sealed partial class LexiconSource(string path, IReadOnlyDictionary<str
         ["links"] = "Link:",
         ["rules"] = "Rule:",
         ["reductions"] = "Reduction:",
+        ["lookups"] = "Lookup:",
         ["migrations"] = "Migrates from:",
         ["differential"] = "Differential",
         ["views"] = "View:",

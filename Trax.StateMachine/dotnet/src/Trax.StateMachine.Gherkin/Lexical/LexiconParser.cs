@@ -336,9 +336,9 @@ internal sealed class LexiconParser
             case "Link:":
                 return AddLink(c, m, n);
             case "Rule:":
-                return AddRule(c, m, n);
             case "Reduction:":
-                return AddReduction(c, m, n);
+            case "Lookup:":
+                return AddHandler(line, c, m, n);
         }
         throw new InvalidOperationException($"{line.Keyword.Text} has no reader under Machine:.");
     }
@@ -448,6 +448,26 @@ internal sealed class LexiconParser
         c.Comma();
         c.Expect("example");
         m.Reductions.Add(new LxHandler(name, type, RuleExample: null, c.Assignments(), n));
+        return null;
+    }
+
+    // A line that binds a name the machine uses to a C# class: a custom rule, a custom reduction or a lookup.
+    private static object? AddHandler(LexLine line, Cursor c, LxMachine m, int n) =>
+        line.Keyword.Text switch
+        {
+            "Rule:" => AddRule(c, m, n),
+            "Reduction:" => AddReduction(c, m, n),
+            _ => AddLookup(c, m, n),
+        };
+
+    private static object? AddLookup(Cursor c, LxMachine m, int n)
+    {
+        var name = c.Word("the lookup's name");
+        c.Expect("with");
+        var type = c.Word("the lookup's type");
+        c.Comma();
+        c.Expect("example");
+        m.Lookups.Add(new LxLookup(name, type, c.Value(), n));
         return null;
     }
 

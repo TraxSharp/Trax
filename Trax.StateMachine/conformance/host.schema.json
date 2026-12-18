@@ -204,11 +204,12 @@
           "additionalProperties": { "$ref": "#/$defs/typeName" }
         },
         "handlers": {
-          "description": "The ICustomRule and ICustomReduction class of each custom rule and reduction the IR names, by its full name. Paired one for one with the names the IR has.",
+          "description": "The ICustomRule, ICustomReduction and IMachineLookup class of each custom rule, custom reduction and lookup the IR names, by its full name. Paired one for one with the names the IR has.",
           "type": "object",
           "properties": {
             "rules": { "$ref": "#/$defs/handlerTypes" },
-            "reductions": { "$ref": "#/$defs/handlerTypes" }
+            "reductions": { "$ref": "#/$defs/handlerTypes" },
+            "lookups": { "$ref": "#/$defs/handlerTypes" }
           },
           "additionalProperties": false
         },

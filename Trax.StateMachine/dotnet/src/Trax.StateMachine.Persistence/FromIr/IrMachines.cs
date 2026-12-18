@@ -268,7 +268,31 @@ internal static class IrMachines
                         )
                     )
             )
-        );
+        )
+        {
+            Lookups = host.Lookups.ToDictionary(
+                kv => kv.Key,
+                kv => LookupType(assemblies, refuse, kv.Key, kv.Value),
+                StringComparer.Ordinal
+            ),
+        };
+    }
+
+    // A lookup's class: one implementing IMachineLookup, which the host resolves for each move that reads it.
+    private static Type LookupType(
+        IReadOnlyCollection<Assembly> assemblies,
+        Func<string, string> refuse,
+        string lookup,
+        string name
+    )
+    {
+        var type = FindHandler(assemblies, refuse, name, $"the lookup '{lookup}'");
+        return
+            typeof(IMachineLookup).IsAssignableFrom(type) && !type.IsAbstract && !type.IsInterface
+            ? type
+            : throw new InvalidOperationException(
+                refuse($"the lookup '{lookup}' is {name}, which is not a class implementing IMachineLookup.")
+            );
     }
 
     private static Type FindHandler(

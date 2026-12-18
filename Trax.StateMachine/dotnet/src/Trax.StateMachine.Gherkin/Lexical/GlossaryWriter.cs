@@ -50,6 +50,7 @@ internal static class GlossaryWriter
             "differential",
             "rules",
             "reductions",
+            "lookups",
             "migrations",
         ],
         ["state"] = ["phrase", "committed", "requires", "context"],
@@ -239,7 +240,7 @@ internal static class GlossaryWriter
                     ),
                     "invokes" => Map(value, i => As(i, Invoke)),
                     "links" => Map(value, l => As(l, o => Kind(o, "link", (_, v) => Copy(v)))),
-                    "rules" or "reductions" => Map(
+                    "rules" or "reductions" or "lookups" => Map(
                         value,
                         h => As(h, o => Kind(o, "handler", (_, v) => Copy(v)))
                     ),

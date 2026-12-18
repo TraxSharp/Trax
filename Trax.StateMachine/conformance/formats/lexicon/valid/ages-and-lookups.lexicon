@@ -1,0 +1,29 @@
+Version: 1
+
+Actor: customer "a customer"
+  Any signed-in
+
+Machine: return
+  Owned by: customer
+  Started by: "has a return"
+  Context: openedAt is a string
+
+  State: Draft "is a draft"
+  State: Sent  "is sent"
+
+  Trigger: Send "sends {subject}"
+    Keeps
+    Guarded by: inWindow
+  Trigger: Nudge "nudges {subject}"
+    Keeps
+    Guarded by: fresh
+
+  # The delivery is the order's, not the return's: the server looks it up for the move.
+  Guard: inWindow when lookup deliveredAt was less than 30 days ago
+    Holds: "was delivered less than 30 days ago"
+    Fails: "was delivered 30 days ago or more"
+  Guard: fresh when openedAt was at most 2 hours ago
+    Holds: "was opened in the last 2 hours"
+    Fails: "was opened more than 2 hours ago"
+
+  Lookup: deliveredAt with Shop.Lookups.DeliveredAt, example "2026-11-20T12:00:00Z"

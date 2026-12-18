@@ -140,6 +140,7 @@ problem at its `Has:` line.
 | `Link:` | `Link: "the receipt for {subject}" to order by orderId` | `links` |
 | `Rule:` | `Rule: checkout:priced with Shop.Rules.TotalIsPriced, example true` | `rules` |
 | `Reduction:` | `Reduction: checkout:add-item with Shop.Rules.AddItem, example items is ["bread"]` | `reductions` |
+| `Lookup:` | `Lookup: deliveredAt with Shop.Lookups.DeliveredAt, example "2026-11-20T12:00:00Z"` | `lookups`; the example is what an in-memory run reads in its place |
 
 A machine has `Owned by:` or one of the three `System` lines, and is refused with both or neither.
 
@@ -328,6 +329,15 @@ needs both is a custom rule, written in C#, named in the lexicon (`checkout:pric
 | `tags has 3 items`, `has at least 3 items`, `has fewer than 3 items` | `count` |
 | `code is 3 characters long`, `is at least 3 characters long` | `length` |
 | `checkout:priced holds` | `custom` |
+| `openedAt was less than 2 hours ago`, `was at most 30 days ago`, `was more than …`, `was at least …` | `age`, `lt` `lte` `gt` `gte`, the time as `P30D` or `PT2H` |
+
+An age is the time from the date a field holds (a string with a zone, `2026-11-20T12:00:00Z`) to the time of the move,
+in days, hours, minutes or seconds: a month or a year has no fixed length, and an age is never exactly equal. The
+server reads the time from its clock and a client from the device's; a scenario's clock starts at
+`2026-01-01T00:00:00Z` and moves with `When … pass`. `lookup deliveredAt` reads a value the server looks up for the move
+(a `Lookup:` line binds its class) rather than a field: the delivery of the order a return names, which the return does
+not hold. A `Requires:` line reads neither, since a state's requirement holds at any time, and an outcome's `when`
+reads no lookup.
 
 A field is read from the context in `Requires:`, `Guard:` and `where`, and from what the train returns in an
 outcome's `when`, except under `Decides:`, where it is read from the context. `input item` and `context item` say which where it is not the default: a guard on the trigger's

@@ -194,6 +194,19 @@ internal static class MachineFiles
             machine.Reductions.Keys
         );
 
+        var lookups = (ir["transitions"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .SelectMany(t =>
+                (t["checks"] as JsonArray ?? [])
+                    .OfType<JsonObject>()
+                    .Select(c => c["rule"])
+                    .Prepend(t["guard"])
+            )
+            .OfType<JsonObject>()
+            .SelectMany(r => Rules.LookupNames(IrMachine.ReadRule(r)))
+            .ToHashSet(StringComparer.Ordinal);
+        Pair(problems, $"'{id}' reads the lookup", "lookup", lookups, machine.Lookups.Keys);
+
         var version = ir["version"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 1;
         var steps = Enumerable
             .Range(1, Math.Max(0, version - 1))

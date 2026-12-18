@@ -302,6 +302,16 @@
             "$ref": "#/$defs/customReduction"
           }
         },
+        "lookups": {
+          "description": "Each lookup the machine's guards read, by its name in the IR (`\"source\": \"lookup\"`).",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/word"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/lookup"
+          }
+        },
         "migrations": {
           "description": "The IMachineMigration class of each version step below the machine's version, by the version it steps from.",
           "type": "object",
@@ -461,6 +471,21 @@
         "example": {
           "type": "object"
         }
+      },
+      "additionalProperties": false
+    },
+    "lookup": {
+      "description": "A lookup's IMachineLookup class (written to the host file) and the value an in-memory run gives in its place. A scenario that needs the real lookup is tagged @host.",
+      "type": "object",
+      "required": [
+        "type",
+        "example"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/typeName"
+        },
+        "example": {}
       },
       "additionalProperties": false
     },

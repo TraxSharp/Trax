@@ -37,6 +37,10 @@ internal sealed record HostMachine(
     internal IReadOnlyDictionary<string, string> Reductions { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>The <c>IMachineLookup</c> class of each lookup the IR's rules read, by name, as a full name.</summary>
+    internal IReadOnlyDictionary<string, string> Lookups { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     /// <summary>The <c>IMachineMigration</c> type of each version step, by the version it steps from.</summary>
     internal IReadOnlyDictionary<int, string> Migrations { get; init; } =
         new Dictionary<int, string>();

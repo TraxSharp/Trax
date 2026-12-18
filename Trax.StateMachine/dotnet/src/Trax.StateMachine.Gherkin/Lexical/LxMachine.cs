@@ -31,4 +31,5 @@ internal sealed class LxMachine(string id, string? noun, int line)
     internal List<LxLink> Links { get; } = [];
     internal List<LxHandler> Rules { get; } = [];
     internal List<LxHandler> Reductions { get; } = [];
+    internal List<LxLookup> Lookups { get; } = [];
 }

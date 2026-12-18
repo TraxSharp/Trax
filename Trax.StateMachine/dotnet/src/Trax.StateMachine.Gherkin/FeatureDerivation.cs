@@ -146,6 +146,12 @@ internal static class FeatureDerivation
                     KeyValuePair.Create(r, (JsonNode?)machine.Reductions[r].Type)
                 )
             );
+        if (machine.Lookups.Count > 0)
+            handlers["lookups"] = new JsonObject(
+                machine
+                    .Lookups.OrderBy(l => l.Key, StringComparer.Ordinal)
+                    .Select(l => KeyValuePair.Create(l.Key, (JsonNode?)l.Value.Type))
+            );
         if (handlers.Count > 0)
             entry["handlers"] = handlers;
 

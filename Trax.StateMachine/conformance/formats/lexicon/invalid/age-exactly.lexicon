@@ -1,0 +1,9 @@
+# expect 9: an age is at most, at least, more than or less than a time
+Version: 1
+Actor: member "a member"
+  Any signed-in
+Machine: note
+  Owned by: member
+  Context: openedAt is a string
+  State: Open "is open"
+  Guard: fresh when openedAt was 2 hours ago

@@ -51,6 +51,17 @@ internal sealed record GlossaryMachine(
     internal IReadOnlyDictionary<string, GlossaryHandler> Rules { get; init; } =
         new Dictionary<string, GlossaryHandler>(StringComparer.Ordinal);
 
+    /// <summary>The lookups the machine's rules read, by name.</summary>
+    internal IReadOnlyDictionary<string, GlossaryLookup> Lookups { get; init; } =
+        new Dictionary<string, GlossaryLookup>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The value each lookup gives in an in-memory run: its example, unless a scenario set it. Derivation and <c>trax
+    /// machine run</c> load no assembly, so a scenario that needs the real lookup is tagged <c>@host</c>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, JsonNode?> ExampleLookups =>
+        Lookups.ToDictionary(l => l.Key, l => l.Value.Example?.DeepClone(), StringComparer.Ordinal);
+
     /// <summary>The custom reductions the machine names, by name.</summary>
     internal IReadOnlyDictionary<string, GlossaryHandler> Reductions { get; init; } =
         new Dictionary<string, GlossaryHandler>(StringComparer.Ordinal);

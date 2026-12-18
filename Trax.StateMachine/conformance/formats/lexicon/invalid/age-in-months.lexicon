@@ -1,0 +1,9 @@
+# expect 9: 'months' is not days, hours, minutes or seconds
+Version: 1
+Actor: member "a member"
+  Any signed-in
+Machine: note
+  Owned by: member
+  Context: openedAt is a string
+  State: Open "is open"
+  Guard: fresh when openedAt was less than 2 months ago
