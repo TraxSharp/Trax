@@ -423,7 +423,23 @@ public static partial class ChainVerification
 
         private void CheckInput(int i, ChainStep step, string? id)
         {
-            if (step.In is { } required && !Satisfied(memory, required, availableElsewhere))
+            // A bound step reads each parameter on its own, from Memory or the container, as a
+            // junction's constructor argument is read.
+            if (chain.ArgumentsAt(i) is { } arguments)
+            {
+                foreach (var argument in arguments.Distinct())
+                    CheckRead(i, step, id, argument);
+
+                return;
+            }
+
+            if (step.In is { } required)
+                CheckRead(i, step, id, required);
+        }
+
+        private void CheckRead(int i, ChainStep step, string? id, Type required)
+        {
+            if (!Satisfied(memory, required, availableElsewhere))
                 faults.Add(
                     Fault(
                         i,
@@ -837,7 +853,7 @@ public static partial class ChainVerification
         chain
             .Steps.Select((step, i) => (step, i))
             .SelectMany(s =>
-                (s.step.In is null ? [] : new[] { s.step.In }).Concat(
+                (chain.ArgumentsAt(s.i) ?? (s.step.In is null ? [] : new[] { s.step.In })).Concat(
                     chain.TracksAt(s.i).SelectMany(t => Inputs(t.Steps))
                 )
             );

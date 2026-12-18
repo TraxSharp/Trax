@@ -393,6 +393,9 @@
           "Trax.Effect": "[1.99.99, )"
         }
       },
+      "trax.effect.generators": {
+        "type": "Project"
+      },
       "trax.effect.junctionprovider.logging": {
         "type": "Project",
         "dependencies": {

@@ -64,6 +64,12 @@ public abstract class Train<TInput, TReturn> : IRoute<TInput, TReturn>
     internal IBranchRunner BranchRunner { get; set; } = ThreadPoolBranchRunner.Instance;
 
     /// <summary>
+    /// Makes the junctions this train's inline steps, and its classes with a bound <c>Run</c>,
+    /// run as. A <c>ServiceTrain</c> sets one that records them as it records a junction class.
+    /// </summary>
+    internal IBoundJunctions BoundJunctions { get; set; } = PlainBoundJunctions.Instance;
+
+    /// <summary>
     /// What the next run restores and where it starts, when it resumes an earlier run of the same
     /// input; null for a run from the top. Set by the host before <see cref="Run"/>.
     /// </summary>
@@ -320,6 +326,13 @@ public abstract class Train<TInput, TReturn> : IRoute<TInput, TReturn>
     /// </summary>
     protected MonadTask<TInput, TReturn> Chain<TJunction>(TJunction instance)
         where TJunction : class => Root("Chain", startsAJunction: true).Chain(instance);
+
+    /// <summary>
+    /// Runs <paramref name="step"/> as a named step, its parameters found in Memory and then the
+    /// container. See <see cref="Monad{TInput, TReturn}.Chain(string, Delegate)"/>.
+    /// </summary>
+    protected MonadTask<TInput, TReturn> Chain(string name, Delegate step) =>
+        Root("Chain", startsAJunction: true).Chain(name, step);
 
     /// <summary>
     /// Executes a junction resolved from Memory by its interface type.

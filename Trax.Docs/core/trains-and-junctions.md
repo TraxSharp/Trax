@@ -48,6 +48,29 @@ A junction also carries the run's `CancellationToken` as a property, set before 
 [How cancellation works](/docs/cross-cutting/cancellation-tokens) covers it, and
 [Make a junction cancellable](/docs/cross-cutting/make-a-junction-cancellable) shows how to use it.
 
+A step that maps one value needs no class. Name it and write it inline; its parameters come from
+Memory, or from the container for a service, and what it returns goes into Memory:
+
+```csharp fragment
+Chain("RefundInFull", (RefundCase refund) => new RefundAmount(refund.Paid, "in full"))
+```
+
+A step with more to do can be a class with its own `Run`, taking each value it reads as a
+parameter, with no base class and no tuple:
+
+```csharp fragment
+public sealed class IssueRefund(IRefundProvider payments)
+{
+    public async Task<RefundOutcome> Run(RefundCase refund, RefundAmount amount, CancellationToken ct) =>
+        new(refund.OrderId, amount.Amount, await payments.Refund(refund.TransactionId, amount.Amount, ct));
+}
+```
+
+Both are named, recorded steps: the chain's graph, the startup check, junction events, progress
+and logging see them as they see a junction class. An inline step reads only its parameters; one
+that captures a local or the train is refused. [Chain](/docs/sdk-reference/train-methods/chain#inline-steps)
+has the rules.
+
 ## EffectJunction vs Junction
 
 There are two base classes, and a junction's code is the same under either.

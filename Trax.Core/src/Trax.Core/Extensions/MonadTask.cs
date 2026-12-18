@@ -91,6 +91,21 @@ public readonly struct MonadTask<TInput, TReturn>
     public MonadTask<TInput, TReturn> Chain<TJunction>(TJunction instance)
         where TJunction : class => new(ChainAsync(instance));
 
+    /// <summary>
+    /// Queues <paramref name="step"/> as a named step to run after the links before it; the
+    /// asynchronous form of <see cref="Monad{TInput, TReturn}.Chain(string, Delegate)"/>.
+    /// </summary>
+    /// <param name="name">The step's name, such as <c>"RefundInFull"</c>.</param>
+    /// <param name="step">A lambda or static method whose parameters come from Memory or the container.</param>
+    public MonadTask<TInput, TReturn> Chain(string name, Delegate step) =>
+        new(ChainNamedAsync(name, step));
+
+    private async Task<Monad<TInput, TReturn>> ChainNamedAsync(string name, Delegate step)
+    {
+        var monad = await Source.ConfigureAwait(false);
+        return await monad.Chain(name, step).ConfigureAwait(false);
+    }
+
     // ReSharper disable once InconsistentNaming
     /// <summary>
     /// Queues a junction resolved by its interface <typeparamref name="TJunction"/> (from Memory,

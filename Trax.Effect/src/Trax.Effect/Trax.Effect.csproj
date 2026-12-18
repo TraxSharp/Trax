@@ -11,6 +11,37 @@
     <ProjectReference Include="../../../Trax.Core/src/Trax.Core/Trax.Core.csproj" />
   </ItemGroup>
 
+  <!-- The generator and analyzer in Trax.Effect.Generators ship in this package, under
+       analyzers/dotnet/cs, so every project that references Trax.Effect, directly or through
+       another Trax package, gets them. The reference is for build order only. -->
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddGeneratorsToPackage</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference
+      Include="../Trax.Effect.Generators/Trax.Effect.Generators.csproj"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+
+  <Target Name="AddGeneratorsToPackage">
+    <MSBuild
+      Projects="../Trax.Effect.Generators/Trax.Effect.Generators.csproj"
+      Targets="GetTargetPath"
+      Properties="Configuration=$(Configuration)"
+    >
+      <Output TaskParameter="TargetOutputs" ItemName="_TraxEffectGenerators" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile
+        Include="@(_TraxEffectGenerators)"
+        PackagePath="analyzers/dotnet/cs/"
+      />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />

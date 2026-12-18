@@ -28,6 +28,7 @@ namespace Trax.Core.Train;
 public readonly struct MonadTask<TInput, TReturn>
 {
     // The chain methods, each returning the next link
+    public MonadTask<TInput, TReturn> Chain(string name, Delegate step);
     public MonadTask<TInput, TReturn> Chain<TJunction>() where TJunction : class;
     public MonadTask<TInput, TReturn> IChain<TJunction>() where TJunction : class;
     public MonadTask<TInput, TReturn> ShortCircuit<TJunction>() where TJunction : class;
@@ -52,6 +53,7 @@ namespace Trax.Core.Monad;
 
 public sealed class Monad<TInput, TReturn>
 {
+    public MonadTask<TInput, TReturn> Chain(string name, Delegate step);
     public MonadTask<TInput, TReturn> Chain<TJunction>() where TJunction : class;
     public Monad<TInput, TReturn> Extract<TIn, TOut>();
     public Monad<TInput, TReturn> AddServices<T1>(T1 service);

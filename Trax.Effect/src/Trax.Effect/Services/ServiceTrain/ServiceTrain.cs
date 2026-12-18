@@ -1289,6 +1289,9 @@ public abstract class ServiceTrain<TIn, TOut> : Train<TIn, TOut>, IServiceTrain<
         if (!IsDeclaringChain)
             RefuseOutsideItsHost();
 
+        // Its inline steps run as effect junctions, recorded as a junction class is.
+        BoundJunctions = EffectJunction.BoundEffectJunctions.Instance;
+
         // A train run without a container (reading its declared chain, say) gets the monad a
         // plain train gets.
         return ServiceProvider is { } services

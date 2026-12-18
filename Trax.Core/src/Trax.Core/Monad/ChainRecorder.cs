@@ -156,6 +156,45 @@ public sealed class ChainRecorder
 
     internal bool IsBuilt(int stepIndex) => _builtSteps.Contains(stepIndex);
 
+    private readonly Dictionary<int, (object Identity, IReadOnlyList<Type> Arguments)> _bound = [];
+
+    /// <summary>
+    /// Records a bound step: an inline step, or a class whose <c>Run</c> parameters are bound one
+    /// by one. <paramref name="identity"/> is what the step runs, its delegate's method or its
+    /// class, which tells two steps of the same name apart; <paramref name="arguments"/> are the
+    /// types it reads, each from Memory or the container.
+    /// </summary>
+    internal void RecordBound(
+        ChainStep step,
+        object identity,
+        IReadOnlyList<Type> arguments,
+        bool built
+    )
+    {
+        _bound[_steps.Count] = (identity, arguments);
+
+        if (built)
+            _builtSteps.Add(_steps.Count);
+
+        _steps.Add(step);
+    }
+
+    /// <summary>
+    /// The types the bound step at <paramref name="stepIndex"/> reads, or null when it is not a
+    /// bound step.
+    /// </summary>
+    internal IReadOnlyList<Type>? ArgumentsAt(int stepIndex) =>
+        _bound.TryGetValue(stepIndex, out var bound) ? bound.Arguments : null;
+
+    /// <summary>
+    /// What tells the step at <paramref name="stepIndex"/> apart from another step under the same
+    /// name: a bound step's method or class, a junction's or checkpoint's type, or null.
+    /// </summary>
+    private object? IdentityAt(int stepIndex) =>
+        _bound.TryGetValue(stepIndex, out var bound)
+            ? bound.Identity
+            : ChainNodeScope.KeyType(_steps[stepIndex]);
+
     private readonly List<object> _instances = [];
 
     /// <summary>Notes a junction instance a step of this chain was handed.</summary>
@@ -181,7 +220,7 @@ public sealed class ChainRecorder
     /// </remarks>
     internal void RefuseAmbiguousNames()
     {
-        var named = new Dictionary<string, Type>(StringComparer.Ordinal);
+        var named = new Dictionary<string, object>(StringComparer.Ordinal);
         var refused = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
 
         Visit(this);
@@ -192,13 +231,17 @@ public sealed class ChainRecorder
             {
                 var step = chain.Steps[i];
 
-                if (ChainNodeScope.KeyType(step) is { } type)
+                if (chain.IdentityAt(i) is { } identity)
                 {
                     var key = ChainNodeScope.KeyOf(step);
 
-                    if (!named.TryAdd(key, type) && named[key] != type && refused.Add(key))
+                    if (
+                        !named.TryAdd(key, identity)
+                        && !named[key].Equals(identity)
+                        && refused.Add(key)
+                    )
                         Refuse(
-                            $"'{named[key].FullName}' and '{type.FullName}' are both named "
+                            $"{Describe(named[key])} and {Describe(identity)} are both named "
                                 + $"'{key}', so the ids of their steps cannot tell them apart. "
                                 + "Rename one."
                         );
@@ -209,6 +252,15 @@ public sealed class ChainRecorder
             }
         }
     }
+
+    private static string Describe(object identity) =>
+        identity switch
+        {
+            Type type => $"'{type.FullName}'",
+            System.Reflection.MethodInfo method =>
+                $"an inline step declared in '{method.DeclaringType?.FullName}'",
+            _ => $"'{identity}'",
+        };
 
     /// <summary>
     /// Refuses the chain as a whole, for something no single step did.

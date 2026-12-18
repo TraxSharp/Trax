@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The source generator and analyzer Trax.Effect ships in its own package, under
+       analyzers/dotnet/cs: the interface of a partial train, and the refusal of an inline step
+       that captures state. Built against Roslyn 5.0, the compiler of the first .NET 10 SDKs, so
+       every .NET 10 SDK loads it. It is packed by Trax.Effect.csproj, never on its own. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>Trax.Effect.Generators</AssemblyName>
+    <RootNamespace>Trax.Effect.Generators</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference
+      Include="Microsoft.CodeAnalysis.CSharp"
+      VersionOverride="5.0.0"
+      PrivateAssets="all"
+    />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+</Project>

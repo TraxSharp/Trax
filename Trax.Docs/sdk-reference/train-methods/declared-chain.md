@@ -45,7 +45,10 @@ public sealed class ChainRecorder
 
 public sealed record ChainTrack(string Name, string? Description, bool IsFallback, ChainRecorder Steps);
 
-public readonly record struct ChainStep(ChainStepKind Kind, Type? Junction, Type? In, Type? Out);
+public readonly record struct ChainStep(ChainStepKind Kind, Type? Junction, Type? In, Type? Out)
+{
+    public string? Name { get; init; }
+}
 
 public enum ChainStepKind
 {
@@ -116,10 +119,11 @@ public readonly record struct ChainFault(int StepIndex, ChainStepKind Kind, Type
 | `Junction` | The junction type, or null for a step that names none |
 | `In` | The type the step consumes from Memory, or null |
 | `Out` | The type the step contributes to Memory, or null |
+| `Name` | The name of an inline step, or of a class chained by its own `Run`; null for every other step. A step that reads several values has a tuple of their types as `In`, but each is read from Memory or the container on its own (see [Chain](/docs/sdk-reference/train-methods/chain#inline-steps)) |
 
 | `ChainStepKind` | Declared by |
 |-----------------|-------------|
-| `Chain` | `Chain<TJunction>()` and its overloads |
+| `Chain` | `Chain<TJunction>()` and its overloads, and `Chain(name, step)` |
 | `IChain` | `IChain<TJunction>()` |
 | `ShortCircuit` | `ShortCircuit<TJunction>()` |
 | `Extract` | `Extract<TIn, TOut>()`, projecting a value already in Memory |

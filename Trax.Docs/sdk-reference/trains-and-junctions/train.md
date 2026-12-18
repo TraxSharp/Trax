@@ -37,6 +37,7 @@ public abstract class Train<TInput, TReturn> : IRoute<TInput, TReturn>
     protected virtual Task<Either<Exception, TReturn>> Junctions();
 
     // Chain methods, called inside Junctions(); each has its own page
+    protected MonadTask<TInput, TReturn> Chain(string name, Delegate step);
     protected MonadTask<TInput, TReturn> Chain<TJunction>() where TJunction : class;
     protected MonadTask<TInput, TReturn> IChain<TJunction>() where TJunction : class;
     protected MonadTask<TInput, TReturn> ShortCircuit<TJunction>() where TJunction : class;

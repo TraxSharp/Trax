@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Trax.Effect/Trax.Effect.csproj" />
+    <Project Path="src/Trax.Effect.Generators/Trax.Effect.Generators.csproj" />
   </Folder>
   <Folder Name="/src/data/">
     <Project Path="src/Trax.Effect.Data/Trax.Effect.Data.csproj" />

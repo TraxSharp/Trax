@@ -137,9 +137,9 @@ public abstract class EffectJunction<TIn, TOut> : Junction<TIn, TOut>, IEffectJu
         JunctionMetadata.Create(
             new CreateJunctionMetadata
             {
-                Name = GetType().Name,
+                Name = RecordedName,
                 ExternalId = Guid.NewGuid().ToString("N"),
-                InputType = typeof(TIn),
+                InputType = DeclaredInput ?? typeof(TIn),
                 OutputType = typeof(TOut),
                 State = previousOutput.State,
             },
