@@ -57,6 +57,7 @@ internal sealed partial class LexiconSource(string path, IReadOnlyDictionary<str
         ["holds"] = "Holds:",
         ["fails"] = "Fails:",
         ["invokes"] = "Runs:",
+        ["spawns"] = "Spawns:",
         ["output"] = "Returns:",
         ["outcomes"] = "Outcome:",
         ["examples"] = "Example:",

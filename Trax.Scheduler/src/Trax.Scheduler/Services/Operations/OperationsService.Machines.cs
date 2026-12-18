@@ -197,10 +197,7 @@ public partial class OperationsService
         );
         var spawns = (internals?.Spawns ?? []).ToDictionary(
             s => s.State,
-            s =>
-                registered.FirstOrDefault(s.ChildMachine.IsInstanceOfType)?.Name
-                ?? s.ChildMachine.FullName
-                ?? s.ChildMachine.Name,
+            s => registered.FirstOrDefault(s.IsChild)?.Name ?? s.ChildName,
             StringComparer.Ordinal
         );
         var left = graph.Transitions.Select(t => t.From).ToHashSet(StringComparer.Ordinal);

@@ -81,9 +81,11 @@ itself, directly or through another type, is a problem at the `Has:` line: it ha
 | `Starts with:` | `Starts with: items is [], receipt is nothing` | `initialContext`, each value typed by its field |
 | `Context:` | a field (see *Fields*), or `Context: target may be empty` | `context` (see *Context*) |
 | `State:` | `State: Paid "is paid"`, or `State: Paid "is paid" committed` | `states.Paid` |
+| `State:` | `State: Arrived "has arrived" ends`, or `State: Lost "is lost" fails` | `states.Arrived` with `ends: "done"`, `states.Lost` with `ends: "failed"`: where a spawned machine ends, giving its parent the done or failed outcome. A state it ends in runs no train and spawns nothing |
 | `Trigger:` | `Trigger: Fire "fires at {square} in {subject}"` | `triggers.Fire` |
 | `Guard:` | `Guard: hasLoaves when loaves is more than 0` | `guards.hasLoaves.rule` |
 | `Runs:` | `Runs: FireShot in Firing`, or `Runs: Bakery.Trains.ITakePayment in Paying` | `invokes.Firing`, train `<Trains in>.IFireShotTrain` or the dotted name as written |
+| `Spawns:` | `Spawns: parcel in Shipping` | `invokes.Shipping` with `spawns: "parcel"`: entering Shipping starts a parcel in its initial state, owned by the order's owner, and writes its id into `parcelId`, a context field of Shipping that is a uuid and may be empty. Its only lines are `Outcome:` lines, `when it is done`, `when it fails` and `when it is called off`. The parcel is another machine of the lexicon, owned the way the order is, with a state it ends in, and read by no actor the order is not read by |
 | `Decides:` | `Decides: ticket-route in Triaging` | `invokes.Triaging.decides`; a state runs a train or makes a decision, not both |
 | `Link:` | `Link: "the receipt for {subject}" to order by orderId` | `links` |
 | `Rule:` | `Rule: checkout:priced with Shop.Rules.TotalIsPriced, example true` | `rules` |

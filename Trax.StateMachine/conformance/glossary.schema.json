@@ -270,6 +270,9 @@
               },
               {
                 "$ref": "#/$defs/decidingInvoke"
+              },
+              {
+                "$ref": "#/$defs/spawn"
               }
             ]
           }
@@ -370,6 +373,13 @@
         },
         "committed": {
           "const": true
+        },
+        "ends": {
+          "description": "How the machine ends when it enters this state, if another machine's state spawned it: done gives the parent its done outcome, failed its failed outcome.",
+          "enum": [
+            "done",
+            "failed"
+          ]
         },
         "requires": {
           "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
@@ -535,6 +545,30 @@
           "uniqueItems": true
         },
         "example": {}
+      },
+      "additionalProperties": false
+    },
+    "spawn": {
+      "description": "A state that spawns another machine of the glossary instead of running a train. The child starts in its initial state with its declared context, owned by the parent's owner, and its id goes into the spawning state's context field named after it (parcel gives parcelId, a uuid that may be empty). The outcomes say where the parent goes when the child ends (done), fails (failed) or disappears (cancelled). The child is owned the way the parent is, ends in at least one state, and is read by no actor the parent is not read by.",
+      "type": "object",
+      "required": [
+        "spawns",
+        "outcomes"
+      ],
+      "properties": {
+        "spawns": {
+          "$ref": "#/$defs/machineId"
+        },
+        "outcomes": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/phrase"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/outcome"
+          }
+        }
       },
       "additionalProperties": false
     },

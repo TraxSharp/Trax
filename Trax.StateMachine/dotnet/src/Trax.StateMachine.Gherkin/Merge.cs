@@ -759,7 +759,7 @@ internal static class Merge
                     new Problem(
                         Problem.Glossary,
                         0,
-                        $"{machine.Id}: {invoke.State} invokes {invoke.Train}, and no scenario says where a {kind} run takes it. Every invoking state routes done, failed and cancelled."
+                        $"{machine.Id}: {invoke.State} {invoke.Doing}, and no scenario says where a {kind} run takes it. Every invoking state routes done, failed and cancelled."
                     )
                     {
                         Pointer = $"/machines/{machine.Id}/invokes/{invoke.State}",

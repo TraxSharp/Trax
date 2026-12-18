@@ -373,6 +373,9 @@ internal static class IrMachines
                 throw new InvalidOperationException(
                     refuse($"{state} invokes a train, and the host file does not name which.")
                 );
+            // A state that spawns a machine runs no train: the child is a machine the host registers.
+            if (invoke.Spawns is not null)
+                continue;
             // A state that decides runs the library train that asks its decision, which no train assembly holds
             // (the host file reader pairs the decision with that train's name).
             if (invoke.Decision is not null)

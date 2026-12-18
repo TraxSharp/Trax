@@ -29,6 +29,9 @@ internal sealed class LxMachine(string id, string? noun, int line)
     internal List<LxTrigger> Triggers { get; } = [];
     internal List<LxGuard> Guards { get; } = [];
     internal List<LxRuns> Runs { get; } = [];
+
+    /// <summary>The <c>Spawns:</c> blocks, read as a <c>Runs:</c> block whose train is the machine it starts.</summary>
+    internal List<LxRuns> Spawns { get; } = [];
     internal List<LxDecides> Decides { get; } = [];
     internal List<LxLink> Links { get; } = [];
     internal List<LxHandler> Rules { get; } = [];

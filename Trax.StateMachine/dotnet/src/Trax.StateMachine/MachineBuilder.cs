@@ -1018,7 +1018,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         foreach (var draft in _invokes.Where(d => !IsValueTuple(d.OutputType)))
             try
             {
-                outputSchemas[draft] = SchemaReflection.ForInput(draft.OutputType);
+                outputSchemas[draft] = draft.Output ?? SchemaReflection.ForInput(draft.OutputType);
             }
             catch (InvalidOperationException ex)
             {
@@ -1049,11 +1049,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 )
             );
         if (field is null)
-            yield return $"the state {state} spawns {spawn.ChildMachine.Name} and writes its id into "
+            yield return $"the state {state} spawns {spawn.ChildName} and writes its id into "
                 + $"'{spawn.ChildIdField}', which is not a field of its context "
                 + $"({declared?.Name ?? "an empty context"}). Declare it on the state's context as a Guid?.";
         else if (field.PropertyType != typeof(Guid?) && field.PropertyType != typeof(Guid))
-            yield return $"the state {state} spawns {spawn.ChildMachine.Name} and writes its id into "
+            yield return $"the state {state} spawns {spawn.ChildName} and writes its id into "
                 + $"'{spawn.ChildIdField}', which {declared.NotNull().Name} declares as a {field.PropertyType.Name}. "
                 + "Declare it as a Guid?.";
     }
@@ -1710,6 +1710,36 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return new InvokeBuilder(owner, this, draft);
         }
 
+        public IInvokeBuilder<TState, TTrigger> SpawnsMachine(
+            string machine,
+            string childIdField,
+            ContextSchema output
+        )
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(machine);
+            ArgumentException.ThrowIfNullOrWhiteSpace(childIdField);
+            var draft = new InvokeDraft(
+                state,
+                typeof(JsonObject),
+                typeof(JsonObject),
+                typeof(JsonObject),
+                (_, _) => null
+            )
+            {
+                Spawn = new SpawnDefinition(
+                    typeof(JsonObject),
+                    childIdField,
+                    CreateChildContext: null
+                )
+                {
+                    ChildMachineId = machine,
+                },
+                Output = output,
+            };
+            owner._invokes.Add(draft);
+            return new InvokeBuilder(owner, this, draft);
+        }
+
         public IStateBuilder<TState, TTrigger> Ends() => End(InvokeOutcomeKind.Done);
 
         public IStateBuilder<TState, TTrigger> Fails() => End(InvokeOutcomeKind.Failed);
@@ -1758,7 +1788,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         public InvokeTakes? Takes { get; init; }
 
         /// <summary>What the state does, as a refusal names it: "invokes IMyTrain" or "spawns MyMachine".</summary>
-        public string Doing => $"{(Spawn is null ? "invokes" : "spawns")} {TrainType.Name}";
+        public string Doing =>
+            Spawn is { } spawn ? $"spawns {spawn.ChildName}" : $"invokes {TrainType.Name}";
+
+        /// <summary>The output's schema as the IR gives it, for a spawn replayed from its IR; else read from the type.</summary>
+        public ContextSchema? Output { get; init; }
 
         public List<OutcomeEdge<TState>> Done { get; } = [];
         public List<OutcomeEdge<TState>> Failed { get; } = [];

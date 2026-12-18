@@ -14,6 +14,7 @@ internal enum Block
     Trigger,
     Guard,
     Runs,
+    Spawns,
     View,
     Field,
     Decision,

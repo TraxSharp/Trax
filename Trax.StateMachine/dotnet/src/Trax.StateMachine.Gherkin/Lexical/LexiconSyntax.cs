@@ -49,7 +49,7 @@ internal static class LexiconSyntax
         ),
         new(
             "State:",
-            "State: <State> \"<phrase>\"  or  State: <State> \"<phrase>\" committed",
+            "State: <State> \"<phrase>\"  or  State: <State> \"<phrase>\" committed  or  … ends  or  … fails",
             Machine,
             Block.State
         ),
@@ -81,6 +81,7 @@ internal static class LexiconSyntax
         new("Holds:", "Holds: \"<phrase>\"", [Block.Guard]),
         new("Fails:", "Fails: \"<phrase>\"", [Block.Guard]),
         new("Runs:", "Runs: <Train> in <State>", Machine, Block.Runs),
+        new("Spawns:", "Spawns: <machine> in <State>", Machine, Block.Spawns),
         new("Takes:", "Takes: <field>, <field>", [Block.Runs]),
         new("Returns:", "Returns: <field> is a <type>, <field> is a <type>", [Block.Runs]),
         new("Stores:", "Stores: <field>, <field> as <context field>", [Block.Runs]),
@@ -89,7 +90,7 @@ internal static class LexiconSyntax
             "Outcome:",
             "Outcome: \"<phrase>\" when <rule>  or  when it is done  or  when it fails  or  when it is called off  "
                 + "(under Decides: when <Option>, when <Option> and <rule>, when <Option> or <Option>, when unsure)",
-            [Block.Runs, Block.Decides]
+            [Block.Runs, Block.Spawns, Block.Decides]
         ),
         new("Decides:", "Decides: <decision> in <State>", Machine, Block.Decides),
         new("Link:", "Link: \"<phrase>\" to <machine> by <context field>", Machine),

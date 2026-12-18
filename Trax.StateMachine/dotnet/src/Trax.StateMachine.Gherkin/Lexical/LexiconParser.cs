@@ -271,6 +271,7 @@ internal sealed class LexiconParser
                 new LxGuard("x", new LxRule([], Connective: null, 0), 0)
             ),
             Block.Runs => ReadRuns(line, c, new LxRuns("X", "X", 0)),
+            Block.Spawns => ReadRuns(line, c, new LxRuns("x", "X", 0) { Spawns = true }),
             Block.Decision => ReadDecision(
                 line,
                 c,
@@ -328,6 +329,8 @@ internal sealed class LexiconParser
                 return NewGuard(c, m, n);
             case "Runs:":
                 return NewRuns(c, m, n);
+            case "Spawns:":
+                return NewSpawns(c, m, n);
             case "Decides:":
                 return NewDecides(c, m, n);
             case "Link:":
@@ -365,12 +368,15 @@ internal sealed class LexiconParser
         var name = c.Word("the state's name");
         var phrase = c.Text("the state's phrase");
         var committed = false;
-        if (!c.AtEnd)
+        string? ends = null;
+        if (c.Peek.Is("ends") || c.Peek.Is("fails"))
+            ends = c.Next("'ends' or 'fails'").Is("ends") ? "done" : "failed";
+        else if (!c.AtEnd)
         {
             c.Expect("committed");
             committed = true;
         }
-        var state = new LxState(name, phrase, committed, n);
+        var state = new LxState(name, phrase, committed, n) { Ends = ends };
         m.States.Add(state);
         return state;
     }
@@ -402,6 +408,16 @@ internal sealed class LexiconParser
         var runs = new LxRuns(train, c.Word("the state it runs in"), n);
         m.Runs.Add(runs);
         return runs;
+    }
+
+    // A Spawns: block reads as a Runs: block whose train is the machine it starts.
+    private static LxRuns NewSpawns(Cursor c, LxMachine m, int n)
+    {
+        var child = c.Word("the machine it spawns");
+        c.Expect("in");
+        var spawns = new LxRuns(child, c.Word("the state it spawns in"), n) { Spawns = true };
+        m.Spawns.Add(spawns);
+        return spawns;
     }
 
     private static LxDecides NewDecides(Cursor c, LxMachine m, int n)

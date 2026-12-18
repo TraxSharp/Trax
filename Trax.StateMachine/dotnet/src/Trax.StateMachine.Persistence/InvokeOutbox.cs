@@ -814,14 +814,15 @@ internal sealed class InvokeOutbox(IDataContextProviderFactory contexts, IServic
     {
         var child = services
             .GetServices<IMachine>()
+            .Where(m => spawn.Is(m.GetType(), m.Name))
             .OfType<IMachineInternals>()
-            .FirstOrDefault(m => m.GetType() == spawn.ChildMachine);
+            .FirstOrDefault();
         if (child is null)
             return new InvokeWrite.Refused(
                 RefusalCode.InternalError,
                 "The step's work could not be started.",
                 new InvalidOperationException(
-                    $"'{snapshot.Machine}' state {snapshot.State} spawns {spawn.ChildMachine.Name}, which this host "
+                    $"'{snapshot.Machine}' state {snapshot.State} spawns {spawn.ChildName}, which this host "
                         + "does not register as a machine. The startup check refuses such a host."
                 )
             );

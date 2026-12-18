@@ -35,6 +35,13 @@ internal sealed record HostMachine(
     internal IReadOnlyDictionary<string, AccessRule> MovedBy { get; init; } =
         new Dictionary<string, AccessRule>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The states the machine ends in when another machine's state spawned it, by state: <c>done</c> or
+    /// <c>failed</c>.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string> Ends { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     /// <summary>Whether the system owns the machine's instances, at a fixed key or keyed.</summary>
     internal bool IsSystem => SystemKey is not null || KeyedBy is not null;
 

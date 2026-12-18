@@ -300,7 +300,7 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
             .Select(i => new SpawnDeclaration(
                 Built.Definition.Id,
                 i.State.ToString(),
-                i.Spawn.NotNull().ChildMachine,
+                i.Spawn.NotNull(),
                 Built.SystemOwned
             ))
             .ToList();

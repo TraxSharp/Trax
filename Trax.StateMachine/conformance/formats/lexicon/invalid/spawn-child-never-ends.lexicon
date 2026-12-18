@@ -1,0 +1,19 @@
+# expect 13: ends in none of its states
+Version: 1
+Actor: customer "a customer"
+  Roles: customer
+Machine: order
+  Owned by: customer
+  Context: parcelId is a uuid, may be empty
+  State: Placed    "is placed"
+  State: Shipping  "is shipping"
+  State: Delivered "is delivered"
+  Trigger: Ship "ships {subject}"
+    Keeps
+  Spawns: parcel in Shipping
+    Outcome: "the parcel arrives" when it is done
+    Outcome: "the parcel is lost" when it fails
+    Outcome: "the parcel is called off" when it is called off
+Machine: parcel
+  Owned by: customer
+  State: Packed  "is packed"

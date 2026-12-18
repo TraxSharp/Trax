@@ -58,6 +58,7 @@ internal static class MachineFiles
         );
 
         AddTriggerAndInvokeProblems(problems, host, machines);
+        AddSpawnProblems(problems, host, machines);
 
         foreach (var (id, machine) in host.Machines)
             problems.AddRange(HandlerProblems(machine, irs[id]));
@@ -121,6 +122,37 @@ internal static class MachineFiles
                         $"{id}{IrSuffix} has a context field named '{HostInvoke.Owner}', which {HostFileName} "
                             + "reads as the instance's owner."
                     );
+            }
+        }
+    }
+
+    // A spawn names a machine of the same host file, owned the way its parent is, that declares where it ends; its
+    // child's id goes into a context field of the parent. A state a machine ends in is one of its states.
+    private static void AddSpawnProblems(
+        List<string> problems,
+        HostFile host,
+        Dictionary<string, IrNames> machines
+    )
+    {
+        foreach (var (id, machine) in host.Machines)
+        {
+            foreach (var state in machine.Ends.Keys.Where(s => !machines[id].States.Contains(s)))
+                problems.Add(
+                    $"{HostFileName} says '{id}' ends in '{state}', which is not one of its states."
+                );
+            foreach (var invoke in machine.Invokes.Values.Where(i => i.Spawns is not null))
+            {
+                var at = $"{HostFileName} has '{id}' spawn '{invoke.Spawns}' in '{invoke.State}'";
+                if (!machines[id].Fields.Contains(invoke.ChildId.NotNull()))
+                    problems.Add(
+                        $"{at}, and no context of '{id}' has '{invoke.ChildId}' for its id."
+                    );
+                if (!host.Machines.TryGetValue(invoke.Spawns.NotNull(), out var child))
+                    problems.Add($"{at}, which is not a machine of the file.");
+                else if (child.IsSystem != machine.IsSystem)
+                    problems.Add($"{at}, which is not owned the way '{id}' is.");
+                else if (child.Ends.Count == 0)
+                    problems.Add($"{at}, which declares no state it ends in.");
             }
         }
     }

@@ -440,14 +440,15 @@ internal sealed class LexiconElaborator
         Dictionary<string, JsonObject> shapes
     )
     {
-        if (m.Runs.Count == 0 && m.Decides.Count == 0)
+        if (m.Runs.Count == 0 && m.Spawns.Count == 0 && m.Decides.Count == 0)
             return;
         var invokes = new JsonObject();
         // The line of the Runs: or Decides: that each state's invoke came from, and whether it ran a train.
         var seen = new Dictionary<string, (int Line, bool Runs)>(StringComparer.Ordinal);
         var phrases = new Dictionary<string, int>(StringComparer.Ordinal);
         var blocks = m
-            .Runs.Select(r => (r.State, r.Line, Runs: (LxRuns?)r, Decides: (LxDecides?)null))
+            .Runs.Concat(m.Spawns)
+            .Select(r => (r.State, r.Line, Runs: (LxRuns?)r, Decides: (LxDecides?)null))
             .Concat(
                 m.Decides.Select(d =>
                     (d.State, d.Line, Runs: (LxRuns?)null, Decides: (LxDecides?)d)
@@ -474,8 +475,9 @@ internal sealed class LexiconElaborator
             }
             seen[state] = (line, runs is not null);
             var p = P(P(at, "invokes"), state);
-            invokes[state] = runs is not null
-                ? Invoke(p, m, runs, outputs[runs], shapes, phrases)
+            invokes[state] =
+                runs is { Spawns: true } ? Spawn(p, runs, shapes, phrases)
+                : runs is not null ? Invoke(p, m, runs, outputs[runs], shapes, phrases)
                 : Decides(p, decides.NotNull(), shapes, phrases);
         }
         json["invokes"] = invokes;
@@ -895,9 +897,19 @@ internal sealed class LexiconElaborator
     {
         Map(at, state.Line);
         Map(P(at, "phrase"), state.Line);
-        if (!state.Committed && state.Requires is null && state.Context is null)
+        if (
+            !state.Committed
+            && state.Requires is null
+            && state.Context is null
+            && state.Ends is null
+        )
             return JsonValue.Create(state.Phrase).NotNull();
         var json = new JsonObject { ["phrase"] = state.Phrase };
+        if (state.Ends is { } ends)
+        {
+            json["ends"] = ends;
+            Map(P(at, "ends"), state.Line);
+        }
         if (state.Committed)
         {
             json["committed"] = true;
@@ -1237,6 +1249,41 @@ internal sealed class LexiconElaborator
             Map(P(P(at, "examples"), outcome.Phrase), outcome.Line);
         }
         AddOutcomes(json, at, runs, outcomes, examples);
+        return json;
+    }
+
+    // A state that spawns a machine: the child, and where each way it ends takes the parent. The child holds no output
+    // the parent reads, so an outcome's when has nothing to compare.
+    private JsonObject Spawn(
+        string at,
+        LxRuns spawn,
+        Dictionary<string, JsonObject> context,
+        Dictionary<string, int> phrases
+    )
+    {
+        Map(at, spawn.Line);
+        Map(P(at, "spawns"), spawn.Line);
+        var json = new JsonObject { ["spawns"] = spawn.Train };
+        var outcomes = new JsonObject();
+        var own = new Dictionary<string, LxOutcome>(StringComparer.Ordinal);
+        foreach (var outcome in spawn.Outcomes)
+        {
+            if (!Once(own, outcome.Phrase, outcome, outcome.Line, o => o.Line, "the outcome"))
+                continue;
+            if (!NewPhrase(phrases, outcome.Phrase, outcome.Line))
+                continue;
+            var o = P(P(at, "outcomes"), outcome.Phrase);
+            Map(o, outcome.Line);
+            outcomes[outcome.Phrase] = OutcomeJson(
+                o,
+                outcome,
+                spawn,
+                new Dictionary<string, JsonObject>(StringComparer.Ordinal),
+                reduce: null,
+                StateShapes(spawn.State, context)
+            );
+        }
+        AddOutcomes(json, at, spawn, outcomes, new JsonObject());
         return json;
     }
 

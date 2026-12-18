@@ -203,41 +203,61 @@
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/member" },
           "additionalProperties": {
-            "type": "object",
-            "required": ["train"],
-            "properties": {
-              "train": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
-                "maxLength": 512
-              },
-              "input": {
-                "description": "Each field of the train's input, by name, from the context field named, or from \"$owner\": the instance owner's qualified principal id, which the server sets and no client can write. A system machine has no owner.",
+            "oneOf": [
+              {
                 "type": "object",
-                "propertyNames": { "$ref": "#/$defs/fieldName" },
-                "additionalProperties": { "$ref": "#/$defs/fieldName" }
-              },
-              "decision": { "$ref": "#/$defs/decision" }
-            },
-            "additionalProperties": false,
-            "if": { "required": ["decision"] },
-            "then": {
-              "required": ["input"],
-              "properties": {
-                "train": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" },
-                "input": {
-                  "type": "object",
-                  "required": ["about"],
-                  "propertyNames": { "const": "about" }
+                "required": ["train"],
+                "properties": {
+                  "train": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+                    "maxLength": 512
+                  },
+                  "input": {
+                    "description": "Each field of the train's input, by name, from the context field named, or from \"$owner\": the instance owner's qualified principal id, which the server sets and no client can write. A system machine has no owner.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/fieldName" },
+                    "additionalProperties": { "$ref": "#/$defs/fieldName" }
+                  },
+                  "decision": { "$ref": "#/$defs/decision" }
+                },
+                "additionalProperties": false,
+                "if": { "required": ["decision"] },
+                "then": {
+                  "required": ["input"],
+                  "properties": {
+                    "train": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" },
+                    "input": {
+                      "type": "object",
+                      "required": ["about"],
+                      "propertyNames": { "const": "about" }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "train": { "not": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" } }
+                  }
                 }
+              },
+              {
+                "description": "A state that spawns another machine of the file: its id, and the context field its child's id goes into.",
+                "type": "object",
+                "required": ["spawns", "childId"],
+                "properties": {
+                  "spawns": { "$ref": "#/$defs/machineId" },
+                  "childId": { "$ref": "#/$defs/fieldName" }
+                },
+                "additionalProperties": false
               }
-            },
-            "else": {
-              "properties": {
-                "train": { "not": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" } }
-              }
-            }
+            ]
           }
+        },
+        "ends": {
+          "description": "The states the machine ends in when another machine's state spawned it: done gives the parent its done outcome, failed its failed outcome.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/member" },
+          "additionalProperties": { "enum": ["done", "failed"] }
         },
         "effects": {
           "description": "The ISnapshotEffect interface each effect-bound trigger runs, by its full name. Paired one for one with the IR's edges that run an effect.",

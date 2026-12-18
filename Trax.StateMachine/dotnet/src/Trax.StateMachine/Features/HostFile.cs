@@ -130,6 +130,7 @@ internal sealed record HostFile(
             "movedBy",
             "triggers",
             "invokes",
+            "ends",
             "effects",
             "handlers",
             "migrations"
@@ -170,6 +171,7 @@ internal sealed record HostFile(
             Reductions = reductions,
             Lookups = lookups,
             LookupParameters = parameters,
+            Ends = ReadEnds(at, machine),
             Migrations = migrations,
             KeyedBy = keyedBy,
             ReadBy = readBy,
@@ -237,6 +239,11 @@ internal sealed record HostFile(
                 var v = at["invokes"][state];
                 Names.MemberAt(v, JsonValue.Create(state));
                 var invoke = v.Object(node);
+                if (invoke.ContainsKey("spawns"))
+                {
+                    invokes[state] = ReadSpawn(v, state, invoke);
+                    continue;
+                }
                 v.Closed(invoke, "train", "input", "decision");
                 var input = new Dictionary<string, string>(StringComparer.Ordinal);
                 if (invoke.ContainsKey("input"))
@@ -257,6 +264,34 @@ internal sealed record HostFile(
                 invokes[state] = new HostInvoke(state, train, input) { Decision = decision };
             }
         return invokes;
+    }
+
+    // A state that spawns a machine: the child's id, and the context field its id goes into.
+    private static HostInvoke ReadSpawn(At at, string state, JsonObject invoke)
+    {
+        at.Closed(invoke, "spawns", "childId");
+        return new HostInvoke(
+            state,
+            Train: "",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+        )
+        {
+            Spawns = Names.MachineIdAt(at["spawns"], invoke["spawns"]),
+            ChildId = Names.FieldNameAt(at["childId"], at.Required(invoke, "childId")),
+        };
+    }
+
+    // The states a spawned machine ends in, each done or failed.
+    private static SortedDictionary<string, string> ReadEnds(At at, JsonObject machine)
+    {
+        var ends = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (machine.ContainsKey("ends"))
+            foreach (var (state, kind) in at["ends"].Object(machine["ends"]))
+            {
+                Names.MemberAt(at["ends"][state], JsonValue.Create(state));
+                ends[state] = at["ends"][state].OneOf(kind, "done", "failed");
+            }
+        return ends;
     }
 
     // The library train that asks a decision runs with one, given only the judged field; any other train has none.

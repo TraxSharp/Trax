@@ -349,7 +349,7 @@ internal sealed partial record Glossary(
                 Context: null,
                 ContextNames: null
             );
-        at.Closed(shape, "phrase", "committed", "requires", "context");
+        at.Closed(shape, "phrase", "committed", "requires", "context", "ends");
         var phrase = Names.PhraseAt(at["phrase"], at.Required(shape, "phrase"));
         if (shape.ContainsKey("committed"))
             at["committed"].True(shape["committed"]);
@@ -366,7 +366,12 @@ internal sealed partial record Glossary(
             requires,
             context,
             contextNames
-        );
+        )
+        {
+            Ends = shape.ContainsKey("ends")
+                ? at["ends"].OneOf(shape["ends"], "done", "failed")
+                : null,
+        };
     }
 
     /// <summary>The most parts a keyed system machine's key has.</summary>
@@ -476,11 +481,37 @@ internal sealed partial record Glossary(
                 0,
                 Names.MemberAt,
                 (a, state, invoke) =>
-                    invoke.ContainsKey("decides")
-                        ? ReadDecides(a, state, invoke, decisions)
-                        : ReadInvoke(a, state, invoke)
+                    invoke.ContainsKey("decides") ? ReadDecides(a, state, invoke, decisions)
+                    : invoke.ContainsKey("spawns") ? ReadSpawn(a, state, invoke)
+                    : ReadInvoke(a, state, invoke)
             )
             : new(StringComparer.Ordinal);
+
+    // A state that spawns a machine, and where the parent goes when the child ends, fails or disappears.
+    private static GlossaryInvoke ReadSpawn(At at, string state, JsonObject invoke)
+    {
+        at.Closed(invoke, "spawns", "outcomes");
+        var child = Names.MachineIdAt(at["spawns"], invoke["spawns"]);
+        var outcomes = Map(
+            at["outcomes"],
+            at.Required(invoke, "outcomes"),
+            1,
+            Names.PhraseAt,
+            ReadOutcome
+        );
+        return new GlossaryInvoke(
+            state,
+            Train: "",
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            [],
+            [],
+            outcomes,
+            new Dictionary<string, JsonObject>(StringComparer.Ordinal)
+        )
+        {
+            Spawns = child,
+        };
+    }
 
     private static GlossaryInvoke ReadInvoke(At at, string state, JsonObject invoke)
     {
@@ -613,7 +644,10 @@ internal sealed partial record Glossary(
             if (invoke.Decision is { } decision)
                 CheckDecides(m["invokes"][invoke.State], machine, invoke, decision);
             CheckInvoke(m, machine, invoke, steps);
+            if (invoke.Spawns is not null)
+                CheckSpawn(m["invokes"][invoke.State], machine, invoke);
         }
+        CheckEnds(m, machine);
 
         foreach (var link in machine.Links.Values)
             CheckLink(m, machine, link, steps);
@@ -817,6 +851,75 @@ internal sealed partial record Glossary(
                     [phrase]
                     .Fail($"is a {outcome.Kind} outcome, which has no output to give.");
         }
+    }
+
+    // A spawn names another machine of the glossary, owned the way its parent is, so its child is the parent's owner's
+    // (or the system's); the child declares where it ends; and its readers are among the parent's, so spawning a child
+    // never lets anyone read what they could not read in the parent. Its id goes into a uuid context field of the
+    // spawning state.
+    private void CheckSpawn(At v, GlossaryMachine machine, GlossaryInvoke invoke)
+    {
+        var id = invoke.Spawns.NotNull();
+        if (
+            !Machines.TryGetValue(id, out var child)
+            || string.Equals(id, machine.Id, StringComparison.Ordinal)
+        )
+            throw v["spawns"].Fail($"'{id}' is not another machine of the glossary.");
+        if (
+            child.IsSystem != machine.IsSystem
+            || !(child.OwnedBy ?? [])
+                .Order(StringComparer.Ordinal)
+                .SequenceEqual(
+                    (machine.OwnedBy ?? []).Order(StringComparer.Ordinal),
+                    StringComparer.Ordinal
+                )
+        )
+            throw v["spawns"]
+                .Fail(
+                    $"'{id}' is not owned the way '{machine.Id}' is, and a child is its parent's owner's."
+                );
+        if (!child.Shapes.Values.Any(s => s.Ends is not null))
+            throw v["spawns"]
+                .Fail(
+                    $"'{id}' ends in none of its states, so the parent would wait for good: mark one 'ends'."
+                );
+        foreach (
+            var reader in child.ReadBy.Where(r =>
+                !machine.ReadBy.Contains(r, StringComparer.Ordinal)
+            )
+        )
+            throw v["spawns"]
+                .Fail(
+                    $"'{id}' is read by '{reader}', who does not read '{machine.Id}': a spawn may not widen who reads it."
+                );
+        var childId = invoke.ChildId.NotNull();
+        var field = machine
+            .ContextOf(invoke.State)
+            .OfType<JsonObject>()
+            .FirstOrDefault(f =>
+                string.Equals(f["name"]?.GetValue<string>(), childId, StringComparison.Ordinal)
+            );
+        if (
+            field is null
+            || !string.Equals(field["format"]?.GetValue<string>(), "uuid", StringComparison.Ordinal)
+            || field["nullable"]?.GetValue<bool>() != true
+        )
+            throw v["spawns"]
+                .Fail(
+                    $"writes the child's id into '{childId}', which must be a context field of {invoke.State}, a uuid that may be empty."
+                );
+    }
+
+    // A state the machine ends in waits on nothing: it neither runs a train nor spawns a machine.
+    private static void CheckEnds(At m, GlossaryMachine machine)
+    {
+        foreach (var shape in machine.Shapes.Values.Where(s => s.Ends is not null))
+            if (machine.Invokes.ContainsKey(shape.Name))
+                throw m["states"]
+                    [shape.Name]["ends"]
+                    .Fail(
+                        $"is on {shape.Name}, which {machine.Invokes[shape.Name].Doing}; a state the machine ends in waits on nothing."
+                    );
     }
 
     private void CheckLink(

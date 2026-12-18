@@ -26,4 +26,16 @@ internal interface IIrStateBuilder<TState, TTrigger>
         Func<JsonObject, string?, TInput> input
     )
         where TTrain : Trax.Effect.Services.ServiceTrain.IServiceTrain<TInput, TOutput>;
+
+    /// <summary>
+    /// <see cref="IStateBuilder{TState,TTrigger}.Spawns{TChild,TContext,TOutput}"/> for a machine replayed from its IR:
+    /// the child is the registered machine whose id is <paramref name="machine"/>, its id goes into
+    /// <paramref name="childIdField"/>, and the parent reads <paramref name="output"/> of its context when it ends.
+    /// The child starts with its declared initial context.
+    /// </summary>
+    IInvokeBuilder<TState, TTrigger> SpawnsMachine(
+        string machine,
+        string childIdField,
+        ContextSchema output
+    );
 }
