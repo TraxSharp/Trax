@@ -125,7 +125,7 @@ internal sealed partial class ClientGenerator
             foreach (var name in ProgressNames.Concat(ProgressTypeNames))
                 names.Claim(name, "runProgress");
         foreach (var view in manifest.Views)
-        foreach (var name in ViewNames(view))
+        foreach (var name in ViewNames(view, PushOf(manifest, view)))
             names.Claim(name, $"the view {view.Operation}");
     }
 
@@ -331,7 +331,7 @@ internal sealed partial class ClientGenerator
         {
             files.Add(new("views.g.ts", ViewsModule(manifest, types)));
             index.Append(
-                $"export {{ {string.Join(", ", manifest.Views.SelectMany(v => ViewNames(v).Select((n, i) => i == 1 ? "type " + n : n)))} }} from \"./views.g\";\n"
+                $"export {{ {string.Join(", ", manifest.Views.SelectMany(v => ViewNames(v, PushOf(manifest, v)).Select((n, i) => i == 1 ? "type " + n : n)))} }} from \"./views.g\";\n"
             );
         }
     }
@@ -1774,7 +1774,7 @@ internal sealed partial class ClientGenerator
     // A view's exports: its read function, its result type and its document's id. The result is not named for the
     // view's GraphQL type ({Pascal}View), which types.g.ts declares. The view's own name is only ever part of these or
     // a string, so a reserved word ("new") names a view; what is checked is each name the module declares.
-    private static string[] ViewNames(ClientManifestDocument view)
+    private static string[] ViewNames(ClientManifestDocument view, ClientManifestDocument? push)
     {
         if (!TypeScript.IsIdentifier(view.Operation))
             throw new InvalidOperationException(
@@ -1787,8 +1787,27 @@ internal sealed partial class ClientGenerator
             TypeScript.Identifier($"read{pascal}View", "view's read function"),
             TypeScript.TypeName($"{pascal}ViewResult", "view's result type"),
             TypeScript.Identifier($"{Lower(pascal)}ViewDocumentId", "view's document id"),
+            .. push is null
+                ? Array.Empty<string>()
+                :
+                [
+                    TypeScript.Identifier($"watch{pascal}View", "view's watch function"),
+                    TypeScript.Identifier(
+                        $"{Lower(pascal)}ViewPushDocumentId",
+                        "view's push document id"
+                    ),
+                ],
         ];
     }
+
+    // The view's push document, when the host serves one.
+    private static ClientManifestDocument? PushOf(
+        ClientManifest manifest,
+        ClientManifestDocument view
+    ) =>
+        manifest.ViewPushes.FirstOrDefault(p =>
+            string.Equals(p.Operation, view.Operation, StringComparison.Ordinal)
+        );
 
     // One function per view the host serves from features, each sending the view's persisted document.
     private static string ViewsModule(ClientManifest manifest, SdlTypes types)
@@ -1799,7 +1818,8 @@ internal sealed partial class ClientGenerator
         foreach (var view in manifest.Views.OrderBy(v => v.Operation, StringComparer.Ordinal))
         {
             var owner = $"the view {view.Operation}";
-            var names = ViewNames(view);
+            var push = PushOf(manifest, view);
+            var names = ViewNames(view, push);
             var pascal = TypeScript.Upper(view.Operation);
             var result = selections.Of(
                 SdlTypes.ParseType($"{pascal}View!", owner).NotNull(),
@@ -1830,10 +1850,16 @@ internal sealed partial class ClientGenerator
                         + $"  return sendDocument({names[2]}, {{}}, [\"views\", {TypeScript.Literal(view.Operation)}]);\n"
                 )
                 .Append("}\n\n");
+            if (push is not null)
+                body.Append(ViewPush(view.Operation, push, names));
         }
         var sb = new StringBuilder(Header);
         sb.Append("import \"./format.g\";\n");
-        sb.Append("import { sendDocument } from \"./client.g\";\n");
+        sb.Append(
+            manifest.ViewPushes.Count > 0
+                ? "import { sendDocument, traxGeneration, traxSocket, TraxOperationError } from \"./client.g\";\n"
+                : "import { sendDocument } from \"./client.g\";\n"
+        );
         if (used.Count > 0)
             sb.Append(
                 $"import type {{ {string.Join(", ", used.Order(StringComparer.Ordinal))} }} from \"./types.g\";\n"

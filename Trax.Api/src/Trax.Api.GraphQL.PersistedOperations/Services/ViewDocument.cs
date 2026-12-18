@@ -12,14 +12,19 @@ namespace Trax.Api.GraphQL.PersistedOperations.Services;
 internal sealed record ViewDocument(string Id, string Field, string Text, string ShapeHash)
     : GeneratedDocument(Id, Text)
 {
-    /// <inheritdoc />
-    public override string Slot => ViewDocuments.SlotFor(Field);
+    /// <summary>Whether this is the view's push, <c>&lt;view&gt;ViewChanged</c>, rather than its query.</summary>
+    public bool Push { get; init; }
 
     /// <inheritdoc />
-    public override string Owner => $"view '{Field}'";
+    public override string Slot =>
+        ViewDocuments.SlotFor(Push ? MachineViewTypeModule.PushFieldOf(Field) : Field);
 
     /// <inheritdoc />
-    public override string Description => $"Generated for the view '{Field}', shape {ShapeHash}.";
+    public override string Owner => Push ? $"view '{Field}' push" : $"view '{Field}'";
+
+    /// <inheritdoc />
+    public override string Description =>
+        $"Generated for the view '{Field}'{(Push ? ", its push" : "")}, shape {ShapeHash}.";
 
     /// <inheritdoc />
     public override bool Matches(string stored) =>

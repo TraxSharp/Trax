@@ -23,7 +23,9 @@ internal static class MachineViewReader
 {
     /// <summary>
     /// The view as JSON: one key per machine it reads, a list of at most <paramref name="rowLimit"/> rows for a user
-    /// machine and one row (or null) for a system machine.
+    /// machine and one row (or null) for a system machine. A push reads the view again after each write it may see, and
+    /// passes the same <paramref name="recorded"/> to each read: a row of another owner's instance is recorded the first
+    /// time the stream shows it, not on every read.
     /// </summary>
     internal static async Task<JsonObject> Read(
         IDataContext context,
@@ -32,7 +34,8 @@ internal static class MachineViewReader
         IReadOnlyDictionary<string, IMachine> machines,
         int rowLimit,
         TimeProvider time,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        ISet<long>? recorded = null
     )
     {
         var result = new JsonObject();
@@ -56,6 +59,8 @@ internal static class MachineViewReader
                     )
                     .ConfigureAwait(false);
         }
+        if (recorded is not null)
+            reads = [.. reads.Where(r => recorded.Add(r.RowId))];
         await MachineReads.Record(context, reads, time, cancellationToken).ConfigureAwait(false);
         return result;
     }
@@ -112,9 +117,7 @@ internal static class MachineViewReader
         foreach (
             var r in rows.Where(r => !string.Equals(r.UserKey, userKey, StringComparison.Ordinal))
         )
-            reads.Add(
-                new(at.Machine, r.Id, r.RowId, r.UserKey ?? "", userKey, $"view:{at.View}")
-            );
+            reads.Add(new(at.Machine, r.Id, r.RowId, r.UserKey ?? "", userKey, $"view:{at.View}"));
         // Read newest first to take the newest; listed oldest first, as a view always lists them.
         rows.Reverse();
         return new JsonArray(

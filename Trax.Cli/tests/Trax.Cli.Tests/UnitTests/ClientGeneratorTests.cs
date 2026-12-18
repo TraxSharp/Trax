@@ -492,6 +492,68 @@ public partial class ClientGeneratorTests
             );
     }
 
+    [Test]
+    public async Task A_view_with_a_push_gets_a_watch_function_that_subscribes_by_its_id()
+    {
+        const string push =
+            "subscription OrdersViewChanged { ordersViewChanged { vOrder { id status } } }";
+        var manifest = ClientManifests.Sample() with
+        {
+            Views =
+            [
+                new ClientManifestDocument
+                {
+                    Id = "trax_view_orders_" + new string('a', 64) + new string('b', 16),
+                    Operation = "orders",
+                    Document = "query OrdersView { views { orders { vOrder { id status } } } }",
+                },
+            ],
+            ViewPushes =
+            [
+                new ClientManifestDocument
+                {
+                    Id = "trax_view_ordersViewChanged_" + new string('c', 64) + new string('d', 16),
+                    Operation = "orders",
+                    Document = push,
+                },
+            ],
+            Types =
+                ClientManifests.Sample().Types
+                + """
+
+                    type OrdersView {
+                      vOrder: [OrdersVOrderRow!]!
+                    }
+
+                    type OrdersVOrderRow {
+                      id: UUID!
+                      status: String
+                    }
+
+                    scalar UUID
+                    """,
+        };
+
+        var files = await RenderAsync(manifest).ConfigureAwait(false);
+        var views = Text(files, "views.g.ts");
+
+        views
+            .Should()
+            .Contain("export const ordersViewPushDocumentId = \"trax_view_ordersViewChanged_")
+            .And.Contain("export function watchOrdersView(")
+            .And.Contain("onView: (view: OrdersViewResult) => void,")
+            .And.Contain("id: ordersViewPushDocumentId")
+            .And.Contain("onView(result.data.ordersViewChanged)")
+            .And.Contain("import { sendDocument, traxGeneration, traxSocket, TraxOperationError }")
+            .And.NotContain(push, "a document is sent by its id, never its text");
+        Text(files, "index.g.ts")
+            .Should()
+            .Contain(
+                "export { readOrdersView, type OrdersViewResult, ordersViewDocumentId, watchOrdersView, "
+                    + "ordersViewPushDocumentId } from \"./views.g\";"
+            );
+    }
+
     // The view's name is only ever written inside longer names (readNewView) or as a string, so a word TypeScript
     // reserves names a view as well as any other.
     [TestCase("new", "New")]

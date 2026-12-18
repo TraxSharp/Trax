@@ -19,7 +19,7 @@ namespace Trax.Api.GraphQL.TypeModules;
 
 /// <summary>
 /// Builds the <c>views</c> root (ADR <c>Trax.Docs/adr/0058</c>): one query field per view a host serves from features.
-/// In each, a user machine the view reads is a list of the caller's own instances (the newest
+/// In each, a user machine the view reads is a list of the instances the caller may read (the newest
 /// <see cref="StateMachineOptions.ViewRowLimit"/> of them), its <c>id</c> and the view's fields
 /// of it, and a system machine is the one instance at its key. A view is read only by its readers, the actors the
 /// features show reading it: every other caller is refused <c>FORBIDDEN</c> before anything is read. Each user machine
@@ -66,6 +66,7 @@ internal sealed partial class MachineViewTypeModule(
             types.Add(ViewType(view, pascal, viewType));
             fields.Add((Camel(pascal), viewType, view));
         }
+        CheckPushNames(machines, fields);
 
         types.Add(
             new ObjectTypeExtension(d =>
@@ -81,6 +82,8 @@ internal sealed partial class MachineViewTypeModule(
                         .Resolve(ctx => ReadAsync(ctx, view, byName));
             })
         );
+        if (fields.Count > 0)
+            types.Add(PushFields(fields, byName));
         return new ValueTask<IReadOnlyCollection<ITypeSystemMember>>(types);
     }
 
@@ -133,7 +136,10 @@ internal sealed partial class MachineViewTypeModule(
                 var field = d.Field(MachineSurface.FieldName(read.Machine));
                 if (read.Key is null)
                     field
-                        .Description($"The caller's own instances of '{read.Machine}'.")
+                        .Description(
+                            $"The instances of '{read.Machine}' the caller may read: their own, "
+                                + "and every owner's for a role the machine is read by."
+                        )
                         .Type(
                             new NonNullTypeNode(
                                 new ListTypeNode(new NonNullTypeNode(new NamedTypeNode(row)))
@@ -214,25 +220,14 @@ internal sealed partial class MachineViewTypeModule(
                     .SetCode("UNAUTHENTICATED")
                     .Build()
             );
-        // Without a caller authorization the caller holds no role, as a machine's own rules read it.
-        var caller = ctx.Services.GetService<ICallerAuthorization>();
-        if (!view.Readers.IsAnyAuthenticated)
-        {
-            foreach (var set in view.Readers.RoleSets)
-                if (caller is null || !set.Any(caller.IsInRole))
-                    throw new GraphQLException(
-                        ErrorBuilder
-                            .New()
-                            .SetMessage("You may not do this.")
-                            .SetCode("FORBIDDEN")
-                            .Build()
-                    );
-        }
+        var caller = CallerRules.Client(userKey, ctx.Services.GetService<ICallerAuthorization>());
+        if (!IsReader(view, caller))
+            throw new GraphQLException(Forbidden());
         return await MachineViewReader
             .Read(
                 ctx.Services.GetRequiredService<IDataContext>(),
                 view,
-                CallerRules.Client(userKey, caller),
+                caller,
                 byName,
                 ctx.Services.GetService<StateMachineOptions>()?.ViewRowLimit
                     ?? StateMachineOptions.DefaultViewRowLimit,
@@ -241,6 +236,15 @@ internal sealed partial class MachineViewTypeModule(
             )
             .ConfigureAwait(false);
     }
+
+    // Whether the caller is one of the view's readers. Without a caller authorization the caller holds no role, as a
+    // machine's own rules read it.
+    private static bool IsReader(HostView view, Actor.Client caller) =>
+        view.Readers.IsAnyAuthenticated
+        || view.Readers.RoleSets.All(set => set.Any(caller.IsInRole));
+
+    private static IError Forbidden() =>
+        ErrorBuilder.New().SetMessage("You may not do this.").SetCode("FORBIDDEN").Build();
 
     private static string RowTypeName(string view, string machine) =>
         Views.RowTypeName(view, machine);

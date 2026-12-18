@@ -115,7 +115,7 @@ public class MachineViewDocumentsTests
             .ConfigureAwait(false);
         return ViewDocuments
             .Generate(executor.Schema)
-            .Single(d => string.Equals(d.Field, field, StringComparison.Ordinal))
+            .Single(d => !d.Push && string.Equals(d.Field, field, StringComparison.Ordinal))
             .Id;
     }
 }
