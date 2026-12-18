@@ -69,7 +69,7 @@ internal static class LexiconSyntax
         new("Clears", "Clears", [Block.Trigger]),
         new("Resets", "Resets", [Block.Trigger]),
         new("Reduces with:", "Reduces with: <reduction>", [Block.Trigger]),
-        new("Guarded by:", "Guarded by: <guard>", [Block.Trigger]),
+        new("Guarded by:", "Guarded by: <guard>, <guard>", [Block.Trigger]),
         new("Also guarded by:", "Also guarded by: <guard>", [Block.Trigger]),
         new("Moved by:", "Moved by: <actor>, <actor>", [Block.Trigger]),
         new(

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "anyAuthenticated": true
+    }
+  },
+  "machines": {
+    "return": {
+      "ownedBy": "customer",
+      "noun": "return",
+      "start": "has a return",
+      "initial": "Draft",
+      "states": {
+        "Draft": "is a draft",
+        "Sent": "is sent"
+      },
+      "triggers": {
+        "Send": {
+          "phrase": "sends {subject} because {reason}",
+          "input": [
+            {
+              "name": "reason",
+              "type": "string",
+              "nullable": false,
+              "constraints": []
+            }
+          ],
+          "reduce": {
+            "reduce": "keep"
+          },
+          "guard": "hasReason",
+          "checks": [
+            "shortReason"
+          ]
+        }
+      },
+      "guards": {
+        "hasReason": {
+          "holds": "gives a reason",
+          "fails": "gives no reason",
+          "rule": {
+            "rule": "nonEmpty",
+            "source": "input",
+            "field": "reason"
+          }
+        },
+        "shortReason": {
+          "holds": "gives a short reason",
+          "fails": "gives a reason that is too long",
+          "rule": {
+            "rule": "length",
+            "source": "input",
+            "field": "reason",
+            "op": "lte",
+            "value": 200
+          }
+        }
+      }
+    }
+  }
+}

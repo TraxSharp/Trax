@@ -109,15 +109,17 @@ A machine has `Owned by:` or one of the three `System` lines, and is refused wit
 | `Clears` | alone | `reduce: clear` |
 | `Resets` | alone | `reduce: reset` |
 | `Reduces with:` | `Reduces with: checkout:add-item` | `reduce: custom` |
-| `Guarded by:` | `Guarded by: hasLoaves` | `guard` |
-| `Also guarded by:` | `Also guarded by: underTenLoaves`, one per line, after `Guarded by:` | `checks` |
+| `Guarded by:` | `Guarded by: hasLoaves`, or `Guarded by: hasLoaves, underTenLoaves` | `guard`, the first named; each after it is one of `checks`, in order |
+| `Also guarded by:` | `Also guarded by: underTenLoaves`, one per line | `checks`, after those `Guarded by:` names |
 | `Moved by:` | `Moved by: staff`, under a `Trigger:` | `movedBy`, the actors whose people fire the trigger on every owner's instances, each move recorded. Each is also under `Read by:`; not on an effect's trigger |
 | `Effect:` | `Effect: Shop.Effects.ICharge, key prefix "checkout:charge", example "rcpt-1"`; the key prefix may be left out | `effect` |
 
 A trigger reduces once: one of `Sets:`, `Keeps`, `Clears`, `Resets` and `Reduces with:`.
 
-A trigger with `Also guarded by:` lines needs every guard it names to hold. Each needs a scenario refused because it is
-the first of them to fail, with what the person is told: that message is the one the refusal carries when it fails.
+A trigger with more than one guard needs every guard it names to hold, tried in the order written: `Guarded by: a, b`
+is the same as `Guarded by: a` with `Also guarded by: b`. Each needs a scenario refused because it is the first of them
+to fail, with what the person is told: that message is the one the refusal carries when it fails, so the order decides
+which message comes first.
 
 ### Under `Guard:`
 

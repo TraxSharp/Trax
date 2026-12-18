@@ -502,12 +502,15 @@ internal sealed class LexiconParser
         throw new InvalidOperationException($"{line.Keyword.Text} has no reader under State:.");
     }
 
-    private static void GuardedBy(LxTrigger trigger, string guard, int line)
+    // The first guard a line names is the trigger's guard; any after it are checks, in order and before those of any
+    // Also guarded by: line, so the order written is the order they are tried in.
+    private static void GuardedBy(LxTrigger trigger, List<string> guards, int line)
     {
         if (trigger.Guard is not null)
             throw Again("Guarded by:", trigger.GuardLine);
-        trigger.Guard = guard;
+        trigger.Guard = guards[0];
         trigger.GuardLine = line;
+        trigger.Checks.InsertRange(0, guards.Skip(1).Select(g => (g, line)));
     }
 
     // What a trigger needs to move and who fires it: its guard, the guards it also needs, the actors who move another
@@ -517,7 +520,7 @@ internal sealed class LexiconParser
         switch (line.Keyword.Text)
         {
             case "Guarded by:":
-                GuardedBy(trigger, c.Word("a guard"), n);
+                GuardedBy(trigger, c.Words("a guard"), n);
                 return null;
             case "Also guarded by:":
                 trigger.Checks.Add((c.Word("a guard"), n));

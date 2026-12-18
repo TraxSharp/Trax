@@ -176,6 +176,66 @@ public partial class LexiconTests
     private static partial Regex Columns { get; }
 
     [Test]
+    public void Guards_on_one_line_elaborate_as_a_guard_and_its_also_guarded_by_lines()
+    {
+        var path = Path.Combine(Valid, "guards-on-one-line.lexicon");
+        var text = File.ReadAllText(path);
+        var twoLines = text.Replace(
+            "Guarded by: hasReason, shortReason",
+            "Guarded by: hasReason\n    Also guarded by: shortReason",
+            StringComparison.Ordinal
+        );
+
+        twoLines.Should().NotBe(text);
+        Lexicon
+            .Read(path, twoLines)
+            .Json.Should()
+            .Be(Lexicon.Read(path, text).Json)
+            .And.NotBeNull();
+    }
+
+    [Test]
+    public void Guards_named_on_one_line_come_before_an_also_guarded_by_line()
+    {
+        const string lexicon = """
+            Version: 1
+            Actor: customer "a customer"
+              Any signed-in
+            Machine: return
+              Owned by: customer
+              State: Draft "is a draft"
+              Trigger: Send "sends {subject} with {a} {b} {c}"
+                Input: a is a string
+                Input: b is a string
+                Input: c is a string
+                Keeps
+                Also guarded by: third
+                Guarded by: first, second
+              Guard: first when input a is not empty
+              Guard: second when input b is not empty
+              Guard: third when input c is not empty
+            """;
+
+        var reading = Lexicon.Read("order.lexicon", lexicon);
+
+        reading.Problems.Should().BeEmpty();
+        var trigger = JsonNode
+            .Parse(reading.Json.NotNull())
+            .NotNull()["machines"]
+            .NotNull()["return"]
+            .NotNull()["triggers"]
+            .NotNull()["Send"]
+            .NotNull();
+        trigger["guard"].NotNull().GetValue<string>().Should().Be("first");
+        trigger["checks"]
+            .NotNull()
+            .AsArray()
+            .Select(c => c.NotNull().GetValue<string>())
+            .Should()
+            .Equal("second", "third");
+    }
+
+    [Test]
     public void A_lone_surrogate_in_quotes_is_a_problem_at_its_line()
     {
         var reading = Lexicon.Read(
