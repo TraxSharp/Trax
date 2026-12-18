@@ -12,14 +12,17 @@ import {
   fileName,
   focusOf,
   movesOf,
+  outsiderOf,
+  pageOf,
   playedAt,
   timeOf,
-  viewOf,
+  STATE_LABEL,
+  type CheckoutPage,
   type Described,
   type LivePlayback,
   type LiveRecordings,
-  type Screen,
 } from "@/lib/live-replay";
+import { STAGES, stageOfState } from "@/lib/order-replay";
 import { replayNow } from "@/lib/replay-pace";
 import { HUE, NEUTRAL } from "@/lib/hue";
 
@@ -112,10 +115,10 @@ export default function LiveReplay() {
         </ToolButton>
       </ReplayToolbar>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ScreenView screen="laptop" title="Ada" subtitle="her laptop" at={at} />
-        <ScreenView screen="phone" title="Ada" subtitle="her phone" at={at} />
-        <ScreenView screen="outsider" title="Bo" subtitle="another customer" at={at} />
+      <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Laptop at={at} />
+        <AdasPhone at={at} />
+        <BosPhone at={at} />
       </div>
 
       <CodeFold label="What each screen sent and received, and the code that ran" pulse={played.length} color={latestTone(played)}>
@@ -145,50 +148,138 @@ function useStickToEnd(count: number) {
   return box;
 }
 
-function ScreenView({ screen, title, subtitle, at }: { screen: Screen; title: string; subtitle: string; at: number }) {
-  const view = viewOf(scenario, screen, at);
-  const box = useStickToEnd(view.lines.length);
+// How long, in recording time, a screen marks a change it was just pushed.
+const FRESH_MS = 900;
+const STEPS = ["Cart", "Address", "Payment", "Placing", "Placed"];
+const money = (n: number) => `$${n.toFixed(2)}`;
+
+/** Ada's checkout as the shop's page draws it: the state, how far along it is, and what she has filled in. */
+function CheckoutScreen({ page, at }: { page: CheckoutPage; at: number }) {
+  const stage = page.state ? stageOfState(page.state) : null;
+  const color = stage ? STAGES[stage].color : "var(--text-muted)";
+  const fresh = page.pushedAt != null && at - page.pushedAt < FRESH_MS;
+  const reached = page.state ? STEPS.indexOf(page.state) : -1;
   return (
-    <div className="flex min-w-0 justify-center">
-      <PhoneFrame height="h-[440px] lg:h-[500px]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-bg-primary">
+      <div className="border-b border-border px-4 pb-3 pt-4">
+        <div className="flex items-center gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Your checkout</p>
+          {page.live && <span className="ml-auto rounded-full border border-accent/40 px-2 py-px text-[10px] text-accent-bright">live</span>}
+        </div>
+        <p className="text-xs text-text-secondary">The shop</p>
+        <p className="mt-3 text-xl font-semibold transition-colors" style={{ color }}>
+          {page.state ? (STATE_LABEL[page.state] ?? page.state) : "Not started"}
+        </p>
+        <p className={`mt-0.5 min-h-[1.5em] text-xs transition-colors duration-300 ${fresh ? "text-accent-bright" : "text-text-muted"}`}>
+          {page.revision != null ? `${fresh ? "Updated just now" : "Up to date"} · revision ${page.revision}` : ""}
+        </p>
+        <ol className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1 text-[10px] text-text-muted" aria-label="The checkout's states">
+          {STEPS.map((label, i) => {
+            const c = STAGES[stageOfState(label)].color;
+            const at = i < reached ? "past" : i === reached ? "current" : "ahead";
+            return (
+              <li key={label} className="flex items-center gap-1">
+                {i > 0 && <span className="h-px w-1.5 bg-border" />}
+                <span
+                  className="h-2 w-2 rounded-full border border-border"
+                  style={at === "ahead" ? undefined : { borderColor: c, background: at === "current" ? c : "transparent" }}
+                />
+                <span style={at === "current" ? { color: c } : undefined}>{label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+      <dl className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-3 text-xs">
+        <Field name="Cart">
+          {page.cart.length ? page.cart.map((l) => `${l.quantity} × ${l.name}  ${money(l.quantity * l.unitPrice)}`).join(", ") : null}
+        </Field>
+        <Field name="Send to">{page.address}</Field>
+        <Field name="Pay by">{page.payment}</Field>
+        {page.order && <p className="text-text-muted">{page.order}</p>}
+      </dl>
+      {page.action && (
+        <div className="border-t border-border px-4 py-3">
+          <span
+            className={`block rounded-md px-3 py-1.5 text-center text-xs font-medium transition-colors ${
+              page.action.pressed ? "bg-accent text-accent-ink" : "border border-border text-text-muted"
+            }`}
+          >
+            {page.action.label}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3">
+      <dt className="w-14 shrink-0 text-text-muted">{name}</dt>
+      <dd className={children ? "text-text-primary" : "text-text-muted/60"}>{children ?? "Not yet"}</dd>
+    </div>
+  );
+}
+
+/** Ada's laptop: a browser window on the shop, with the button she presses next. */
+function Laptop({ at }: { at: number }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[460px] flex-col">
+      <div className="flex h-[380px] flex-col overflow-hidden rounded-t-xl border-[6px] border-b-0 border-[var(--phone-bezel)] bg-[var(--phone-body)]">
+        <div className="flex h-7 flex-none items-center gap-1.5 border-b border-border bg-bg-secondary px-3">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="h-2 w-2 rounded-full bg-text-muted/40" />
+          ))}
+          <span className="ml-3 flex-1 truncate rounded bg-bg-primary px-2 py-0.5 font-mono text-[10px] text-text-muted">shop.example/checkout</span>
+        </div>
+        <CheckoutScreen page={pageOf(scenario, "laptop", at)} at={at} />
+      </div>
+      <div className="h-3 rounded-b-xl bg-[var(--phone-bezel)]" />
+      <p className="mt-2 text-center text-xs text-text-muted">Ada, on her laptop</p>
+    </div>
+  );
+}
+
+function AdasPhone({ at }: { at: number }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center">
+      <PhoneFrame>
+        <CheckoutScreen page={pageOf(scenario, "phone", at)} at={at} />
+      </PhoneFrame>
+      <p className="mt-2 text-center text-xs text-text-muted">Ada, on her phone</p>
+    </div>
+  );
+}
+
+/** Bo has her checkout's id and asks for it; the shop answers as if there were none. */
+function BosPhone({ at }: { at: number }) {
+  const { asks } = outsiderOf(scenario, at);
+  const refused = asks.some((a) => a.answer != null);
+  return (
+    <div className="flex min-w-0 flex-col items-center">
+      <PhoneFrame>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-bg-primary">
-          <div className="border-b border-border px-4 pb-2.5 pt-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-text-primary">{title}</span>
-              {view.live && (
-                <span className="ml-auto rounded-full border border-accent/40 px-2 py-px text-[10px] text-accent-bright">live</span>
-              )}
-            </div>
-            <p className="mt-0.5 font-mono text-[11px] text-text-muted">{subtitle}</p>
+          <div className="border-b border-border px-4 pb-3 pt-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">A checkout by its id</p>
+            <p className="text-xs text-text-secondary">The shop · signed in as Bo</p>
+            <p className="mt-3 text-xl font-semibold" style={{ color: refused ? STAGES.failed.color : "var(--text-muted)" }}>
+              {refused ? "No such checkout" : asks.length ? "Asking..." : "Nothing asked yet"}
+            </p>
           </div>
-          <div ref={box} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-3">
-            {view.lines.length === 0 && (
-              <p className="text-sm text-text-muted">{screen === "outsider" ? "Signed in as Bo." : "Her checkout."}</p>
-            )}
-            {view.lines.map((line) =>
-              line.kind === "system" ? (
-                <p key={line.key} className="text-center text-xs text-text-muted">
-                  {line.text}
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 text-xs">
+            {asks.map((a) => (
+              <div key={a.key}>
+                <p className="text-text-primary">{a.label}</p>
+                <p className="mt-0.5 leading-relaxed" style={{ color: a.answer ? STAGES.failed.color : undefined }}>
+                  {a.answer ?? "Waiting for the shop"}
                 </p>
-              ) : (
-                <div key={line.key} className={`flex flex-col ${line.kind === "mine" ? "items-end" : "items-start"}`}>
-                  <span
-                    className={`max-w-[85%] rounded-2xl px-3 py-1.5 text-sm ${
-                      line.kind === "mine"
-                        ? "bg-accent text-accent-ink"
-                        : line.kind === "refused"
-                          ? "border border-derail/40 bg-derail/10 text-text-primary"
-                          : "bg-bg-tertiary text-text-primary"
-                    }`}
-                  >
-                    {line.text}
-                  </span>
-                </div>
-              ),
-            )}
+              </div>
+            ))}
           </div>
         </div>
       </PhoneFrame>
+      <p className="mt-2 text-center text-xs text-text-muted">Bo, another customer</p>
     </div>
   );
 }

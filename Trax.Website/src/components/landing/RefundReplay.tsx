@@ -353,9 +353,9 @@ function TimelinePanel({ lanes }: { lanes: TrackLane[] }) {
       {/* Room for three attempts, the most a run shows, so a requeue does not push the page down. */}
       <div className="mx-3 mt-3 hidden flex-1 flex-col justify-center gap-2 rounded-md border border-border bg-bg-primary/60 p-4 text-[11px] @3xl:flex">
         {lanes.map((lane) => (
-          <div key={lane.id} className="grid items-center gap-x-1.5" style={grid}>
+          <div key={lane.id} className="grid items-stretch gap-x-1.5" style={grid}>
             {/* The attempt's status under its name, so the steps get the width. */}
-            <span className="flex min-w-0 flex-col items-start gap-1">
+            <span className="flex min-w-0 flex-col items-start justify-center gap-1">
               <span className="truncate font-medium text-text-secondary">{lane.label}</span>
               {lane.status && <StatusPill status={lane.status} />}
             </span>
@@ -378,14 +378,19 @@ function SlotBox({ slot }: { slot: LaneSlot }) {
   return (
     <div
       title={slot.title ?? slot.label}
-      className={`relative h-11 overflow-hidden rounded border bg-bg-secondary transition-opacity ${tone.box} ${slot.dimmed ? "opacity-40" : ""}`}
+      className={`relative min-h-11 overflow-hidden rounded border bg-bg-secondary transition-opacity ${tone.box} ${slot.dimmed ? "opacity-40" : ""}`}
     >
       <div className={`absolute inset-y-0 left-0 transition-[width] duration-100 ${tone.fill}`} style={{ width: `${slot.fill * 100}%` }} />
-      {/* The note goes under the name, so a narrow box still shows the name whole. */}
-      <span className={`relative flex h-full flex-col justify-center px-2 text-[11px] font-medium leading-tight ${tone.text}`}>
-        <span className="truncate">{slot.label}</span>
-        {slot.note && <span className="truncate text-[9.5px] font-normal opacity-80">{slot.note}</span>}
+      {/* A long name wraps between its words rather than being cut off; the note goes under it. */}
+      <span className={`relative flex h-full flex-col justify-center px-2 py-1.5 text-[11px] font-medium leading-tight ${tone.text}`}>
+        <span>{words(slot.label)}</span>
+        {slot.note && <span className="text-[9.5px] font-normal opacity-80">{words(slot.note)}</span>}
       </span>
     </div>
   );
+}
+
+/** A name like RefundWithoutACheck, with a place to break before each word inside it. */
+function words(name: string) {
+  return name.split(/(?<=[a-z])(?=[A-Z])/).flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]));
 }

@@ -130,7 +130,7 @@ export default function OrderReplay() {
         </ToolbarPills>
       </ReplayToolbar>
 
-      <div className="grid gap-4 min-[1200px]:h-[420px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
+      <div className="grid gap-4 min-[1200px]:h-[440px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
         <TimelinePanel track={track} train="Placing the order, a workflow" />
         <PhonePanel view={view} />
       </div>
@@ -282,7 +282,7 @@ function PhonePanel({ view }: { view: ReturnType<typeof viewAt> | null }) {
   // The phone, showing the shop's page for her order.
   return (
     <div className="flex min-w-0 justify-center">
-      <PhoneFrame height="h-[420px]">
+      <PhoneFrame>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-bg-primary">
           <div className="border-b border-border px-4 pb-3 pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Your order</p>

@@ -7,7 +7,7 @@ import ReplayToolbar, { PrimaryButton, ToolButton } from "./ReplayToolbar";
 import StepButtons from "./StepButtons";
 import data from "@/data/feature-walk.json";
 import { KINDS, WALK, accessLines, derivedOf, featureBlocks, inFeature, kindOf, scenarioCount, type Customer, type Kind, type Part, type WalkData, type WalkStep } from "@/lib/feature-walk";
-import { NEUTRAL, alpha } from "@/lib/hue";
+import { HUE, NEUTRAL, alpha } from "@/lib/hue";
 
 // The online shop's returns feature acted out a moment at a time: Ada's phone, as the scenarios describe it, with the
 // lines each moment acts out lit in the feature and the parts they became lit on the return machine Trax derived from
@@ -326,12 +326,23 @@ function AccessPanel({ lit }: { lit: Lit }) {
   );
 }
 
-// Ada's app, as the scenarios describe it, in a phone: the returns view's status and reason, the order and reason
-// fields and the Send button the machine offers in the return's state, and what the server last told her.
+// The colour each state of a return is drawn in, as the checkout's states are in the sections below.
+const RETURN_HUE: Record<string, string> = {
+  Draft: HUE.slate,
+  Checking: HUE.gold,
+  Accepted: HUE.greenDeep,
+  Refused: HUE.rose,
+  Unchecked: HUE.rose,
+};
+
+// Ada's app, as the scenarios describe it, in the shop's own layout: the returns view's status and reason, the
+// order and reason fields and the Send button the machine offers in the return's state, and what the server last
+// told her.
 function Phone({ customer, step }: { customer: Customer | null; step: WalkStep | null }) {
   const fields = walk.glossary.glossary.views.returns?.fields;
+  const labels = fields?.status.labels ?? {};
   const state = customer?.state ?? null;
-  const label = state ? fields?.status.labels?.[state] : null;
+  const label = state ? labels[state] : null;
   // The moves the derived machine has from this state: the app offers Send only where there is one.
   const canSend = state ? walk.machine.ir.transitions.some((t) => t.from === state && t.trigger === "Send") : false;
   const acting = step?.actor === "Ada";
@@ -341,59 +352,89 @@ function Phone({ customer, step }: { customer: Customer | null; step: WalkStep |
   const viewLit = acting && step?.lit.includes("view:returns");
   const order = customer?.orderId ? `${customer.orderId.slice(0, 8)}…` : "";
   const fieldStyle = filling ? { borderColor: KINDS.command.color } : undefined;
+  const color = viewLit ? KINDS.view.color : state ? RETURN_HUE[state] : "var(--text-muted)";
+  // Sent, then checked, then how it ended: the end shown is the one it reached, or Accepted while it has none.
+  const end = state && ["Refused", "Unchecked"].includes(state) ? state : "Accepted";
+  const steps = ["Draft", "Checking", end];
+  const reached = state ? steps.indexOf(state) : -1;
   return (
-    <PhoneFrame ring={ring} height="h-[440px] lg:h-full lg:min-h-[420px]">
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-4 pt-3">
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm font-semibold text-text-primary">My returns</span>
-          <span className="font-mono text-xs text-text-muted">{state ? "Ada" : ""}</span>
-        </div>
-        {state === null ? (
-          <div className="flex flex-1 items-center justify-center text-sm text-text-muted">Not signed in</div>
-        ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-border bg-bg-primary p-3">
-            <div className="flex items-baseline justify-between">
-              <span className="font-mono text-sm text-text-primary">{order || "New return"}</span>
-              <span className="text-[10px] uppercase tracking-wider text-text-muted">return</span>
-            </div>
-            <div className="text-base font-semibold transition-colors" style={{ color: viewLit ? KINDS.view.color : NEUTRAL.text }}>
-              {label}
-            </div>
-            {state === "Draft" ? (
-              <div className="flex flex-col gap-2">
-                <div className="rounded-md border border-border bg-bg-secondary px-3 py-1.5 font-mono text-sm transition-colors" style={fieldStyle}>
-                  {order ? <span className="text-text-primary">{order}</span> : <span className="text-text-muted">Order number</span>}
-                </div>
-                <div
-                  className="rounded-md border border-border bg-bg-secondary px-3 py-1.5 text-sm transition-colors"
-                  style={viewLit ? { borderColor: KINDS.view.color, color: KINDS.view.color } : fieldStyle}
-                >
-                  {customer?.reason ? <span>{customer.reason}</span> : <span className="text-text-muted">Why are you sending it back?</span>}
-                </div>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  disabled={!canSend}
-                  className="rounded-md px-3 py-2 text-sm font-medium transition-colors disabled:opacity-30"
-                  style={{
-                    background: pressed ? KINDS.command.color : "var(--accent-muted)",
-                    color: pressed ? "var(--bg-primary)" : NEUTRAL.text,
-                  }}
-                >
-                  Send
-                </button>
-              </div>
-            ) : (
-              <div className="text-sm text-text-secondary">
-                <span className="text-text-muted">Reason: </span>
-                {customer?.reason}
-              </div>
+    <PhoneFrame ring={ring}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-bg-primary">
+        <div className="border-b border-border px-4 pb-3 pt-4">
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Your return</p>
+            {state && (
+              <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-bg-tertiary text-[10px] font-semibold text-text-secondary">
+                A
+              </span>
             )}
+          </div>
+          <p className="text-xs text-text-secondary">The shop</p>
+          <p className="mt-3 text-xl font-semibold transition-colors" style={{ color }}>
+            {label ?? "Not signed in"}
+          </p>
+          <ol className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-1 text-[10px] text-text-muted" aria-label="The return's states">
+            {steps.map((s, i) => {
+              const c = RETURN_HUE[s];
+              const at = reached < 0 ? "ahead" : i < reached ? "past" : i === reached ? "current" : "ahead";
+              return (
+                <li key={s} className="flex items-center gap-1">
+                  {i > 0 && <span className="h-px w-1.5 bg-border" />}
+                  <span
+                    className="h-2 w-2 rounded-full border border-border"
+                    style={at === "ahead" ? undefined : { borderColor: c, background: at === "current" ? c : "transparent" }}
+                  />
+                  <span style={at === "current" ? { color: c } : undefined}>{labels[s] ?? s}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        {state !== null && (
+          <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-3 text-xs">
+            <label className="flex flex-col gap-1">
+              <span className="text-text-muted">Order</span>
+              <span
+                className="rounded-md border border-border bg-bg-secondary px-3 py-1.5 font-mono text-sm transition-colors"
+                style={state === "Draft" ? fieldStyle : undefined}
+              >
+                {order ? <span className="text-text-primary">{order}</span> : <span className="text-text-muted">Order number</span>}
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-text-muted">Why are you sending it back?</span>
+              <span
+                className="min-h-[2.1rem] rounded-md border border-border bg-bg-secondary px-3 py-1.5 text-sm transition-colors"
+                style={viewLit ? { borderColor: KINDS.view.color, color: KINDS.view.color } : state === "Draft" ? fieldStyle : undefined}
+              >
+                {customer?.reason ? <span className="text-text-primary">{customer.reason}</span> : <span className="text-text-muted">A few words</span>}
+              </span>
+            </label>
             {customer?.told ? (
-              <div className="rounded-md border px-3 py-1.5 text-xs" style={{ borderColor: alpha(KINDS.guard.color, 53), color: KINDS.guard.color }}>
+              <p
+                role="alert"
+                className="rounded-md border px-3 py-1.5"
+                style={{ borderColor: alpha(KINDS.guard.color, 53), color: KINDS.guard.color }}
+              >
                 {customer.told}
-              </div>
+              </p>
             ) : null}
+          </div>
+        )}
+        {state === "Draft" && (
+          <div className="border-t border-border px-4 py-3">
+            <button
+              type="button"
+              tabIndex={-1}
+              disabled={!canSend}
+              className="block w-full rounded-md px-3 py-1.5 text-center text-xs font-medium transition-colors disabled:opacity-30"
+              style={{
+                background: pressed ? KINDS.command.color : "var(--accent-muted)",
+                color: pressed ? "var(--bg-primary)" : NEUTRAL.text,
+              }}
+            >
+              Send
+            </button>
           </div>
         )}
       </div>

@@ -26,6 +26,8 @@ export interface LiveScenario {
   key: string;
   title: string;
   caption: string;
+  /** What she put in the cart, as the shop priced it. */
+  cart?: { lines: CartLine[]; total: number };
   events: LiveEvent[];
 }
 
@@ -99,33 +101,85 @@ export function playedAt(s: LiveScenario, at: number): (LiveEvent & { id: number
   return s.events.map((e, id) => ({ ...e, id })).filter((e) => e.t <= at && e.kind !== "junction");
 }
 
-export interface ViewLine {
-  key: string;
-  kind: "mine" | "pushed" | "system" | "refused";
-  text: string;
+export interface CartLine {
+  sku: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
 }
 
-/** What one screen shows by recording time `at`. */
-export function viewOf(s: LiveScenario, screen: Screen, at: number): { live: boolean; lines: ViewLine[] } {
-  const lines: ViewLine[] = [];
-  let live = false;
-  s.events.forEach((e, i) => {
-    if (e.t > at) return;
-    const key = String(i);
-    if (screen === "outsider") {
-      if (!isOutsider(e)) return;
-      if (e.kind === "request") lines.push({ key, kind: "mine", text: e.label ?? "" });
-      else lines.push({ key, kind: "refused", text: answerText(e) });
-      return;
-    }
-    if (screen === "laptop" && e.kind === "request" && !isOutsider(e)) lines.push({ key, kind: "mine", text: e.label ?? "" });
+/** One of Ada's screens: her checkout as the shop's page shows it, from what that screen was pushed. */
+export interface CheckoutPage {
+  live: boolean;
+  state: string | null;
+  revision: number | null;
+  /** When the screen was last pushed a change, for the flash that marks it. */
+  pushedAt: number | null;
+  cart: CartLine[];
+  address: string | null;
+  payment: string | null;
+  /** The order's progress while it is placed, in words. */
+  order: string | null;
+  /** On the laptop: the button she presses next, and whether its request is out now. */
+  action: { label: string; pressed: boolean } | null;
+}
+
+/** What Bo's screen shows: each thing he asked for, and the answer once it came. */
+export interface OutsiderPage {
+  asks: { key: string; label: string; answer: string | null }[];
+}
+
+const ADDRESS = /^Send it to (.*)$/;
+
+/** Ada's checkout on one of her screens by recording time `at`. A screen shows only what it was pushed. */
+export function pageOf(s: LiveScenario, screen: "laptop" | "phone", at: number): CheckoutPage {
+  // Which revision each of her requests made, so a pushed revision shows everything sent up to it.
+  const made = new Map<string, number>();
+  for (const e of s.events) if (e.kind === "answer" && e.requestId && e.revision != null) made.set(e.requestId, e.revision);
+  const own = s.events.filter((e) => e.kind === "request" && !isOutsider(e));
+
+  const page: CheckoutPage = { live: false, state: null, revision: null, pushedAt: null, cart: [], address: null, payment: null, order: null, action: null };
+  for (const e of s.events) {
+    if (e.t > at) break;
     if (e.kind === "push" && e.screen === screen) {
-      live = true;
-      lines.push({ key, kind: "pushed", text: `${STATE_LABEL[e.state ?? ""] ?? e.state ?? ""} (revision ${e.revision})` });
+      page.live = true;
+      page.state = e.state ?? null;
+      page.revision = e.revision ?? null;
+      page.pushedAt = e.t;
     }
-    if (screen === "laptop" && e.kind === "progress" && e.state) lines.push({ key, kind: "system", text: `Order ${RUN_STATE[e.state] ?? e.state}` });
+    if (screen === "laptop" && e.kind === "progress" && e.state) page.order = `Order ${RUN_STATE[e.state] ?? e.state}`;
+  }
+  for (const r of own) {
+    const revision = made.get(r.requestId ?? "");
+    if (revision == null || page.revision == null || revision > page.revision) continue;
+    if (r.operation === "setLines") page.cart = s.cart?.lines ?? [];
+    if (r.operation === "setAddress") page.address = ADDRESS.exec(r.label ?? "")?.[1] ?? r.label ?? null;
+    if (r.operation === "choosePayment") page.payment = "Card";
+  }
+  if (page.state === "Placed") page.order = "Order placed";
+  if (screen === "laptop") {
+    const answeredAt = new Map(s.events.filter((e) => e.kind === "answer").map((e) => [e.requestId, e.t]));
+    // Out once its moment has passed: a move ends at the moment the next request starts, which is not pressed yet.
+    const out = own.find((r) => r.t < at && (answeredAt.get(r.requestId) ?? Infinity) > at);
+    const upcoming = own.find((r) => r.t >= at);
+    const shown = out ?? upcoming;
+    page.action = shown ? { label: shown.label ?? "", pressed: shown === out } : null;
+  }
+  return page;
+}
+
+/** What Bo asked for by recording time `at`, each with the hub's answer once it arrived. */
+export function outsiderOf(s: LiveScenario, at: number): OutsiderPage {
+  const asks: (OutsiderPage["asks"][number] & { operation?: string })[] = [];
+  s.events.forEach((e, i) => {
+    if (e.t > at || !isOutsider(e)) return;
+    if (e.kind === "request") asks.push({ key: String(i), label: e.label ?? "", answer: null, operation: e.operation });
+    else {
+      const ask = asks.find((x) => x.answer == null && x.operation === e.operation);
+      if (ask) ask.answer = answerText(e);
+    }
   });
-  return { live, lines };
+  return { asks: asks.map(({ key, label, answer }) => ({ key, label, answer })) };
 }
 
 const RUN_STATE: Record<string, string> = {

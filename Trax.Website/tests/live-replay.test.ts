@@ -9,8 +9,9 @@ import {
   movesOf,
   playedAt,
   shownStep,
+  outsiderOf,
+  pageOf,
   timeOf,
-  viewOf,
   type LiveRecordings,
 } from "../src/lib/live-replay.ts";
 
@@ -41,31 +42,49 @@ test("a move plays at the recorded pace and stops where the next one starts", ()
   assert.equal(timeOf(moves, null, 5), -1);
 });
 
-test("both of Ada's screens are pushed every change, in the same order, ending placed", () => {
-  const pushed = (screen: "laptop" | "phone") =>
-    viewOf(s, screen, end).lines.filter((l) => l.kind === "pushed").map((l) => l.text);
-  assert.deepEqual(pushed("laptop"), pushed("phone"));
-  assert.ok(pushed("phone").length >= 5);
-  assert.match(pushed("phone").at(-1) ?? "", /^Placed \(revision \d+\)$/);
-  assert.equal(new Set(pushed("phone")).size, pushed("phone").length, "no two pushes read the same");
-  assert.ok(viewOf(s, "phone", end).live);
-  assert.equal(viewOf(s, "phone", -1).lines.length, 0);
+test("both of Ada's screens end on the placed order, with what she filled in", () => {
+  for (const screen of ["laptop", "phone"] as const) {
+    const page = pageOf(s, screen, end);
+    assert.ok(page.live, screen);
+    assert.equal(page.state, "Placed", screen);
+    assert.deepEqual(page.cart.map((l) => `${l.quantity} ${l.name}`), ["1 Mug"], screen);
+    assert.equal(page.address, "1 Main St", screen);
+    assert.equal(page.payment, "Card", screen);
+  }
+  const blank = pageOf(s, "phone", -1);
+  assert.equal(blank.state, null);
+  assert.equal(blank.live, false);
 });
 
-test("her laptop shows what she sent and the order's progress; her phone only what it was pushed", () => {
-  const laptop = viewOf(s, "laptop", end).lines;
-  assert.equal(laptop.filter((l) => l.kind === "mine").at(-1)?.text, "Place order");
-  assert.equal(laptop.filter((l) => l.kind === "system").at(-1)?.text, "Order done");
-  assert.ok(viewOf(s, "phone", end).lines.every((l) => l.kind === "pushed"));
+test("a screen shows a change only once it is pushed there, and each push's revision", () => {
+  const pushes = s.events.filter((e) => e.kind === "push" && e.screen === "phone");
+  const revisions = pushes.map((p) => pageOf(s, "phone", p.t).revision);
+  assert.deepEqual(revisions, [...revisions].sort((x, y) => (x ?? 0) - (y ?? 0)));
+  assert.equal(new Set(revisions).size, revisions.length);
+  // Just before the push that carries her address, the phone does not have it yet.
+  const addressed = pushes.find((p) => p.state === "Address")!;
+  assert.equal(pageOf(s, "phone", addressed.t - 1).address, null);
+  assert.equal(pageOf(s, "phone", addressed.t).address, "1 Main St");
+});
+
+test("her laptop lights the button she pressed while its request is out, and shows the order's progress", () => {
+  const place = s.events.find((e) => e.kind === "request" && e.operation === "placeOrder")!;
+  assert.deepEqual(pageOf(s, "laptop", place.t + 1).action, { label: "Place order", pressed: true });
+  // The move before ends at the moment she presses it, and then it is not pressed yet.
+  assert.deepEqual(pageOf(s, "laptop", place.t).action, { label: "Place order", pressed: false });
+  assert.equal(pageOf(s, "laptop", end).action, null);
+  assert.equal(pageOf(s, "laptop", end).order, "Order placed");
+  assert.equal(pageOf(s, "phone", end).action, null);
 });
 
 test("Bo asks twice and gets nothing of hers", () => {
-  const bo = viewOf(s, "outsider", end).lines;
-  assert.equal(bo.filter((l) => l.kind === "mine").length, 2);
-  const answers = bo.filter((l) => l.kind === "refused");
-  assert.equal(answers.length, 2);
-  for (const a of answers) assert.doesNotMatch(a.text, /Sent her checkout/);
-  assert.equal(viewOf(s, "outsider", end).live, false);
+  const { asks } = outsiderOf(s, end);
+  assert.equal(asks.length, 2);
+  for (const a of asks) {
+    assert.ok(a.answer);
+    assert.doesNotMatch(a.answer, /Sent her checkout/);
+  }
+  assert.ok(outsiderOf(s, -1).asks.length === 0);
 });
 
 test("the log describes every event, and the code panel follows the checkout and the order", () => {
