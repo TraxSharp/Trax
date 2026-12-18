@@ -37,7 +37,14 @@ pub(crate) fn evaluate(
             None => unhandled == Unhandled::Passes,
         },
         Rule::Leaf { source, field, test } => {
-            let value = read(*source, field, context, input);
+            let value = match source {
+                Source::Lookup => match facts.lookups.get(field) {
+                    Some(value) => Some(value),
+                    // A lookup the move was not given counts as a custom rule with no handler.
+                    None => return unhandled == Unhandled::Passes,
+                },
+                _ => read(*source, field, context, input),
+            };
             match (test, facts.now) {
                 // Without the time of the move, a rule that reads it counts as a custom rule with no handler.
                 (Test::Age(..), None) => unhandled == Unhandled::Passes,
@@ -110,6 +117,8 @@ fn read<'a>(source: Source, field: &JsString, context: &'a Map, input: Option<&'
             Some(Value::Object(map)) => map.get(field),
             _ => None,
         },
+        // Read from the move's facts, in `evaluate`.
+        Source::Lookup => None,
     }
 }
 

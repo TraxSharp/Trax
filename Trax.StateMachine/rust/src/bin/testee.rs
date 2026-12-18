@@ -209,13 +209,19 @@ fn handle(request: &Value, machines: &mut HashMap<String, Machine>) -> Value {
                 _ => request.get("input"),
             };
             // The time of the move, when the case fixes one (PROTOCOL.md, advance, now).
-            let facts = match request.get("now").and_then(Value::as_str) {
+            let mut facts = match request.get("now").and_then(Value::as_str) {
                 Some(now) => match Facts::at(now) {
                     Some(facts) => facts,
                     None => return error(format!("'{now}' is not a date-time with a zone")),
                 },
                 None => Facts::default(),
             };
+            // The values the case's lookups gave for the move (PROTOCOL.md, advance, lookups).
+            if let Some(Value::Object(lookups)) = request.get("lookups") {
+                for (name, value) in lookups.iter() {
+                    facts = facts.with_lookup(&name.to_string_lossy(), value.clone());
+                }
+            }
             let result = match op {
                 "advance" => machine.advance_with(&snapshot, trigger, input, &facts),
                 "outcome" => machine.apply_outcome_with(&snapshot, trigger, input, &facts),

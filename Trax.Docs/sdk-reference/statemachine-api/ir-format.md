@@ -157,7 +157,7 @@ A rule is a tagged object keyed by `rule` (`present`, `absent`, `ofType`, `nonEm
 `clear`, `reset`, `set`, `custom`).
 See the [data model](/docs/sdk-reference/statemachine-api/declarative-data-model) for each shape.
 
-A rule on a field carries `source` (`"context"` or `"input"`) and `field` (the member's JSON name: its
+A rule on a field carries `source` (`"context"`, `"input"` or `"lookup"`) and `field` (the member's JSON name: its
 `[JsonPropertyName]` when it has one, else its name in camelCase). `compare`, `count`
 and `length` add `op` and a numeric `value`; `op` is `gt`, `gte`, `lt`, `lte` or `eq`. `compare` reads the number
 itself, `count` an array's length and `length` a string's:
@@ -174,6 +174,11 @@ date-time without a zone names no instant, so the rule is false; a month or a ye
 refuses one. The time of the move is not in the snapshot: the server passes its own, a twin the device's. With none,
 the rule counts as failed, and a plan treats it as a custom rule with no handler, leaving the move to the server. A
 state's requirement and a field's constraint hold at any time, so a reader refuses an `age` in either.
+
+A rule with `"source": "lookup"` reads, by its `field`, the value a named lookup gave for the move: a value the
+server fetches before it (the order's delivery time for a return) and that the snapshot does not hold. The server
+passes the values with the move; a twin has none, so such a rule counts as failed there, a plan leaves the move to the
+server, and a state's requirement or a field's constraint may not read one.
 
 A `set` reduction is a list of steps, each writing one context field. A step's `value` is either an input field
 (`{ "input": <field> }`, from `.FromInput(...)`) or a constant (`{ "const": <JSON value> }`, from `.ToValue(...)`):

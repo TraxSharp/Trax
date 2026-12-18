@@ -36,6 +36,8 @@ pub const OLDEST_IR_FORMAT_READ: i64 = 1;
 pub(crate) enum Source {
     Context,
     Input,
+    /// A value the server fetched for the move by a named lookup: it reads the move's facts.
+    Lookup,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -353,6 +355,7 @@ pub(crate) fn rule(value: &Value, what: &str) -> Result<Rule, IrError> {
     let source = match required_text(map, "source", what)?.as_str() {
         "context" => Source::Context,
         "input" => Source::Input,
+        "lookup" => Source::Lookup,
         other => return fail(format!("{what} reads an unknown source '{other}'.")),
     };
     let field = field_name(required(map, "field", what)?, what)?;
@@ -385,24 +388,24 @@ pub(crate) fn rule(value: &Value, what: &str) -> Result<Rule, IrError> {
     Ok(Rule::Leaf { source, field, test })
 }
 
-// A rule that must hold whatever the time: a state's requirement or a field's constraint, which a stored snapshot is
-// read against long after its move, so it may not read the time of one.
+// A rule that must hold whatever the move: a state's requirement or a field's constraint, which a stored snapshot is
+// read against long after its move, so it may not read the time of one or a value looked up for one.
 fn timeless(value: &Value, what: &str) -> Result<Rule, IrError> {
     let read = rule(value, what)?;
-    if reads_now(&read) {
+    if reads_facts(&read) {
         return fail(format!(
-            "{what} compares an age, which reads the time of a move; a state's requirement or a field's constraint \
-             holds at any time, so it may not."
+            "{what} compares an age or reads a lookup, which belong to one move; a state's requirement or a field's \
+             constraint holds at any time, so it may not."
         ));
     }
     Ok(read)
 }
 
-/// Whether a rule is, or holds, one that reads the time of the move.
-pub(crate) fn reads_now(rule: &Rule) -> bool {
+/// Whether a rule is, or holds, one that reads the move's facts: the time of the move, or a lookup.
+pub(crate) fn reads_facts(rule: &Rule) -> bool {
     match rule {
-        Rule::Leaf { test, .. } => matches!(test, Test::Age(..)),
-        Rule::All(rules) | Rule::Any(rules) => rules.iter().any(reads_now),
+        Rule::Leaf { source, test, .. } => matches!(test, Test::Age(..)) || *source == Source::Lookup,
+        Rule::All(rules) | Rule::Any(rules) => rules.iter().any(reads_facts),
         Rule::Custom(_) => false,
     }
 }

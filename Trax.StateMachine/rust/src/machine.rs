@@ -8,7 +8,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::formats::duration_ticks;
-use crate::ir::{self, FieldType, IrError, Reduction, Rule, Schema, Test};
+use crate::ir::{self, FieldType, IrError, Reduction, Rule, Schema};
 use crate::refusal::{Refusal, RefusalCode};
 use crate::rules::{self, Unhandled};
 use crate::stored::{stored_text_problems, unstorable};
@@ -31,16 +31,27 @@ pub(crate) struct CustomRules {
 
 /// What a rule may read besides the context and the input: the time of the move. Without it, a rule that reads the
 /// time counts as a custom rule with no handler: failed wherever the engine predicts, so the server decides.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Facts {
     pub(crate) now: Option<i128>,
+    pub(crate) lookups: Map,
 }
 
 impl Facts {
     /// The facts of a move made at `now`, an ISO-8601 date-time with a zone (`2026-12-17T09:30:00Z`), or `None`
     /// when it is not one.
     pub fn at(now: &str) -> Option<Facts> {
-        crate::formats::instant_ticks(now).map(|ticks| Facts { now: Some(ticks) })
+        crate::formats::instant_ticks(now).map(|ticks| Facts {
+            now: Some(ticks),
+            lookups: Map::new(),
+        })
+    }
+
+    /// These facts with the value the lookup `name` gave for the move; a rule that reads a lookup the facts do not
+    /// hold counts as failed.
+    pub fn with_lookup(mut self, name: &str, value: Value) -> Facts {
+        self.lookups.insert(name.into(), value);
+        self
     }
 }
 
@@ -863,8 +874,8 @@ impl Machine {
         match rule {
             Rule::Custom(name) => !self.custom.guards.contains_key(name),
             Rule::All(rules) | Rule::Any(rules) => rules.iter().any(|r| self.names_unhandled(r)),
-            // A plan has no time of the move to read.
-            Rule::Leaf { test, .. } => matches!(test, Test::Age(..)),
+            // A plan has no time of the move, and no lookup, to read.
+            Rule::Leaf { .. } => ir::reads_facts(rule),
         }
     }
 

@@ -49,6 +49,7 @@ public static class Rules
 | --- | --- | --- |
 | `Input<TInput, TField>(Expression<Func<TInput, TField>> selector)` | `FieldMatcher` | a field on the trigger input |
 | `Field<TContext, TField>(Expression<Func<TContext, TField>> selector)` | `FieldMatcher` | a field on the snapshot context |
+| `Lookup(string name)` | `FieldMatcher` | the value the server's named lookup gives for the move (`Lookup("deliveredAt").Within(TimeSpan.FromDays(30))`); a twin has none, so it leaves the move to the server |
 
 ### Guard predicates
 

@@ -539,9 +539,8 @@ public sealed class IrMachine
             Rule.Custom c => !_guards.ContainsKey(c.Name),
             Rule.All a => a.Rules.Any(NamesUnhandled),
             Rule.Any a => a.Rules.Any(NamesUnhandled),
-            // A plan has no time of the move to read.
-            Rule.Age => true,
-            _ => false,
+            // A plan has no time of the move, and no lookup, to read.
+            _ => Rules.ReadsFacts(rule),
         };
 
     // ── The engine ─────────────────────────────────────────────────────────────────────────────
@@ -905,6 +904,7 @@ public sealed class IrMachine
         {
             "context" => RuleSource.Context,
             "input" => RuleSource.Input,
+            "lookup" => RuleSource.Lookup,
             var other => throw new FormatException($"'{other}' is not a rule source."),
         };
         var field = FieldName(r["field"], "field");
@@ -948,15 +948,15 @@ public sealed class IrMachine
         };
     }
 
-    // A rule that must hold whatever the time: a state's requirement or a field's constraint, which a stored snapshot
-    // is read against long after its move, so it may not read the time of one.
+    // A rule that must hold whatever the move: a state's requirement or a field's constraint, which a stored snapshot
+    // is read against long after its move, so it may not read the time of one or a value looked up for one.
     private static Rule ReadTimeless(JsonObject r)
     {
         var rule = ReadRule(r);
-        return Rules.ReadsNow(rule)
+        return Rules.ReadsFacts(rule)
             ? throw new FormatException(
-                "A state's requirement or a field's constraint compares an age, which reads the time of a move; "
-                    + "it holds at any time, so it may not."
+                "A state's requirement or a field's constraint compares an age or reads a lookup, which belong to one "
+                    + "move; it holds at any time, so it may not."
             )
             : rule;
     }

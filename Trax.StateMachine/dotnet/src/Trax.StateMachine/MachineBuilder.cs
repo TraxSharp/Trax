@@ -1513,11 +1513,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         public IStateBuilder<TState, TTrigger> Requires(Rule constraint)
         {
             // A requirement holds at any time, and a stored snapshot is read against it long after its move.
-            if (Rules.ReadsNow(constraint))
+            if (Rules.ReadsFacts(constraint))
                 throw new InvalidOperationException(
-                    $"The machine '{owner._id}' requires of {state} a rule that compares an age. A state's "
-                        + "requirement holds at any time, so it cannot read the time of a move: put the rule on a "
-                        + "transition's When(...) instead."
+                    $"The machine '{owner._id}' requires of {state} a rule that compares an age or reads a lookup. "
+                        + "A state's requirement holds at any time, so it cannot read what belongs to one move: put "
+                        + "the rule on a transition's When(...) instead."
                 );
             owner._usedDeclarative = true;
             if (!owner._stateInvariants.TryGetValue(state, out var list))
@@ -1890,10 +1890,10 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 [.. checks.Select(c => new DeclarativeCheck(c.Rule, c.Message.NotNull()))]
             );
 
-        // A rule that reads the time of the move, as the engine asks it with the facts; null for any other rule.
+        // A rule that reads the move's facts (its time, a lookup), as the engine asks it with them; null for any other.
         private Func<JsonObject, JsonNode?, Facts, bool>? Timed(Rule? rule)
         {
-            if (rule is null || !Rules.ReadsNow(rule))
+            if (rule is null || !Rules.ReadsFacts(rule))
                 return null;
             var guards = owner._customGuards;
             return (context, input, facts) =>

@@ -40,6 +40,7 @@ function step(name, machine, op, given, when, expect, tooDeep) {
   const request = { op, machine, snapshot: given, trigger: when.trigger };
   if (op !== "timer" && when.input !== undefined) request.input = when.input;
   if (op !== "timer" && when.now !== undefined) request.now = when.now;
+  if (op !== "timer" && when.lookups !== undefined) request.lookups = when.lookups;
   if (tooDeep !== undefined) request.tooDeep = tooDeep;
   return {
     name,

@@ -165,6 +165,7 @@ namespace Trax.StateMachine
     public sealed class Facts : System.IEquatable<Trax.StateMachine.Facts>
     {
         public Facts(System.DateTimeOffset? Now) { }
+        public System.Collections.Generic.IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?> Lookups { get; init; }
         public System.DateTimeOffset? Now { get; init; }
         public static Trax.StateMachine.Facts None { get; }
     }
@@ -679,6 +680,7 @@ namespace Trax.StateMachine
     {
         Context = 0,
         Input = 1,
+        Lookup = 2,
     }
     public static class Rules
     {
@@ -688,6 +690,7 @@ namespace Trax.StateMachine
         public static Trax.StateMachine.FieldMatcher Field<TContext, TField>(System.Linq.Expressions.Expression<System.Func<TContext, TField>> selector) { }
         public static Trax.StateMachine.FieldMatcher Input<TInput, TField>(System.Linq.Expressions.Expression<System.Func<TInput, TField>> selector) { }
         public static Trax.StateMachine.Reduction Keep() { }
+        public static Trax.StateMachine.FieldMatcher Lookup(string name) { }
         public static Trax.StateMachine.Reduction Reset() { }
         public static Trax.StateMachine.SetBuilder Set<TContext, TField>(System.Linq.Expressions.Expression<System.Func<TContext, TField>> field) { }
         public static Trax.StateMachine.Reduction SetAll(params Trax.StateMachine.Reduction[] sets) { }

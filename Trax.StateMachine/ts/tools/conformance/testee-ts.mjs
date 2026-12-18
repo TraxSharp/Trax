@@ -66,9 +66,9 @@ export function createTestee(engine) {
       return { loaded: true };
     },
     advance: (r, core) =>
-      step(core, core.advance(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined, { now: r.now })),
+      step(core, core.advance(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined, { now: r.now, lookups: r.lookups })),
     outcome: (r, core) =>
-      step(core, core.applyOutcome(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined, { now: r.now })),
+      step(core, core.applyOutcome(deepened(r).snapshot, r.trigger, deepened(r).input ?? undefined, { now: r.now, lookups: r.lookups })),
     timer: (r, core) => step(core, core.applyTimer(deepened(r).snapshot, r.trigger)),
     rehydrate: (r, core) => {
       const result = core.rehydrate(r.text, r.fromServer === true ? { fromServer: true } : undefined);

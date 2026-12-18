@@ -6,7 +6,7 @@
 import { durationTicks } from "../duration";
 import { instantTicks, isOneOf, matchesFormat } from "./formats";
 
-export type RuleSource = "context" | "input";
+export type RuleSource = "context" | "input" | "lookup";
 // `integer` is a number with no fractional part, decided by its value (2020 and 2020.0 are one JavaScript number).
 export type JsonFieldType =
   "string" | "number" | "integer" | "boolean" | "array" | "object";
@@ -137,46 +137,49 @@ export function evaluateRule(
 ): boolean {
   if (options?.inputUnknown && (rule.rule === "custom" || ("source" in rule && rule.source === "input")))
     return true;
+  // A lookup the move was not given counts as a custom rule with no handler.
+  if ("source" in rule && rule.source === "lookup" && !(options?.lookups !== undefined && hasOwn(options.lookups, rule.field)))
+    return options?.inputUnknown === true;
   switch (rule.rule) {
     case "present":
-      return !isNullish(read(rule.source, rule.field, context, input));
+      return !isNullish(read(rule.source, rule.field, context, input, options?.lookups));
     case "absent":
-      return isNullish(read(rule.source, rule.field, context, input));
+      return isNullish(read(rule.source, rule.field, context, input, options?.lookups));
     case "ofType":
       return matchesType(
-        read(rule.source, rule.field, context, input),
+        read(rule.source, rule.field, context, input, options?.lookups),
         rule.type,
       );
     case "nonEmpty":
-      return isNonEmpty(read(rule.source, rule.field, context, input));
+      return isNonEmpty(read(rule.source, rule.field, context, input, options?.lookups));
     case "oneOf": {
-      const v = read(rule.source, rule.field, context, input);
+      const v = read(rule.source, rule.field, context, input, options?.lookups);
       return typeof v === "string" && rule.values.includes(v);
     }
     case "compare": {
-      const v = read(rule.source, rule.field, context, input);
+      const v = read(rule.source, rule.field, context, input, options?.lookups);
       return typeof v === "number" && compare(v, rule.op, rule.value);
     }
     case "count": {
-      const v = read(rule.source, rule.field, context, input);
+      const v = read(rule.source, rule.field, context, input, options?.lookups);
       return Array.isArray(v) && compare(v.length, rule.op, rule.value);
     }
     case "length": {
-      const v = read(rule.source, rule.field, context, input);
+      const v = read(rule.source, rule.field, context, input, options?.lookups);
       return typeof v === "string" && compare(v.length, rule.op, rule.value);
     }
     case "boolEquals": {
-      const v = read(rule.source, rule.field, context, input);
+      const v = read(rule.source, rule.field, context, input, options?.lookups);
       return typeof v === "boolean" && v === rule.value;
     }
     case "arrayOf": {
-      const v = read(rule.source, rule.field, context, input);
+      const v = read(rule.source, rule.field, context, input, options?.lookups);
       return Array.isArray(v) && v.every((e) => matchesType(e, rule.type));
     }
     case "age": {
       // Without the time of the move, the rule counts as a custom rule with no handler.
       if (options?.now === undefined) return options?.inputUnknown === true;
-      const at = instantTicks(read(rule.source, rule.field, context, input));
+      const at = instantTicks(read(rule.source, rule.field, context, input, options?.lookups));
       const duration = durationTicks(rule.value);
       return at !== null && duration !== null && compareTicks(options.now - at, rule.op, duration);
     }
@@ -203,6 +206,8 @@ export function evaluateRule(
 export interface RuleOptions {
   inputUnknown?: boolean;
   now?: bigint;
+  /** The values the server's named lookups gave for the move, by name. */
+  lookups?: Record<string, unknown>;
 }
 
 function compareTicks(actual: bigint, op: CompareOp, target: bigint): boolean {
@@ -429,9 +434,10 @@ function read(
   field: string,
   context: Ctx,
   input: unknown,
+  lookups?: Record<string, unknown>,
 ): unknown {
   const obj =
-    source === "context" ? context : isRecord(input) ? input : undefined;
+    source === "context" ? context : source === "lookup" ? lookups : isRecord(input) ? input : undefined;
   return obj && hasOwn(obj, field) ? obj[field] : undefined;
 }
 

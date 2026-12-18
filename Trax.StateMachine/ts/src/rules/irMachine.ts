@@ -291,7 +291,7 @@ const emptyInput: ContextSchema = { fields: [] };
 
 const FIELD_TYPES = new Set(["string", "number", "integer", "boolean", "array", "object"]);
 const COMPARE_OPS = new Set(["gt", "gte", "lt", "lte", "eq"]);
-const RULE_SOURCES = new Set(["context", "input"]);
+const RULE_SOURCES = new Set(["context", "input", "lookup"]);
 const LEAF_RULES = new Set([
   "present",
   "absent",
@@ -344,9 +344,9 @@ export function checkIr(ir: IrDocument): void {
         fail(`${where} names an unknown operator '${String(r.op)}'.`);
     if (r.rule === "age" && durationTicks(r.value) === null)
       fail(`${where} compares an age with '${String(r.value)}', which is not a duration.`);
-    // A state's requirement or a field's constraint holds at any time, so it may not read the time of a move.
-    if (r.rule === "age" && timeless)
-      fail(`${where} compares an age, which reads the time of a move; a state's requirement or a field's constraint holds at any time, so it may not.`);
+    // A state's requirement or a field's constraint holds at any time, so it may not read what belongs to one move.
+    if ((r.rule === "age" || raw.source === "lookup") && timeless)
+      fail(`${where} compares an age or reads a lookup, which belong to one move; a state's requirement or a field's constraint holds at any time, so it may not.`);
   };
   const reduction = (r: Reduction, where: string): void => {
     if (!REDUCTIONS.has(r.reduce))
@@ -412,8 +412,8 @@ function trustUnhandled(rule: Rule, bound: CustomGuards): CustomGuards {
 function namesUnhandled(rule: Rule, bound: CustomGuards): boolean {
   if (rule.rule === "custom") return !Object.prototype.hasOwnProperty.call(bound, rule.name);
   if (rule.rule === "all" || rule.rule === "any") return rule.rules.some((r) => namesUnhandled(r, bound));
-  // A plan has no time of the move to read.
-  return rule.rule === "age";
+  // A plan has no time of the move, and no lookup, to read.
+  return rule.rule === "age" || ("source" in rule && rule.source === "lookup");
 }
 
 // What an effect-bound trigger that declares no record takes: the receipt the effect runner hands it, or nothing.

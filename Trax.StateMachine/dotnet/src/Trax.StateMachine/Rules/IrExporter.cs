@@ -576,7 +576,12 @@ public static class IrExporter
         new()
         {
             ["rule"] = kind,
-            ["source"] = source == RuleSource.Context ? "context" : "input",
+            ["source"] = source switch
+            {
+                RuleSource.Context => "context",
+                RuleSource.Input => "input",
+                _ => "lookup",
+            },
             ["field"] = field,
         };
 

@@ -74,8 +74,10 @@ A guard or a field constraint, as data. `abstract record Rule` with these cases:
 ## Facts
 
 `sealed record Facts(DateTimeOffset? Now)`: what a move may read besides the context and the input. `Now` is the time
-of the move, which an `Age` rule reads. `Facts.None` has none, and an `Age` rule then counts as failed, as a custom
-rule with no handler does, so a prediction never guesses past it. Each engine's `Advance`, `ApplyOutcome` and
+of the move, which an `Age` rule reads; `Lookups` (`IReadOnlyDictionary<string, JsonNode?>`) holds the values the
+server's named lookups gave for it, which a rule with `RuleSource.Lookup` reads by name. `Facts.None` has neither,
+and a rule that reads one then counts as failed, as a custom rule with no handler does, so a prediction never guesses
+past it. Each engine's `Advance`, `ApplyOutcome` and
 `CanFire` take it in an overload; the server passes the time from its `TimeProvider`. A guard built from a rule that
 reads the time carries a `GuardWithFacts` beside its `Guard`, on `TransitionDefinition` and `TransitionCheck`, and
 the engine asks that one with the facts.

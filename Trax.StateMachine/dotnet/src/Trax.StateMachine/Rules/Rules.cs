@@ -28,14 +28,22 @@ public static class Rules
     /// <summary>At least one sub-rule holds (logical OR).</summary>
     public static Rule Any(params Rule[] rules) => new Rule.Any(rules);
 
-    // Whether a rule is, or holds, one that reads the time of the move.
-    internal static bool ReadsNow(Rule? rule) =>
+    /// <summary>
+    /// A value the server's named lookup gives for the move, read by name:
+    /// <c>Lookup("deliveredAt").Within(TimeSpan.FromDays(30))</c>. The host fetches it before the move; a twin has no
+    /// value for it, so it leaves the move to the server.
+    /// </summary>
+    public static FieldMatcher Lookup(string name) => new(RuleSource.Lookup, name);
+
+    // Whether a rule is, or holds, one that reads the move's facts: the time of the move, or a lookup.
+    internal static bool ReadsFacts(Rule? rule) =>
         rule switch
         {
+            null => false,
             Rule.Age => true,
-            Rule.All a => a.Rules.Any(ReadsNow),
-            Rule.Any a => a.Rules.Any(ReadsNow),
-            _ => false,
+            Rule.All a => a.Rules.Any(ReadsFacts),
+            Rule.Any a => a.Rules.Any(ReadsFacts),
+            _ => RuleEvaluator.ReadsLookup(rule),
         };
 
     /// <summary>Produce an empty context.</summary>

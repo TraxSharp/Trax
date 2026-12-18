@@ -13,7 +13,7 @@ import type {
   Snapshot,
   TransitionDefinition,
 } from "./types";
-import { ownMember } from "./rules/interpreter";
+import { ownMember, type RuleOptions } from "./rules/interpreter";
 import { instantTicks } from "./rules/formats";
 import { storedTextProblems, unstorable } from "./storedText";
 import { searchPlan, type PlanRequest, type PlanResult } from "./plan";
@@ -101,7 +101,7 @@ export class SnapshotMachine<S extends string, T extends string> {
       // first refused edge's message without asking a guard again.
       let message: string | undefined;
       for (const t of matches) {
-        const failed = failure(t, snapshot.context, input, nowOf(facts));
+        const failed = failure(t, snapshot.context, input, optionsOf(facts));
         if (failed === null) return this.take(snapshot, t, input);
         message ??= failed.message;
       }
@@ -158,7 +158,7 @@ export class SnapshotMachine<S extends string, T extends string> {
 
     try {
       const chosen = matches.find((t) =>
-        guardPasses(t, snapshot.context, output, nowOf(facts)),
+        guardPasses(t, snapshot.context, output, optionsOf(facts)),
       );
       // An output no OnDone edge accepts has nowhere to go; it is not a guard a caller could satisfy by sending
       // something else, so it is a no-transition, as on the server.
@@ -436,7 +436,7 @@ export class SnapshotMachine<S extends string, T extends string> {
         (t) =>
           t.from === snapshot.state &&
           t.trigger === trigger &&
-          guardPasses(t, snapshot.context, input, nowOf(facts)),
+          guardPasses(t, snapshot.context, input, optionsOf(facts)),
       );
     } catch {
       return false;
@@ -558,18 +558,24 @@ function guardPasses<S extends string, T extends string>(
   t: TransitionDefinition<S, T>,
   context: Record<string, unknown>,
   input: unknown,
-  now: bigint | undefined,
+  options: RuleOptions | undefined,
 ): boolean {
-  return failure(t, context, input, now) === null;
+  return failure(t, context, input, options) === null;
 }
 
 // The ticks from 0001-01-01T00:00:00Z to 1970-01-01T00:00:00Z, where a Date counts from.
 const UNIX_EPOCH_TICKS = 621_355_968_000_000_000n;
 
+// What the guards read besides the context and the input, or undefined when the caller gave nothing.
+function optionsOf(facts: Facts | undefined): RuleOptions | undefined {
+  if (facts === undefined) return undefined;
+  const now = nowOf(facts.now);
+  return { ...(now === undefined ? {} : { now }), ...(facts.lookups === undefined ? {} : { lookups: facts.lookups }) };
+}
+
 // The time of the move in ticks, or undefined when the caller gave none, or a string that is no date-time with a zone,
 // or an invalid Date.
-function nowOf(facts: Facts | undefined): bigint | undefined {
-  const now = facts?.now;
+function nowOf(now: Date | string | undefined): bigint | undefined {
   if (now instanceof Date)
     return Number.isNaN(now.getTime()) ? undefined : BigInt(now.getTime()) * 10_000n + UNIX_EPOCH_TICKS;
   return now === undefined ? undefined : (instantTicks(now) ?? undefined);
@@ -581,9 +587,8 @@ function failure<S extends string, T extends string>(
   t: TransitionDefinition<S, T>,
   context: Record<string, unknown>,
   input: unknown,
-  now: bigint | undefined,
+  options: RuleOptions | undefined,
 ): { message: string | undefined } | null {
-  const options = now === undefined ? undefined : { now };
   if (t.guard != null && !t.guard(context, input, options)) return { message: t.guardMessage };
   const check = (t.checks ?? []).find((c) => !c.guard(context, input, options));
   return check ? { message: check.message } : null;

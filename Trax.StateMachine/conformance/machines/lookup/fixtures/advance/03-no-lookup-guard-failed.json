@@ -1,0 +1,17 @@
+{
+  "name": "Delivered + SendReturn with no lookup given counts the rule as failed",
+  "given": {
+    "machine": "lookup",
+    "version": 1,
+    "state": "Delivered",
+    "context": {}
+  },
+  "when": {
+    "trigger": "SendReturn",
+    "now": "2026-12-17T12:00:00Z"
+  },
+  "expect": {
+    "outcome": "rejected",
+    "reason": "GUARD_FAILED"
+  }
+}

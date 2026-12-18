@@ -29,6 +29,7 @@ public sealed class ConformanceTestee(bool fromIr = false)
         ["vault"] = Served.Of(VaultMachine.Built),
         ["wait"] = Served.Of(WaitMachine.Built),
         ["window"] = Served.Of(WindowMachine.Built),
+        ["lookup"] = Served.Of(LookupMachine.Built),
     };
 
     // The machines the kit serves without the handlers of their custom rules (PROTOCOL.md): a compiled machine has
@@ -331,11 +332,20 @@ public sealed class ConformanceTestee(bool fromIr = false)
         );
     }
 
-    // The time of the move, when the case fixes one (conformance/PROTOCOL.md, advance, now).
+    // The time of the move and the values its lookups gave, when the case gives them (conformance/PROTOCOL.md, advance).
     private static Facts FactsOf(JsonObject request) =>
-        request["now"]?.GetValue<string>() is { } now
-            ? new Facts(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture))
-            : Facts.None;
+        new(
+            request["now"]?.GetValue<string>() is { } now
+                ? DateTimeOffset.Parse(now, CultureInfo.InvariantCulture)
+                : null
+        )
+        {
+            Lookups = (request["lookups"] as JsonObject ?? []).ToDictionary(
+                p => p.Key,
+                p => p.Value?.DeepClone(),
+                StringComparer.Ordinal
+            ),
+        };
 
     private static string FromUnits(JsonArray units) =>
         new(units.Select(u => (char)u.NotNull().GetValue<int>()).ToArray());

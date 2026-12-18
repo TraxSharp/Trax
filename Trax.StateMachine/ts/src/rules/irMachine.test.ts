@@ -300,3 +300,25 @@ describe("a guard that reads the time of the move, built from the IR", () => {
     expect(machineFromIr(ir).unpredictable?.Delivered).toEqual(["SendReturn"]);
   });
 });
+
+describe("a guard that reads a lookup, built from the IR", () => {
+  const ir = JSON.parse(fs.readFileSync(irFile("lookup"), "utf8")) as IrDocument;
+  const machine = new SnapshotMachine(machineFromIr(ir));
+  const delivered = machine.createInitialSnapshot();
+  const now = new Date("2026-12-17T12:00:00Z");
+
+  it("reads the value the server's lookup gave for the move", () => {
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now, lookups: { deliveredAt: "2026-11-20T12:00:00Z" } })).toBe(true);
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now, lookups: { deliveredAt: "2026-11-01T12:00:00Z" } })).toBe(false);
+  });
+
+  it("counts the rule as failed when the twin has no value for the lookup, and leaves a plan to the server", () => {
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now })).toBe(false);
+    expect(machineFromIr(ir).unpredictable?.Delivered).toEqual(["SendReturn"]);
+  });
+
+  it("refuses an IR whose state requirement reads a lookup", () => {
+    const requiring = { ...ir, invariants: { Returning: { rule: "present", source: "lookup", field: "deliveredAt" } } } as IrDocument;
+    expect(() => machineFromIr(requiring)).toThrow(/reads a lookup/);
+  });
+});

@@ -609,3 +609,20 @@ fn a_move_that_reads_the_time_is_predicted_with_one_and_left_to_the_server_witho
         "a plan has no time of the move, so it does not guess past the rule"
     );
 }
+
+#[test]
+fn a_lookup_is_read_from_the_facts_and_counts_as_failed_without_them() {
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../conformance/machines/lookup/lookup.ir.json"),
+    )
+    .unwrap();
+    let machine = Machine::from_ir_text(&text).unwrap();
+    let start = machine.initial_snapshot();
+    let now = Facts::at("2026-12-17T12:00:00Z").unwrap();
+    let looked_up = now
+        .clone()
+        .with_lookup("deliveredAt", Value::from("2026-11-20T12:00:00Z"));
+    assert!(machine.can_fire_with(&start, "SendReturn", None, &looked_up));
+    assert!(!machine.can_fire_with(&start, "SendReturn", None, &now));
+    assert!(machine.rests_on_unhandled_rule("Delivered", "SendReturn"));
+}

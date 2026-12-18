@@ -72,6 +72,35 @@ public class AgeRuleTests
     }
 
     [Test]
+    public void A_lookup_is_read_from_the_facts_and_fails_without_them()
+    {
+        var engine = LookupMachine.Built.Engine;
+        var start = new Snapshot
+        {
+            Machine = "lookup",
+            Version = 1,
+            State = "Delivered",
+            Context = new JsonObject(),
+        };
+        var given = new Facts(Now)
+        {
+            Lookups = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
+            {
+                ["deliveredAt"] = "2026-11-20T12:00:00Z",
+            },
+        };
+
+        engine
+            .Advance(start, "SendReturn", input: null, given)
+            .Should()
+            .BeOfType<AdvanceResult.Transitioned>();
+        engine
+            .Advance(start, "SendReturn", input: null, new Facts(Now))
+            .Should()
+            .BeOfType<AdvanceResult.Rejected>();
+    }
+
+    [Test]
     public void The_exported_rule_says_its_duration_as_the_IR_does() =>
         JsonNode
             .Parse(IrExporter.Export(WindowMachine.Built))
