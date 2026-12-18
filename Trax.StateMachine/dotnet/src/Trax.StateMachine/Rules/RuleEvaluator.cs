@@ -48,7 +48,7 @@ public static class RuleEvaluator
         LeafOf(rule) is (RuleSource.Lookup, var field) && !facts.Lookups.ContainsKey(field);
 
     // The source and field a rule on one field reads; null for all, any and custom.
-    private static (RuleSource Source, string Field)? LeafOf(Rule rule) =>
+    internal static (RuleSource Source, string Field)? LeafOf(Rule rule) =>
         rule switch
         {
             Rule.Present r => (r.Source, r.Field),

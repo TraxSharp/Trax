@@ -383,6 +383,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 "A machine needs a StartsAt(state, () => context). Add `.StartsAt(State.X, () => new JsonObject())` in Configure."
             );
 
+        ApplyDefaultContext();
         RefuseUnboundCustomNames();
 
         // The persistence layer runs one bound effect per machine; a second would be declared and never run.
@@ -403,6 +404,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         var declaredInputs = DeclaredInputs();
         var inputSchemas = InputSchemas(declaredInputs);
+        RefuseSetsFromMissingFields(declaredInputs, invokes);
         RefuseUnreadableComparisons(invokes, inputSchemas);
         var rules = BuildRules();
 
@@ -433,6 +435,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         Dictionary<TTrigger, (Type Type, ContextSchema Schema)> declaredInputs
     )
     {
+        if (_samplesFromRules)
+            AddSamplesFromRules(declaredInputs);
         var differential =
             _diffSamples.Count > 0
             || _diffSeeds.Count > 0
@@ -957,6 +961,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     {
         var state = draft.State;
         var train = draft.TrainType.Name;
+        if (draft.Takes is { } takes)
+            problems.AddRange(TakesProblems(state, train, takes));
         if (draft.Spawn is { } spawn)
             problems.AddRange(SpawnProblems(state, spawn));
         else if (!draft.TrainType.IsInterface)
@@ -1656,6 +1662,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return new InvokeBuilder(owner, this, draft);
         }
 
+        public IInvokeInputBuilder<TState, TTrigger> Invokes<TTrain>()
+            where TTrain : class => owner.InvokesTaking(typeof(TTrain), state, this);
+
         public IInvokeBuilder<TState, TTrigger> InvokesAsOwner<TTrain, TInput, TOutput>(
             Func<JsonObject, string?, TInput> input
         )
@@ -1737,6 +1746,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     {
         /// <summary>The child machine a spawning state starts; null for a state that invokes a train.</summary>
         public SpawnDefinition? Spawn { get; init; }
+
+        /// <summary>The context fields an <c>Invokes&lt;TTrain&gt;()</c> takes; null for any other invoke.</summary>
+        public InvokeTakes? Takes { get; init; }
 
         /// <summary>What the state does, as a refusal names it: "invokes IMyTrain" or "spawns MyMachine".</summary>
         public string Doing => $"{(Spawn is null ? "invokes" : "spawns")} {TrainType.Name}";
@@ -1824,6 +1836,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         )
             where TTrain : Trax.Effect.Services.ServiceTrain.IServiceTrain<TInput, TOutput> =>
             state.Invokes<TTrain, TInput, TOutput>(input);
+
+        public IInvokeInputBuilder<TState, TTrigger> Invokes<TTrain>()
+            where TTrain : class => state.Invokes<TTrain>();
 
         public IInvokeBuilder<TState, TTrigger> Spawns<TChild, TContext, TOutput>(
             Expression<Func<TContext, Guid?>> childId,
@@ -2141,6 +2156,12 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public IDifferentialBuilder<TState, TTrigger> EmptySample(TTrigger trigger) =>
             Sample(trigger, new JsonObject());
+
+        public IDifferentialBuilder<TState, TTrigger> SamplesFromRules()
+        {
+            owner._samplesFromRules = true;
+            return this;
+        }
 
         public IDifferentialBuilder<TState, TTrigger> Seed<TContext>(
             TState state,

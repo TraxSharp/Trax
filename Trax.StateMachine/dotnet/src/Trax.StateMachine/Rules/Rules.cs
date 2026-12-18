@@ -71,6 +71,34 @@ public static class Rules
         new(MemberPath.Of(field));
 
     /// <summary>
+    /// Clone the context and set each named field from the input field of the same name:
+    /// <c>SetFromInput((CheckoutContext c) =&gt; c.Address, c =&gt; c.GiftMessage)</c> is
+    /// <c>SetAll(Set(c =&gt; c.Address).FromInput((AddressInput i) =&gt; i.Address), ...)</c>. Each field is named;
+    /// there is no form that copies every input field. On a trigger with <c>WithInput</c>, or an outcome of an invoked
+    /// train, <see cref="MachineBuilder{TState,TTrigger}.Build"/> refuses a field the input or output does not have.
+    /// </summary>
+    /// <exception cref="ArgumentException">No field is named, a selector is not a single field, or a field is named twice.</exception>
+    public static Reduction SetFromInput<TContext>(
+        params Expression<Func<TContext, object?>>[] fields
+    )
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        if (fields.Length == 0)
+            throw new ArgumentException(
+                "SetFromInput names the fields it sets, at least one; it never copies the whole input.",
+                nameof(fields)
+            );
+        return SetAll([
+            .. fields.Select(f =>
+            {
+                var name = MemberPath.Of(f);
+                return (Reduction)
+                    new Reduction.Set([new SetStep(name, new ValueSource.FromInput(name))]);
+            }),
+        ]);
+    }
+
+    /// <summary>
     /// Clone the context and set several fields in one reduction, each from its own <see cref="Set{TContext,TField}"/>:
     /// <c>SetAll(Set(c =&gt; c.A).FromInput(...), Set(c =&gt; c.B).ToValue(...))</c>. A transition or outcome edge
     /// takes one reduction, so this is how it fills several fields. The steps are applied in order.

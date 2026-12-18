@@ -174,6 +174,7 @@ namespace Trax.StateMachine
     {
         public FieldMatcher(Trax.StateMachine.RuleSource source, string field) { }
         public Trax.StateMachine.Rule Absent() { }
+        public Trax.StateMachine.FieldMatcher AbsentOr() { }
         public Trax.StateMachine.Rule ArrayOf(Trax.StateMachine.JsonFieldType type) { }
         public Trax.StateMachine.Rule AtLeast(double value) { }
         public Trax.StateMachine.Rule AtMost(double value) { }
@@ -185,6 +186,7 @@ namespace Trax.StateMachine
         public Trax.StateMachine.Rule IsOneOf(params string[] values) { }
         public Trax.StateMachine.Rule IsTrue() { }
         public Trax.StateMachine.Rule LengthAtLeast(int value) { }
+        public Trax.StateMachine.Rule LengthAtMost(int value) { }
         public Trax.StateMachine.Rule LengthGreaterThan(int value) { }
         public Trax.StateMachine.Rule LessThan(double value) { }
         public Trax.StateMachine.Rule NonEmpty() { }
@@ -244,6 +246,7 @@ namespace Trax.StateMachine
         Trax.StateMachine.IDifferentialBuilder<TState, TTrigger> Probe<TContext>(TContext context);
         Trax.StateMachine.IDifferentialBuilder<TState, TTrigger> Sample(TTrigger trigger, System.Text.Json.Nodes.JsonObject input);
         Trax.StateMachine.IDifferentialBuilder<TState, TTrigger> Sample<TInput>(TTrigger trigger, TInput input);
+        Trax.StateMachine.IDifferentialBuilder<TState, TTrigger> SamplesFromRules();
         Trax.StateMachine.IDifferentialBuilder<TState, TTrigger> Seed(TState state, System.Text.Json.Nodes.JsonObject context);
         Trax.StateMachine.IDifferentialBuilder<TState, TTrigger> Seed<TContext>(TState state, TContext context);
     }
@@ -255,10 +258,17 @@ namespace Trax.StateMachine
         Trax.StateMachine.IInvokeBuilder<TState, TTrigger> OnDone(TState target, Trax.StateMachine.Rule? when = null, Trax.StateMachine.Reduction? reduce = null);
         Trax.StateMachine.IInvokeBuilder<TState, TTrigger> OnFailed(TState target, Trax.StateMachine.Reduction? reduce = null);
     }
+    public interface IInvokeInputBuilder<TState, TTrigger>
+        where TState :  struct, System.Enum
+        where TTrigger :  struct, System.Enum
+    {
+        Trax.StateMachine.IInvokeBuilder<TState, TTrigger> Takes<TContext>(params System.Linq.Expressions.Expression<System.Func<TContext, object?>>[] fields);
+    }
     public interface IMachineBuilder<TState, TTrigger>
         where TState :  struct, System.Enum
         where TTrigger :  struct, System.Enum
     {
+        Trax.StateMachine.IMachineBuilder<TState, TTrigger> Context<TContext>();
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomGuard(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> guard);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomReducer(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject> reducer);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Decides<TDecision>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TDecision>> outcomes)
@@ -320,6 +330,8 @@ namespace Trax.StateMachine
         Trax.StateMachine.IStateBuilder<TState, TTrigger> Ends();
         Trax.StateMachine.IStateBuilder<TState, TTrigger> Fails();
         Trax.StateMachine.IStateBuilder<TState, TTrigger> Holds(System.Func<System.Text.Json.Nodes.JsonObject, string?> validator);
+        Trax.StateMachine.IInvokeInputBuilder<TState, TTrigger> Invokes<TTrain>()
+            where TTrain :  class;
         Trax.StateMachine.IInvokeBuilder<TState, TTrigger> Invokes<TTrain, TInput, TOutput>(System.Func<System.Text.Json.Nodes.JsonObject, TInput> input)
             where TTrain : Trax.Effect.Services.ServiceTrain.IServiceTrain<TInput, TOutput>;
         Trax.StateMachine.ITransitionBuilder<TState, TTrigger> On(TTrigger trigger);
@@ -394,6 +406,7 @@ namespace Trax.StateMachine
     {
         public MachineBuilder() { }
         public Trax.StateMachine.BuiltMachine<TState, TTrigger> Build() { }
+        public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Context<TContext>() { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomGuard(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, bool> guard) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> CustomReducer(string name, System.Func<System.Text.Json.Nodes.JsonObject, System.Text.Json.Nodes.JsonNode?, System.Text.Json.Nodes.JsonObject> reducer) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Decides<TDecision>(TState state, System.Action<Trax.StateMachine.IDecidesBuilder<TState, TDecision>> outcomes)
@@ -707,6 +720,7 @@ namespace Trax.StateMachine
         public static Trax.StateMachine.Reduction Reset() { }
         public static Trax.StateMachine.SetBuilder Set<TContext, TField>(System.Linq.Expressions.Expression<System.Func<TContext, TField>> field) { }
         public static Trax.StateMachine.Reduction SetAll(params Trax.StateMachine.Reduction[] sets) { }
+        public static Trax.StateMachine.Reduction SetFromInput<TContext>(params System.Linq.Expressions.Expression<System.Func<TContext, object?>>[] fields) { }
     }
     public sealed class SetBuilder
     {

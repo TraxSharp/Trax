@@ -28,6 +28,10 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/IDecidesBuilder.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/IDecisionTrain.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/MachineBuilder.Decides.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/MachineBuilder.Shorthand.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/IInvokeInputBuilder.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/InvokeTakes.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/BoundarySamples.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/YesNo.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Decisions/DecisionTrain.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/InvokeOutcomeKind.cs
@@ -101,6 +105,7 @@ implements it.
 | `MigrateFrom(int fromVersion, Func<string, JsonObject, MigrationResult> migrate)` | Forward-migrate a stored snapshot from `fromVersion` to this definition's version. The migrator gets the stored state name and context and returns a `MigrationResult`. |
 | `Differential(Action<IDifferentialBuilder> configure)` | Authors the cross-language differential fuzzing inputs (test-only): per-trigger input samples, per-state seed contexts, and dense probe contexts. Exported into the IR's `differential` block so the differential harness enumerates off the one C# source, with no hand-written machine.json. Only valid on a declaratively-authored machine. See [IDifferentialBuilder](#idifferentialbuilder). |
 | `In(TState state)` | Opens a state to declare its context rule and outgoing transitions. Returns an `IStateBuilder`. |
+| `Context<TContext>()` | The context of every state that declares none: when the machine is built, each state without its own `Context` or `Holds` takes `TContext`, as if it had called `In(state).Context<TContext>()`. A state that declares one keeps it, and `Context()` on a state declares an empty one. The IR is the same as writing it on every state. |
 | `SystemOwned()` | The machine's instances belong to the system: only [`IMachineInstances.Start`](/docs/sdk-reference/statemachine-api/machine-instances) creates one, and no user's draft operation reaches the machine (they answer `UNKNOWN_MACHINE`). A train it invokes is authorized in the trusted execution scope, so the host refuses one that declares `[TraxAuthorize]`. Without it a machine is user-owned and `Start` refuses it. See [Invoking a train](/docs/statemachine/invoking-trains#who-a-run-belongs-to). |
 | `InvokedRunLimit(int limit)` | The most live invoked runs one user may already hold, counted across every machine, for entering one of this machine's invoking states to be allowed; past it the entry is refused with `INVOKE_LIMIT_REACHED`. Defaults to 10; at least 1. System owners are not capped. See [Invoking a train](/docs/statemachine/invoking-trains#who-a-run-belongs-to). |
 | `CustomGuard(string name, Func<JsonObject, JsonNode?, bool> guard)` | Binds the C# handler for `new Rule.Custom(name)`, wherever the machine uses it (a `When` or a `Requires`, nested or not). The TypeScript twin's `customGuards` is the other half. |
@@ -132,6 +137,7 @@ override them.
 | `Requires(Rule constraint)` | A per-state policy layered on the schema (composed, ANDed, chainable): what the state demands beyond its shape, e.g. a complete draft or an absent receipt. Exports as the state's `invariants` entry. Build the rule with the [Rules vocabulary](/docs/sdk-reference/statemachine-api/rules). |
 | `Committed()` | Marks the state as completed. A soft autosave can neither put a draft into it nor move a draft out of it (except a reset to the initial state); only the effect runner puts a draft there. See [what each path may write](/docs/sdk-reference/statemachine-api/persistence-ports#what-each-path-may-write). |
 | `On(TTrigger trigger)` | Starts a transition out of this state. Returns an `ITransitionBuilder`. |
+| `Invokes<TTrain>()` | Runs `TTrain` as the next row does, with the input and output types read from the one `IServiceTrain<TInput, TOutput>` it derives (`ArgumentException` otherwise), and its input taken from the context by name: `.Takes((CheckoutContext c) => c.Lines, c => c.PaymentToken)` gives each named context field, through its JSON, to the input field of the same name, so a list of one record fills a list of another with the same fields. Returns an `IInvokeInputBuilder`, whose `Takes` returns the `IInvokeBuilder`. `Build()` refuses a state that never calls `Takes`, a field the state's context does not have, one the input does not have or types differently (a nullable context field into a field that may not be null included), and an input field that may not be null and is not named. |
 | `Invokes<TTrain, TInput, TOutput>(Func<JsonObject, TInput> input)` | Runs the train `TTrain` (its interface, an `IServiceTrain<TInput, TOutput>`) whenever the machine enters this state; `input` builds the run's input from the context, on the server only. Returns an [`IInvokeBuilder`](#iinvokebuilder). A state invokes at most one train. See [Invoking a train](/docs/statemachine/invoking-trains). |
 | `Spawns<TChild, TContext, TOutput>(Expression<Func<TContext, Guid?>> childId, Func<JsonObject, JsonObject>? context = null)` | Starts a child machine `TChild` whenever the machine enters this state, owned as this instance is, in the child's initial state with the context `context` builds (null: the child's own). The server writes the child's id into the `childId` field of this state's context. Returns an [`IInvokeBuilder`](#iinvokebuilder): the child's end is the outcome, with the fields of its context `TOutput` names as the `OnDone` input. A state invokes or spawns at most one thing. See [Spawn a child machine from a state](/docs/statemachine/spawning-child-machines). |
 | `Ends()` | Marks the state as where the machine ends when a parent spawned it: entering it gives the parent `OnDone`. A state ends or fails, not both, and invokes or spawns nothing. |
@@ -264,6 +270,14 @@ registers. A machine the host registers after `AddStateMachines`, from a factory
 arguments is not read, and the host refuses to start: `The machine '…' decides '…' in …, but AddStateMachines did not
 read it`, followed by how to register it.
 
+## IInvokeInputBuilder
+
+Returned by `Invokes<TTrain>()`: says which context fields the train takes.
+
+| Method | Description |
+|--------|-------------|
+| `Takes<TContext>(params Expression<Func<TContext, object?>>[] fields)` | The train's input is these context fields, each given to the input field of its name. Returns the state's [`IInvokeBuilder`](#iinvokebuilder). A field named twice throws `ArgumentException`; what `Build()` refuses is under `Invokes<TTrain>()` above. |
+
 ## ITransitionBuilder
 
 | Method | Description |
@@ -294,6 +308,7 @@ raw `JsonObject` overloads give exact control.
 | `Seed<TContext>(TState state, TContext context)` / `Seed(TState state, JsonObject context)` | A seed context used as a BFS start point, reaching states the initial snapshot can't. A state may be seeded more than once, and the search starts from every seed, so each one's successors are in the corpus too. The same context twice for one state is refused at `Build`, naming the state. |
 | `Probe<TContext>(TContext context)` / `Probe(JsonObject context)` | A dense probe context crossed with every state, exercising guards and validators on unreachable-but-sendable snapshots. |
 | `OutcomeSample<TOutput>(TState invokingState, TOutput output)` | A representative output of the train the state invokes, fired as its `<State>.done` outcome trigger. Every outcome trigger is also fired with no input. `Build` refuses a sample for a state that invokes nothing. |
+| `SamplesFromRules()` | Adds the inputs the rules imply, when the machine is built: for every trigger with `WithInput`, one input whose fields hold a plain value of their type (`"a"`, `0`, `false`, `[]`, the first listed value, a valid date or id for a field with a format), then that input with one field moved to each side of each guard and check over the input: `""` for `NonEmpty`, a length or a number just below, at and just above its bound, each value of `IsOneOf`, `true` and `false`, and `null` for `Present`, `Absent` and `AbsentOr()`. A string or list longer than 1024 is not sampled. An input already sampled, by hand or by another rule, is not added twice, and the derived ones follow the hand-written ones. |
 
 ## Rules, start, reads and timers
 

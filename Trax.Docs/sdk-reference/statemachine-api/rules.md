@@ -39,6 +39,7 @@ public static class Rules
     public static Reduction Reset();
     public static SetBuilder Set<TContext, TField>(Expression<Func<TContext, TField>> field);
     public static Reduction SetAll(params Reduction[] sets);
+    public static Reduction SetFromInput<TContext>(params Expression<Func<TContext, object?>>[] fields);
 }
 ```
 
@@ -72,6 +73,7 @@ Terminal methods on `FieldMatcher`, each returning a `Rule`:
 | `CountAtLeast(int value)` | an array with at least `value` elements |
 | `LengthGreaterThan(int value)` | a string whose length is more than `value` |
 | `LengthAtLeast(int value)` | a string whose length is at least `value` |
+| `LengthAtMost(int value)` | a string whose length is at most `value` |
 | `IsTrue()` / `IsFalse()` | a boolean field equal to `true` / `false` |
 | `ArrayOf(JsonFieldType type)` | an array whose every element is of `type` |
 | `Within(TimeSpan duration)` | a date-time with a zone at most `duration` before the time of the move (an `age` rule, `lte`) |
@@ -81,7 +83,8 @@ The numeric comparisons export as a `compare` rule whose `op` is `gt`, `gte`, `l
 ([the IR format](/docs/sdk-reference/statemachine-api/ir-format)). There is no negation rule: write the
 opposite comparison (`AtMost(12)` for "not greater than 12"). The two differ on a field that is missing, null or
 not a number: `AtMost(12)` is false there, where "not greater than 12" would be true. To accept a missing field as
-well, write `Any(Field(...).Absent(), Field(...).AtMost(12))`.
+well, write `Field(...).AbsentOr().AtMost(12)`: `AbsentOr()` returns a matcher whose next rule also holds when the
+field is missing or null, and exports as `Any(Absent, rule)`, the same IR as writing that out.
 
 A comparison reads a number, so `Build` refuses one on a field whose schema type is not `number` or `integer`
 (an enum, a string, a `DateTime` or `DateTimeOffset`, which are strings on the wire), naming the field and its
@@ -107,6 +110,7 @@ A reducer computes the destination context. Build one with these factories:
 | `Reset()` | the machine's initial context |
 | `Set<TContext, TField>(Expression<Func<TContext, TField>> field)` | a `SetBuilder`; complete it below |
 | `SetAll(params Reduction[] sets)` | one reduction that applies every `Set` it is given, in order. Throws `ArgumentException` for a reduction that is not a `Set`, or a field set twice |
+| `SetFromInput<TContext>(params Expression<Func<TContext, object?>>[] fields)` | sets each named field from the input field of the same name: `SetFromInput((CheckoutContext c) => c.Address, c => c.GiftMessage)` is the `SetAll` of a `Set(...).FromInput(...)` per field. Each field is named; there is no form that copies the whole input, and none named throws `ArgumentException`. On a trigger with `WithInput`, or an invoked train's `OnDone`, `Build` refuses a field the input or output does not have |
 
 `Set(...)` clones the context and assigns one field:
 

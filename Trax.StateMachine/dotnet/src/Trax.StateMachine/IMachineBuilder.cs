@@ -43,6 +43,16 @@ public interface IMachineBuilder<TState, TTrigger>
         Action<IDifferentialBuilder<TState, TTrigger>> configure
     );
 
+    /// <summary>
+    /// The context of every state that declares none: a state without its own <c>Context</c> or <c>Holds</c> is
+    /// built as if it called <see cref="IStateBuilder{TState,TTrigger}.Context{TContext}"/> with
+    /// <typeparamref name="TContext"/>. A state that declares one keeps its own, and <c>Context()</c> declares an
+    /// empty one.
+    /// </summary>
+    /// <typeparam name="TContext">The context record most states share.</typeparam>
+    IMachineBuilder<TState, TTrigger> Context<TContext>() =>
+        throw new NotSupportedException($"{GetType().Name} does not support a default context.");
+
     /// <summary>Begin configuring transitions and rules for a state.</summary>
     IStateBuilder<TState, TTrigger> In(TState state);
 
