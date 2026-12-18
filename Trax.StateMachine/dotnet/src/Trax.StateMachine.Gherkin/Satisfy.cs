@@ -15,6 +15,7 @@ internal static class Satisfy
         string guardName,
         bool holds,
         JsonObject context,
+        DateTimeOffset now,
         out string? why
     )
     {
@@ -40,9 +41,10 @@ internal static class Satisfy
             return null;
         }
 
-        var value = Value(rule, holds, type);
+        var value = rule is Rule.Age age ? Date(age, holds, now) : Value(rule, holds, type);
         copy[field] = value;
-        if (RuleEvaluator.Evaluate(rule, copy, input: null) != holds)
+        var facts = new Facts(now);
+        if (RuleEvaluator.Evaluate(rule, copy, input: null, customGuards: null, facts) != holds)
         {
             why = $"No value of '{field}' makes '{phrase}' {(holds ? "hold" : "fail")}.";
             return null;
@@ -62,8 +64,58 @@ internal static class Satisfy
             Rule.Count r when r.Source == RuleSource.Context => r.Field,
             Rule.Length r when r.Source == RuleSource.Context => r.Field,
             Rule.OneOf r when r.Source == RuleSource.Context => r.Field,
+            Rule.Age r when r.Source == RuleSource.Context => r.Field,
             _ => null,
         };
+
+    /// <summary>
+    /// The value of the lookup a guard reads that makes it hold or fail, for <c>Given Ada's return was delivered 30 days
+    /// ago or more</c>; null when the guard reads no lookup. <paramref name="why"/> says why no value does.
+    /// </summary>
+    internal static (string Name, JsonNode? Value)? Lookup(
+        GlossaryMachine machine,
+        string guardName,
+        bool holds,
+        DateTimeOffset now,
+        out string? why
+    )
+    {
+        why = null;
+        var rule = IrMachine.ReadRule(machine.Guards[guardName].Rule);
+        if (!Rules.LookupNames(rule).Any())
+            return null;
+        var phrase =
+            (holds ? machine.Guards[guardName].Holds : machine.Guards[guardName].Fails)
+            ?? guardName;
+        if (rule is not Rule.Age { Source: RuleSource.Lookup } age)
+        {
+            why =
+                $"'{phrase}' cannot be set up by a Given: only a lookup compared with an age can. Reach it through its example.";
+            return (Rules.LookupNames(rule).First(), null);
+        }
+        JsonNode? value = Date(age, holds, now);
+        var facts = new Facts(now)
+        {
+            Lookups = new Dictionary<string, JsonNode?>(StringComparer.Ordinal) { [age.Field] = value },
+        };
+        if (RuleEvaluator.Evaluate(rule, new JsonObject(), input: null, customGuards: null, facts) != holds)
+            why = $"No time makes '{phrase}' {(holds ? "hold" : "fail")}.";
+        return (age.Field, value);
+    }
+
+    // A date well inside the age the rule compares with, or well outside it: half the time, or twice it and a day, so
+    // time passing in the scenario after the Given does not cross it by a little.
+    private static JsonNode Date(Rule.Age age, bool holds, DateTimeOffset now)
+    {
+        var outside = age.Duration * 2 + TimeSpan.FromDays(1);
+        var ago = age.Op switch
+        {
+            CompareOp.EqualTo => holds ? age.Duration : outside,
+            CompareOp.LessThan or CompareOp.LessOrEqual => holds ? age.Duration / 2 : outside,
+            _ => holds ? outside : age.Duration / 2,
+        };
+        return JsonValue.Create(ScenarioClock.Text(now - ago));
+    }
 
     // A value of the field's type that makes the rule hold or fail.
     private static JsonNode? Value(Rule rule, bool holds, string type) =>

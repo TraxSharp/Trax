@@ -580,7 +580,7 @@ internal static class Merge
     }
 
     private static bool Holds(GlossaryMachine machine, Rule rule, Observation o) =>
-        RuleEvaluator.Evaluate(rule, o.Context, o.Input, machine.ExampleRules);
+        RuleEvaluator.Evaluate(rule, o.Context, o.Input, machine.ExampleRules, o.Facts);
 
     // Each invoking state's three outcome triggers, their edges in the glossary's order of outcomes. Every kind needs
     // somewhere to go, or the machine cannot be built; a scenario says where.

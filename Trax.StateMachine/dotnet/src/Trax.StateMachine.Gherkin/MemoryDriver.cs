@@ -33,6 +33,26 @@ internal sealed class MemoryDriver(
     private readonly Dictionary<InstanceKey, List<string>> _cascaded = [];
     private TimeSpan _clock;
 
+    // The lookup values Givens arranged, per instance; the rest read their glossary example.
+    private readonly Dictionary<InstanceKey, Dictionary<string, JsonNode?>> _lookups = [];
+
+    public DateTimeOffset Now => ScenarioClock.Start + _clock;
+
+    public Facts FactsOf(InstanceKey key) =>
+        ScenarioClock.At(
+            Now,
+            glossary.Machines.GetValueOrDefault(key.Machine),
+            _lookups.GetValueOrDefault(key)
+        );
+
+    public ValueTask Look(InstanceKey key, string name, JsonNode? value)
+    {
+        if (!_lookups.TryGetValue(key, out var values))
+            _lookups[key] = values = new(StringComparer.Ordinal);
+        values[name] = value?.DeepClone();
+        return ValueTask.CompletedTask;
+    }
+
     public ValueTask<Answer> Start(Person person, string machine)
     {
         var entry = host.Machines[machine];
@@ -106,7 +126,7 @@ internal sealed class MemoryDriver(
             )
                 input = new JsonObject { [Glossary.ReceiptField] = effect.Example };
         }
-        return new(Moved(key, Engine(key.Machine).Advance(Of(key), trigger, input)));
+        return new(Moved(key, Engine(key.Machine).Advance(Of(key), trigger, input, FactsOf(key))));
     }
 
     public ValueTask<Answer> Outcome(
@@ -115,7 +135,13 @@ internal sealed class MemoryDriver(
         string phrase,
         string kind,
         JsonNode? output
-    ) => new(Moved(key, Engine(key.Machine).ApplyOutcome(Of(key), $"{state}.{kind}", output)));
+    ) =>
+        new(
+            Moved(
+                key,
+                Engine(key.Machine).ApplyOutcome(Of(key), $"{state}.{kind}", output, FactsOf(key))
+            )
+        );
 
     // Every timer due by the new time fires, earliest first, and a timer its target starts fires too when it is due.
     public ValueTask Pass(TimeSpan time)
@@ -234,7 +260,8 @@ internal sealed class MemoryDriver(
                 .ToList();
             foreach (var key in reached)
                 if (
-                    Engine(policy.Target).Advance(_snapshots[key], policy.Trigger)
+                    Engine(policy.Target)
+                        .Advance(_snapshots[key], policy.Trigger, input: null, FactsOf(key))
                     is AdvanceResult.Transitioned fired
                 )
                 {

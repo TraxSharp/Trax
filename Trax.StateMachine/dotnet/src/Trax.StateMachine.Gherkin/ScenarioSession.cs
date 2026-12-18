@@ -125,11 +125,20 @@ internal sealed class ScenarioSession(Glossary glossary, IScenarioDriver driver)
         var now =
             await driver.Read(key).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"{key.Machine} could not be arranged.");
+        var machine = glossary.Machines[g.Machine];
+        if (Satisfy.Lookup(machine, g.Name, g.Holds, driver.Now, out var looked) is { } lookup)
+        {
+            if (looked is not null)
+                return looked;
+            await driver.Look(key, lookup.Name, lookup.Value).ConfigureAwait(false);
+            return null;
+        }
         var context = Satisfy.Context(
-            glossary.Machines[g.Machine],
+            machine,
             g.Name,
             g.Holds,
             now.Context,
+            driver.Now,
             out var why
         );
         if (context is null)
@@ -265,7 +274,8 @@ internal sealed class ScenarioSession(Glossary glossary, IScenarioDriver driver)
                 IrMachine.ReadRule(rule),
                 now.Value.Context,
                 input: null,
-                glossary.Machines[g.Machine].ExampleRules
+                glossary.Machines[g.Machine].ExampleRules,
+                driver.FactsOf(new InstanceKey(g.Machine, g.Owner, g.Key))
             ) == g.Holds
             ? null
             : $"'{step.Text}' does not hold.";

@@ -40,6 +40,17 @@ internal sealed class HostDriver(
     private TimeProvider HostClock => options.Host.GetRequiredService<TimeProvider>();
 
     private readonly HostFile _host = options.Host.GetRequiredService<HostFile>();
+
+    public DateTimeOffset Now => HostClock.GetUtcNow();
+
+    // A host runs its own lookups, which a scenario cannot set; a guard on one reads what the host looks up.
+    public Facts FactsOf(InstanceKey key) => new(Now);
+
+    public ValueTask Look(InstanceKey key, string name, JsonNode? value) =>
+        throw new InvalidOperationException(
+            $"The lookup '{name}' is the host's own, and a scenario run against a host cannot set it. Run this "
+                + "scenario in memory, or arrange what the host's lookup reads."
+        );
     private readonly Dictionary<InstanceKey, Guid> _ids = [];
 
     // A credential is made for a person as one actor: a person named again as another actor gets another.

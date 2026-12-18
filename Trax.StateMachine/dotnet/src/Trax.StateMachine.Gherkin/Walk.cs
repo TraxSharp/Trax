@@ -59,6 +59,9 @@ internal sealed class Walk
         /// <summary>Whether a Given set the instance's state or context since it last moved.</summary>
         public bool Arranged { get; set; }
 
+        /// <summary>The value a Given gave each lookup for this instance's moves, in place of its example.</summary>
+        public Dictionary<string, JsonNode?> Lookups { get; } = new(StringComparer.Ordinal);
+
         /// <summary>When, on the scenario's clock, the instance entered its state: a timer counts from here.</summary>
         public TimeSpan Entered { get; private set; } = entered;
 
@@ -80,6 +83,9 @@ internal sealed class Walk
         bool Arranged = false
     )
     {
+        /// <summary>The facts the When was sent with.</summary>
+        public Facts Facts { get; init; } = Facts.None;
+
         public List<Meaning> Thens { get; } = [];
 
         // Other instances the Thens say moved: what the When set off, which is a policy reacting to it.
@@ -191,16 +197,17 @@ internal sealed class Walk
     private void GivenGuard(FeatureStep step, Meaning.Guard g)
     {
         var instance = InstanceAt(new InstanceKey(g.Machine, g.Owner, g.Key));
-        if (
-            Satisfy.Context(
-                _glossary.Machines[g.Machine],
-                g.Name,
-                g.Holds,
-                instance.Context,
-                out var why
-            ) is
-            { } context
-        )
+        var machine = _glossary.Machines[g.Machine];
+        var now = ScenarioClock.Start + _clock;
+        if (Satisfy.Lookup(machine, g.Name, g.Holds, now, out var looked) is { } lookup)
+        {
+            if (looked is not null)
+                Fail(step.Line, looked);
+            else
+                instance.Lookups[lookup.Name] = lookup.Value;
+            return;
+        }
+        if (Satisfy.Context(machine, g.Name, g.Holds, instance.Context, now, out var why) is { } context)
         {
             instance.Context = context;
             instance.Arranged = true;
@@ -288,8 +295,19 @@ internal sealed class Walk
             input,
             step.Line,
             instance.Arranged
-        );
+        )
+        {
+            Facts = FactsOf(key.Machine, instance),
+        };
     }
+
+    // The facts of a move of the instance now: the scenario's time and its lookups.
+    private Facts FactsOf(string machine, Instance instance) =>
+        ScenarioClock.At(
+            ScenarioClock.Start + _clock,
+            _glossary.Machines.GetValueOrDefault(machine),
+            instance.Lookups
+        );
 
     // True when the person may not fire on the instance: a system machine, or another person's.
     private bool RefusedAct(FeatureStep step, Meaning.Act act)
@@ -473,7 +491,8 @@ internal sealed class Walk
                 IrMachine.ReadRule(guard.Rule),
                 guarded.Context,
                 input: null,
-                _glossary.Machines[g.Machine].ExampleRules
+                _glossary.Machines[g.Machine].ExampleRules,
+                FactsOf(g.Machine, guarded)
             ) != g.Holds
         )
             Fail(
@@ -701,6 +720,9 @@ internal sealed class Walk
                 pending.Line,
                 pending.Arranged
             )
+            {
+                Facts = pending.Facts,
+            }
         );
 
         if (result is Result.Moved m)
