@@ -109,7 +109,11 @@ public class IrMachineReadByE2ETests
             .GetProperty("code")
             .GetString()
             .Should()
-            .Be("NOT_FOUND", "reading another owner's order does not let the reader move it");
+            .Be(
+                "FORBIDDEN",
+                "reading another owner's order does not let the reader move it, and a reader is told so"
+            );
+        (await Reads(carols)).Should().Contain((Alice, Carol, "refused:Place"));
     }
 
     [Test]
