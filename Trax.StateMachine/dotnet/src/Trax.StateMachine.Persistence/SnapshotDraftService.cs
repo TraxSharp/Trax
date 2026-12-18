@@ -930,9 +930,19 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         // than an unknown id would tell it.
         if (SystemOwned || Owner(actor) is not { } client)
             return new LoadResult.NotFound();
-        if (!await CallerRules.MayRead(client, Rules, cancellationToken).ConfigureAwait(false))
+        if (await CallerRules.MayRead(client, Rules, cancellationToken).ConfigureAwait(false))
+        {
+            var own = await Load(client.UserKey, id, cancellationToken).ConfigureAwait(false);
+            if (own is not LoadResult.NotFound)
+                return own;
+        }
+        // Another owner's instance, for a caller in a role the machine lets read them all; the store records the read.
+        if (!await CallerRules.ReadsAcross(client, Rules, cancellationToken).ConfigureAwait(false))
             return new LoadResult.NotFound();
-        return await Load(client.UserKey, id, cancellationToken).ConfigureAwait(false);
+        var across = await store
+            .GetAcross(client.UserKey, _machineId, id, "get", cancellationToken)
+            .ConfigureAwait(false);
+        return across is null ? new LoadResult.NotFound() : Rehydrated(across);
     }
 
     /// <summary>
@@ -951,14 +961,21 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         if (SystemOwned || Owner(actor) is not { } client)
             return null;
         if (
-            Rules.Watch is not { } rule
-            || !await CallerRules.Admits(client, rule, cancellationToken).ConfigureAwait(false)
+            Rules.Watch is { } rule
+            && await CallerRules.Admits(client, rule, cancellationToken).ConfigureAwait(false)
+            && await store
+                .Get(client.UserKey, _machineId, id, cancellationToken)
+                .ConfigureAwait(false)
+                is { RowId: { } own }
         )
+            return own;
+        // Another owner's instance, as get reads it: the open, and every recheck, is a read the store records.
+        if (!await CallerRules.ReadsAcross(client, Rules, cancellationToken).ConfigureAwait(false))
             return null;
-        var stored = await store
-            .Get(client.UserKey, _machineId, id, cancellationToken)
+        var across = await store
+            .GetAcross(client.UserKey, _machineId, id, "changed", cancellationToken)
             .ConfigureAwait(false);
-        return stored?.RowId;
+        return across?.RowId;
     }
 
     /// <summary>Read the caller's draft, validating the stored data on the way out.</summary>
@@ -974,10 +991,14 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
             .ConfigureAwait(false);
         if (stored is null)
             return new LoadResult.NotFound();
+        return Rehydrated(stored);
+    }
 
+    // A stored draft as a read answers it, validated on the way out.
+    private LoadResult Rehydrated(StoredSnapshot stored) =>
         // A read is a query: it never deletes. Expiry belongs to the draft sweep, which deletes a draft idle past
         // the TTL conditionally on the revision it read.
-        return machine.Rehydrate(stored.Json) switch
+        machine.Rehydrate(stored.Json) switch
         {
             RehydrationResult.Ok ok => new LoadResult.Loaded(ok.Snapshot)
             {
@@ -993,7 +1014,6 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
             },
             _ => new LoadResult.Invalid(RefusalCode.Malformed, "Unknown rehydration result."),
         };
-    }
 
     /// <summary>Soft path: validate a client-provided snapshot and persist it. Invalid data is never stored.</summary>
     public async Task<AutosaveResult> Autosave(

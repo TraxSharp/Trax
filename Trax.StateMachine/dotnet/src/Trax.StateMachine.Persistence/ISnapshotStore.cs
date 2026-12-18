@@ -83,6 +83,26 @@ public interface ISnapshotStore
             await Delete(userKey, id, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Reads another user's instance of <paramref name="machine"/> for <paramref name="readerKey"/>, a caller the
+    /// machine lets read every owner's instances, and records the read (who read whose instance, <paramref name="via"/>
+    /// what, and when) in the same call: a read this cannot record it does not serve. Null when no other user's
+    /// instance has <paramref name="id"/>, and when more than one has, since an id is only unique per owner. A store that
+    /// does not override this serves no read across owners.
+    /// </summary>
+    /// <param name="readerKey">The reading user's key. Their own instance under the id is not read through this.</param>
+    /// <param name="machine">The machine id the instance belongs to.</param>
+    /// <param name="id">The instance's id.</param>
+    /// <param name="via">How it is read: <c>get</c> or <c>changed</c>.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<StoredSnapshot?> GetAcross(
+        string readerKey,
+        string machine,
+        Guid id,
+        string via,
+        CancellationToken cancellationToken = default
+    ) => Task.FromResult<StoredSnapshot?>(null);
+
     private static string? StoredMachine(string json)
     {
         try

@@ -286,11 +286,8 @@ internal sealed class LexiconParser
         switch (line.Keyword.Text)
         {
             case "Owned by:":
-                if (m.OwnedBy is not null)
-                    throw Again("Owned by:", m.OwnedLine);
-                m.OwnedBy = c.Words("an actor");
-                m.OwnedLine = n;
-                return null;
+            case "Read by:":
+                return ReadActors(line, c, m, n);
             case "System":
             case "System at:":
             case "System keyed by:":
@@ -448,6 +445,24 @@ internal sealed class LexiconParser
         c.Comma();
         c.Expect("example");
         m.Reductions.Add(new LxHandler(name, type, RuleExample: null, c.Assignments(), n));
+        return null;
+    }
+
+    // Who owns the machine's instances, or who reads every owner's: a list of actors, said once.
+    private static object? ReadActors(LexLine line, Cursor c, LxMachine m, int n)
+    {
+        if (string.Equals(line.Keyword.Text, "Owned by:", StringComparison.Ordinal))
+        {
+            if (m.OwnedBy is not null)
+                throw Again("Owned by:", m.OwnedLine);
+            m.OwnedBy = c.Words("an actor");
+            m.OwnedLine = n;
+            return null;
+        }
+        if (m.ReadBy is not null)
+            throw Again("Read by:", m.ReadByLine);
+        m.ReadBy = c.Words("an actor");
+        m.ReadByLine = n;
         return null;
     }
 

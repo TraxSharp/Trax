@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "roles": [
+        "customer"
+      ]
+    },
+    "staff": {
+      "noun": "a staff member",
+      "anyAuthenticated": true
+    },
+    "support": {
+      "noun": "a support agent",
+      "roles": [
+        "support"
+      ]
+    }
+  },
+  "machines": {
+    "return": {
+      "ownedBy": "customer",
+      "readBy": [
+        "staff",
+        "support"
+      ],
+      "noun": "return",
+      "initial": "Draft",
+      "states": {
+        "Draft": "is a draft",
+        "Sent": "is sent"
+      }
+    }
+  }
+}

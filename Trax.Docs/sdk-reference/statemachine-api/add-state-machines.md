@@ -272,7 +272,7 @@ instance for its owner, and `IOperationsService.WatchMachineInstancesAsync`, the
 
 ### Tables
 
-The machines are stored in four tables in the `trax` schema:
+The machines are stored in five tables in the `trax` schema:
 
 | Table | Model | Holds |
 |---|---|---|
@@ -280,6 +280,7 @@ The machines are stored in four tables in the `trax` schema:
 | `effect_claim` | `Trax.Effect.Models.EffectClaim.EffectClaim` | The ledger of run-once effects: one row per effect key, claimed before the effect runs and completed with its receipt. |
 | `snapshot_transition` | `Trax.Effect.Models.SnapshotTransition.SnapshotTransition` | An instance's history: one row per snapshot the store writes, with the command, actor and states, never the context. |
 | `machine_policy_fire` | `Trax.Effect.Models.MachinePolicyFire.MachinePolicyFire` | The fires machine policies still owe: written with the transition that sets one off, deleted when it fires. |
+| `machine_read` | `Trax.Effect.Models.MachineRead.MachineRead` | Every read of an instance by someone other than its owner, written by the read itself and never deleted. |
 
 They ship as migrations in the core data providers, so `UsePostgres(...)` and `UseSqlite(...)` create and update
 them at startup with every other Trax table; [Schema migrations](/docs/reference/schema-migrations) lists the

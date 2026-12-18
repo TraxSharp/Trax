@@ -762,3 +762,18 @@ queued (`invoking_machine` set). The [decision budget](/docs/sdk-reference/state
 it on every write that enters a deciding state, to count the decisions one user, or every system-owned instance
 together, set off in the last window. On Postgres it is built `CONCURRENTLY`, so runs keep being queued while it
 builds. Nothing is backfilled, and nothing changes for a host on the previous version.
+
+## Cross-owner machine reads (093, SQLite 052)
+
+`093_machine_read.sql` (SQLite `052`) adds `trax.machine_read`, `MachineRead` on the model and
+`IDataContext.MachineReads`: one row for every read of a state-machine instance by someone other than its owner. A
+machine may name roles whose callers read every owner's instances (`Read by:` in the lexicon, `ReadBy` in the builder),
+and the store records each such read in the read itself, so a read it cannot record is not served. Each row holds the
+`machine`, the `instance_id` and its row (`draft_row_id`), the `owner_key` and the `reader_key`, `via` (`get`,
+`changed` for the push, or `view:<name>`) and `read_at`. Unlike the other machine tables it names users, because a
+record of who read whose instance has to. There is no foreign key: the record outlives the instance. Nothing deletes a
+row; `ix_machine_read_owner` on `(owner_key, read_at)` and `ix_machine_read_reader` on `(reader_key, read_at)` serve
+reading it and pruning it, which is the host's to do.
+
+The table is new and starts empty. A host on the previous version serves no cross-owner read, so nothing goes
+unrecorded during a rolling deploy.

@@ -138,6 +138,7 @@ namespace Trax.StateMachine.Persistence
         public System.Threading.Tasks.Task Delete(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, System.Guid id, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> GetAcross(string readerKey, string machine, System.Guid id, string via, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<bool> Insert(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<bool> Update(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, string? requestId = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<bool> UpdateWithRequest(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, Trax.StateMachine.Persistence.AppliedRequest? request, System.Threading.CancellationToken cancellationToken = default) { }
@@ -258,6 +259,7 @@ namespace Trax.StateMachine.Persistence
         System.Threading.Tasks.Task Delete(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, System.Guid id, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> GetAcross(string readerKey, string machine, System.Guid id, string via, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<bool> Insert(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<bool> Update(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, string? requestId = null, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<bool> UpdateWithRequest(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, Trax.StateMachine.Persistence.AppliedRequest? request, System.Threading.CancellationToken cancellationToken = default);

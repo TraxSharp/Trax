@@ -203,7 +203,8 @@ internal sealed class MemoryDriver(
                     glossary.Views[view],
                     field,
                     person.Name,
-                    _snapshots.Select(kv => (kv.Key, (string?)kv.Value.State, kv.Value.Context))
+                    _snapshots.Select(kv => (kv.Key, (string?)kv.Value.State, kv.Value.Context)),
+                    ViewValues.ReadsAll(glossary, glossary.Views[view], field, person.Actor.Name)
                 ),
                 null
             )

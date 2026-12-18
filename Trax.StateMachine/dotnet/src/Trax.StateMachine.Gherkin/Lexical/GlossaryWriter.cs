@@ -34,6 +34,7 @@ internal static class GlossaryWriter
         ["machine"] =
         [
             "ownedBy",
+            "readBy",
             "system",
             "noun",
             "name",

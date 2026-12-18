@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "machines": {
+    "shop": {
+      "schemaHash": "h",
+      "owner": {
+        "system": "shop/main"
+      },
+      "readBy": {
+        "roles": [
+          [
+            "staff"
+          ]
+        ]
+      }
+    }
+  }
+}

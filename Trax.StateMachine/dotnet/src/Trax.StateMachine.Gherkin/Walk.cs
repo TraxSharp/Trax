@@ -575,7 +575,8 @@ internal sealed class Walk
             _glossary.Views[v.View],
             v.Field,
             v.Person,
-            _instances.Select(i => (i.Key, i.Value.State, i.Value.Context))
+            _instances.Select(i => (i.Key, i.Value.State, i.Value.Context)),
+            ViewValues.ReadsAll(_glossary, _glossary.Views[v.View], v.Field, _people[v.Person])
         );
         if (!shown.Contains(v.Value, StringComparer.Ordinal))
             Fail(

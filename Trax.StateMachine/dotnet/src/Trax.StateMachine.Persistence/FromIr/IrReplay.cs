@@ -297,6 +297,9 @@ internal sealed class IrReplay(
             m.Watch(r => OwnerOnly(r, read));
             m.Discard(r => OwnerOnly(r, read));
         }
+        // Roles that read every owner's instances: one set, each role an alternative, as the derivation writes it.
+        if (host.ReadBy is { } readBy)
+            m.ReadBy(readBy.RoleSets[0].ToArray());
     }
 
     private static void StartWith<TState, TTrigger, TStart>(

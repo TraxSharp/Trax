@@ -38,6 +38,7 @@ internal sealed partial class LexiconSource(string path, IReadOnlyDictionary<str
         ["roles"] = "Roles:",
         ["anyAuthenticated"] = "Any signed-in",
         ["ownedBy"] = "Owned by:",
+        ["readBy"] = "Read by:",
         ["system"] = "System",
         ["start"] = "Started by:",
         ["initial"] = "Begins in:",

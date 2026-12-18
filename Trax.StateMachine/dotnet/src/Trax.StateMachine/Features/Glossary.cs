@@ -136,6 +136,9 @@ internal sealed partial record Glossary(
             ? Map(at["lookups"], machine["lookups"], 0, Names.WordAt, ReadLookup)
             : new(StringComparer.Ordinal);
         var migrations = ReadMigrations(at, machine);
+        IReadOnlyList<string> readBy = machine.ContainsKey("readBy")
+            ? at["readBy"].Distinct(machine["readBy"], 1, Names.WordAt)
+            : [];
 
         return new GlossaryMachine(
             id,
@@ -162,6 +165,7 @@ internal sealed partial record Glossary(
             Reductions = reductions,
             Lookups = lookups,
             Migrations = migrations,
+            ReadBy = readBy,
         };
     }
 
@@ -189,6 +193,7 @@ internal sealed partial record Glossary(
         at.Closed(
             machine,
             "ownedBy",
+            "readBy",
             "system",
             "noun",
             "name",
@@ -602,11 +607,47 @@ internal sealed partial record Glossary(
             FirstPerson(where, phrase);
     }
 
+    // Who reads every owner's instances: actors named by roles, never the owners themselves, and only on a user's machine.
+    private void CheckReadBy(At m, GlossaryMachine machine)
+    {
+        if (machine.ReadBy.Count == 0)
+            return;
+        var at = m["readBy"];
+        if (machine.IsSystem)
+            throw at.Fail("is a user's machine's: a system machine is read through a view.");
+        for (var i = 0; i < machine.ReadBy.Count; i++)
+        {
+            var reader = machine.ReadBy[i];
+            if (!Actors.TryGetValue(reader, out var actor))
+                throw at[i].Fail($"'{reader}' is not an actor.");
+            if (actor.AnyAuthenticated)
+                throw at[i]
+                    .Fail(
+                        $"'{reader}' is anyone signed in, so every caller would read every owner's instances: name an actor with roles."
+                    );
+            if (machine.OwnedBy?.Contains(reader, StringComparer.Ordinal) == true)
+                throw at[i]
+                    .Fail(
+                        $"'{reader}' owns the machine, so every owner would read every other's: an owner reads their own already."
+                    );
+        }
+        // The read is granted by role, so an owning actor holding one of the readers' roles would read every owner's.
+        var roles = machine
+            .ReadBy.SelectMany(r => Actors[r].Roles)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var owner in machine.OwnedBy ?? [])
+            if (Actors.TryGetValue(owner, out var actor) && actor.Roles.Any(roles.Contains))
+                throw at.Fail(
+                    $"names a role '{owner}' holds too, so every {owner} would read every other's instances: give the readers a role of their own."
+                );
+    }
+
     private void CheckOwnerAndContext(At m, GlossaryMachine machine)
     {
         foreach (var owner in machine.OwnedBy ?? [])
             if (!Actors.ContainsKey(owner))
                 throw m["ownedBy"].Fail($"'{owner}' is not an actor.");
+        CheckReadBy(m, machine);
         if (
             machine.SystemKey is { } key
             && !key.StartsWith(machine.Id + "/", StringComparison.Ordinal)

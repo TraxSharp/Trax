@@ -1,0 +1,8 @@
+# expect 7: 'customer' owns the machine, so every owner would read every other's
+Version: 1
+Actor: customer "a customer"
+  Roles: customer
+Machine: return
+  Owned by: customer
+  Read by: customer
+  State: Draft "is a draft"

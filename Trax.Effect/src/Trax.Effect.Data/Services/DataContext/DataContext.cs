@@ -171,6 +171,11 @@ public class DataContext<TDbContext>(DbContextOptions<TDbContext> options)
     /// </summary>
     public DbSet<Effect.Models.MachinePolicyFire.MachinePolicyFire> MachinePolicyFires { get; set; }
 
+    /// <summary>
+    /// Gets or sets the DbSet for the reads of state-machine instances by someone other than their owner.
+    /// </summary>
+    public DbSet<Effect.Models.MachineRead.MachineRead> MachineReads { get; set; }
+
     #endregion
 
     /// <summary>
@@ -210,6 +215,7 @@ public class DataContext<TDbContext>(DbContextOptions<TDbContext> options)
         Models.Drain.PersistentDrain.OnModelCreating(modelBuilder);
         Models.SnapshotTransition.PersistentSnapshotTransition.OnModelCreating(modelBuilder);
         Models.MachinePolicyFire.PersistentMachinePolicyFire.OnModelCreating(modelBuilder);
+        Models.MachineRead.PersistentMachineRead.OnModelCreating(modelBuilder);
     }
 
     /// <summary>

@@ -162,6 +162,15 @@
             }
           ]
         },
+        "readBy": {
+          "description": "The actors whose people read every owner's instances (`Read by:`): get, the push and views, each read recorded. Each is named by roles, and none is an owner or holds an owner's role. Absent: nobody reads an instance they do not own. Reading only; a move stays the owner's.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
         "system": {
           "description": "A system machine: the fixed key of its one instance, which the host starts, or { \"keyedBy\": [...] }, one instance per key, which host code starts and moves and a step names by its name and key (ticket \"T-12\"). No view reads and no policy moves a keyed one.",
           "oneOf": [
@@ -343,7 +352,8 @@
           ],
           "properties": {
             "ownedBy": false,
-            "noun": false
+            "noun": false,
+            "readBy": false
           }
         }
       ]

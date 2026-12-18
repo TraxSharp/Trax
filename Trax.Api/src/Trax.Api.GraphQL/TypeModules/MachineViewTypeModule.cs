@@ -196,8 +196,9 @@ internal sealed partial class MachineViewTypeModule(
         });
     }
 
-    // The view's read rule first, then the caller's own rows and the system's, each user machine under its own read
-    // rule. A caller who is not a reader is refused before anything is read.
+    // The view's read rule first, then the caller's own rows (every owner's, for a role a machine lets read them all)
+    // and the system's, each user machine under its own read rule. A caller who is not a reader is refused before
+    // anything is read.
     private static async Task<JsonObject> ReadAsync(
         IResolverContext ctx,
         HostView view,
@@ -235,6 +236,7 @@ internal sealed partial class MachineViewTypeModule(
                 byName,
                 ctx.Services.GetService<StateMachineOptions>()?.ViewRowLimit
                     ?? StateMachineOptions.DefaultViewRowLimit,
+                ctx.Services.GetService<TimeProvider>() ?? TimeProvider.System,
                 ctx.RequestAborted
             )
             .ConfigureAwait(false);

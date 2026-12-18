@@ -31,6 +31,12 @@ internal sealed record GlossaryMachine(
     /// </summary>
     internal IReadOnlyList<string>? KeyedBy { get; init; }
 
+    /// <summary>
+    /// The actors whose people read every owner's instances (<c>Read by:</c>), each named by roles; empty when nobody
+    /// reads an instance they do not own. Reading only: a move stays the owner's.
+    /// </summary>
+    internal IReadOnlyList<string> ReadBy { get; init; } = [];
+
     /// <summary>Whether the system owns the machine's instances, at a fixed key or keyed.</summary>
     internal bool IsSystem => SystemKey is not null || KeyedBy is not null;
 

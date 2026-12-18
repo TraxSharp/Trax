@@ -69,6 +69,7 @@ itself, directly or through another type, is a problem at the `Has:` line: it ha
 | Keyword | Form | Glossary |
 | --- | --- | --- |
 | `Owned by:` | `Owned by: member, clerk` | `ownedBy`, a string for one actor and a list for several |
+| `Read by:` | `Read by: staff, support` | `readBy`, the actors whose people read every owner's instances (get, the push, views), each read recorded. Each names roles, is no owner and holds no owner's role. Reading only: a move stays the owner's |
 | `System` | alone | `system: "<id>/main"` |
 | `System at:` | `System at: flight/tx101` | `system: "flight/tx101"` |
 | `System keyed by:` | `System keyed by: shopId, tillId` | `system: { "keyedBy": [...] }` |

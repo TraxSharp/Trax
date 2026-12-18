@@ -99,6 +99,7 @@ draft service then reads before every save and creates through `Insert`, so one 
 | --- | --- | --- |
 | `Get(userKey, machine, id, ct)` | `StoredSnapshot?` | reads the caller's draft of that machine, or `null` if there is none. It has a default implementation that calls `Get(userKey, id, ct)` and treats a draft naming another machine as absent; a store that keys by machine overrides it |
 | `Get(userKey, id, ct)` | `StoredSnapshot?` | reads one of the caller's drafts under that id, whichever machine it belongs to, or `null` if there is none |
+| `GetAcross(readerKey, machine, id, via, ct)` | `StoredSnapshot?` | reads another user's instance of that machine for a caller in a role the machine lets read every owner's (`ReadBy`, `Read by:`), and records the read in `trax.machine_read` (who read whose instance, `via` `get` or `changed`, and when) in the same call. `null` when no other user has an instance under the id, and when more than one has, since an id is unique per owner only. Its default implementation returns `null`, so a custom store serves no read across owners until it overrides this and records each one |
 | `Delete(userKey, machine, id, ct)` | `Task` | deletes the caller's draft of that machine, leaving another machine's under the same id; idempotent. Its default implementation deletes through `Delete(userKey, id, ct)` only when the draft there is this machine's |
 | `Delete(userKey, id, ct)` | `Task` | deletes the caller's drafts under that id; idempotent (deleting a gone row is a no-op) |
 | `Insert(userKey, id, snapshot, ct)` | `bool` | creates the draft and only creates it: `false` when one already exists. The draft service creates every new draft through this, so a save that read no draft never overwrites one created since. Its default implementation checks `Get(userKey, id, ct)` and then calls `Upsert`, so it refuses while the user has any draft under the id, whichever machine it belongs to; the check and the write are two steps, so a store that can make them one statement should override it (`EfSnapshotStore` does) |
@@ -120,7 +121,9 @@ user's key, so `loadSnapshot`, `saveSnapshot`, `advanceSnapshot` and `sendSnapsh
 answer as though nothing were there (`NotFound`, or a save that creates the user's own draft), and a user's delete
 or draft expiry never removes a system row. A user may hold a draft under the same id as a system instance: the
 two are separate rows, and every lookup names the owner kind. A custom store must keep the same rule: never return
-or touch a row a user does not own.
+or touch a row a user does not own. `GetAcross` is the one exception, and only for a caller the machine's `ReadBy`
+admits, which the draft service checks before it calls it: it returns another user's row, never a system row, and
+records the read before it returns.
 
 A user's row is unique by `(user_key, machine, id)`, and a system row by `(machine, id)` among system rows, each
 through a partial unique index. Because `user_key` can be null, the table's primary key is a surrogate `row_id`.

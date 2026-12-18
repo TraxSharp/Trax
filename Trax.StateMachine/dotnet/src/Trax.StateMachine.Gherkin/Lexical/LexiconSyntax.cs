@@ -33,6 +33,7 @@ internal static class LexiconSyntax
         new("Has:", "Has: <field> is a <type>, <clause>", [Block.Type]),
         new("Machine:", "Machine: <id> \"<noun>\"", Root, Block.Machine),
         new("Owned by:", "Owned by: <actor>, <actor>", Machine),
+        new("Read by:", "Read by: <actor>, <actor>", Machine),
         new("System", "System", Machine),
         new("System at:", "System at: <id>/<name>", Machine),
         new("System keyed by:", "System keyed by: <part>, <part>", Machine),

@@ -17,6 +17,13 @@ internal sealed record MachineRules(
     CallerRule? Discard = null
 )
 {
+    /// <summary>
+    /// The roles whose callers read every owner's instances, through <c>get</c>, the push and views, as a rule met by
+    /// holding one of them; <see langword="null"/> when the machine names none, and then nobody reads an instance they
+    /// do not own. It grants reading only: a move stays the owner's.
+    /// </summary>
+    public CallerRule? ReadBy { get; init; }
+
     /// <summary>A machine that declares no rule at all.</summary>
     public static readonly MachineRules None = new(
         new Dictionary<string, CallerRule>(StringComparer.Ordinal),
@@ -31,7 +38,8 @@ internal sealed record MachineRules(
         || Start is not null
         || Get is not null
         || Watch is not null
-        || Discard is not null;
+        || Discard is not null
+        || ReadBy is not null;
 
     /// <summary>Whether any event, or the start, is gated: names a role or a policy.</summary>
     public bool AnyGated => Events.Values.Any(r => r.Gated) || Start is { Gated: true };
@@ -49,5 +57,7 @@ internal sealed record MachineRules(
             yield return ("changed", Watch);
         if (Discard is not null)
             yield return ("discard", Discard);
+        if (ReadBy is not null)
+            yield return ("read by", ReadBy);
     }
 }

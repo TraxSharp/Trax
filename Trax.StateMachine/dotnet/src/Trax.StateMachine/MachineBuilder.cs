@@ -66,6 +66,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     private CallerRuleDraft? _startRule;
     private CallerRuleDraft? _getRule;
     private CallerRuleDraft? _watchRule;
+    private CallerRuleDraft? _readByRule;
     private CallerRuleDraft? _discardRule;
 
     // States whose validator is a Holds delegate (not rebuilt from Context/Requires since), so the IR exporter
@@ -224,6 +225,14 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(rule);
         _watchRule = new CallerRuleDraft($"The machine '{_id}' push (changed)", read: true);
         rule(new ReadRuleBuilder(_watchRule));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles)
+    {
+        _readByRule = new CallerRuleDraft($"The machine '{_id}' ReadBy", read: false);
+        _readByRule.Requires(roles);
         return this;
     }
 
@@ -634,6 +643,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     private MachineRules BuildRules()
     {
         var problems = new List<string>();
+        if (_systemOwned && _readByRule is not null)
+            problems.Add(
+                "it is system-owned and declares ReadBy: a system instance has no owner to read across, and is read "
+                    + "through a view."
+            );
         var events = new Dictionary<string, CallerRule>(StringComparer.Ordinal);
         foreach (var group in _edgeRules.GroupBy(e => e.Trigger))
         {
@@ -683,7 +697,10 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             _getRule?.Build(),
             _watchRule?.Build(),
             _discardRule?.Build()
-        );
+        )
+        {
+            ReadBy = _readByRule?.Build(),
+        };
     }
 
     // One trigger's input as an edge declared it with WithInput, or nothing.

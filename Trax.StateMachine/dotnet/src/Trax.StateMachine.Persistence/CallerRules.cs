@@ -61,6 +61,19 @@ internal static class CallerRules
         CancellationToken cancellationToken
     ) => rules.Get is { } rule ? Admits(client, rule, cancellationToken) : Task.FromResult(true);
 
+    /// <summary>
+    /// Whether <paramref name="client"/> reads every owner's instances of a machine with <paramref name="rules"/>: it
+    /// names roles (<c>ReadBy</c>, <c>Read by:</c>) and the client holds one. A machine that names none admits nobody.
+    /// </summary>
+    public static Task<bool> ReadsAcross(
+        Actor.Client client,
+        MachineRules rules,
+        CancellationToken cancellationToken
+    ) =>
+        rules.ReadBy is { } rule
+            ? Admits(client, rule, cancellationToken)
+            : Task.FromResult(false);
+
     /// <summary>The refusal of a caller a rule does not admit.</summary>
     public static AdvanceOutcome.Rejected Forbidden() =>
         new(RefusalCode.Forbidden, "You may not do this.");

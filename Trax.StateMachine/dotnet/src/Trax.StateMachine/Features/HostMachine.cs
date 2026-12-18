@@ -22,6 +22,12 @@ internal sealed record HostMachine(
     /// </summary>
     internal IReadOnlyList<string>? KeyedBy { get; init; }
 
+    /// <summary>
+    /// The roles whose callers read every owner's instances (<c>"readBy"</c>), or null when nobody reads an instance
+    /// they do not own. It always names roles.
+    /// </summary>
+    internal AccessRule? ReadBy { get; init; }
+
     /// <summary>Whether the system owns the machine's instances, at a fixed key or keyed.</summary>
     internal bool IsSystem => SystemKey is not null || KeyedBy is not null;
 

@@ -46,6 +46,7 @@ public interface IDataContext : IEffectProvider, IAsyncDisposable  // IEffectPro
     DbSet<Checkpoint> Checkpoints { get; }
     DbSet<SnapshotTransition> SnapshotTransitions { get; }
     DbSet<MachinePolicyFire> MachinePolicyFires { get; }
+    DbSet<MachineRead> MachineReads { get; }
     DbSet<Drain> Drains { get; }
     DbSet<HostHeartbeat> HostHeartbeats { get; }
 
@@ -95,6 +96,7 @@ From `IEffectProvider` it also has `Track(IModel)`, `Update(IModel)` and `SaveCh
 | `Checkpoints` | `trax.checkpoint` | The state a train declared with `Checkpoint<TState>()`, one row per run and node, from which a later run resumes. |
 | `SnapshotTransitions` | `trax.snapshot_transition` | Each state-machine instance's history: one row per snapshot write, deleted with the instance |
 | `MachinePolicyFires` | `trax.machine_policy_fire` | The fires machine policies still owe: written with the transition that sets one off, deleted with the fire. Server-only |
+| `MachineReads` | `trax.machine_read` | Every read of a machine instance by someone other than its owner: written by the read itself, never deleted |
 | `Drains` | `trax.drain` | At most one row: while it holds, every host sharing the database starts no new work. No row, or one whose `Until` has passed, means no drain |
 | `HostHeartbeats` | `trax.host_heartbeat` | One row per running host process, rewritten every beat whether or not it has work, so an idle host and a dead one can be told apart |
 
@@ -110,6 +112,11 @@ it), the `TargetRowId` of the instance to fire once a broadcast is expanded into
 `CreatedAt`. The store writes it in the transition's transaction, and the policy runner deletes it in the transaction
 that fires it. It holds no context and no owner key.
 
+A `MachineRead` row is one read of an instance by a caller in a role its machine lets read every owner's instances:
+the `Machine`, the instance's `InstanceId` and row (`DraftRowId`), whose it is (`OwnerKey`), who read it
+(`ReaderKey`), how (`Via`: `get`, `changed` for the push, or `view:<name>`) and when (`ReadAt`). The store writes it in
+the read, and a read it cannot record is not served. Nothing deletes a row.
+
 A `SnapshotTransition` row is one write of an instance's snapshot: the instance's row (`DraftRowId`), the `Revision`
 the write gave it, its `Kind` (`SnapshotTransitionKind`: `Start`, `Command`, `Save`, `Timer` or `Outcome`), the
 command's name (`Trigger`), the `Actor` (`SnapshotTransitionActor`: `Owner`, `Host`, `Machine` or `Policy`), `FromState` and
@@ -117,7 +124,7 @@ command's name (`Trigger`), the `Actor` (`SnapshotTransitionActor`: `Owner`, `Ho
 writes it in the snapshot's transaction; it holds no context and no owner key. Operators read it as
 [`machineInstance { transitions }`](/docs/sdk-reference/graphql-api/queries/machine-instances#transitions).
 
-`RunnerNonces`, `RecordedDecisions`, `JunctionRuns`, `SnapshotDrafts`, `EffectClaims`, `Checkpoints`, `SnapshotTransitions` and `MachinePolicyFires` have default implementations on the interface, so an implementation written before they existed still loads.
+`RunnerNonces`, `RecordedDecisions`, `JunctionRuns`, `SnapshotDrafts`, `EffectClaims`, `Checkpoints`, `SnapshotTransitions`, `MachinePolicyFires` and `MachineReads` have default implementations on the interface, so an implementation written before they existed still loads.
 
 ### Methods
 

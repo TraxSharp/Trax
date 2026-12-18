@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "machines": {
+    "return": {
+      "schemaHash": "h",
+      "owner": "user",
+      "read": {
+        "roles": [
+          [
+            "customer"
+          ]
+        ]
+      },
+      "readBy": {
+        "roles": [
+          [
+            "staff",
+            "support"
+          ]
+        ]
+      }
+    }
+  }
+}

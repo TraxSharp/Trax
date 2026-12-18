@@ -145,6 +145,45 @@ public sealed class EfSnapshotStore(IDataContext db, ISqlDialect? dialect = null
         CancellationToken cancellationToken
     ) => Read(Owned(owner).Where(x => x.Id == id && x.Machine == machine), cancellationToken);
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The record is saved with <c>SaveChangesAsync</c>, as every write of this store is, so a change host code tracked
+    /// on the same context and has not saved yet is saved with it.
+    /// </remarks>
+    public async Task<StoredSnapshot?> GetAcross(
+        string readerKey,
+        string machine,
+        Guid id,
+        string via,
+        CancellationToken cancellationToken = default
+    )
+    {
+        SnapshotOwner.Require(readerKey);
+        var owners = await db
+            .SnapshotDrafts.AsNoTracking()
+            .Where(x =>
+                x.OwnerKind == SnapshotOwnerKind.User
+                && x.UserKey != null
+                && x.UserKey != readerKey
+                && x.Machine == machine
+                && x.Id == id
+            )
+            .Select(x => new { x.UserKey, x.RowId })
+            .Take(2)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (owners is not [{ UserKey: { } owner, RowId: var row }])
+            return null;
+        var stored = await GetOwned(DraftOwner.User(owner), machine, id, cancellationToken)
+            .ConfigureAwait(false);
+        if (stored is null || stored.RowId != row)
+            return null;
+        await MachineReads
+            .Record(db, [new(machine, id, row, owner, readerKey, via)], _time, cancellationToken)
+            .ConfigureAwait(false);
+        return stored;
+    }
+
     private async Task<StoredSnapshot?> Read(
         IQueryable<SnapshotDraft> query,
         CancellationToken cancellationToken

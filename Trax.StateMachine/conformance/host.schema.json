@@ -152,6 +152,25 @@
         },
         "start": { "$ref": "#/$defs/rule" },
         "read": { "$ref": "#/$defs/rule" },
+        "readBy": {
+          "description": "The roles whose callers read every owner's instances (get, the push, views), any one of them; each such read is recorded. Absent: nobody reads an instance they do not own.",
+          "type": "object",
+          "required": ["roles"],
+          "properties": {
+            "roles": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
         "triggers": {
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/member" },

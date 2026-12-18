@@ -126,6 +126,7 @@ internal sealed record HostFile(
             "owner",
             "start",
             "read",
+            "readBy",
             "triggers",
             "invokes",
             "effects",
@@ -138,6 +139,9 @@ internal sealed record HostFile(
 
         var start = machine.ContainsKey("start") ? ReadRule(at["start"], machine["start"]) : null;
         var read = machine.ContainsKey("read") ? ReadRule(at["read"], machine["read"]) : null;
+        var readBy = machine.ContainsKey("readBy")
+            ? ReadReaders(at["readBy"], machine["readBy"])
+            : null;
 
         var triggers = ReadTriggers(at, machine);
         var invokes = ReadInvokes(at, machine);
@@ -168,6 +172,7 @@ internal sealed record HostFile(
             Lookups = lookups,
             Migrations = migrations,
             KeyedBy = keyedBy,
+            ReadBy = readBy,
         };
     }
 
@@ -326,6 +331,19 @@ internal sealed record HostFile(
                 "is not a version a migration steps from: a whole number from 1, with no leading zero."
             );
 
+    // The roles whose callers read every owner's instances: one set, any of whose roles grants the read. Anyone signed
+    // in is refused, and two sets would each have to be met, which no derivation writes.
+    private static AccessRule ReadReaders(At at, JsonNode? node)
+    {
+        var readBy = ReadRule(at, node);
+        if (readBy.IsAnyAuthenticated)
+            throw at.Fail("names roles: anyone signed in would read every owner's instances.");
+        if (readBy.RoleSets.Count != 1)
+            throw at["roles"]
+                .Fail("is one list of roles, any of which reads every owner's instances.");
+        return readBy;
+    }
+
     /// <summary>A client rule: role sets, each to be met by one of its roles, or any signed-in caller.</summary>
     private static AccessRule ReadRule(At at, JsonNode? node)
     {
@@ -461,6 +479,8 @@ internal sealed record HostFile(
             throw m["start"].Fail("a system machine is started by the host, never by a client.");
         if (machine.Read is not null)
             throw m["read"].Fail("a system machine is read through a view, never directly.");
+        if (machine.ReadBy is not null)
+            throw m["readBy"].Fail("a system machine is read through a view, never directly.");
         foreach (var (name, access) in machine.Triggers)
             if (!access.IsServer)
                 throw m["triggers"]

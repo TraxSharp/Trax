@@ -116,6 +116,15 @@ internal sealed class Access
             var read = Rule(owners);
             entry["read"] = read;
             lines.Add(Line(machine, "read", read, owners, glossary));
+            // Who reads every owner's instances: the glossary's readers, by their roles. No reader, no entry, and
+            // the host lets nobody read an instance they do not own.
+            if (machine.ReadBy.Count > 0)
+            {
+                var readers = machine.ReadBy.Select(r => glossary.Actors[r]).ToList();
+                var readBy = Rule(readers);
+                entry["readBy"] = readBy;
+                lines.Add(Line(machine, "read by", readBy, readers, glossary));
+            }
         }
 
         foreach (var trigger in machine.Triggers.Keys.Order(StringComparer.Ordinal))

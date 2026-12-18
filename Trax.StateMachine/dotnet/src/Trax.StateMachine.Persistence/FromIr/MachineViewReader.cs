@@ -8,11 +8,13 @@ namespace Trax.StateMachine.Persistence.FromIr;
 
 /// <summary>
 /// Reads one view for one caller: the caller's newest instances of each user machine it reads, at most a limit of them,
-/// newest last, and the system
-/// instance of each system machine at its key, never anyone else's. Each instance is its id and the view's fields of that
-/// machine: a state as its label when the view gives one, a context field as stored. The view's read rule is checked by
-/// the caller of this, before it reads; each user machine's own read rule is checked here, as its <c>get</c> checks it,
-/// and a machine that refuses the caller reads as no instances. A system machine declares no read rule of its own.
+/// newest last, and the system instance of each system machine at its key. A caller in a role a machine lets read every
+/// owner's instances (<c>ReadBy</c>) gets every owner's newest instead, and each row of another owner's instance is
+/// recorded as a read (<c>trax.machine_read</c>, via <c>view:&lt;name&gt;</c>) before the view is returned. Each
+/// instance is its id and the view's fields of that machine: a state as its label when the view gives one, a context
+/// field as stored. The view's read rule is checked by the caller of this, before it reads; each user machine's own read
+/// rule is checked here, as its <c>get</c> checks it, and a machine that admits the caller neither way reads as no
+/// instances. A system machine declares no read rule of its own.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(
     System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All
@@ -29,64 +31,95 @@ internal static class MachineViewReader
         Actor.Client caller,
         IReadOnlyDictionary<string, IMachine> machines,
         int rowLimit,
+        TimeProvider time,
         CancellationToken cancellationToken
     )
     {
-        var userKey = caller.UserKey;
         var result = new JsonObject();
+        var reads = new List<MachineReads.Read>();
         foreach (var read in view.Reads)
         {
             var fields = view
                 .Fields.Where(f => string.Equals(f.Machine, read.Machine, StringComparison.Ordinal))
                 .ToList();
-            if (read.Key is { } key)
-            {
-                result[read.Machine] = await ReadSystemRow(
+            result[read.Machine] = read.Key is { } key
+                ? await ReadSystemRow(context, read.Machine, key, fields, cancellationToken)
+                    .ConfigureAwait(false)
+                : await ReadUserRows(
                         context,
-                        read.Machine,
-                        key,
-                        fields,
+                        (view.Name, read.Machine, fields),
+                        caller,
+                        machines,
+                        rowLimit,
+                        reads,
                         cancellationToken
                     )
                     .ConfigureAwait(false);
-                continue;
-            }
-            // A machine served some other way than from features has no rules to hold the caller to: it is left out.
-            if (
-                !machines.TryGetValue(read.Machine, out var machine)
-                || machine is not IMachineInternals internals
-                || !await CallerRules
-                    .MayRead(caller, internals.Rules, cancellationToken)
-                    .ConfigureAwait(false)
-            )
-            {
-                result[read.Machine] = new JsonArray();
-                continue;
-            }
-            var rows = await context
-                .SnapshotDrafts.AsNoTracking()
-                .Where(d =>
-                    d.Machine == read.Machine
-                    && d.OwnerKind == SnapshotOwnerKind.User
-                    && d.UserKey == userKey
-                )
-                .OrderByDescending(d => d.RowId)
-                .Take(rowLimit)
-                .Select(d => new
-                {
-                    d.Id,
-                    d.State,
-                    d.Context,
-                })
-                .ToListAsync(cancellationToken)
-                .ConfigureAwait(false);
-            // Read newest first to take the newest; listed oldest first, as a view always lists them.
-            rows.Reverse();
-            result[read.Machine] = new JsonArray(
-                rows.Select(r => (JsonNode?)Row(r.Id, r.State, r.Context, fields)).ToArray()
-            );
         }
+        await MachineReads.Record(context, reads, time, cancellationToken).ConfigureAwait(false);
         return result;
+    }
+
+    // The newest rows of one user machine the caller may read: its own, or every owner's for a caller the machine lets
+    // read them all, whose rows of other owners' instances are added to reads.
+    private static async Task<JsonArray> ReadUserRows(
+        IDataContext context,
+        (string View, string Machine, List<ViewField> Fields) at,
+        Actor.Client caller,
+        IReadOnlyDictionary<string, IMachine> machines,
+        int rowLimit,
+        List<MachineReads.Read> reads,
+        CancellationToken cancellationToken
+    )
+    {
+        // A machine served some other way than from features has no rules to hold the caller to: it is left out.
+        if (
+            !machines.TryGetValue(at.Machine, out var machine)
+            || machine is not IMachineInternals internals
+        )
+            return [];
+        var userKey = caller.UserKey;
+        var across = await CallerRules
+            .ReadsAcross(caller, internals.Rules, cancellationToken)
+            .ConfigureAwait(false);
+        if (
+            !across
+            && !await CallerRules
+                .MayRead(caller, internals.Rules, cancellationToken)
+                .ConfigureAwait(false)
+        )
+            return [];
+        var rows = await context
+            .SnapshotDrafts.AsNoTracking()
+            .Where(d =>
+                d.Machine == at.Machine
+                && d.OwnerKind == SnapshotOwnerKind.User
+                && d.UserKey != null
+                && (across || d.UserKey == userKey)
+            )
+            .OrderByDescending(d => d.RowId)
+            .Take(rowLimit)
+            .Select(d => new
+            {
+                d.Id,
+                d.RowId,
+                d.UserKey,
+                d.State,
+                d.Context,
+            })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (
+            var r in rows.Where(r => !string.Equals(r.UserKey, userKey, StringComparison.Ordinal))
+        )
+            reads.Add(
+                new(at.Machine, r.Id, r.RowId, r.UserKey ?? "", userKey, $"view:{at.View}")
+            );
+        // Read newest first to take the newest; listed oldest first, as a view always lists them.
+        rows.Reverse();
+        return new JsonArray(
+            rows.Select(r => (JsonNode?)Row(r.Id, r.State, r.Context, at.Fields)).ToArray()
+        );
     }
 
     // The one row of a system machine, at the key the view names; null before it is started.

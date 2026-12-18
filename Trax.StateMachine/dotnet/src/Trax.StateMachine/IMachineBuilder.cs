@@ -216,4 +216,15 @@ public interface IMachineBuilder<TState, TTrigger>
     /// <param name="rule">Declares the discard's rule.</param>
     IMachineBuilder<TState, TTrigger> Discard(Action<IReadRuleBuilder> rule) =>
         throw new NotSupportedException($"{GetType().Name} does not support Discard.");
+
+    /// <summary>
+    /// Let a caller in any of <paramref name="roles"/> read every owner's instances: open one through <c>get</c>,
+    /// follow it through the push (<c>&lt;machine&gt;Changed</c>), and list them in a view. Owners keep reading their
+    /// own under <see cref="Get"/> and <see cref="Watch"/>. It grants reading only: a move stays the owner's. Every such
+    /// read is recorded (<c>trax.machine_read</c>: who read whose instance, how and when), and a store that cannot
+    /// record one serves none. A machine that does not call it lets nobody read an instance they do not own.
+    /// </summary>
+    /// <param name="roles">The roles, at least one; a caller holding any of them reads every instance.</param>
+    IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles) =>
+        throw new NotSupportedException($"{GetType().Name} does not support ReadBy.");
 }

@@ -36,6 +36,7 @@ A machine is a user's or the system's:
 
 | Key | What it is |
 | --- | --- |
+| `readBy` | The actors whose people read every owner's instances (`["staff"]`): `get`, the push and views answer them for any owner, and each such read is recorded in `trax.machine_read`. Each is named by roles, owns no instance of the machine and holds none of its owners' roles; a system machine has none. Absent, nobody reads an instance they do not own. It grants reading only: a move stays the owner's. Derivation writes the readers' roles as the host file's `readBy` and a `read by` line of `access.txt`. |
 | `ownedBy` | The actor whose people own its instances, or a list of them (`["triage", "fixer"]`): each person owns their own instances whichever actor they are. With it, `noun` is how a step names one (`booking`, as `Ada's booking` says it) and `start` the phrase a person has one with (`has a booking`). |
 | `system`, `name` | A system machine: its fixed key, which starts with the machine's id and a slash (`flight/tx101` for `flight`), and its name in a step (`the flight`). The host starts its one instance; only the server moves it. Or `{ "keyedBy": ["id"] }`, a keyed system machine: one instance per key, which host code starts and moves (see below). |
 | `version` | The machine's definition version, which its snapshots carry. Defaults to `1`. |
@@ -251,7 +252,7 @@ Written by `from-gherkin`, never by hand. Everything only the server reads:
 
 | Key | What it is |
 | --- | --- |
-| `machines` | Each machine's `schemaHash` (the IR it was derived with), `owner` (`user`, `{ "system": "<key>" }`, or `{ "system": { "keyedBy": [...] } }` for a keyed system machine), who may `start` and `read` it, each trigger's rule (`roles`, `anyAuthenticated`, or `server`), the train each invoking state runs, with its input from context fields or `$owner`, the `effects` each effect-bound trigger runs, the `handlers` of its custom `rules` and `reductions`, and its `migrations` by the version each steps from, each a type's full name. A trigger with no entry is not served. |
+| `machines` | Each machine's `schemaHash` (the IR it was derived with), `owner` (`user`, `{ "system": "<key>" }`, or `{ "system": { "keyedBy": [...] } }` for a keyed system machine), who may `start` and `read` it, the roles whose callers read every owner's instances (`readBy`, one list of roles), each trigger's rule (`roles`, `anyAuthenticated`, or `server`), the train each invoking state runs, with its input from context fields or `$owner`, the `effects` each effect-bound trigger runs, the `handlers` of its custom `rules` and `reductions`, and its `migrations` by the version each steps from, each a type's full name. A trigger with no entry is not served. |
 | `policies` | The server acting when a machine enters a state: `linked` (the same owner's instance through a link), `broadcast` (from a system machine, every instance waiting in a state) or `toSystem` (a user's machine moving the system's at its key). |
 | `views` | Each view a scenario reads, its fields and its readers. A view no scenario reads is not served. |
 | `provenance` | For each part of each machine, the scenarios that produced it, by file, line and name, never by step text. The console's [Board](/docs/dashboard/board) page shows them. |

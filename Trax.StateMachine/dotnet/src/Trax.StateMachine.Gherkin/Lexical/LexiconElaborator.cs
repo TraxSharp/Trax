@@ -317,6 +317,11 @@ internal sealed class LexiconElaborator
             json["ownedBy"] = m.OwnedBy.NotNull().Count == 1 ? m.OwnedBy[0] : Strings(m.OwnedBy);
             Map(P(at, "ownedBy"), m.OwnedLine);
         }
+        if (m.ReadBy is { } readBy)
+        {
+            json["readBy"] = Strings(readBy);
+            Map(P(at, "readBy"), m.ReadByLine);
+        }
         else if (system)
         {
             json["system"] = m.KeyedBy is { } keyed

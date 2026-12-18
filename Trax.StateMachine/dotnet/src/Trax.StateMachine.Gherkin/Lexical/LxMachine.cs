@@ -7,6 +7,8 @@ internal sealed class LxMachine(string id, string? noun, int line)
     internal int Line { get; } = line;
     internal List<string>? OwnedBy { get; set; }
     internal int OwnedLine { get; set; }
+    internal List<string>? ReadBy { get; set; }
+    internal int ReadByLine { get; set; }
 
     /// <summary>The line of <c>System</c>, <c>System at:</c> or <c>System keyed by:</c>, or 0.</summary>
     internal int SystemLine { get; set; }
