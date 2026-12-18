@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ShopfrontRecordings;
 
-// Records the shop for traxsharp.net: the checkout ("The server holds the state"), the fraud
-// check on three first orders, fulfilment resuming after a crash, and a checkout followed live.
+// Records the shop for traxsharp.net: the checkout ("The server holds the state"), a refund
+// retried through two failures, and a checkout followed live.
 // Prints the website's copies between markers, for save-recordings to write into
 // Trax.Website/src/data. Run by hand, in the trax-test runner: trax-test book-recordings.
 [TestFixture]
@@ -47,71 +47,35 @@ public sealed class RecordingsTests
         }
     }
 
-    // The fraud check on three first orders, on a shop of its own so the checkouts above take no
-    // stock these need.
+    // A returned mug refunded through a payment timeout and a failed email. The first attempt
+    // fails before the checkpoint and its retry replays both answers; the second fails after it
+    // and the last retry sends only the email. The refund is paid once.
     [Test]
-    public async Task Fraud()
+    public async Task Refund()
     {
         var documents = await PersistedDocuments.Read().ConfigureAwait(false);
         var shop = await Shop.Start().ConfigureAwait(false);
         await using (shop.ConfigureAwait(false))
         {
-            var catalogue = await Catalogue().ConfigureAwait(false);
-            var recordings = new List<JsonObject>();
-            var failures = new List<string>();
-            foreach (var scenario in FraudScenarios.All)
-            {
-                try
-                {
-                    var recording = await CheckoutTake
-                        .Record(shop, documents, scenario, catalogue)
-                        .ConfigureAwait(false);
-                    Check(scenario, recording);
-                    CheckDecision(scenario, recording);
-                    recordings.Add(recording);
-                }
-                catch (Exception ex)
-                    when (ex is InvalidOperationException or TimeoutException or AssertionException)
-                {
-                    failures.Add($"{scenario.Key}: {ex.Message}");
-                }
-            }
-            Assert.That(failures, Is.Empty);
+            var recording = await RefundTake.Record(shop, documents).ConfigureAwait(false);
+            var attempts = recording["attempts"]?.AsArray() ?? [];
+            Assert.That(attempts, Has.Count.EqualTo(3), "attempts");
+            Assert.That(recording["refunds"]?.GetValue<int>(), Is.EqualTo(1), "refunds paid");
+            var second = attempts[1]?["decisions"]?.AsArray() ?? [];
+            Assert.That(second, Is.Not.Empty, "the retry recorded no decisions");
+            Assert.That(
+                second.All(d => d?["replayed"]?.GetValue<bool>() is true),
+                "the retry asked again"
+            );
+            var last = attempts[2]?["steps"]?.AsArray() ?? [];
+            Assert.That(
+                last.Select(s => s?["name"]?.GetValue<string>()),
+                Is.EqualTo(new[] { "EmailCustomerJunction" }),
+                "the last retry ran more than the email"
+            );
             await Print(
-                    "fraud-recordings.json",
-                    await WebsiteCopy.Build(recordings).ConfigureAwait(false)
-                )
-                .ConfigureAwait(false);
-        }
-    }
-
-    // Fulfilment killed while it packs and resumed from its checkpoint, on a shop whose worker is
-    // a process of its own. The label is bought once, by the run the crash cut short.
-    [Test]
-    public async Task Fulfilment()
-    {
-        var documents = await PersistedDocuments.Read().ConfigureAwait(false);
-        var shop = await Shop.Start(withWorker: false).ConfigureAwait(false);
-        await using (shop.ConfigureAwait(false))
-        {
-            var catalogue = await Catalogue().ConfigureAwait(false);
-            var recording = await FulfilmentTake
-                .Record(shop, documents, catalogue)
-                .ConfigureAwait(false);
-            Assert.That(recording["labelsBought"]?.GetValue<int>(), Is.EqualTo(1));
-            var resumedSteps = recording["events"]
-                ?.AsArray()
-                .Where(e =>
-                    string.Equals(e?["kind"]?.GetValue<string>(), "step", StringComparison.Ordinal)
-                    && e?["run"]?.GetValue<int>() == 2
-                )
-                .Select(e => e?["step"]?.GetValue<string>())
-                .ToList();
-            Assert.That(resumedSteps, Does.Not.Contain("BuyLabelJunction"));
-            Assert.That(resumedSteps, Does.Contain("PackOrderJunction"));
-            await Print(
-                    "fulfilment-recordings.json",
-                    await FulfilmentCopy.Build(recording).ConfigureAwait(false)
+                    "refund-recordings.json",
+                    await RefundCopy.Build(recording).ConfigureAwait(false)
                 )
                 .ConfigureAwait(false);
         }
@@ -163,24 +127,6 @@ public sealed class RecordingsTests
                 )
                 .ConfigureAwait(false);
         }
-    }
-
-    // The live rule holds first orders from 100 and the candidate from 60: the decision the run
-    // recorded must say so for the order's total.
-    private static void CheckDecision(CheckoutScenario scenario, JsonObject recording)
-    {
-        var total = recording["cart"]?["total"]?.GetValue<decimal>() ?? 0m;
-        var decision = recording["decision"]?.AsObject();
-        Assert.That(decision, Is.Not.Null, scenario.Key);
-        var live = decision?["live"]?.GetValue<double>();
-        var candidate = decision?["candidate"]?.GetValue<double>();
-        Assert.That(live, Is.EqualTo(total >= 100m ? 1d : 0d), $"{scenario.Key}: live");
-        Assert.That(candidate, Is.EqualTo(total >= 60m ? 1d : 0d), $"{scenario.Key}: candidate");
-        Assert.That(
-            decision?["agrees"]?.GetValue<bool>(),
-            Is.EqualTo(live == candidate),
-            $"{scenario.Key}: agrees"
-        );
     }
 
     // What each scenario must show: the end it was recorded for on both screens, and the orders,

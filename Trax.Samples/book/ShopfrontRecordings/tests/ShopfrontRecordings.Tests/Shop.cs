@@ -29,9 +29,11 @@ internal sealed class Shop : IAsyncDisposable
 
     public TestServer Hub => _hub.Server;
 
-    // With withWorker false the hub runs alone, and the recording starts its worker as a process
-    // of its own (WorkerProcess), which it can kill.
-    public static async Task<Shop> Start(bool withWorker = true)
+    // The in-process worker's services, where its fakes are.
+    public IServiceProvider WorkerServices =>
+        _worker?.Services ?? throw new InvalidOperationException("This shop runs no worker.");
+
+    public static async Task<Shop> Start()
     {
         await Reset().ConfigureAwait(false);
         var hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
@@ -40,8 +42,6 @@ internal sealed class Shop : IAsyncDisposable
         );
         // The hub first: it migrates, and the worker finds the tables it made.
         _ = hub.Server;
-        if (!withWorker)
-            return new Shop(hub, worker: null);
         var worker = new WebApplicationFactory<worker::Program>().WithWebHostBuilder(host =>
             Quiet(host.UseEnvironment("Development"))
                 .UseSetting("ConnectionStrings:Shopfront", ConnectionString)

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import CodeFold from "./CodeFold";
 import PhoneFrame from "./PhoneFrame";
-import ReplayToolbar, { PrimaryButton, ToolButton, ToolbarPills, ToolSelect } from "./ReplayToolbar";
+import ReplayToolbar, { PrimaryButton, ToolButton, ToolbarPills } from "./ReplayToolbar";
 import StepButtons from "./StepButtons";
 import { alignChains, codeLineLayout, useFitCode } from "./useFitCode";
 import { replayNow } from "@/lib/replay-pace";
@@ -17,14 +17,14 @@ import { alpha } from "@/lib/hue";
 // workflow or the storefront change.
 const recordings = data as unknown as OrderRecordings;
 const scenarios: Scenario[] = Array.isArray(recordings.scenarios) ? recordings.scenarios : [];
-// The order that goes through plays first; the others are a choice away.
+// The recording holds four scenarios; the home page plays the plain order, start to the door.
 const KEY = "order";
 
 // A stage's colour at a given strength: a quiet tint for fills, a stronger one for borders.
 const tint = (stage: Stage, strength: number) => alpha(STAGES[stage].color, Math.round(strength * 100));
 
 export default function OrderReplay() {
-  const [key, setKey] = useState(KEY);
+  const key = KEY;
   const [playing, setPlaying] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   // Back or Next stops the clock: from then on the replay moves only when the reader steps.
@@ -59,12 +59,6 @@ export default function OrderReplay() {
     setPaused(false);
   };
 
-  const choose = (k: string) => {
-    autoplayed.current = true;
-    setKey(k);
-    reset();
-  };
-
   const step = (forward: boolean) => {
     autoplayed.current = true;
     const now = playing ? elapsed : -1;
@@ -97,19 +91,8 @@ export default function OrderReplay() {
     <div ref={root} className="flex flex-col gap-4">
       <ReplayToolbar
         caption={view?.note ?? (view?.run ? slowedText(scenario) : null)}
-        hint={
-          chosen
-            ? [chosen.caption, chosen.injected, "Place the order to watch it, or step through it with Back and Next."].filter(Boolean).join(" ")
-            : undefined
-        }
+        hint="Place the order and watch the checkout run its workflow, or step through it with Back and Next."
       >
-        <ToolSelect label="What happens" value={key} onChange={(e) => choose(e.target.value)}>
-          {scenarios.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.title}
-            </option>
-          ))}
-        </ToolSelect>
         <span className="flex items-baseline gap-3 rounded-md border border-border bg-bg-primary px-3 py-2">
           <span className="text-text-primary">{cartText(chosen?.cart)}</span>
           <span className="text-text-muted">{money(chosen?.cart?.total)}</span>

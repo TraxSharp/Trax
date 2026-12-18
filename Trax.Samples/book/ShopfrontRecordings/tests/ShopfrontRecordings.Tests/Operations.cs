@@ -37,6 +37,15 @@ internal sealed class Operations : IDisposable
     public Task<JsonElement> RunGraph(long metadataId) =>
         Send("RunGraph", new { metadataId }, "runGraph");
 
+    public Task<JsonElement> ExecutionDetail(long id) =>
+        Send("ExecutionDetail", new { id }, "executionDetail");
+
+    public Task<JsonElement> JunctionRuns(long metadataId) =>
+        Send("JunctionRuns", new { metadataId, take = 100 }, "junctionRuns");
+
+    public Task<JsonElement> Decisions(long metadataId) =>
+        Send("Decisions", new { metadataId, take = 100 }, "decisions");
+
     public Task<JsonElement> Resume(long id) =>
         Send("ResumeExecution", new { id }, "resumeExecution");
 

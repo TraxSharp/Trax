@@ -21,13 +21,13 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <None
-      Include="..\..\..\Shopfront\Shopfront.Core\Trains\FulfilOrder\FulfilOrderTrain.cs"
-      Link="shop\FulfilOrderTrain.cs.txt"
+      Include="..\..\..\Shopfront\Shopfront.Core\Trains\PlaceOrder\PlaceOrderTrain.cs"
+      Link="shop\PlaceOrderTrain.cs.txt"
       CopyToOutputDirectory="PreserveNewest"
     />
     <None
-      Include="..\..\..\Shopfront\Shopfront.Core\Trains\PlaceOrder\PlaceOrderTrain.cs"
-      Link="shop\PlaceOrderTrain.cs.txt"
+      Include="..\..\..\Shopfront\Shopfront.Core\Trains\RefundReturn\RefundReturnTrain.cs"
+      Link="shop\RefundReturnTrain.cs.txt"
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>

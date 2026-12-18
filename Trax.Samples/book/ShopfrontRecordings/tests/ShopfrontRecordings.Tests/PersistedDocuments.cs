@@ -8,14 +8,17 @@ namespace ShopfrontRecordings;
 internal sealed class PersistedDocuments
 {
     private readonly Dictionary<string, string> _checkout;
+    private readonly Dictionary<string, string> _return;
 
     private PersistedDocuments(
         Dictionary<string, string> checkout,
+        Dictionary<string, string> @return,
         string runProgress,
         string runProgressEvents
     )
     {
         _checkout = checkout;
+        _return = @return;
         RunProgress = runProgress;
         RunProgressEvents = runProgressEvents;
     }
@@ -31,6 +34,12 @@ internal sealed class PersistedDocuments
             ? id
             : throw new InvalidOperationException($"The manifest has no checkout {operation}.");
 
+    // The return's document for an operation: start, describe, send.
+    public string Return(string operation) =>
+        _return.TryGetValue(operation, out var id)
+            ? id
+            : throw new InvalidOperationException($"The manifest has no return {operation}.");
+
     public static async Task<PersistedDocuments> Read()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "shop", "manifest.json");
@@ -39,18 +48,23 @@ internal sealed class PersistedDocuments
         );
         var root = manifest.RootElement;
 
-        var checkout = root.GetProperty("machines")
-            .EnumerateArray()
-            .Single(m =>
-                string.Equals(m.GetProperty("id").GetString(), "checkout", StringComparison.Ordinal)
-            )
-            .GetProperty("documents")
-            .EnumerateArray()
-            .ToDictionary(
-                d => d.GetProperty("operation").GetString().NotNull(),
-                d => d.GetProperty("id").GetString().NotNull(),
-                StringComparer.Ordinal
-            );
+        Dictionary<string, string> Machine(string machine) =>
+            root.GetProperty("machines")
+                .EnumerateArray()
+                .Single(m =>
+                    string.Equals(
+                        m.GetProperty("id").GetString(),
+                        machine,
+                        StringComparison.Ordinal
+                    )
+                )
+                .GetProperty("documents")
+                .EnumerateArray()
+                .ToDictionary(
+                    d => d.GetProperty("operation").GetString().NotNull(),
+                    d => d.GetProperty("id").GetString().NotNull(),
+                    StringComparer.Ordinal
+                );
 
         string Progress(string operation) =>
             root.GetProperty("progress")
@@ -66,6 +80,11 @@ internal sealed class PersistedDocuments
                 .GetString()
                 .NotNull();
 
-        return new PersistedDocuments(checkout, Progress("query"), Progress("subscription"));
+        return new PersistedDocuments(
+            Machine("checkout"),
+            Machine("order-return"),
+            Progress("query"),
+            Progress("subscription")
+        );
     }
 }
