@@ -255,6 +255,16 @@ describe("generateContextTypes", () => {
     expect(turnstile.schemaHash).toBe(irHash);
   });
 
+  // A new context field is one changed line of the twin, not a screen of the IR.
+  it("writes the IR on one line, so the twin is a handful of lines whatever the machine", () => {
+    const out = generateMachineFactory(ir, { irHash });
+    expect(out.split("\n").filter((line) => line.startsWith("const ir = "))).toHaveLength(1);
+    expect(out.split("\n").length).toBeLessThan(20);
+    const literal = out.slice(out.indexOf("const ir = ") + "const ir = ".length, out.indexOf(" as IrDocument;"));
+    const { differential: _differential, ...runtime } = ir;
+    expect(JSON.parse(literal)).toEqual(runtime);
+  });
+
   it("strips the differential block from the generated runtime machine (test-only data)", () => {
     // The IR carries a differential block (test fuzzing inputs), but the runtime machine embeds structure
     // only — it must not ship samples/seeds/contexts to the browser.
@@ -302,9 +312,9 @@ describe("generateMachineFactory shared output schemas", () => {
 
   it("writes an output schema several outcomes share once", () => {
     const text = generateMachineFactory(ir);
-    expect(text.split('"name": "view"').length - 1).toBe(1);
+    expect(text.split('"name":"view"').length - 1).toBe(1);
     expect(text).toContain("const sharedOutput0 = {");
-    expect(text.split('"output": sharedOutput0').length - 1).toBe(2);
+    expect(text.split('"output":sharedOutput0').length - 1).toBe(2);
   });
 
   // Only the outcomes' outputs become the shared const: a string of the IR is written as the string it is, whatever
@@ -312,16 +322,37 @@ describe("generateMachineFactory shared output schemas", () => {
   it("leaves every string of the IR as it is", () => {
     const marked = { ...ir, note: ["\u0000sharedOutput0", "sharedOutput0"] } as unknown as IrDocument;
     const text = generateMachineFactory(marked);
-    expect(text).toContain('"note": [\n    "\\u0000sharedOutput0",\n    "sharedOutput0"\n  ]');
-    expect(text.split('"output": sharedOutput0').length - 1).toBe(2);
+    expect(text).toContain('"note":["\\u0000sharedOutput0","sharedOutput0"]');
+    expect(text.split('"output":sharedOutput0').length - 1).toBe(2);
   });
 
-  it("writes the IR as JSON.stringify does when no output is shared", () => {
+  it("writes the IR on one line, as JSON.stringify does when no output is shared", () => {
     const single = { ...ir, outcomes: { "A.done": outcome("A") } } as unknown as IrDocument;
     const shared = generateMachineFactory(ir);
-    expect(generateMachineFactory(single)).toContain(`const ir = ${JSON.stringify(single, null, 2)} as IrDocument;`);
+    expect(generateMachineFactory(single)).toContain(`const ir = ${JSON.stringify(single)} as IrDocument;`);
     // The shared const is the output schema, as JSON.stringify writes it.
-    expect(shared).toContain(`const sharedOutput0 = ${JSON.stringify(output, null, 2)};`);
+    expect(shared).toContain(`const sharedOutput0 = ${JSON.stringify(output)};`);
+    // With a shared schema the IR is still one line, and reads back as the IR it was written from.
+    const line = shared.split("\n").find((l) => l.startsWith("const ir = "))!;
+    const literal = line.slice("const ir = ".length, -" as IrDocument;".length);
+    expect(JSON.parse(literal.replaceAll("sharedOutput0", JSON.stringify(output)))).toEqual(ir);
+  });
+
+  it("names each shared schema in turn", () => {
+    const other = { fields: [{ name: "n", nullable: false, type: "integer" }] };
+    const four = {
+      ...ir,
+      states: ["A", "B", "C", "D"],
+      outcomes: {
+        "A.done": outcome("A"),
+        "B.done": outcome("B"),
+        "C.done": { ...outcome("C"), output: other },
+        "D.done": { ...outcome("D"), output: other },
+      },
+    } as unknown as IrDocument;
+    const text = generateMachineFactory(four);
+    expect(text).toContain("const sharedOutput0 = ");
+    expect(text).toContain("const sharedOutput1 = ");
   });
 });
 
@@ -371,7 +402,7 @@ describe("generateMachineFactory import styles", () => {
       specifier
         .replace(note, "")
         .replace(SPECIFIER_IMPORT, RELATIVE_IMPORTS)
-        .replace(`\n  "irFormat": ${irFormatNeededBy(ir)},`, ""),
+        .replace(`"irFormat":${irFormatNeededBy(ir)},`, ""),
     ).toBe(relative);
   });
 
@@ -426,7 +457,7 @@ describe("generateMachineFactory import styles", () => {
 
   it("records the IR format in a specifier twin's IR, where an engine older than the check ignores it", () => {
     const out = generateMachineFactory(ir, { importStyle: "specifier" });
-    expect(out).toContain(`const ir = {\n  "irFormat": ${irFormatNeededBy(ir)},\n  "committedStates"`);
+    expect(out).toContain(`const ir = {"irFormat":${irFormatNeededBy(ir)},"committedStates"`);
   });
 
   it("imports nothing but what every released engine exports, whatever generated it", () => {
@@ -566,6 +597,6 @@ describe("generated names", () => {
     expect(types).not.toMatch(bidi);
     expect(types).toContain('"paid\\u202EWith": string;');
     expect(factory).not.toMatch(bidi);
-    expect(factory).toContain('"guardMessage": "a\\u2066b"');
+    expect(factory).toContain('"guardMessage":"a\\u2066b"');
   });
 });

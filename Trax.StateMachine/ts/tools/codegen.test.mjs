@@ -351,7 +351,7 @@ describe("bundleCli", () => {
 
     const twin = read(join(out, "turnstile.machine.g.ts"));
     // The turnstile uses nothing format 2 added, so its twin runs on an engine that reads only format 1.
-    expect(twin).toContain('const ir = {\n  "irFormat": 1,');
+    expect(twin).toContain('const ir = {"irFormat":1,');
     expect(twin).toContain('// Imports the engine from "@traxsharp/state-machine" (trax machine generate');
     expect(twin.split("\n").filter((line) => line.startsWith("import "))).toEqual([
       'import { typedMachineFromIr, type IrDocument } from "@traxsharp/state-machine";',
