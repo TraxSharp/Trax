@@ -854,11 +854,19 @@
           "dbup-postgresql": "[7.0.1, )"
         }
       },
+      "trax.effect.junctionprovider.logging": {
+        "type": "Project",
+        "dependencies": {
+          "Trax.Effect": "[1.99.99, )"
+        }
+      },
       "trax.effect.junctionprovider.progress": {
         "type": "Project",
         "dependencies": {
           "Trax.Effect": "[1.99.99, )",
-          "Trax.Effect.Data": "[1.99.99, )"
+          "Trax.Effect.Data": "[1.99.99, )",
+          "Trax.Effect.JunctionProvider.Logging": "[1.99.99, )",
+          "Trax.Effect.Provider.Parameter": "[1.99.99, )"
         }
       },
       "trax.effect.provider.json": {

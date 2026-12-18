@@ -1,5 +1,9 @@
 namespace Trax.Effect.JunctionProvider.Progress.Extensions
 {
+    public static class RecordRunsExtensions
+    {
+        public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData RecordRuns(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData builder, bool junctionData = false) { }
+    }
     public static class ServiceExtensions
     {
         public static TBuilder AddJunctionProgress<TBuilder>(this TBuilder configurationBuilder)

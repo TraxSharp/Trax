@@ -113,6 +113,51 @@ public class MigrateOnDeployTests
         host.Started.Should().BeFalse();
     }
 
+    [TestCase("Development", true)]
+    [TestCase("Production", false)]
+    [TestCase(null, false)]
+    public async Task Migrate_at_start_in_Development_migrates_only_a_Development_host(
+        string? environment,
+        bool migrated
+    )
+    {
+        await using var services = Services(s =>
+        {
+            if (environment is not null)
+                s.AddSingleton<IHostEnvironment>(new NamedEnvironment(environment));
+            s.AddDbContextFactory<GadgetContext>(o => o.UseNpgsql(_connectionString.NotNull()));
+            return effects => effects.Migrate<GadgetContext>(atStartInDevelopment: true);
+        });
+
+        foreach (
+            var hosted in services.GetServices<IHostedService>().OfType<IHostedLifecycleService>()
+        )
+            await hosted.StartingAsync(CancellationToken.None);
+
+        (await TableExists("gadgets")).Should().Be(migrated);
+    }
+
+    [Test]
+    public async Task Migrate_without_at_start_registers_only_the_deploy_migration()
+    {
+        await using var services = Services(s =>
+        {
+            s.AddSingleton<IHostEnvironment>(new NamedEnvironment("Development"));
+            s.AddDbContextFactory<GadgetContext>(o => o.UseNpgsql(_connectionString.NotNull()));
+            return effects => effects.Migrate<GadgetContext>(atStartInDevelopment: false);
+        });
+        var host = new UnstartedHost(services);
+
+        foreach (
+            var hosted in services.GetServices<IHostedService>().OfType<IHostedLifecycleService>()
+        )
+            await hosted.StartingAsync(CancellationToken.None);
+        (await TableExists("gadgets")).Should().BeFalse();
+
+        await host.RunTraxAsync(["--trax-migrate"]);
+        (await TableExists("gadgets")).Should().BeTrue();
+    }
+
     private ServiceProvider Services() =>
         Services(s =>
         {
@@ -210,6 +255,15 @@ public class MigrateOnDeployTests
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public void Dispose() { }
+    }
+
+    private sealed class NamedEnvironment(string name) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "tests";
+        public string ContentRootPath { get; set; } = "";
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } =
+            new Microsoft.Extensions.FileProviders.NullFileProvider();
     }
 
     public sealed class Widget

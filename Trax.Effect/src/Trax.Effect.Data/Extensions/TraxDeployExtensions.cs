@@ -39,6 +39,36 @@ public static class TraxDeployExtensions
     }
 
     /// <summary>
+    /// Has a process started with <c>--trax-migrate</c> bring <typeparamref name="TContext"/> up to date, as
+    /// <see cref="MigrateOnDeploy{TContext}"/> does, and with <paramref name="atStartInDevelopment"/> also a
+    /// Development host as it starts.
+    /// </summary>
+    /// <typeparam name="TContext">
+    /// A context registered with <c>AddDbContextFactory</c> or <c>AddDomainDataContext</c>.
+    /// </typeparam>
+    /// <param name="builder">The effect builder, after its data provider.</param>
+    /// <param name="atStartInDevelopment">
+    /// Whether a host whose environment is Development applies the context's pending migrations (or creates its
+    /// missing tables, when it has none) as it starts, before any hosted service starts and before it serves.
+    /// Outside Development, or with no host environment, nothing happens at start: the deployment's migrate step does
+    /// it. A process started to export its client manifest or its deploy manifest opens no database either way.
+    /// </param>
+    /// <returns>The same builder, for chaining.</returns>
+    public static TraxEffectBuilderWithData Migrate<TContext>(
+        this TraxEffectBuilderWithData builder,
+        bool atStartInDevelopment
+    )
+        where TContext : DbContext
+    {
+        builder.MigrateOnDeploy<TContext>();
+        if (atStartInDevelopment)
+            builder.ServiceCollection.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IHostedService, DevelopmentMigration<TContext>>()
+            );
+        return builder;
+    }
+
+    /// <summary>
     /// Runs the host, as <c>host.RunAsync()</c> does, unless the process was started with
     /// <c>--trax-export-deploy &lt;path&gt;</c>, which runs the host's startup checks, writes its
     /// <see cref="DeployManifest"/> to the path and returns without serving; with <c>--trax-drain [timeout]</c>, which
