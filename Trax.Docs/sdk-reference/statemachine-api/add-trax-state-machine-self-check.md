@@ -52,7 +52,8 @@ of your own and filter by name.
 |-----------|--------|
 | Every machine reproduces its corpus | `Healthy`, "Every state machine reproduces its committed corpus." |
 | Any machine drifts | `Unhealthy`, with one line per diff, prefixed by the machine |
-| A machine ships no corpus (`IMachine.Corpus` is null) | Skipped, not failed |
+| A machine declares a differential (`.Differential(...)`) and ships no corpus | `Unhealthy`, naming the machine and the resource it expected |
+| A machine declares no differential and ships no corpus | Nothing to replay; not a failure |
 
 - It resolves every `IMachine` that [AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines)
   registered, so it needs no configuration and picks up a new machine without one.

@@ -34,6 +34,7 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
     // null schema hash, because a null hash switches the schema-mismatch check off.
     private readonly Lazy<BuiltMachine<TState, TTrigger>> _built;
     private readonly Lazy<string?> _schemaHash;
+    private readonly Lazy<Task<string?>> _embeddedCorpus;
 
     /// <summary>
     /// Creates the machine. <see cref="Configure"/> is not called here: it runs once, lazily and thread-safely,
@@ -43,6 +44,10 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
     {
         _built = new(BuildOnce, LazyThreadSafetyMode.ExecutionAndPublication);
         _schemaHash = new(ComputeSchemaHash, LazyThreadSafetyMode.ExecutionAndPublication);
+        _embeddedCorpus = new(
+            ReadEmbeddedCorpusAsync,
+            LazyThreadSafetyMode.ExecutionAndPublication
+        );
     }
 
     private BuiltMachine<TState, TTrigger> Built => _built.Value;
@@ -112,12 +117,38 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
                 )
             );
 
-    /// <summary>Override to ship a committed differential corpus (e.g. an embedded resource); null = none.</summary>
-    public virtual string? Corpus => null;
+    /// <summary>
+    /// The machine's committed differential corpus: by default the embedded resource
+    /// <c>machines/{id}/differential.json</c> in the machine's own assembly (the path
+    /// <c>trax machine generate --corpus-out machines/{id}</c> writes, embedded under that <c>LogicalName</c>), read
+    /// once; null when the assembly holds none. Override only to load it from somewhere else.
+    /// </summary>
+    public virtual string? Corpus => _embeddedCorpus.Value.GetAwaiter().GetResult();
+
+    private string CorpusResourceName => $"machines/{Name}/differential.json";
+
+    private async Task<string?> ReadEmbeddedCorpusAsync()
+    {
+        var stream = GetType().Assembly.GetManifestResourceStream(CorpusResourceName);
+        if (stream is null)
+            return null;
+        await using (stream.ConfigureAwait(false))
+        {
+            using var reader = new StreamReader(stream);
+            return await reader.ReadToEndAsync().ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc/>
     public IReadOnlyList<string> SelfCheck() =>
-        Corpus is { } corpus ? CorpusReplay.Replay(Built.Engine, corpus) : Array.Empty<string>();
+        Corpus is { } corpus ? CorpusReplay.Replay(Built.Engine, corpus)
+        : Built.Declarative?.Differential is not null
+            ?
+            [
+                $"declares a differential but ships no corpus; embed the generated {CorpusResourceName} "
+                    + $"with LogicalName=\"{CorpusResourceName}\", or override Corpus.",
+            ]
+        : Array.Empty<string>();
 
     /// <summary>
     /// Builds a draft service over <paramref name="store"/>. This is the entry point for unit-testing a machine

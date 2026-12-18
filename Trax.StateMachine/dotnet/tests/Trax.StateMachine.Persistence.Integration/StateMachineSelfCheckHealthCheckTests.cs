@@ -8,8 +8,8 @@ namespace Trax.StateMachine.Persistence.Integration;
 /// <summary>
 /// The self-check exposed as a health check: a deployed build proves it still reproduces every machine's
 /// committed corpus, which is the drift a build-time test cannot see. Covers the check itself (healthy when
-/// every machine agrees, unhealthy naming each machine that does not, corpus-less machines skipped rather
-/// than failed) and the <see cref="StateMachineHealthCheckExtensions.AddTraxStateMachineSelfCheck"/>
+/// every machine agrees, unhealthy naming each machine that does not or that declares a differential and
+/// ships no corpus) and the <see cref="StateMachineHealthCheckExtensions.AddTraxStateMachineSelfCheck"/>
 /// registration end to end through <see cref="HealthCheckService"/>, since the whole point of the extension
 /// is that a host adds it in one line and machines registered later are picked up with no edit.
 /// </summary>
@@ -92,6 +92,30 @@ public class StateMachineSelfCheckHealthCheckTests
         var result = await Check(new DeclarativeTurnstileMachine());
 
         result.Status.Should().Be(HealthStatus.Healthy);
+    }
+
+    // Declares a differential and ships no corpus.
+    private sealed class HealthMissingMachine : Machine<TurnstileState, TurnstileTrigger>
+    {
+        protected override void Configure(IMachineBuilder<TurnstileState, TurnstileTrigger> m)
+        {
+            DeclarativeTurnstileMachine.ConfigureTurnstile(m, "health-missing");
+            m.Differential(d =>
+                d.Sample(
+                    TurnstileTrigger.Coin,
+                    new DeclarativeTurnstileMachine.CoinInput { Coin = "quarter" }
+                )
+            );
+        }
+    }
+
+    [Test]
+    public async Task CheckHealthAsync_is_unhealthy_for_a_machine_that_declares_a_differential_and_ships_no_corpus()
+    {
+        var result = await Check(new HealthPassMachine(), new HealthMissingMachine());
+
+        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Description.Should().Contain("health-missing: declares a differential");
     }
 
     [Test]

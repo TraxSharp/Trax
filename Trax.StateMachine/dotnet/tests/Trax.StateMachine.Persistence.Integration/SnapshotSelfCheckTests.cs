@@ -6,8 +6,9 @@ namespace Trax.StateMachine.Persistence.Integration;
 /// <summary>
 /// The runtime self-check: a machine replays its committed differential corpus through its own engine, and a
 /// host aggregates the results at startup (<see cref="SnapshotSelfCheck.Run"/>). Proves a machine with a
-/// matching corpus reports no diffs, a tampered one reports them, a machine with no corpus is skipped (not a
-/// failure), and the aggregation is machine-prefixed. The fakes are parameterless with unique ids so the
+/// matching corpus reports no diffs, a tampered one reports them, a machine that declares no differential and ships
+/// no corpus has nothing to check, one that declares a differential and ships none is reported, the default corpus is
+/// read from the conventional embedded resource, and the aggregation is machine-prefixed. The fakes are parameterless with unique ids so the
 /// assembly-scan discovery (which activates every IMachine) stays happy.
 /// </summary>
 public class SnapshotSelfCheckTests
@@ -39,6 +40,69 @@ public class SnapshotSelfCheckTests
         public override string? Corpus => FailCorpus;
     }
 
+    // Declares a differential and ships no corpus: its self-check would otherwise pass without checking anything.
+    private sealed class SelfCheckMissingMachine : Machine<TurnstileState, TurnstileTrigger>
+    {
+        protected override void Configure(IMachineBuilder<TurnstileState, TurnstileTrigger> m)
+        {
+            DeclarativeTurnstileMachine.ConfigureTurnstile(m, "self-check-missing");
+            m.Differential(d =>
+                d.Sample(
+                    TurnstileTrigger.Coin,
+                    new DeclarativeTurnstileMachine.CoinInput { Coin = "quarter" }
+                )
+            );
+        }
+    }
+
+    // Declares a differential and overrides nothing: Corpus reads machines/self-check-embedded/differential.json,
+    // which the test project embeds under that LogicalName.
+    private sealed class SelfCheckEmbeddedMachine : Machine<TurnstileState, TurnstileTrigger>
+    {
+        protected override void Configure(IMachineBuilder<TurnstileState, TurnstileTrigger> m)
+        {
+            DeclarativeTurnstileMachine.ConfigureTurnstile(m, "self-check-embedded");
+            m.Differential(d =>
+                d.Sample(
+                    TurnstileTrigger.Coin,
+                    new DeclarativeTurnstileMachine.CoinInput { Coin = "quarter" }
+                )
+            );
+        }
+    }
+
+    [Test]
+    public void SelfCheck_reports_a_machine_that_declares_a_differential_and_ships_no_corpus()
+    {
+        new SelfCheckMissingMachine()
+            .SelfCheck()
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("declares a differential but ships no corpus")
+            .And.Contain("machines/self-check-missing/differential.json");
+    }
+
+    [Test]
+    public void Run_names_a_machine_that_declares_a_differential_and_ships_no_corpus()
+    {
+        SnapshotSelfCheck
+            .Run(new IMachine[] { new SelfCheckPassMachine(), new SelfCheckMissingMachine() })
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .StartWith("self-check-missing: ");
+    }
+
+    [Test]
+    public void Corpus_is_read_from_the_conventional_embedded_resource_by_default()
+    {
+        var machine = new SelfCheckEmbeddedMachine();
+
+        machine.Corpus.Should().Contain("\"machine\":\"self-check-embedded\"");
+        machine.SelfCheck().Should().BeEmpty();
+    }
+
     [Test]
     public void SelfCheck_returns_no_diffs_when_the_engine_reproduces_the_corpus()
     {
@@ -67,7 +131,7 @@ public class SnapshotSelfCheckTests
     {
         var machines = new IMachine[]
         {
-            new DeclarativeTurnstileMachine(), // no corpus -> skipped
+            new DeclarativeTurnstileMachine(), // no differential, no corpus -> nothing to check
             new SelfCheckPassMachine(), // agrees -> no diff
             new SelfCheckFailMachine(), // diverges -> one diff
         };

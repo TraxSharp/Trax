@@ -47,6 +47,13 @@
     <ProjectReference Include="../../../../Trax.Effect/src/Trax.Effect.Data.InMemory/Trax.Effect.Data.InMemory.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- A corpus under the conventional name Machine.Corpus reads by default (SnapshotSelfCheckTests). -->
+    <EmbeddedResource
+      Include="Corpora/self-check-embedded.json"
+      LogicalName="machines/self-check-embedded/differential.json"
+    />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="../Null.cs" Link="Null.cs" Visible="false" />
   </ItemGroup>
 </Project>

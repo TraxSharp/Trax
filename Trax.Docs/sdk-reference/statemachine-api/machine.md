@@ -82,8 +82,8 @@ implements it.
 | `Triggers` | `IReadOnlyList<MachineTrigger>` | Every trigger, with its `TriggerKind` and input record. See [Triggers and states](#triggers-and-states). |
 | `States` | `IReadOnlyList<MachineState>` | Every state, with its context record. |
 | `StartInputType` | `Type?` | The record `Start<TStartInput>` declares, or null. |
-| `Corpus` | `string?` | The machine's committed differential corpus, or null. Virtual: a machine ships one by overriding it, for example from an embedded resource. |
-| `SelfCheck()` | `IReadOnlyList<string>` | Replays `Corpus` through the machine's engine; one diff per case it does not reproduce. |
+| `Corpus` | `string?` | The machine's committed differential corpus, or null. By default it is read once from the embedded resource `machines/{id}/differential.json` in the machine's assembly; virtual, to load it from somewhere else. |
+| `SelfCheck()` | `IReadOnlyList<string>` | Replays `Corpus` through the machine's engine; one diff per case it does not reproduce. A machine that declares a differential and has no corpus reports that instead of passing. |
 | `ExportIr()` | `string` | The machine's [IR](/docs/sdk-reference/statemachine-api/ir-format) as canonical single-line JSON. See [Exporting the IR](#exporting-the-ir). |
 | `CreateService(ISnapshotStore store, IEffectClaimStore? claims, TimeSpan? draftTtl = null)` | `ISnapshotDraftService` | Builds a draft service over a store. A service built here cannot start an instance and applies no per-user cap; the one `ISnapshotMachineRegistry.Service` returns can. `draftTtl` is not read: the draft sweep expires drafts. |
 | `CreateEffectRunner(ISnapshotDraftService service, IdempotentEffect idempotent, IServiceProvider services)` | `ISnapshotEffectRunner?` | Builds the effect runner, resolving the effect from `services`; null for a machine with no effect. Hidden from IntelliSense; the registry calls it. |
