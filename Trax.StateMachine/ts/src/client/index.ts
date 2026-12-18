@@ -96,6 +96,7 @@ export {
   requireSecureSocket,
   TraxOperationError,
   type MachineDocuments,
+  type ResolvedTraxConnection,
   type TraxClient,
   type TraxConnection,
   type TraxSocket,

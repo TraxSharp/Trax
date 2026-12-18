@@ -17,6 +17,8 @@ export {
 export {
   createMachineHooks,
   createRunProgressHook,
+  createViewHook,
   type MachineHooks,
   type RunProgressView,
+  type ViewState,
 } from './server/traxHooks';

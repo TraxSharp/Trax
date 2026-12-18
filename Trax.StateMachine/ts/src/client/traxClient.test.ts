@@ -105,6 +105,62 @@ describe('createTraxClient', () => {
   });
 });
 
+describe('configureTrax with the hub', () => {
+  it('derives the endpoint and the socket from the hub, over TLS when the hub is', () => {
+    const trax = createTraxClient(factory);
+    trax.configureTrax({ hub: 'https://shop.example.com/' });
+    expect(trax.traxConnection()).toMatchObject({
+      url: 'https://shop.example.com/trax/graphql',
+      socketUrl: 'wss://shop.example.com/trax/graphql',
+    });
+    trax.configureTrax({ hub: 'http://localhost:5080' });
+    expect(trax.traxConnection()).toMatchObject({
+      url: 'http://localhost:5080/trax/graphql',
+      socketUrl: 'ws://localhost:5080/trax/graphql',
+    });
+  });
+
+  it('keeps the cleartext checks: an http: hub that is not loopback is refused unless the network is trusted', async () => {
+    answering(() => json({ data: {} }));
+    const trax = createTraxClient(factory);
+    trax.configureTrax({ hub: 'http://shop.example.com', token: 't' });
+    await expect(trax.sendDocument('doc', {}, [])).rejects.toThrow(/not over TLS/);
+    expect(() => trax.traxSocket()).toThrow(/socket ws:\/\/shop.example.com is not over TLS/);
+    expect(requests).toHaveLength(0);
+    expect(sockets).toHaveLength(0);
+
+    trax.configureTrax({ hub: 'http://shop.example.com', allowInsecureTransport: true });
+    await expect(trax.sendDocument('doc', {}, [])).resolves.toEqual({});
+  });
+
+  it('refuses a hub that is not an absolute http: or https: address, and one given with a url', () => {
+    const trax = createTraxClient(factory);
+    for (const hub of ['/api', 'shop.example.com', 'ws://shop.example.com', 'https://', 'https://shop?x=1', 'https://shop#top'])
+      expect(() => trax.configureTrax({ hub })).toThrow(/not an absolute http/);
+    expect(() => trax.configureTrax({ hub: 'https://shop', url: 'https://other/graphql' })).toThrow(/not both/);
+    expect(() => trax.configureTrax({ url: 'https://shop/graphql' })).toThrow(/both url and socketUrl/);
+    expect(trax.traxGeneration()).toBe(0);
+  });
+
+  it('sends the token as a bearer on each request and as authToken on the socket, read each time', async () => {
+    answering(() => json({ data: {} }));
+    const trax = createTraxClient(factory);
+    let token = 'one';
+    trax.configureTrax({ hub: 'https://shop', token: () => token, headers: () => ({ 'X-Tenant': 'a' }) });
+
+    await trax.sendDocument('doc', {}, []);
+    token = 'two';
+    await trax.sendDocument('doc', {}, []);
+    trax.traxSocket();
+
+    expect(requests.map((r) => r.init.headers)).toEqual([
+      { 'Content-Type': 'application/json', 'X-Tenant': 'a', Authorization: 'Bearer one' },
+      { 'Content-Type': 'application/json', 'X-Tenant': 'a', Authorization: 'Bearer two' },
+    ]);
+    await expect(sockets[0].options.connectionParams?.()).resolves.toEqual({ authToken: 'two' });
+  });
+});
+
 describe('sendDocument', () => {
   it('sends the id and the defined variables, never a document, with the headers, and follows no redirect', async () => {
     answering(() => json({ data: { place: { order: 'o-1' } } }));
@@ -256,6 +312,17 @@ describe('machineServer', () => {
     expect(server()).not.toBe(first);
     await expect(first.get('i-1')).rejects.toMatchObject({ name: 'TraxOperationError', code: 'CONNECTION_CHANGED' });
     expect(requests).toHaveLength(0);
+  });
+
+  it('sends only the variables a document declares', async () => {
+    answering(() => json({ data: { machines: { checkout: { get: { id: 'i-1', state: 'Cart', context: {}, revision: 1 } } } } }));
+    const trax = createTraxClient(factory);
+    trax.configureTrax(secure);
+    await trax.machineServer(checkout, documents)().get('i-1');
+    const sent = JSON.parse(requests[0].init.body as string) as { id: string; variables: Record<string, unknown> };
+    expect(sent.id).toBe(documents.documents[1].id);
+    expect(Object.keys(sent.variables)).toEqual(['id']);
+    expect(sent).not.toHaveProperty('query');
   });
 
   it('refuses documents of another machine', () => {

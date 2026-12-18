@@ -241,13 +241,14 @@ internal sealed partial class ClientGenerator
                             + "operation in the document."
                     );
                 var result = names.Claim($"{TypeScript.Upper(function)}Result", owner);
+                var node = names.Claim(NodeName(function), owner);
                 // Declared in the module beside the types it imports, so no type may take it either.
                 names.Claim($"{function}DocumentId", owner);
                 paths.Claim($"documents/{function}.g.ts", owner);
                 documentModules.Add(
                     (
                         function,
-                        result,
+                        ListsNodes(operation, types) ? $"{result}, type {node}" : result,
                         DocumentModule(operation, function, result, types, clientDocuments)
                     )
                 );
@@ -888,6 +889,8 @@ internal sealed partial class ClientGenerator
         "createRunProgress",
         "createRunProgressHook",
         "RunProgressViewOf",
+        "createViewHook",
+        "ViewState",
     };
 
     // A schema several of a twin's outcomes share is declared as sharedOutput0, sharedOutput1, ...
@@ -1447,10 +1450,24 @@ internal sealed partial class ClientGenerator
         )
             sb.Append(
                 $"    {{ operation: {TypeScript.Literal(document.Operation)}, id: {TypeScript.Literal(document.Id)}, "
-                    + $"document: {TypeScript.Literal(document.Document)} }},\n"
+                    + $"variables: [{string.Join(", ", DeclaredVariables(machine, document).Select(TypeScript.Literal))}] }},\n"
             );
         sb.Append("  ],\n};\n\n");
     }
+
+    // The variables a machine document declares, which the runtime sends and nothing else. The text stays with the
+    // host: the id names it, and the hash in the id is of the IR it was generated for.
+    private static IEnumerable<string> DeclaredVariables(
+        ClientManifestMachine machine,
+        ClientManifestDocument document
+    ) =>
+        (
+            Operation(
+                document,
+                $"the machine '{machine.Id}' ({document.Operation})"
+            ).Variables?.Items
+            ?? []
+        ).Select(v => v.Variable.Name.StringValue);
 
     private const string RunProgressField = "runProgress";
 
@@ -1574,6 +1591,7 @@ internal sealed partial class ClientGenerator
                         $"{Lower(pascal)}ViewPushDocumentId",
                         "view's push document id"
                     ),
+                    TypeScript.Identifier($"use{pascal}View", "view's hook"),
                 ],
         ];
     }
@@ -1633,11 +1651,13 @@ internal sealed partial class ClientGenerator
         }
         var sb = new StringBuilder(Header);
         sb.Append("import \"./format.g\";\n");
-        sb.Append(
-            manifest.ViewPushes.Count > 0
-                ? "import { sendDocument, trax } from \"./client.g\";\n"
-                : "import { sendDocument } from \"./client.g\";\n"
-        );
+        if (manifest.ViewPushes.Count > 0)
+            sb.Append(
+                    $"import {{ createViewHook, type ViewState }} from {TypeScript.Literal(spec + "/react")};\n"
+                )
+                .Append("import { sendDocument, trax } from \"./client.g\";\n");
+        else
+            sb.Append("import { sendDocument } from \"./client.g\";\n");
         if (used.Count > 0)
             sb.Append(
                 $"import type {{ {string.Join(", ", used.Order(StringComparer.Ordinal))} }} from \"./types.g\";\n"

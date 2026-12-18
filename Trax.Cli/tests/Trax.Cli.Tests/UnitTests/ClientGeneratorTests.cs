@@ -114,6 +114,23 @@ public partial class ClientGeneratorTests
             .And.Contain("export const useCheckout = hooks.use;")
             .And.Contain("export const useRememberedCheckout = hooks.useRemembered;")
             .And.Contain("import { trax } from \"../client.g\";");
+        var machine = ClientManifests
+            .Sample()
+            .Machines.Single(m => string.Equals(m.Id, "checkout", StringComparison.Ordinal));
+        text.Split(machine.IrHash)
+            .Length.Should()
+            .Be(
+                machine.Documents.Count + 2,
+                "the hash is written once for the file, and stays inside each document's id"
+            );
+        text.Should()
+            .Contain("variables: [\"id\"]")
+            .And.NotContain(
+                "document:",
+                "a machine document is sent by its id; only its variables are listed"
+            );
+        foreach (var document in machine.Documents)
+            text.Should().NotContain(document.Document);
     }
 
     [Test]
@@ -437,12 +454,12 @@ public partial class ClientGeneratorTests
             );
     }
 
-    [Test]
-    public async Task A_view_with_a_push_gets_a_watch_function_that_subscribes_by_its_id()
-    {
-        const string push =
-            "subscription OrdersViewChanged { ordersViewChanged { vOrder { id status } } }";
-        var manifest = ClientManifests.Sample() with
+    private const string OrdersViewPush =
+        "subscription OrdersViewChanged { ordersViewChanged { vOrder { id status } } }";
+
+    // The sample manifest with the orders view and its push.
+    private static ClientManifest WithOrdersViewPush() =>
+        ClientManifests.Sample() with
         {
             Views =
             [
@@ -459,7 +476,7 @@ public partial class ClientGeneratorTests
                 {
                     Id = "trax_view_ordersViewChanged_" + new string('c', 64) + new string('d', 16),
                     Operation = "orders",
-                    Document = push,
+                    Document = OrdersViewPush,
                 },
             ],
             Types =
@@ -479,6 +496,11 @@ public partial class ClientGeneratorTests
                     """,
         };
 
+    [Test]
+    public async Task A_view_with_a_push_gets_a_watch_function_that_subscribes_by_its_id()
+    {
+        const string push = OrdersViewPush;
+        var manifest = WithOrdersViewPush();
         var files = await RenderAsync(manifest).ConfigureAwait(false);
         var views = Text(files, "views.g.ts");
 
@@ -491,13 +513,18 @@ public partial class ClientGeneratorTests
                 "return trax.followDocument(ordersViewPushDocumentId, {}, \"ordersViewChanged\", onView, onEnd, "
             )
             .And.Contain("import { sendDocument, trax } from \"./client.g\";")
-
+            .And.Contain(
+                "export const useOrdersView: () => ViewState<OrdersViewResult> = createViewHook(trax, watchOrdersView);"
+            )
+            .And.Contain(
+                "import { createViewHook, type ViewState } from \"@traxsharp/state-machine/react\";"
+            )
             .And.NotContain(push, "a document is sent by its id, never its text");
         Text(files, "index.g.ts")
             .Should()
             .Contain(
                 "export { readOrdersView, type OrdersViewResult, ordersViewDocumentId, watchOrdersView, "
-                    + "ordersViewPushDocumentId } from \"./views.g\";"
+                    + "ordersViewPushDocumentId, useOrdersView } from \"./views.g\";"
             );
     }
 

@@ -23,7 +23,7 @@ internal sealed partial class ClientGenerator
                     + "function that stops it."
             )
         );
-        var (watch, result, pushId) = (names[3], names[1], names[4]);
+        var (watch, result, pushId, hook) = (names[3], names[1], names[4], names[5]);
         sb.Append(
             $$"""
             export function {{watch}}(
@@ -32,6 +32,15 @@ internal sealed partial class ClientGenerator
             ): () => void {
               return trax.followDocument({{pushId}}, {}, "{{field}}", onView, onEnd, "watching this view: watch it again");
             }
+
+            /**
+             * The view '{{EscapeDocText(
+                view
+            )}}' as the host last pushed it to you, kept current while the component is
+             * mounted: `view` is null until the first push, and `error` says why the host ended the stream. It is
+             * watched again over the new connection after configureTrax.
+             */
+            export const {{hook}}: () => ViewState<{{result}}> = createViewHook(trax, {{watch}});
 
 
             """

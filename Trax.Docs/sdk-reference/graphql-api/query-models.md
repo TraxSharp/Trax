@@ -76,6 +76,10 @@ on its own.
 | `None` | none | A plain list (`[Entity!]!`) |
 | `Default` | | Whatever the schema's default is: `Cursor`, unless the host calls `DefaultPaging(...)` |
 
+A page's `nodes`, `items` and each edge's `node` are non-null (`[Entity!]`): every row the query reads is a node,
+so a client reads a page without filtering nulls. A node that fails to resolve, such as one the caller may not read,
+nulls the page and reports the error.
+
 ```csharp fragment
 [TraxQueryModel(Namespace = "catalog", Paging = TraxPaging.Offset)]
 public class Product { /* ... */ }

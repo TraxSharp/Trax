@@ -27,12 +27,27 @@ import {
   withRequestTimeout,
 } from './transport';
 
-/** Where the host is, and what each request carries. Nothing here is generated: the app gives it at run time. */
+/**
+ * Where the host is, and what each request carries. Nothing here is generated: the app gives it at run time. Give the
+ * `hub`, or both `url` and `socketUrl`.
+ */
 export interface TraxConnection {
-  /** The GraphQL endpoint (`https://api.example.com/trax/graphql`). */
-  url: string;
-  /** The GraphQL socket (`wss://api.example.com/trax/graphql`), for a machine's push. */
-  socketUrl: string;
+  /**
+   * The hub's address (`https://shop.example.com`, `http://localhost:5080`), from which the GraphQL endpoint
+   * (`<hub>/trax/graphql`) and its socket (the same over `wss:`, or `ws:` for an `http:` hub) are derived. An absolute
+   * `http:` or `https:` address with no query or fragment; not given with `url` or `socketUrl`.
+   */
+  hub?: string;
+  /** The GraphQL endpoint (`https://api.example.com/trax/graphql`), when the hub is not given. */
+  url?: string;
+  /** The GraphQL socket (`wss://api.example.com/trax/graphql`), for a machine's push, when the hub is not given. */
+  socketUrl?: string;
+  /**
+   * The bearer token, or a function read per request and per socket so a rotating token stays fresh: each request
+   * carries it as `Authorization: Bearer <token>`, and the socket sends it as `authToken` in `connection_init`, beside
+   * whatever `headers` and `connectionParams` give.
+   */
+  token?: string | (() => string);
   /** The headers each request carries, read per request so a rotating token stays fresh. */
   headers?: () => Record<string, string>;
   /** What the socket sends in `connection_init`: a browser cannot set headers on a socket. */
@@ -61,6 +76,9 @@ export interface TraxConnection {
    */
   requestTimeout?: number;
 }
+
+/** A connection as configureTrax took it: the endpoint and socket derived from the hub, and the token in the headers. */
+export type ResolvedTraxConnection = TraxConnection & { url: string; socketUrl: string };
 
 /** A train operation the host refused: `code` is its `extensions.code` (`CLIENT_OUTDATED`, `TRAX_AUTHORIZATION`, ...). */
 export class TraxOperationError extends Error {
@@ -118,7 +136,7 @@ export interface TraxClient {
   /** Calls `listener` after each configureTrax, until the function it returns is called. The hooks render on it. */
   subscribeTrax(listener: () => void): () => void;
   /** The connection, or a refusal naming what to call. */
-  traxConnection(): TraxConnection;
+  traxConnection(): ResolvedTraxConnection;
   /** The one socket every push shares, opened with the first subscription. */
   traxSocket(): TraxSocket;
   /** Sends a persisted document by its id, never its text, and returns the field at `path` of its answer. */
@@ -170,6 +188,37 @@ export function requireSecureSocket(socketUrl: string, allowInsecure: boolean | 
   );
 }
 
+/**
+ * The connection with its endpoint and socket derived from the hub and its token added to the headers and the socket's
+ * parameters, or a refusal of one that names no host, or names it twice.
+ */
+function resolveConnection(next: TraxConnection): ResolvedTraxConnection {
+  let { url, socketUrl } = next;
+  if (next.hub !== undefined) {
+    if (url !== undefined || socketUrl !== undefined)
+      throw new Error('Give configureTrax the hub, or url and socketUrl, not both.');
+    const hub = next.hub.replace(/\/+$/, '');
+    const scheme = /^(https?):\/\/[^/?#\\]/i.exec(hub)?.[1].toLowerCase();
+    if (scheme === undefined || /[?#\s]/.test(hub))
+      throw new Error('The hub is not an absolute http:// or https:// address with no query or fragment.');
+    url = `${hub}/trax/graphql`;
+    socketUrl = `${scheme === 'https' ? 'wss' : 'ws'}${hub.slice(scheme.length)}/trax/graphql`;
+  }
+  if (url === undefined || socketUrl === undefined)
+    throw new Error('Give configureTrax the hub, or both url and socketUrl.');
+  const { token } = next;
+  if (token === undefined) return { ...next, url, socketUrl };
+  const tokenOf = typeof token === 'function' ? token : () => token;
+  const { headers, connectionParams } = next;
+  return {
+    ...next,
+    url,
+    socketUrl,
+    headers: () => ({ ...headers?.(), Authorization: `Bearer ${tokenOf()}` }),
+    connectionParams: async () => ({ ...(await connectionParams?.()), authToken: tokenOf() }),
+  };
+}
+
 type Answer = { data?: Record<string, unknown> | null; errors?: { message: string; extensions?: { code?: string } }[] };
 
 const changedError = (message: string) => new TraxOperationError('CONNECTION_CHANGED', message);
@@ -179,13 +228,13 @@ const changedError = (message: string) => new TraxOperationError('CONNECTION_CHA
  * until configureTrax names the host.
  */
 export function createTraxClient(createSocket: TraxSocketFactory): TraxClient {
-  let connection: TraxConnection | null = null;
+  let connection: ResolvedTraxConnection | null = null;
   let socket: TraxSocket | null = null;
   let generation = 0;
   const listeners = new Set<() => void>();
 
-  const traxConnection = (): TraxConnection => {
-    if (!connection) throw new Error('Call configureTrax({ url, socketUrl }) before using the generated client.');
+  const traxConnection = (): ResolvedTraxConnection => {
+    if (!connection) throw new Error('Call configureTrax({ hub }) before using the generated client.');
     return connection;
   };
   const traxGeneration = () => generation;
@@ -209,7 +258,7 @@ export function createTraxClient(createSocket: TraxSocketFactory): TraxClient {
     configureTrax(next) {
       if (next.requestTimeout !== undefined) requireRequestTimeout(next.requestTimeout);
       if (next.maxResponseBytes !== undefined) requireMaxResponseSize(next.maxResponseBytes);
-      connection = next;
+      connection = resolveConnection(next);
       generation += 1;
       const closing = socket;
       socket = null;
@@ -312,7 +361,7 @@ function machineDocuments(machine: string, documents: MachineDocuments): Machine
 
 // One request and the whole of its answer, under the request timeout; then its field at `path`.
 async function send<T>(
-  connection: TraxConnection,
+  connection: ResolvedTraxConnection,
   id: string,
   variables: Record<string, unknown>,
   path: readonly string[],

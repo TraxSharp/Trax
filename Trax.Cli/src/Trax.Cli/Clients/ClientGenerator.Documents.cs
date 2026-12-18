@@ -83,6 +83,7 @@ internal sealed partial class ClientGenerator
             $"/** What '{EscapeDocText(operation.Name)}' answers: the fields it selects. */\n"
         );
         sb.Append($"export type {result} = {resultType};\n\n");
+        sb.Append(NodeType(operation, function, result, types));
         var requirements = operation
             .Trains.Select(t => Requirement(t.Train.Requires))
             .Where(r => !string.IsNullOrEmpty(r))
@@ -99,6 +100,37 @@ internal sealed partial class ClientGenerator
         sb.Append("}\n");
         return sb.ToString();
     }
+
+    // The node type of a document that reads one page of a query model, or nothing.
+    private static string NodeType(
+        ClientOperation operation,
+        string function,
+        string result,
+        SdlTypes types
+    ) =>
+        ListsNodes(operation, types)
+            ? $"/** One node of the page '{EscapeDocText(operation.Name)}' answers. */\n"
+                + $"export type {NodeName(function)} = NonNullable<NonNullable<{result}>[\"nodes\"]>[number];\n\n"
+            : "";
+
+    // The name of a paged document's node type: catalogue answers CatalogueResult, whose nodes are CatalogueNode.
+    private static string NodeName(string function) => $"{TypeScript.Upper(function)}Node";
+
+    // Whether the operation reads one page of a query model and selects its nodes, under their own name: its node
+    // type is then exported, so a page never unwraps the connection itself.
+    private static bool ListsNodes(ClientOperation operation, SdlTypes types) =>
+        operation.Trains is [{ QueryModel: true } single]
+        && SdlTypes.ParseType(single.Train.Answer, $"the train '{single.Train.Field}'")
+            is { } answer
+        && types.NameOf(answer) is { } name
+        && types.Definition(name) is GraphQLObjectTypeDefinition definition
+        && definition.Fields?.Items.Exists(f =>
+            string.Equals(f.Name.StringValue, "nodes", StringComparison.Ordinal)
+        ) == true
+        && single.Field.SelectionSet?.Selections.Exists(s =>
+            s is GraphQLField { Alias: null } field
+            && string.Equals(field.Name.StringValue, "nodes", StringComparison.Ordinal)
+        ) == true;
 
     // The type of what the operation answers, and the path to it in the answer: its one train's
     // field, or the root that holds several.

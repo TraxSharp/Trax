@@ -207,3 +207,46 @@ export function createRunProgressHook<Run extends RunProgressLike, Event extends
     return { ...(shown ? held.view : { ...nothingYet, runId: following ?? null }), earlier };
   };
 }
+
+/** A pushed view as its hook shows it. */
+export interface ViewState<T> {
+  /** The view as the host last pushed it, or null before the first push. */
+  view: T | null;
+  /** Why the host ended the stream (a TraxOperationError coded `FORBIDDEN`, say), or null while it is open. */
+  error: unknown;
+}
+
+/**
+ * The hook of a pushed view over `client`: `watch` (a generated `watch<View>View`) while the component is mounted,
+ * the latest view it hands over, and why the stream ended, if it did. After configureTrax it is watched again over the
+ * new connection, from nothing. Before configureTrax it watches nothing.
+ */
+export function createViewHook<T>(
+  client: TraxClient,
+  watch: (onView: (view: T) => void, onEnd?: (error?: unknown) => void) => () => void,
+): () => ViewState<T> {
+  const { subscribeTrax, traxGeneration } = client;
+  return function useView() {
+    const generation = useSyncExternalStore(subscribeTrax, traxGeneration, traxGeneration);
+    // What was pushed, and the configureTrax it was pushed under: what an earlier connection pushed is never shown.
+    const [held, setHeld] = useState<{ generation: number; state: ViewState<T> } | null>(null);
+    useEffect(() => {
+      if (generation === 0) return;
+      let live = true;
+      const stop = watch(
+        (view) => {
+          if (live) setHeld({ generation, state: { view, error: null } });
+        },
+        (error) => {
+          if (live && error !== undefined && generation === traxGeneration())
+            setHeld((h) => ({ generation, state: { view: h?.generation === generation ? h.state.view : null, error } }));
+        },
+      );
+      return () => {
+        live = false;
+        stop();
+      };
+    }, [generation]);
+    return held !== null && held.generation === generation ? held.state : { view: null, error: null };
+  };
+}
