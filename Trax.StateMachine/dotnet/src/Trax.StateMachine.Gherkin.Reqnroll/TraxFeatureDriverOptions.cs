@@ -76,6 +76,33 @@ public sealed class TraxFeatureDriverOptions
 
     internal List<RegisteredStep> Steps { get; } = [];
 
+    /// <summary>The arrangers registered for lookups, by lookup name.</summary>
+    internal Dictionary<string, Func<FeatureScenario, FeatureLookup, Task>> Arrangers { get; } =
+        new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Arranges what the host's lookup <paramref name="lookup"/> (its name in the glossary) reads, for a Given that
+    /// says what it gives, such as <c>Given Ada's return was delivered 30 days ago or more</c>. The host's lookup is
+    /// never replaced: <paramref name="arrange"/> is given the value the scenario needs and seeds the host's data so
+    /// that the lookup gives it, through <see cref="FeatureScenario.Services"/>. A Given on a lookup with no arranger
+    /// fails the step.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="lookup"/> is empty, or already has an arranger.</exception>
+    public TraxFeatureDriverOptions Arrange(
+        string lookup,
+        Func<FeatureScenario, FeatureLookup, Task> arrange
+    )
+    {
+        ArgumentException.ThrowIfNullOrEmpty(lookup);
+        ArgumentNullException.ThrowIfNull(arrange);
+        if (!Arrangers.TryAdd(lookup, arrange))
+            throw new ArgumentException(
+                $"The lookup '{lookup}' already has an arranger.",
+                nameof(lookup)
+            );
+        return this;
+    }
+
     /// <summary>The sources registered for single decisions, by decision name.</summary>
     internal Dictionary<string, IFeatureAnswers> DecisionAnswers { get; } =
         new(StringComparer.Ordinal);

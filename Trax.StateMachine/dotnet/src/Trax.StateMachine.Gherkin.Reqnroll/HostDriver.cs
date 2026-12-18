@@ -46,11 +46,27 @@ internal sealed class HostDriver(
     // A host runs its own lookups, which a scenario cannot set; a guard on one reads what the host looks up.
     public Facts FactsOf(InstanceKey key) => new(Now);
 
-    public ValueTask Look(InstanceKey key, string name, JsonNode? value) =>
-        throw new InvalidOperationException(
-            $"The lookup '{name}' is the host's own, and a scenario run against a host cannot set it. Run this "
-                + "scenario in memory, or arrange what the host's lookup reads."
-        );
+    /// <summary>The scenario the arrangers are given, set once the run that owns this driver has made it.</summary>
+    internal FeatureScenario? Scenario { get; set; }
+
+    // The host's lookup stays the host's: a Given on one hands its value to the test project's arranger, which seeds
+    // what that lookup reads.
+    public async ValueTask Look(InstanceKey key, string name, JsonNode? value)
+    {
+        if (!options.Arrangers.TryGetValue(name, out var arrange))
+            throw new InvalidOperationException(
+                $"The lookup '{name}' is the host's own, and a scenario run against a host cannot set it. Register "
+                    + $"an arranger with TraxFeatureDriverOptions.Arrange(\"{name}\", ...) that seeds what the "
+                    + "host's lookup reads, or run this scenario in memory."
+            );
+        var id = await IdOf(key).ConfigureAwait(false);
+        var context = (await Read(key).ConfigureAwait(false))?.Context ?? [];
+        await arrange(
+                Scenario.NotNull(),
+                new FeatureLookup(name, key.Machine, key.Owner, id, context, value?.DeepClone())
+            )
+            .ConfigureAwait(false);
+    }
 
     private readonly Dictionary<InstanceKey, Guid> _ids = [];
 

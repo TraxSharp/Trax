@@ -30,6 +30,7 @@ internal sealed class HostFeatureRun : IDisposable
         _session = new ScenarioSession(glossary, _driver);
         _resolver = new StepResolver(glossary);
         _scenario = new FeatureScenario(options, glossary, _session, _driver);
+        _driver.Scenario = _scenario;
     }
 
     /// <summary>Ends the scenario on the host.</summary>
