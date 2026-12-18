@@ -5,7 +5,7 @@ PostgreSQL (the `background_job` table) and RabbitMQ (lifecycle events), and not
 
 What it proves:
 
-- The hub runs no scheduled or queued job. `OverrideSubmitter` registers `PostgresJobSubmitter`
+- The hub runs no scheduled or queued job. `QueueForWorkers()` registers `PostgresJobSubmitter`
   alone, so no local worker starts; a worker claims each job with `FOR UPDATE SKIP LOCKED`.
 - A train a worker runs reaches a GraphQL subscriber on the hub, over RabbitMQ. The hub and the
   worker publish on an exchange of their own, `energyhub.lifecycle`: every process bound to an

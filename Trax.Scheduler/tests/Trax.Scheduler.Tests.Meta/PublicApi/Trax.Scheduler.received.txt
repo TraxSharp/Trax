@@ -180,6 +180,7 @@ namespace Trax.Scheduler.Configuration
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder ExcludeFromMaxActiveJobs<TTrain>()
             where TTrain :  class { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder FailureCountWindow(System.TimeSpan window) { }
+        public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder FastInDevelopment() { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder Include<TTrain>(string externalId, Trax.Effect.Models.Manifest.IManifestProperties input, System.Action<Trax.Scheduler.Configuration.ScheduleOptions>? options = null)
             where TTrain :  class { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder Include<TTrain, TInput, TOutput>(string externalId, TInput input, System.Action<Trax.Scheduler.Configuration.ScheduleOptions>? options = null)
@@ -221,6 +222,7 @@ namespace Trax.Scheduler.Configuration
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder PollingInterval(System.TimeSpan interval) { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder PromoteStaleStagedEntries(bool promote = true) { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder PruneOrphanedManifests(bool prune = true) { }
+        public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder QueueForWorkers() { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder RecoverStuckJobsOnStartup(bool recover = true) { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder RetryBackoffMultiplier(double multiplier) { }
         public Trax.Scheduler.Configuration.SchedulerConfigurationBuilder Schedule<TTrain>(string externalId, Trax.Effect.Models.Manifest.IManifestProperties input, Trax.Scheduler.Services.Scheduling.Schedule schedule, System.Action<Trax.Scheduler.Configuration.ScheduleOptions>? options = null)

@@ -27,6 +27,7 @@ submitter changing.
 |---|---|---|
 | `UsePostgres()` or `UseSqlite()` | `PostgresJobSubmitter`, which inserts a row into `trax.background_job` | On `LocalWorkerService` threads in this process, started automatically |
 | `UseInMemory()` | The in-memory submitter | Inline, inside the call that submits it. Meant for tests and prototypes |
+| `QueueForWorkers()` | `PostgresJobSubmitter` | On a standalone worker (`AddTraxWorker`). No local workers are started |
 | `OverrideSubmitter(...)` | Yours | Wherever it sends it. Replaces both defaults, and no local workers are started |
 | `UseRemoteWorkers`, `UseSqsWorkers` or `UseLambdaWorkers` with routing | An HTTP, SQS or Lambda submitter, for the trains routed to it | On a runner elsewhere; every other train keeps the default. See [Choosing where trains run](/docs/scheduler/remote-execution) |
 

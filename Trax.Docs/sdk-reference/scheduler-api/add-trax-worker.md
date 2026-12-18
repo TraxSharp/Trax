@@ -51,7 +51,7 @@ The `IServiceCollection`, for chaining.
 ## Behavior
 
 - `AddTraxWorker` throws `InvalidOperationException` listing every option outside its range.
-- The scheduler that fills `background_job` for this process registers its submitter with `OverrideSubmitter(s => s.AddScoped<IJobSubmitter, PostgresJobSubmitter>())`; otherwise it starts local workers of its own that compete with this one (see [Remote Execution](/docs/scheduler/remote-execution)).
+- The scheduler that fills `background_job` for this process calls `QueueForWorkers()`; otherwise it starts local workers of its own that compete with this one (see [Remote Execution](/docs/scheduler/remote-execution)).
 
 ### Registered services
 

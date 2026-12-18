@@ -40,7 +40,7 @@ other run. [Scheduling](https://traxsharp.net/docs/scheduler) explains the parts
    | Shape | Registration |
    |---|---|
    | One host schedules and runs | `AddScheduler()` on a database provider. Local workers start by default. |
-   | A hub that only schedules, workers that only run | Hub: `OverrideSubmitter(s => s.AddScoped<IJobSubmitter, PostgresJobSubmitter>())`, which starts no local workers. Workers: `services.AddTraxWorker()` with `AddTrax`, `UsePostgres` and `AddMediator`. Every process also calls `UseBroadcaster(b => b.UseRabbitMq(...))`, or the hub's subscriptions and console never hear of a run a worker executed (`trax-broadcast-events`). |
+   | A hub that only schedules, workers that only run | Hub: `scheduler.QueueForWorkers()`, which starts no local workers. Workers: `services.AddTraxWorker()` with `AddTrax`, `UsePostgres` and `AddMediator`. Every process also calls `UseBroadcaster(b => b.UseRabbitMq(...))`, or the hub's subscriptions and console never hear of a run a worker executed (`trax-broadcast-events`). |
    | Some trains elsewhere | `UseRemoteWorkers`, `UseSqsWorkers` (`Trax.Scheduler.Sqs`) or `UseLambdaWorkers` (`Trax.Scheduler.Lambda`), routed per train with `ForTrain<T>()` or `[TraxRemote]`. Untouched trains stay local. |
    | No scheduler at all | Trains run inline in the request. Nothing here applies. |
 
@@ -132,7 +132,7 @@ poll buys nothing.
   nothing between them. Use Postgres for a second process.
 - **A worker pool twice.** `AddTraxWorker()` beside an `AddScheduler()` that already runs local
   workers is refused. Tune the scheduler's pool with `ConfigureLocalWorkers` instead, or make the
-  hub schedule-only with `OverrideSubmitter`.
+  hub schedule-only with `QueueForWorkers()`.
 - **`[TraxRemote]` with nowhere to send it.** A scheduler with a `[TraxRemote]` train and no
   `UseRemoteWorkers`, `UseSqsWorkers` or `UseLambdaWorkers` refuses to start; it does not fall back
   to running the train locally.

@@ -16,6 +16,7 @@ source:
   - Trax.Scheduler/src/Trax.Scheduler/Configuration/SchedulerConfigurationBuilder/SchedulerConfigurationBuilder.cs
   - Trax.Scheduler/src/Trax.Scheduler/Configuration/SchedulerConfigurationBuilder/RoutedSubmitterRegistration.cs
   - Trax.Scheduler/src/Trax.Scheduler/Configuration/SchedulerConfigurationBuilder/SchedulerConfigurationBuilder.Settings.cs
+  - Trax.Scheduler/src/Trax.Scheduler/Configuration/SchedulerConfigurationBuilder/SchedulerConfigurationBuilder.Workers.cs
   - Trax.Scheduler/src/Trax.Scheduler/Configuration/SchedulerConfiguration.cs
 ---
 
@@ -56,7 +57,8 @@ The methods of the builder `configure` receives.
 | [UseLambdaWorkers](/docs/sdk-reference/scheduler-api/use-lambda-workers) | Routes specific trains to an AWS Lambda function (`Trax.Scheduler.Lambda`) |
 | [UseLambdaRun](/docs/sdk-reference/scheduler-api/use-lambda-run) | Offloads synchronous `run` execution to an AWS Lambda function (`Trax.Scheduler.Lambda`) |
 | [UseRemoteRun](/docs/sdk-reference/scheduler-api/use-remote-run) | Offloads synchronous `run` execution to a remote endpoint (blocks until complete) |
-| `OverrideSubmitter(Action<IServiceCollection>)` | Registers the job submitter yourself, in place of the default. With it no `LocalWorkerService` starts, so `OverrideSubmitter(s => s.AddScoped<IJobSubmitter, PostgresJobSubmitter>())` (both in `Trax.Scheduler.Services.JobSubmitter`) gives a scheduler that writes jobs to `background_job` for [standalone workers](/docs/sdk-reference/scheduler-api/add-trax-worker) and runs none itself |
+| `QueueForWorkers()` | Writes every job to `background_job` for [standalone workers](/docs/sdk-reference/scheduler-api/add-trax-worker) and runs none in this process: the database submitter is registered and no `LocalWorkerService` starts. Refuses to build without `UsePostgres()` or `UseSqlite()` |
+| `OverrideSubmitter(Action<IServiceCollection>)` | Registers the job submitter yourself, in place of the default. With it no `LocalWorkerService` starts |
 
 #### Global options
 
@@ -74,6 +76,7 @@ The methods of the builder `configure` receives.
 | `ExcludeFromMaxActiveJobs<TTrain>()` | _(none)_ | _(none)_ | Excludes a train type from the MaxActiveJobs count |
 | `DefaultMaxRetries(int)` | maxRetries | 3 | Retries after the first run before dead-lettering (the default allows four attempts), for new manifests that don't set `MaxRetries`. An existing manifest keeps its stored value at a re-seed, so a change (in code or at runtime) applies only to manifests created after it; state `MaxRetries` on a manifest to have its code value written at every start |
 | `FailureCountWindow(TimeSpan)` | window | 24 hours | How far back a manifest's failed runs count toward its retry backoff and its `MaxRetries`. A failure older than the window no longer lengthens a retry's delay or counts toward a dead letter. A manifest that states `FailureWindow` uses its own window instead. Throws `ArgumentOutOfRangeException` unless between one second and ten years. Readable and patchable at runtime through `IOperationsService`, the `updateScheduler` mutation and the dashboard's **System > Scheduler** page (**Failure count window**, under **Retry**), and stored in the settings row like the other runtime settings, so a saved value reaches every scheduler (see below) |
+| `FastInDevelopment()` | _(none)_ | _(none)_ | In a host whose `IHostEnvironment`, registered when it is called, is Development: `DefaultRetryDelay` 5 seconds, `MaxRetryDelay` 30 seconds, `DefaultJobTimeout` 30 seconds and `StaleInProgressTimeout` 1 minute, so retries and stuck runs can be watched. Anywhere else, or with no environment registered, it changes nothing. A later call to one of the four overrides its value |
 | `DefaultRetryDelay(TimeSpan)` | delay | 5 minutes | Base delay between retries. Applies only when the manifest's latest finished run failed; the run after a success or a cancel goes on time |
 | `RetryBackoffMultiplier(double)` | multiplier | 2.0 | Exponential backoff multiplier. Set to 1.0 for constant delay |
 | `MaxRetryDelay(TimeSpan)` | maxDelay | 1 hour | Caps retry delay to prevent unbounded growth |
