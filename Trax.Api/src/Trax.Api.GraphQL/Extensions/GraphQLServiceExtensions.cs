@@ -408,6 +408,10 @@ public static class GraphQLServiceExtensions
     private static void AddApiServices(IServiceCollection services)
     {
         services.AddTraxApi();
+        // The key a user's machine instances are stored under: the request's principal id. A host
+        // that maps its callers otherwise registers its own, before or after this call.
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<ISnapshotPrincipal, RequestSnapshotPrincipal>();
         services.AddSingleton<TrainTypeModule>();
         services.AddSingleton<RunProgressTypeModule>();
         services.TryAddSingleton<RunProgressAccess>();

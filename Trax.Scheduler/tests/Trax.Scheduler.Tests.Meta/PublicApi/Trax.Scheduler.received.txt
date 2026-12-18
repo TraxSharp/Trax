@@ -333,6 +333,15 @@ namespace Trax.Scheduler.Extensions
         public static Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder AddTraxSchedulerLiveness(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder builder, string name = "scheduler-liveness", System.TimeSpan? threshold = default, Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus failureStatus = 0, System.Collections.Generic.IEnumerable<string>? tags = null) { }
         public static Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder AddTraxSchedulerLiveness(this Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder builder, string name = "scheduler-liveness", System.TimeSpan? threshold = default, Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus failureStatus = 0, params string[] tags) { }
     }
+    public static class TraxHealthChecksExtensions
+    {
+        public const string LivePath = "/health/live";
+        public const string LiveTag = "live";
+        public const string ReadyPath = "/health/ready";
+        public const string ReadyTag = "ready";
+        public static Microsoft.Extensions.DependencyInjection.IHealthChecksBuilder AddTraxHealthChecks(this Microsoft.Extensions.DependencyInjection.IServiceCollection services) { }
+        public static Microsoft.AspNetCore.Routing.IEndpointRouteBuilder MapTraxHealthChecks(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { }
+    }
     public static class WorkerExtensions
     {
         public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddTraxWorker(this Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<Trax.Scheduler.Configuration.LocalWorkerOptions>? configure = null) { }

@@ -47,7 +47,6 @@ builder.Services.AddTrax(trax =>
         .AddMediator(typeof(ParticipationMachine).Assembly)
 );
 builder.Services.AddTraxApi();
-builder.Services.AddScoped<ISnapshotPrincipal, CallerSnapshotPrincipal>();
 builder.Services.AddSingleton<WidgetCatalog>();
 builder.Services.AddSingleton<SessionBoard>();
 builder.Services.AddScoped<Participations>();

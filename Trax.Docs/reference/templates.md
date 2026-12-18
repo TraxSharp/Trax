@@ -31,7 +31,7 @@ no scheduler.
 
 Machines [written as features](/docs/statemachine/write-machines-as-features) are served from `trax-hub` too, after
 a few additions: a database, `AddStateMachines(o => o.ServeFeatures(...))` between `AddEffects` and `AddMediator`,
-the `machines/` folder copied into the build output, an `ISnapshotPrincipal`, persisted operations and
+the `machines/` folder copied into the build output, persisted operations and
 `RunTraxAsync`. [Serve features from the hub template](/docs/statemachine/serve-features-from-the-hub-template) has
 each step.
 

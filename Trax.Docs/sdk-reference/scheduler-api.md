@@ -29,6 +29,7 @@ created at runtime through `ITraxScheduler`. How the scheduler works is on
 | [AddTraxJobRunner](/docs/sdk-reference/scheduler-api/add-trax-job-runner) | A runner process, with `UseTraxJobRunner` and `UseTraxRunEndpoint` |
 | [AddTraxWorker](/docs/sdk-reference/scheduler-api/add-trax-worker) | A standalone worker that polls `background_job` |
 | [AddTraxSchedulerLiveness](/docs/sdk-reference/scheduler-api/add-trax-scheduler-liveness) | The health check that fails when dispatch stops |
+| [AddTraxHealthChecks](/docs/sdk-reference/scheduler-api/add-trax-health-checks) | Liveness and readiness endpoints for a hub or a worker, anonymous and status-only |
 | [AddTraxSandbox](/docs/sdk-reference/scheduler-api/add-trax-sandbox) | Runs a `[TraxSandbox]` train in a fresh sandbox through the launcher, and the entry point inside it |
 
 ### Scheduling

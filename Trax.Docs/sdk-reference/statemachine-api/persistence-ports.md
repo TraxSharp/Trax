@@ -58,7 +58,7 @@ source:
 
 # Persistence ports
 
-The ports under the draft operations. A host always supplies `ISnapshotPrincipal`.
+The ports under the draft operations. `AddTraxGraphQL` registers an `ISnapshotPrincipal` over the request's principal when the host registers none.
 [`AddStateMachines`](/docs/sdk-reference/statemachine-api/add-state-machines) registers the rest: `ISnapshotStore`
 as `EfSnapshotStore` and `IEffectClaimStore` as `EfEffectClaimStore`, over the data context the provider registers,
 and the `ISnapshotDraftService` each machine's registry entry builds. A host implements a store only for a custom
@@ -79,8 +79,9 @@ bearer capability: one user cannot load another's draft by guessing the id.
 An empty or whitespace key is treated as unauthenticated, the same as `null`, and the draft service refuses one
 with an `ArgumentException`.
 
-In an HTTP host this is backed by the request principal (a claim); in tests it is a fake. Bind it in DI when
-you wire the subsystem.
+In an HTTP host this is the request's authenticated Trax principal id, which `AddTraxGraphQL` registers unless the
+host registered its own; in tests it is a fake. It is never an invoked run's owner: a machine operation needs a
+caller.
 
 ## ISnapshotStore
 

@@ -171,17 +171,9 @@ lease passes. The details are in [Effects](/docs/sdk-reference/statemachine-api/
 
 ## 3. Map the caller to a user key
 
-Drafts are scoped by a user key, which the host supplies through `ISnapshotPrincipal`. Over Trax's `TraxCaller`:
-
-```csharp compile=checkout
-using Trax.Api.Auth;
-using Trax.StateMachine.Persistence;
-
-public sealed class TraxCallerSnapshotPrincipal(TraxCaller caller) : ISnapshotPrincipal
-{
-    public string? CurrentUserKey => caller.IsAuthenticated ? caller.Principal!.Id : null;
-}
-```
+Drafts are scoped by a user key, which the host supplies through `ISnapshotPrincipal`. `AddTraxGraphQL` registers
+one when the host has none: the request's authenticated principal id. A host that keys drafts some other way, by
+tenant or by a claim, registers its own.
 
 A request with no user key is refused as `UNAUTHENTICATED`. Authentication itself is the host's: see
 [Secure a GraphQL host](/docs/security/secure-a-graphql-host).
@@ -207,7 +199,6 @@ builder.Services.AddTrax(trax =>
         .AddStateMachines(typeof(CheckoutMachine).Assembly)
         .AddMediator(typeof(CheckoutMachine).Assembly));
 
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
 builder.Services.AddScoped<ICharge, GatewayCharge>();
 
 builder.Services.AddTraxGraphQL(graphql =>

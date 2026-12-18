@@ -142,7 +142,7 @@ The host still registers two things a machine cannot know:
 
 | Registration | What it is |
 |--------------|-----|
-| `ISnapshotPrincipal` | Maps the current caller to the user key that scopes drafts. A host binds it over its own auth, for example over Trax's `TraxCaller`. |
+| `ISnapshotPrincipal` | Maps the current caller to the user key that scopes drafts. `AddTraxGraphQL` registers one that reads the request's principal id; a host that keys drafts otherwise registers its own. |
 | Each effect implementation | Every effect a machine references with `RunsOnce<TEffect>` is resolved from the container when its transition is sent. |
 
 The stores use the `IDataContext` and `ISqlDialect` that `UsePostgres`, `UseSqlite` or `UseInMemory` registers.
@@ -301,7 +301,6 @@ builder.Services.AddTrax(trax =>
         .AddStateMachines(typeof(CheckoutMachine).Assembly)
         .AddMediator(typeof(CheckoutMachine).Assembly));
 
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
 builder.Services.AddScoped<ICharge, StripeCharge>();
 
 public sealed class StripeCharge(IPaymentGateway gateway) : ICharge

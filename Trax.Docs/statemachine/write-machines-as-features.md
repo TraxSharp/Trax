@@ -275,10 +275,10 @@ services.AddTrax(trax => trax
 
 [`ServeFeatures`](/docs/sdk-reference/statemachine-api/add-state-machines) serves the directory as committed: each
 machine with its access, the policies between them, the views and the system instances. A directory whose files
-disagree refuses the host at startup. Copy `machines/` into the build output, register an
-[`ISnapshotPrincipal`](/docs/sdk-reference/statemachine-api/persistence-ports#isnapshotprincipal), which says whose
-instances a request reaches and which Trax does not register for you, and export the client manifest and run
-`trax client` as for any machine. [Serve features from the hub template](/docs/statemachine/serve-features-from-the-hub-template)
+disagree refuses the host at startup. Copy `machines/` into the build output, and export the client manifest and run
+`trax client` as for any machine. Whose instances a request reaches is the
+[`ISnapshotPrincipal`](/docs/sdk-reference/statemachine-api/persistence-ports#isnapshotprincipal) `AddTraxGraphQL`
+registers, the caller's principal id, unless the host registers its own. [Serve features from the hub template](/docs/statemachine/serve-features-from-the-hub-template)
 takes a `trax-hub` project through each step, persisted operations and the timer and policy intervals included.
 
 A state that invokes a train only queues its run. `AddScheduler()`, on this host or another sharing the database, runs
