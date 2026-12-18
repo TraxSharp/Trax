@@ -153,7 +153,7 @@ internal sealed record HostFile(
                 effects[trigger] = Names.TrainAt(at["effects"][trigger], type);
             }
 
-        var (rules, reductions, lookups) = ReadHandlers(at, machine);
+        var (rules, reductions, lookups, parameters) = ReadHandlers(at, machine);
 
         var migrations = new SortedDictionary<int, string>();
         if (machine.ContainsKey("migrations"))
@@ -169,6 +169,7 @@ internal sealed record HostFile(
             Rules = rules,
             Reductions = reductions,
             Lookups = lookups,
+            LookupParameters = parameters,
             Migrations = migrations,
             KeyedBy = keyedBy,
             ReadBy = readBy,
@@ -291,12 +292,16 @@ internal sealed record HostFile(
     private static (
         SortedDictionary<string, string> Rules,
         SortedDictionary<string, string> Reductions,
-        SortedDictionary<string, string> Lookups
+        SortedDictionary<string, string> Lookups,
+        SortedDictionary<string, IReadOnlyList<string>> Parameters
     ) ReadHandlers(At at, JsonObject machine)
     {
         var rules = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var reductions = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var lookups = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var parameters = new SortedDictionary<string, IReadOnlyList<string>>(
+            StringComparer.Ordinal
+        );
         if (machine.ContainsKey("handlers"))
         {
             var h = at["handlers"];
@@ -314,10 +319,23 @@ internal sealed record HostFile(
                     foreach (var (name, type) in h[kind].Object(handlers[kind]))
                     {
                         h[kind][name].Text(JsonValue.Create(name), 1, 200);
-                        into[name] = Names.TrainAt(h[kind][name], type);
+                        // A lookup run as a delegate names the context fields it is given instead of a class.
+                        if (into == lookups && type is JsonObject delegated)
+                            parameters[name] = LookupFieldsAt(h[kind][name], delegated);
+                        else
+                            into[name] = Names.TrainAt(h[kind][name], type);
                     }
         }
-        return (rules, reductions, lookups);
+        return (rules, reductions, lookups, parameters);
+    }
+
+    private static List<string> LookupFieldsAt(At at, JsonObject lookup)
+    {
+        at.Closed(lookup, "from");
+        var fields = at["from"].Distinct(at.Required(lookup, "from"), minItems: 1, Names.WordAt);
+        return fields.Count <= Glossary.MaxLookupFields
+            ? fields
+            : throw at["from"].Fail("names more fields than a lookup is given.");
     }
 
     /// <summary>The version a migration steps from, as a key: a whole number from 1, with no sign or leading zero.</summary>

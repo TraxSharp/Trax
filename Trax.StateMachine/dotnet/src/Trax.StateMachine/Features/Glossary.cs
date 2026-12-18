@@ -169,12 +169,31 @@ internal sealed partial record Glossary(
         };
     }
 
-    // A lookup's IMachineLookup class, and the value an in-memory run gives in its place.
+    /// <summary>The most context fields one lookup is given.</summary>
+    internal const int MaxLookupFields = 16;
+
+    // A lookup's IMachineLookup class or the fields its delegate is given, and the value an in-memory run gives in its
+    // place.
     private static GlossaryLookup ReadLookup(At at, string name, JsonObject lookup)
     {
-        at.Closed(lookup, "type", "example");
-        var type = Names.TrainAt(at["type"], at.Required(lookup, "type"));
-        return new GlossaryLookup(name, type, at.Required(lookup, "example")?.DeepClone());
+        at.Closed(lookup, "type", "from", "example");
+        var example = at.Required(lookup, "example")?.DeepClone();
+        if (lookup.ContainsKey("from") == lookup.ContainsKey("type"))
+            throw at.Fail(
+                "has a 'type' (an IMachineLookup class) or a 'from' (the fields its delegate is given), one."
+            );
+        if (lookup.ContainsKey("type"))
+            return new GlossaryLookup(name, Names.TrainAt(at["type"], lookup["type"]), example);
+        var fields = at["from"].Distinct(lookup["from"], minItems: 1, Names.WordAt);
+        if (fields.Count > MaxLookupFields)
+            throw at["from"]
+                .Fail(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"names {fields.Count} fields, and a lookup is given at most {MaxLookupFields}."
+                    )
+                );
+        return new GlossaryLookup(name, Type: null, example) { From = fields };
     }
 
     // What a machine is and who owns it: everything it gives before its states.
@@ -900,6 +919,15 @@ internal sealed partial record Glossary(
             throw m["lookups"].Fail($"has no '{name}', a lookup a guard reads.");
         foreach (var name in machine.Lookups.Keys.Where(n => !read.Contains(n)))
             throw m["lookups"][name].Fail("is a lookup no guard reads.");
+        var context = machine.AllContextNames;
+        foreach (var (name, lookup) in machine.Lookups)
+            for (var i = 0; i < (lookup.From?.Count ?? 0); i++)
+                if (!context.Contains(lookup.From.NotNull()[i]))
+                    throw m["lookups"]
+                        [name]["from"][i]
+                        .Fail(
+                            $"is '{lookup.From.NotNull()[i]}', which is not a context field of the machine."
+                        );
         foreach (var (state, shape) in machine.Shapes)
             if (shape.Requires is { } requires && Rules.ReadsFacts(IrMachine.ReadRule(requires)))
                 throw m["states"]

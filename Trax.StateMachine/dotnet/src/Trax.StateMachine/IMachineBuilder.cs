@@ -102,6 +102,21 @@ public interface IMachineBuilder<TState, TTrigger>
     IMachineBuilder<TState, TTrigger> Lookup(string name, Type lookupType) =>
         throw new NotSupportedException($"{GetType().Name} does not support lookups.");
 
+    /// <summary>
+    /// Declare the lookup <paramref name="name"/>, which a guard reads with <see cref="Rules.Lookup(string)"/>, as the
+    /// typed delegate the host registers under that name (<c>AddStateMachines(o =&gt; o.Lookup(name, ...))</c>), given
+    /// the values of the context fields <paramref name="from"/> names, in order. The host parses each into the
+    /// delegate's parameter type and runs it as the instance's owner; a field that is null or does not parse fails
+    /// every rule that reads the lookup. Build refuses a field the context of a state whose moves read it lacks.
+    /// </summary>
+    /// <typeparam name="TContext">The context record the fields are read from.</typeparam>
+    /// <param name="name">The lookup's name.</param>
+    /// <param name="from">The context fields the delegate is given, at least one.</param>
+    IMachineBuilder<TState, TTrigger> LookupFrom<TContext>(
+        string name,
+        params Expression<Func<TContext, object?>>[] from
+    ) => throw new NotSupportedException($"{GetType().Name} does not support lookups.");
+
     /// <summary>Bind <typeparamref name="TLookup"/> as the lookup <paramref name="name"/>.</summary>
     IMachineBuilder<TState, TTrigger> Lookup<TLookup>(string name)
         where TLookup : IMachineLookup => Lookup(name, typeof(TLookup));

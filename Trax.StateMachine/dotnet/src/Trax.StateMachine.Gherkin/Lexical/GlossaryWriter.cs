@@ -57,7 +57,7 @@ internal static class GlossaryWriter
         ["state"] = ["phrase", "committed", "requires", "context"],
         ["trigger"] = ["phrase", "input", "reduce", "effect", "guard", "checks", "movedBy"],
         ["effect"] = ["type", "keyPrefix", "example"],
-        ["handler"] = ["type", "example"],
+        ["handler"] = ["type", "from", "example"],
         ["guard"] = ["holds", "fails", "rule"],
         ["invoke"] = ["decides", "train", "input", "output", "outcomes", "examples"],
         ["outcome"] = ["outcome", "answers", "when", "reduce"],

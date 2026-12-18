@@ -194,18 +194,13 @@ internal static class MachineFiles
             machine.Reductions.Keys
         );
 
-        var lookups = (ir["transitions"] as JsonArray ?? [])
-            .OfType<JsonObject>()
-            .SelectMany(t =>
-                (t["checks"] as JsonArray ?? [])
-                    .OfType<JsonObject>()
-                    .Select(c => c["rule"])
-                    .Prepend(t["guard"])
-            )
-            .OfType<JsonObject>()
-            .SelectMany(r => Rules.LookupNames(IrMachine.ReadRule(r)))
-            .ToHashSet(StringComparer.Ordinal);
-        Pair(problems, $"'{id}' reads the lookup", "lookup", lookups, machine.Lookups.Keys);
+        Pair(
+            problems,
+            $"'{id}' reads the lookup",
+            "lookup",
+            LookupsRead(ir),
+            machine.Lookups.Keys.Concat(machine.LookupParameters.Keys)
+        );
 
         var version = ir["version"] is JsonValue v && v.TryGetValue<int>(out var n) ? n : 1;
         var steps = Enumerable
@@ -226,6 +221,20 @@ internal static class MachineFiles
         );
         return problems;
     }
+
+    // The lookups the IR's transitions read, in a guard or a check.
+    private static HashSet<string> LookupsRead(JsonObject ir) =>
+        (ir["transitions"] as JsonArray ?? [])
+            .OfType<JsonObject>()
+            .SelectMany(t =>
+                (t["checks"] as JsonArray ?? [])
+                    .OfType<JsonObject>()
+                    .Select(c => c["rule"])
+                    .Prepend(t["guard"])
+            )
+            .OfType<JsonObject>()
+            .SelectMany(r => Rules.LookupNames(IrMachine.ReadRule(r)))
+            .ToHashSet(StringComparer.Ordinal);
 
     // Each name the IR has needs its host entry, and an entry the IR does not have binds nothing, so it is refused too.
     private static void Pair(

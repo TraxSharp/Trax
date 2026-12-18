@@ -94,12 +94,14 @@ internal interface IMachineInternals
 
     /// <summary>
     /// The facts of moving <paramref name="snapshot"/> on <paramref name="trigger"/>: the time from the container's
-    /// clock, and the value of each lookup the move's rules read, run with <paramref name="services"/>.
+    /// clock, and the value of each lookup the move's rules read, run with <paramref name="services"/> for
+    /// <paramref name="owner"/>, the instance's owner.
     /// </summary>
     ValueTask<Facts> FactsFor(
         Snapshot snapshot,
         string trigger,
         JsonNode? input,
+        MachineLookupOwner owner,
         IServiceProvider services,
         CancellationToken cancellationToken
     );

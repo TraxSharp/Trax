@@ -125,8 +125,8 @@ internal sealed class SnapshotMachineRegistry : ISnapshotMachineRegistry
             slot.EffectRunner = () => EffectRunner(machine);
         // Every move gets the host's clock and the lookups it reads.
         if (found is IMachineInternals gathering && service is IMoveFactsSlot factsSlot)
-            factsSlot.FactsFor = (snapshot, trigger, input, cancellationToken) =>
-                gathering.FactsFor(snapshot, trigger, input, _services, cancellationToken);
+            factsSlot.FactsFor = (snapshot, trigger, input, owner, cancellationToken) =>
+                gathering.FactsFor(snapshot, trigger, input, owner, _services, cancellationToken);
         // A machine another machine's state may spawn tells its parent when an advance ends it.
         if (
             found is IMachineInternals { Ends.Count: > 0 } child

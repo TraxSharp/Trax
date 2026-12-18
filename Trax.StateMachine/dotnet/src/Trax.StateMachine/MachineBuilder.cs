@@ -172,6 +172,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                     + "IMachineLookup."
             );
         _lookups[name] = lookupType;
+        _lookupParameters.Remove(name);
         return this;
     }
 
@@ -385,6 +386,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         ApplyDefaultContext();
         RefuseUnboundCustomNames();
+        RefuseLookupFieldsOutsideTheirContexts();
 
         // The persistence layer runs one bound effect per machine; a second would be declared and never run.
         if (_effects.Count > 1)
@@ -571,6 +573,10 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             ServerWrites = serverWrites,
             BindsCustomHandlers = _customGuards.Count > 0 || _customReducers.Count > 0,
             Lookups = new Dictionary<string, Type>(_lookups, StringComparer.Ordinal),
+            LookupParameters = new Dictionary<string, IReadOnlyList<string>>(
+                _lookupParameters,
+                StringComparer.Ordinal
+            ),
             Decisions = new Dictionary<TState, Features.DeclaredDecision>(_decisions),
         };
     }
@@ -1411,10 +1417,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                         + $"Add `.CustomGuard(\"{name}\", (context, input) => ...)` in Configure."
                 );
         foreach (var name in rules.SelectMany(Rules.LookupNames).Distinct(StringComparer.Ordinal))
-            if (!_lookups.ContainsKey(name))
+            if (!_lookups.ContainsKey(name) && !_lookupParameters.ContainsKey(name))
                 throw new InvalidOperationException(
-                    $"The machine reads the lookup '{name}', but no lookup is bound to it. "
-                        + $"Add `.Lookup<TLookup>(\"{name}\")` in Configure, with an IMachineLookup."
+                    $"The machine reads the lookup '{name}', but no lookup is bound to it. Add "
+                        + $"`.LookupFrom(\"{name}\", (MyContext c) => c.Key)` in Configure and register its "
+                        + $"delegate on the host, or `.Lookup<TLookup>(\"{name}\")` with an IMachineLookup."
                 );
 
         foreach (

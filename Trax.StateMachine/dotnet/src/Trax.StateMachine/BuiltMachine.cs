@@ -199,6 +199,13 @@ public sealed record BuiltMachine<TState, TTrigger>(
         new Dictionary<string, Type>(StringComparer.Ordinal);
 
     /// <summary>
+    /// The context fields each lookup bound with <c>LookupFrom</c> is given, in order, by name: the host runs the
+    /// delegate registered under that name with their values.
+    /// </summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> LookupParameters { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
+    /// <summary>
     /// Whether a move out of <paramref name="state"/> on <paramref name="trigger"/> reads what a client lacks: the time
     /// of the move, or a lookup; with <paramref name="clock"/>, a lookup only.
     /// </summary>

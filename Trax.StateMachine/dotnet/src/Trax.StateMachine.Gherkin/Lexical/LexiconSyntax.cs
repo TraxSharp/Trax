@@ -95,7 +95,11 @@ internal static class LexiconSyntax
         new("Link:", "Link: \"<phrase>\" to <machine> by <context field>", Machine),
         new("Rule:", "Rule: <name> with <Type>, example true", Machine),
         new("Reduction:", "Reduction: <name> with <Type>, example <field> is <value>", Machine),
-        new("Lookup:", "Lookup: <name> with <Type>, example <value>", Machine),
+        new(
+            "Lookup:",
+            "Lookup: <name> with <Type>, example <value>  or  Lookup: <name> from <field>, <field>, example <value>",
+            Machine
+        ),
         new("View:", "View: \"<name>\"", Root, Block.View),
         new("Reads:", "Reads: <machine>, <machine>", [Block.View]),
         new("Field:", "Field: <name> from <machine>'s <field or state>", [Block.View], Block.Field),

@@ -251,7 +251,30 @@
           "properties": {
             "rules": { "$ref": "#/$defs/handlerTypes" },
             "reductions": { "$ref": "#/$defs/handlerTypes" },
-            "lookups": { "$ref": "#/$defs/handlerTypes" }
+            "lookups": {
+              "description": "Each lookup's IMachineLookup class, or the context fields the delegate the host registers under its name is given.",
+              "type": "object",
+              "propertyNames": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "additionalProperties": {
+                "oneOf": [
+                  { "$ref": "#/$defs/typeName" },
+                  {
+                    "type": "object",
+                    "required": ["from"],
+                    "properties": {
+                      "from": {
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$", "maxLength": 64 },
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
           },
           "additionalProperties": false
         },

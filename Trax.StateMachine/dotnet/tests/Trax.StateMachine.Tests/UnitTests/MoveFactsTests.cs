@@ -4,6 +4,7 @@ using Ingest.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Trax.Core.Extensions;
+using Trax.Effect.Enums;
 using Trax.StateMachine.Persistence;
 using Trax.StateMachine.Tests.Fakes;
 
@@ -25,6 +26,13 @@ public class MoveFactsTests
         Context = new JsonObject(),
     };
 
+    private static readonly MachineLookupOwner Owner = new(
+        "lookup",
+        Guid.Empty,
+        SnapshotOwnerKind.User,
+        "user:ada"
+    );
+
     private static ServiceProvider Services() =>
         new ServiceCollection()
             .AddSingleton<TimeProvider>(new FakeTimeProvider(Now))
@@ -40,6 +48,7 @@ public class MoveFactsTests
             Delivered,
             "SendReturn",
             input: null,
+            Owner,
             services,
             CancellationToken.None
         );
@@ -70,6 +79,7 @@ public class MoveFactsTests
             },
             "SendReturn",
             input: null,
+            Owner,
             services,
             CancellationToken.None
         );

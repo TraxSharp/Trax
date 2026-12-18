@@ -338,6 +338,14 @@ namespace Trax.StateMachine.Persistence
         public static Trax.StateMachine.Persistence.MachineKey Of(params string[] parts) { }
         public static Trax.StateMachine.Persistence.MachineKey op_Implicit(string part) { }
     }
+    public sealed class MachineLookupOwner : System.IEquatable<Trax.StateMachine.Persistence.MachineLookupOwner>
+    {
+        public MachineLookupOwner(string Machine, System.Guid InstanceId, Trax.Effect.Enums.SnapshotOwnerKind OwnerKind, string? UserKey) { }
+        public System.Guid InstanceId { get; init; }
+        public string Machine { get; init; }
+        public Trax.Effect.Enums.SnapshotOwnerKind OwnerKind { get; init; }
+        public string? UserKey { get; init; }
+    }
     public abstract class Machine<TState, TTrigger> : Trax.StateMachine.Persistence.IMachine
         where TState :  struct, System.Enum
         where TTrigger :  struct, System.Enum
@@ -453,6 +461,7 @@ namespace Trax.StateMachine.Persistence
         public int ViewRowLimit { get; set; }
         public Trax.StateMachine.Persistence.StateMachineOptions DecisionBudget(System.Action<Trax.StateMachine.Persistence.DecisionBudgetOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions ExposeGenericStateMachineMutations(System.Action<Trax.StateMachine.Persistence.GenericStateMachineMutationOptions> configure) { }
+        public Trax.StateMachine.Persistence.StateMachineOptions Lookup(string name, System.Delegate look) { }
         public Trax.StateMachine.Persistence.StateMachineOptions PolicyRunner(System.Action<Trax.StateMachine.Persistence.PolicyRunnerOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions ServeFeatures(string directory, params System.Reflection.Assembly[] trainAssemblies) { }
     }

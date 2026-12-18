@@ -10,5 +10,6 @@ internal sealed record LxAtom(
     LxValue? Value = null,
     IReadOnlyList<string>? Values = null,
     string? Type = null,
-    string? Name = null
+    string? Name = null,
+    LxAtom? Inner = null
 );

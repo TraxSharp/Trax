@@ -384,6 +384,13 @@ internal sealed class Cursor(LexLine line)
         )
             source = Next("input").Value;
         var field = Word("a field");
+        return Comparison(source, field);
+    }
+
+    // What a rule says of a field, from its verb on: "is at least 1", "was less than 30 days ago". "is absent or"
+    // before another comparison of the same field lets a missing value through as well.
+    private LxAtom Comparison(string? source, string field)
+    {
         var verb = Next("'is', 'has' or 'was'");
         if (verb.Is("was"))
             return AgeAtom(source, field);
@@ -401,6 +408,21 @@ internal sealed class Cursor(LexLine line)
         if (next.Is("present") || next.Is("absent"))
         {
             _at++;
+            if (
+                next.Is("absent")
+                && Peek.Is("or")
+                && (PeekAt(1).Is("is") || PeekAt(1).Is("was") || PeekAt(1).Is("has"))
+            )
+            {
+                Expect("or");
+                return new LxAtom(
+                    "absentOr",
+                    source,
+                    field,
+                    Line,
+                    Inner: Comparison(source, field)
+                );
+            }
             return new LxAtom(next.Value, source, field, Line);
         }
         if (next.Is("not"))

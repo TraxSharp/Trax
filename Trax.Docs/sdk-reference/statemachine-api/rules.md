@@ -14,6 +14,8 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/SetBuilder.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/MemberPath.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/IMachineLookup.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/MachineLookupOwner.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/DelegateLookup.cs
 ---
 
 # Rules
@@ -139,6 +141,18 @@ A transition or an outcome edge takes one reduction, so one that fills several f
   reads as a missing field. `Build` refuses a machine that reads a lookup with no class bound, a state requirement
   that reads one, and an `OnDone` guard that reads one: an outcome is applied when its train ends, so the train
   returns the value in its output instead.
+- A lookup can instead be a typed delegate: the machine names the context fields it is given with
+  `.LookupFrom("orderedAt", (ReturnContext c) => c.OrderId)`, and the host registers the delegate under the same name
+  with `AddStateMachines(o => o.Lookup("orderedAt", ...))`. Trax parses each field into the delegate's parameter
+  of the same position (a `Guid`, a number, a string, a date), fills its other parameters with a
+  `CancellationToken`, a `MachineLookupOwner` or a service from a scope of its own, and writes a `DateTimeOffset` or
+  `DateTime` it returns as an instant in UTC. A field that is null or does not parse runs no lookup, and the guard
+  fails, even one written with `AbsentOr()`; a delegate that returns null gives a missing value, which only
+  `AbsentOr()` lets through. `Build` refuses a machine whose move reads the lookup from a state whose context lacks a
+  field it is given; a move that reads a lookup the host never registered fails with an `InvalidOperationException`.
+- A lookup runs for the instance's owner, not the caller: the `MachineLookupOwner` it is given names the machine,
+  the instance, and the owning user's key (null for a system-owned one), the same when a support role moves a
+  customer's instance. Read the owner's data with it, never the signed-in caller's.
 - A rule that compares an age (`Within`, `OlderThan`) reads the time of the move from the host's `TimeProvider`, and
   an `OnDone` guard reads the time the outcome is applied.
 - The vocabulary is fixed. Logic outside it is `new Rule.Custom(name)` or `new Reduction.Custom(name)`, records you construct, with a handler bound by
@@ -152,6 +166,23 @@ var guard = All(
     Field((CheckoutContext c) => c.Receipt).Absent());
 
 var reduce = Set((PaidContext p) => p.Receipt).FromInput((PayInput i) => i.Receipt);
+```
+
+A lookup as a delegate the host registers, given the order the return names:
+
+```csharp fragment
+m.LookupFrom("orderedAt", (ReturnContext c) => c.OrderId);
+m.In(ReturnState.Draft)
+    .On(ReturnTrigger.Send)
+    .When(Lookup("orderedAt").Within(TimeSpan.FromDays(30)))
+    .Because("The return window has closed.")
+    .To(ReturnState.Sent);
+
+builder.AddStateMachines(o => o.Lookup(
+    "orderedAt",
+    async (Guid orderId, MachineLookupOwner owner, ShopDb db, CancellationToken ct) =>
+        (await db.Orders.FirstOrDefaultAsync(
+            x => x.Id == orderId && x.UserKey == owner.UserKey, ct))?.PlacedAt));
 ```
 
 A lookup, bound to the class that fetches it:

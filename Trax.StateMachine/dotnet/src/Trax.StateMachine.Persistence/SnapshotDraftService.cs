@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Trax.Core.Extensions;
+using Trax.Effect.Enums;
 using Trax.StateMachine;
 
 namespace Trax.StateMachine.Persistence;
@@ -128,6 +129,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         Snapshot,
         string,
         JsonNode?,
+        MachineLookupOwner,
         CancellationToken,
         ValueTask<Facts>
     >? FactsFor { get; set; }
@@ -1649,7 +1651,14 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
     {
         // The time of the move and the lookups it reads, gathered before anything is computed or written.
         var facts = FactsFor is { } gather
-            ? await gather(current, trigger, input, cancellationToken).ConfigureAwait(false)
+            ? await gather(
+                    current,
+                    trigger,
+                    input,
+                    new MachineLookupOwner(_machineId, id, SnapshotOwnerKind.User, userKey),
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
             : Facts.None;
         var (computed, computedWire, refusedNext) = ComputeNext(
             current,

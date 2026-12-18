@@ -89,6 +89,7 @@ itself, directly or through another type, is a problem at the `Has:` line: it ha
 | `Rule:` | `Rule: checkout:priced with Shop.Rules.TotalIsPriced, example true` | `rules` |
 | `Reduction:` | `Reduction: checkout:add-item with Shop.Rules.AddItem, example items is ["bread"]` | `reductions` |
 | `Lookup:` | `Lookup: deliveredAt with Shop.Lookups.DeliveredAt, example "2026-11-20T12:00:00Z"` | `lookups`; the example is what an in-memory run reads in its place |
+| `Lookup:` | `Lookup: orderedAt from orderId, example "2026-11-20T12:00:00Z"` | `lookups`, with `from`: the context fields the delegate the host registers under the name is given, in order; each must be a context field of the machine |
 
 A machine has `Owned by:` or one of the three `System` lines, and is refused with both or neither.
 
@@ -221,6 +222,7 @@ line.
 | Comparison | IR rule |
 | --- | --- |
 | `receipt is present`, `receipt is absent` | `present`, `absent` |
+| `lookup orderedAt is absent or was less than 30 days ago` | `any` of `absent` and the comparison after `or`, on the same field |
 | `receipt is not empty` | `nonEmpty` |
 | `receipt is a string` | `ofType` (string, number, integer, boolean, list, object) |
 | `tags is a list of strings` | `arrayOf` |
@@ -237,8 +239,9 @@ An age is the time from the date a field holds (a string with a zone, `2026-11-2
 in days, hours, minutes or seconds: a month or a year has no fixed length, and an age is never exactly equal. The
 server reads the time from its clock and a client from the device's; a scenario's clock starts at
 `2026-01-01T00:00:00Z` and moves with `When … pass`. `lookup deliveredAt` reads a value the server looks up for the move
-(a `Lookup:` line binds its class) rather than a field: the delivery of the order a return names, which the return does
-not hold. A `Requires:` line reads neither, since a state's requirement holds at any time, and an outcome's `when`
+(a `Lookup:` line binds its class, or names the fields its delegate is given) rather than a field: the delivery of the
+order a return names, which the return does not hold. A delegate lookup runs for the instance's owner, never the
+caller; a field it is given that is null or does not parse fails the guard, `is absent or` included. A `Requires:` line reads neither, since a state's requirement holds at any time, and an outcome's `when`
 reads no lookup.
 
 A field is read from the context in `Requires:`, `Guard:` and `where`, and from what the train returns in an

@@ -375,9 +375,10 @@ public abstract class Machine<TState, TTrigger> : IMachine, IMachineInternals
         Snapshot snapshot,
         string trigger,
         JsonNode? input,
+        MachineLookupOwner owner,
         IServiceProvider services,
         CancellationToken cancellationToken
-    ) => MoveFacts.Gather(Built, snapshot, trigger, input, services, cancellationToken);
+    ) => MoveFacts.Gather(Built, snapshot, trigger, input, owner, services, cancellationToken);
 
     IReadOnlyList<string> IMachineInternals.TriggersOpenFrom(string state, JsonObject context) =>
         Built.TriggersOpenFrom(state, context);

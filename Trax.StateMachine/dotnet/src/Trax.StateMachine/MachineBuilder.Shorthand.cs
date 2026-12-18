@@ -9,6 +9,66 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 {
     private (Type Type, ContextSchema Schema)? _defaultContext;
     private bool _samplesFromRules;
+    private readonly Dictionary<string, IReadOnlyList<string>> _lookupParameters = new(
+        StringComparer.Ordinal
+    );
+
+    /// <inheritdoc />
+    public IMachineBuilder<TState, TTrigger> LookupFrom<TContext>(
+        string name,
+        params Expression<Func<TContext, object?>>[] from
+    )
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        BindLookupFrom(name, [.. from.Select(MemberPath.Of)]);
+        return this;
+    }
+
+    void IIrMachineBuilder<TState, TTrigger>.LookupFrom(string name, IReadOnlyList<string> from) =>
+        BindLookupFrom(name, from);
+
+    // A lookup the host runs as a delegate registered under its name, given these context fields.
+    private void BindLookupFrom(string name, IReadOnlyList<string> from)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (from.Count == 0)
+            throw new ArgumentException(
+                $"The lookup '{name}' names the context fields it is given, at least one.",
+                nameof(from)
+            );
+        _lookupParameters[name] = from;
+        _lookups.Remove(name);
+    }
+
+    // Each field a delegate lookup is given is in the context of every state whose moves read the lookup, so the
+    // value it is given is the one the state holds, not one a rename left behind.
+    private void RefuseLookupFieldsOutsideTheirContexts()
+    {
+        var problems = new List<string>();
+        foreach (var t in _declarativeTransitions)
+        {
+            if (!_contextSchemas.TryGetValue(t.From, out var schema))
+                continue;
+            var reads = t
+                .Checks.Select(c => c.Rule)
+                .Prepend(t.Guard)
+                .SelectMany(Rules.LookupNames)
+                .Distinct(StringComparer.Ordinal);
+            foreach (var name in reads)
+            foreach (var field in _lookupParameters.GetValueOrDefault(name) ?? [])
+                if (!schema.Fields.Any(f => string.Equals(f.Name, field, StringComparison.Ordinal)))
+                    problems.Add(
+                        $"The lookup '{name}' is given '{field}', which the context of {t.From} "
+                            + $"({_contextTypes.GetValueOrDefault(t.From)?.Name ?? "an empty context"}) "
+                            + $"does not have, and {t.From} -{t.Trigger}-> {t.To} reads it."
+                    );
+        }
+        if (problems.Count > 0)
+            throw new InvalidOperationException(
+                $"The machine '{_id}' cannot be built: "
+                    + string.Join(' ', problems.Distinct(StringComparer.Ordinal))
+            );
+    }
 
     /// <inheritdoc />
     public IMachineBuilder<TState, TTrigger> Context<TContext>()

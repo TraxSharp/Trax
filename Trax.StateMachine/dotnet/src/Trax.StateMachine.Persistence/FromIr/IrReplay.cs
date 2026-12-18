@@ -74,6 +74,8 @@ internal sealed class IrReplay(
             m.CustomReducer(name, reduction.Reduce);
         foreach (var (name, lookup) in Handlers.Lookups)
             m.Lookup(name, lookup);
+        foreach (var (name, from) in Handlers.LookupParameters)
+            ((IIrMachineBuilder<TState, TTrigger>)m).LookupFrom(name, from);
         // A trigger only the server fires (a policy's) is never served to a client.
         foreach (var (trigger, access) in host.Triggers)
             if (access.IsServer && Enum.TryParse<TTrigger>(trigger, out var serverOnly))

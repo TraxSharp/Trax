@@ -19,4 +19,7 @@ internal interface IIrMachineBuilder<TState, TTrigger>
     /// rule. Build refuses one that also declares a rule.
     /// </summary>
     void ServerOnly(TTrigger trigger);
+
+    /// <summary>Bind the lookup <paramref name="name"/> to the delegate the host registers, given these fields.</summary>
+    void LookupFrom(string name, IReadOnlyList<string> from);
 }

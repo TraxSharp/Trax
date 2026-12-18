@@ -9,5 +9,12 @@ namespace Trax.StateMachine.Persistence;
 internal interface IMoveFactsSlot
 {
     /// <summary>The facts of a move of the snapshot on the trigger with the input; null leaves every move without.</summary>
-    Func<Snapshot, string, JsonNode?, CancellationToken, ValueTask<Facts>>? FactsFor { get; set; }
+    Func<
+        Snapshot,
+        string,
+        JsonNode?,
+        MachineLookupOwner,
+        CancellationToken,
+        ValueTask<Facts>
+    >? FactsFor { get; set; }
 }

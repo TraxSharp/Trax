@@ -593,12 +593,12 @@ internal sealed class LexiconElaborator
             if (Once(seen, lookup.Name, lookup, lookup.Line, l => l.Line, "the lookup"))
             {
                 Map(P(P(at, "lookups"), lookup.Name), lookup.Line);
-                lookups[lookup.Name] = new JsonObject
-                {
-                    ["type"] = lookup.Type,
-                    // A lookup's example has no field to type it: it is whatever the lookup returns.
-                    ["example"] = Untyped(lookup.Example),
-                };
+                var entry = lookup.From is { } from
+                    ? new JsonObject { ["from"] = Strings(from) }
+                    : new JsonObject { ["type"] = lookup.Type };
+                // A lookup's example has no field to type it: it is whatever the lookup returns.
+                entry["example"] = Untyped(lookup.Example);
+                lookups[lookup.Name] = entry;
             }
         json["lookups"] = lookups;
         Map(P(at, "lookups"), m.Lookups[0].Line);
@@ -1940,6 +1940,21 @@ internal sealed class LexiconElaborator
         };
     }
 
+    private static JsonObject AbsentOr(string source, string field, JsonObject rule) =>
+        new()
+        {
+            ["rule"] = "any",
+            ["rules"] = new JsonArray(
+                new JsonObject
+                {
+                    ["rule"] = "absent",
+                    ["source"] = source,
+                    ["field"] = field,
+                },
+                rule
+            ),
+        };
+
     private JsonObject Atom(
         LxAtom atom,
         string source,
@@ -1951,6 +1966,9 @@ internal sealed class LexiconElaborator
         if (string.Equals(atom.Kind, "custom", StringComparison.Ordinal))
             return new JsonObject { ["rule"] = "custom", ["name"] = atom.Name };
         var from = atom.Source ?? source;
+        // "is absent or ...": the field missing, or the comparison after it.
+        if (atom.Inner is { } inner)
+            return AbsentOr(from, atom.Field, Atom(inner, source, fields, what, context));
         var shape = AtomShape(atom, from, source, fields, what, context);
         var json = new JsonObject { ["source"] = from, ["field"] = atom.Field };
         switch (atom.Kind)

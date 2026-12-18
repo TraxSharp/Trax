@@ -478,6 +478,17 @@ internal sealed class LexiconParser
     private static object? AddLookup(Cursor c, LxMachine m, int n)
     {
         var name = c.Word("the lookup's name");
+        if (c.Peek.Is("from"))
+        {
+            // The context fields the host's delegate is given, up to the example.
+            c.Expect("from");
+            var from = new List<string> { c.Word("a context field") };
+            while (c.TryComma() && !c.Peek.Is("example"))
+                from.Add(c.Word("a context field"));
+            c.Expect("example");
+            m.Lookups.Add(new LxLookup(name, Type: null, c.Value(), n) { From = from });
+            return null;
+        }
         c.Expect("with");
         var type = c.Word("the lookup's type");
         c.Comma();

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Trax.Core.Extensions;
+using Trax.Effect.Enums;
 
 namespace Trax.StateMachine.Persistence;
 
@@ -129,6 +130,10 @@ internal sealed class MachineInstances(
         return Advance(machine, internals, id, trigger, input, cancellationToken);
     }
 
+    // A system instance's lookups run for the system, which owns it.
+    private static MachineLookupOwner SystemOwner(string machine, Guid id) =>
+        new(machine, id, SnapshotOwnerKind.System, UserKey: null);
+
     private async Task<AdvanceOutcome> Advance(
         IMachine machine,
         IMachineInternals internals,
@@ -160,7 +165,7 @@ internal sealed class MachineInstances(
         var current = read.NotNull();
 
         var facts = await internals
-            .FactsFor(current, trigger, input, services, cancellationToken)
+            .FactsFor(current, trigger, input, SystemOwner(name, id), services, cancellationToken)
             .ConfigureAwait(false);
         var (advanced, refused) = AdvanceChecked(internals, current, trigger, input, facts);
         if (refused is not null)

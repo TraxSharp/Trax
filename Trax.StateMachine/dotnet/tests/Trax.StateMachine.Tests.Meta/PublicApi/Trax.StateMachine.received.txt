@@ -285,6 +285,7 @@ namespace Trax.StateMachine
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Lookup(string name, System.Type lookupType);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> Lookup<TLookup>(string name)
             where TLookup : Trax.StateMachine.IMachineLookup;
+        Trax.StateMachine.IMachineBuilder<TState, TTrigger> LookupFrom<TContext>(string name, params System.Linq.Expressions.Expression<System.Func<TContext, object?>>[] from);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> MigrateFrom(int fromVersion, System.Func<string, System.Text.Json.Nodes.JsonObject, Trax.StateMachine.MigrationResult> migrate);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles);
         Trax.StateMachine.IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles);
@@ -421,6 +422,7 @@ namespace Trax.StateMachine
         public Trax.StateMachine.IStateBuilder<TState, TTrigger> In(TState state) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> InvokedRunLimit(int limit) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> Lookup(string name, System.Type lookupType) { }
+        public Trax.StateMachine.IMachineBuilder<TState, TTrigger> LookupFrom<TContext>(string name, params System.Linq.Expressions.Expression<System.Func<TContext, object?>>[] from) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> MigrateFrom(int fromVersion, System.Func<string, System.Text.Json.Nodes.JsonObject, Trax.StateMachine.MigrationResult> migrate) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles) { }
         public Trax.StateMachine.IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles) { }

@@ -275,6 +275,7 @@ internal static class IrMachines
                 kv => LookupType(assemblies, refuse, kv.Key, kv.Value),
                 StringComparer.Ordinal
             ),
+            LookupParameters = host.LookupParameters,
         };
     }
 

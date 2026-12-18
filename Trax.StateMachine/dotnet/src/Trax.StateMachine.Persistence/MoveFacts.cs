@@ -9,13 +9,15 @@ internal static class MoveFacts
     /// <summary>
     /// The facts of moving <paramref name="snapshot"/> on <paramref name="trigger"/>: the container's clock (the
     /// system's for one that registered none), and each lookup the move's guards and checks read, resolved in a scope
-    /// of its own so a lookup may read the database.
+    /// of its own so a lookup may read the database. A delegate lookup is given <paramref name="owner"/>, the
+    /// instance's owner, never the caller.
     /// </summary>
     public static async ValueTask<Facts> Gather<TState, TTrigger>(
         BuiltMachine<TState, TTrigger> built,
         Snapshot snapshot,
         string trigger,
         JsonNode? input,
+        MachineLookupOwner owner,
         IServiceProvider services,
         CancellationToken cancellationToken
     )
@@ -32,6 +34,24 @@ internal static class MoveFacts
         {
             foreach (var name in names)
             {
+                if (built.LookupParameters.TryGetValue(name, out var from))
+                {
+                    var (ran, value) = await DelegateLookup
+                        .Run(
+                            name,
+                            RegisteredDelegate(scope.ServiceProvider, name),
+                            from,
+                            snapshot.Context,
+                            owner,
+                            scope.ServiceProvider,
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false);
+                    // A field that is null or does not parse gives no value at all, so every rule reading it fails.
+                    if (ran)
+                        lookups[name] = value;
+                    continue;
+                }
                 var lookup = (IMachineLookup)
                     ActivatorUtilities.GetServiceOrCreateInstance(
                         scope.ServiceProvider,
@@ -48,4 +68,13 @@ internal static class MoveFacts
         }
         return new Facts(now) { Lookups = lookups };
     }
+
+    // The delegate the host registered for a lookup. A machine that reads one the host never registered fails the
+    // move rather than reading nothing.
+    private static Delegate RegisteredDelegate(IServiceProvider services, string name) =>
+        services.GetService<StateMachineOptions>()?.LookupDelegates.GetValueOrDefault(name)
+        ?? throw new InvalidOperationException(
+            $"A machine reads the lookup '{name}', and the host registers no delegate for it. Register one with "
+                + $"AddStateMachines(o => o.Lookup(\"{name}\", ...))."
+        );
 }

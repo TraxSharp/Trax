@@ -504,15 +504,35 @@
       "additionalProperties": false
     },
     "lookup": {
-      "description": "A lookup's IMachineLookup class (written to the host file) and the value an in-memory run gives in its place. A scenario that needs the real lookup is tagged @host.",
+      "description": "A lookup's IMachineLookup class (written to the host file), or the context fields the delegate the host registers under its name is given, in order; one of the two. And the value an in-memory run gives in its place. A scenario that needs the real lookup is tagged @host.",
       "type": "object",
       "required": [
-        "type",
         "example"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "required": [
+            "from"
+          ]
+        }
       ],
       "properties": {
         "type": {
           "$ref": "#/$defs/typeName"
+        },
+        "from": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
         },
         "example": {}
       },

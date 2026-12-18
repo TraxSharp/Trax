@@ -29,7 +29,12 @@
           "checkout:add-item": "Shop.Rules.AddItem"
         },
         "lookups": {
-          "deliveredAt": "Shop.Lookups.DeliveredAt"
+          "deliveredAt": "Shop.Lookups.DeliveredAt",
+          "orderedAt": {
+            "from": [
+              "orderId"
+            ]
+          }
         }
       },
       "migrations": {

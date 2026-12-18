@@ -57,7 +57,7 @@ internal static class ServerFire
 
         var current = readable.Snapshot;
         var facts = await machine
-            .FactsFor(current, trigger, input, services, cancellationToken)
+            .FactsFor(current, trigger, input, due.LookupOwner, services, cancellationToken)
             .ConfigureAwait(false);
         switch (machine.Advance(current, trigger, input, facts))
         {
