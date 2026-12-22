@@ -45,7 +45,7 @@ jobs:
       coverage: ${{ steps.changes.outputs.coverage }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -116,7 +116,7 @@ jobs:
       SOLUTION: ${{ matrix.package.solution }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -181,7 +181,7 @@ jobs:
         # bundles them into it, the browser tests build the page they drive with vite, and building
         # Trax.Api.Dashboard compiles its React app. Before the build for that last reason.
         if: matrix.package['state-machine'] || matrix.package.playwright || matrix.package['api-dashboard']
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -296,7 +296,7 @@ jobs:
         # The tests a folder's "current-node-tests" filter names drive node, and a consumer may run a newer one
         # than the build's: they run again on the newest release line, after the run on Node 24 above.
         if: matrix.package['current-node-tests']
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '26'
       - name: Test on the current Node
@@ -383,7 +383,7 @@ jobs:
       - name: Harden runner
         # The dotnet job's list, less what only another folder's tests reach. chromium and the
         # system libraries it needs come from Playwright's CDN and the Ubuntu archive.
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -442,7 +442,7 @@ jobs:
         run: '"$GITHUB_WORKSPACE/.github/scripts/check-deprecated-packages.sh"'
       - name: Setup Node
         if: matrix.suite['api-dashboard'] || matrix.suite.web || matrix.suite['state-machine']
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -554,7 +554,7 @@ jobs:
         package: ${{ fromJSON(needs.changes.outputs.coverage) }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -602,7 +602,7 @@ jobs:
         package: ${{ fromJSON(needs.changes.outputs.adr) }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -651,7 +651,7 @@ jobs:
         working-directory: Trax.Website
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -666,7 +666,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install (locked, no install scripts)
@@ -702,7 +702,7 @@ jobs:
         working-directory: Trax.Api/src/Trax.Api.Dashboard/ClientApp
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -734,7 +734,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: The committed client matches the documents
@@ -781,7 +781,7 @@ jobs:
       CLIENT: Trax.Samples/samples/Recovery/Trax.Samples.Recovery.Client
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -812,7 +812,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -888,7 +888,7 @@ jobs:
       WEB: Trax.Samples/samples/StateMachine/web
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -919,7 +919,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -968,7 +968,7 @@ jobs:
       WEB: Trax.Samples/samples/CheckIn/Trax.Samples.CheckIn.Web
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -999,7 +999,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -1056,7 +1056,7 @@ jobs:
       WEB: Trax.Samples/samples/Board/Trax.Samples.Board.Client
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1087,7 +1087,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install Trax.StateMachine/ts (locked, no install scripts)
@@ -1153,7 +1153,7 @@ jobs:
         working-directory: Trax.StateMachine/ts
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1168,7 +1168,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ matrix.node }}
       - name: Install (locked, no install scripts)
@@ -1213,7 +1213,7 @@ jobs:
         working-directory: Trax.StateMachine/rust
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1231,7 +1231,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '24'
       - name: Install the pinned toolchain
@@ -1305,7 +1305,7 @@ jobs:
         # The suite job's .NET list; the k3s installer and binary from GitHub; the registries the images come
         # from: Docker Hub for k3s's own images, Postgres, RabbitMQ and the local registry, MCR for the ASP.NET base image;
         # Alpine's packages for the egress image, and api.github.com, the domain the held hub is let reach.
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1381,7 +1381,7 @@ jobs:
         working-directory: Trax.Egress
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1513,7 +1513,7 @@ jobs:
     steps:
       - name: Harden runner
         # The .NET install and NuGet, and MCR for the ASP.NET image the escape image and the holder use.
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1593,7 +1593,7 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c  # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1609,7 +1609,7 @@ jobs:
           persist-credentials: false
       - name: Setup Node
         # The version release.yml runs semantic-release on.
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: '22'
       - name: Install (locked, no install scripts)
