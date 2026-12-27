@@ -93,11 +93,6 @@
         "resolved": "10.0.13",
         "contentHash": "ZjTwxzhiw2TMEzIbUDkMF0dfDB2I4NQgIfKD0ELu9/5Mk+SRGdKZcD0/lvBrRCAPo6KN2r0BW86MRancoyJkoA=="
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.0.0",
-        "contentHash": "ptHVgcYmLejGuWXV7RMFoEqFKYMXnieOlWLPzEslfDtzZ9ngMhjYwykfqjBN2+fMEAEyobozkj07lKEpR4dssA=="
-      },
       "trax.core": {
         "type": "Project",
         "dependencies": {
@@ -144,7 +139,8 @@
         "type": "Project",
         "dependencies": {
           "KubernetesClient": "[21.0.8, )",
-          "Trax.Scheduler": "[1.99.99, )"
+          "Trax.Scheduler": "[1.99.99, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "trax.statemachine": {
@@ -273,6 +269,12 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "10.0.0"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "lR1zX7HbKlNMyjGXZ83oNhqdIBh7GsGw7TZi0O6SSmUty/AESi+xWmUeTKryX03ZWA+mlwm0+aPs/nc46/JURQ=="
       }
     }
   }

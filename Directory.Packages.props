@@ -131,5 +131,9 @@
          the NUnit projects do. -->
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.3" />
+    <!-- Referenced directly by the projects that pull in KubernetesClient (Trax.Cli and
+         Trax.Scheduler.Sandbox.Launcher), whose newest release still asks for a version below the
+         fix, for the same reason as the SQLite floor above. Floor for GHSA-r5w3-c3gf-w53h. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
