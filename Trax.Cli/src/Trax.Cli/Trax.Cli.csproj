@@ -40,6 +40,9 @@
     <PackageReference Include="AWSSDK.SSOOIDC" />
     <!-- The Kubernetes target of trax deploy: renders typed manifests and applies them to the current context. -->
     <PackageReference Include="KubernetesClient" />
+    <!-- Overrides the vulnerable YamlDotNet KubernetesClient pulls transitively
+         (GHSA-r5w3-c3gf-w53h). Direct so Dependabot keeps it current. -->
+    <PackageReference Include="YamlDotNet" />
     <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Trax.StateMachine.Persistence.csproj" />
     <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin/Trax.StateMachine.Gherkin.csproj" />
     <!-- trax machine eval asks a System One decider, at an endpoint given on the command line only. -->
