@@ -99,7 +99,7 @@ jobs:
         # GitHub Actions service containers route through port forwarding,
         # so the broker sees connections as non-localhost and rejects
         # 'guest'. Override with a dedicated test user.
-        image: ${{ matrix.package.rabbitmq && 'rabbitmq:4-management@sha256:dbaf95088210b885b305e338e846d8d2ce7a2659d4b4005da8da02b885a71671' || '' }}
+        image: ${{ matrix.package.rabbitmq && 'rabbitmq:4-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5' || '' }}
         env:
           RABBITMQ_DEFAULT_USER: trax
           RABBITMQ_DEFAULT_PASS: trax123
@@ -361,7 +361,7 @@ jobs:
           --health-timeout=5s
           --health-retries=5
       rabbitmq:
-        image: ${{ matrix.suite.rabbitmq && 'rabbitmq:4-management@sha256:dbaf95088210b885b305e338e846d8d2ce7a2659d4b4005da8da02b885a71671' || '' }}
+        image: ${{ matrix.suite.rabbitmq && 'rabbitmq:4-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5' || '' }}
         env:
           RABBITMQ_DEFAULT_USER: ${{ matrix.suite['rabbitmq-user'] || 'trax' }}
           RABBITMQ_DEFAULT_PASS: ${{ matrix.suite['rabbitmq-password'] || 'trax123' }}
