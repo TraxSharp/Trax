@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ShopfrontRecordings;
 
 // Records the shop for traxsharp.net: the checkout ("The server holds the state"), a refund
-// retried through two failures, a checkout followed live, and the support agent held to the
-// shop's rules.
+// retried through two failures, a checkout followed live, the support agent held to the shop's
+// rules, and a release while people use it.
 // Prints the website's copies between markers, for save-recordings to write into
 // Trax.Website/src/data. Run by hand, in the trax-test runner: trax-test book-recordings.
 [TestFixture]
@@ -201,6 +201,27 @@ public sealed class RecordingsTests
             if (Directory.Exists(Path.Combine(dir.FullName, "Trax.Website")))
                 return dir.FullName;
         throw new InvalidOperationException("No folder above the tests holds Trax.Website.");
+    }
+
+    // One release of the shop with customers ordering throughout: the runs the drain found busy
+    // are finished by the old worker before the new version starts, and the orders that came in
+    // during the drain are packed by the new worker once the drain ends.
+    [Test]
+    public async Task Release()
+    {
+        var documents = await PersistedDocuments.Read().ConfigureAwait(false);
+        var recording = await ReleaseTake.Record(documents).ConfigureAwait(false);
+        ReleaseChecks.Check(recording);
+        await Print(
+                "release-recordings.json",
+                new JsonObject
+                {
+                    ["recorder"] =
+                        "Trax.Samples/book/ShopfrontRecordings (ReleaseTake.cs), run with trax-test book-recordings",
+                    ["release"] = recording,
+                }
+            )
+            .ConfigureAwait(false);
     }
 
     // What each scenario must show: the end it was recorded for on both screens, and the orders,

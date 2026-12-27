@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import data from "@/data/deploy-recordings.json";
+import shopData from "@/data/release-recordings.json";
 import type { DeployRecordings } from "@/lib/deploy-replay";
 import {
   LABELS,
@@ -14,6 +15,7 @@ import {
   storyOf,
   storyTimeOf,
   healthOf,
+  type ShopRecordings,
   type Story,
   type StoryKind,
   type StoryTarget,
@@ -24,11 +26,14 @@ import StepButtons from "./StepButtons";
 import { ToolSelect } from "./ReplayToolbar";
 
 // One release, recorded: the terminal on one side, and on the other a timeline of the old version, the new one, the job
-// the release waited for and every request people sent while it ran. Read off the recorded Kubernetes run of the
-// DistributedWorkers sample (src/lib/release-story.ts says how); AWS is simulated and says so, and has no terminal.
+// the release waited for and every request people sent while it ran. The normal release is the shop's, recorded in the
+// test runner as two versions of its hub and worker taking trax deploy's steps; the broken one is the recorded
+// Kubernetes run of the DistributedWorkers sample (src/lib/release-story.ts says how). AWS is simulated and says so,
+// and has no terminal.
 // It plays once, at the speed chosen, and stops at the end. Back and Next, a step's pill, or a drag along the timeline
 // stop it where the reader put it, as the other demos do.
 const recordings = data as unknown as DeployRecordings;
+const shop = shopData as unknown as ShopRecordings;
 const SPEEDS = [1, 2, 4];
 
 export default function ReleaseStory() {
@@ -41,7 +46,7 @@ export default function ReleaseStory() {
   const [started, setStarted] = useState(false);
   // Where the clock is, for it to carry on from when it stops off screen or on Pause.
   const clock = useRef(0);
-  const story = useMemo(() => storyOf(recordings, kind, target), [kind, target]);
+  const story = useMemo(() => storyOf(recordings, shop, kind, target), [kind, target]);
   const root = useRef<HTMLDivElement>(null);
   // Plays the first time it is on screen, unless the reader prefers less motion, and stops while it is not.
   const onScreen = useOnScreen(root, () => {
@@ -93,7 +98,7 @@ export default function ReleaseStory() {
   const shown = started ? at : STORY_MS;
   const step = stepAt(story, shown);
   const counter = counterAt(story, shown);
-  const labels = LABELS[target];
+  const labels = LABELS[story.source];
 
   return (
     <div ref={root} className="flex flex-col gap-3">
@@ -106,6 +111,8 @@ export default function ReleaseStory() {
             A broken release
           </Pill>
         </div>
+        {/* Only the broken release has a second picture: the shop's release was recorded once, in the test runner. */}
+        {kind === "broken" && (
         <div className="flex gap-1 rounded-full border border-border p-0.5" role="group" aria-label="Where it runs">
           {(["kubernetes", "aws"] as StoryTarget[]).map((t) => (
             <button
@@ -118,6 +125,7 @@ export default function ReleaseStory() {
             </button>
           ))}
         </div>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <ToolSelect label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
             {SPEEDS.map((x) => (
@@ -186,11 +194,19 @@ export default function ReleaseStory() {
       <p className="text-xs leading-relaxed text-text-muted">
         {story.simulated ? (
           <span style={{ color: HUE.amber }}>{SIMULATED_CAPTION}</span>
+        ) : story.source === "runner" ? (
+          <>
+            Recorded in the test runner, where there is no cluster, so this is not a recorded trax deploy. The shop&apos;s hub and worker run as
+            processes on one Postgres and RabbitMQ, and the recorder takes the steps trax deploy takes on Kubernetes, in its order: the new
+            version run once to migrate and once to drain, the new hub and worker started beside the old ones, requests sent to a hub only
+            once it answers its health check, the old ones stopped, and the drain ended. Both versions are the same build. Customers placed an
+            order every 4 seconds and the catalogue was asked for every 0.2 seconds; the job is one of those orders, packed by the old worker.
+            About {Math.round(story.duration / 1000)} seconds are shown in {STORY_MS / 1000}, the quiet stretches shortened most.
+          </>
         ) : (
           <>
             Recorded with trax deploy on Kubernetes (k3s) and the DistributedWorkers sample, with a request to the app every 0.2 seconds.
-            About {Math.round((story.scenario?.duration ?? 0) / 1000)} seconds are shown in {STORY_MS / 1000}, the quiet stretches shortened most.
-            {story.job && " The running job is a finished run the recorder marked as running, then ended by hand."}
+            About {Math.round(story.duration / 1000)} seconds are shown in {STORY_MS / 1000}, the quiet stretches shortened most.
           </>
         )}
       </p>
@@ -268,7 +284,7 @@ function Picture({
 }: {
   story: Story;
   at: number;
-  labels: (typeof LABELS)[StoryTarget];
+  labels: (typeof LABELS)[keyof typeof LABELS];
   compact: boolean;
   onSeek: (t: number) => void;
 }) {
@@ -282,14 +298,11 @@ function Picture({
 
 /** What trax printed, up to this moment of the recording. The simulated story has no terminal to show. */
 function Terminal({ story, at }: { story: Story; at: number }) {
-  const lines = useMemo(
-    () => (story.scenario?.cli ?? []).filter((l) => l.from === "trax").map((l) => ({ at: storyTimeOf(story, l.t), text: l.text })),
-    [story],
-  );
+  const lines = useMemo(() => story.terminal.lines.map((l) => ({ at: storyTimeOf(story, l.t), text: l.text })), [story]);
   const printed = lines.filter((l) => l.at <= at).slice(-10);
   return (
     <div className="flex min-h-[15rem] min-w-0 flex-col rounded-md border border-border bg-bg-primary font-mono text-[11.5px] leading-[1.7]">
-      <p className="border-b border-border px-3 py-1.5 text-text-primary">$ trax deploy --env cluster</p>
+      <p className="border-b border-border px-3 py-1.5 text-text-primary">{story.terminal.title}</p>
       {story.simulated ? (
         <p className="px-3 py-2 text-text-muted">Not recorded on AWS, so there is no output to show.</p>
       ) : (
@@ -376,7 +389,7 @@ function Timeline({
 }: {
   story: Story;
   at: number;
-  labels: (typeof LABELS)[StoryTarget];
+  labels: (typeof LABELS)[keyof typeof LABELS];
   compact: boolean;
   onSeek: (t: number) => void;
 }) {
@@ -422,10 +435,10 @@ function Timeline({
           marks={story.v2.crashes}
           after={broken && story.v2.goneAt != null ? { at: story.v2.goneAt, text: "rolled back" } : undefined}
         />
-        {story.job && <Row name="a running job" spans={[{ from: story.job.from, to: story.job.to, color: HUE.amber, text: "in progress" }]} at={at} />}
+        {story.job && <Row name={labels.job} spans={[{ from: story.job.from, to: story.job.to, color: HUE.amber, text: "in progress" }]} at={at} />}
         {story.waiting && (
           <Row
-            name="the deploy"
+            name={story.source === "runner" ? "the release" : "the deploy"}
             spans={[{ from: story.waiting.from, to: story.waiting.to, color: HUE.violet, text: story.job ? "waits for the job" : "drains", dashed: true }]}
             at={at}
           />

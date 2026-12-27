@@ -100,7 +100,7 @@ internal sealed class Shop : IAsyncDisposable
                 "Warning"
             );
 
-    private static async Task Reset()
+    internal static async Task Reset()
     {
         var db = Database();
         await using (db.ConfigureAwait(false))

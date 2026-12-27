@@ -15,6 +15,12 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <!-- What the website shows beside the recording: the machine and the workflow it runs. -->
+    <!-- The storefront's catalogue query, whose persisted id the release's browsing sends. -->
+    <None
+      Include="..\..\..\Shopfront\web\src\trax\documents\catalogue.g.ts"
+      Link="shop\catalogue.g.ts.txt"
+      CopyToOutputDirectory="PreserveNewest"
+    />
     <None
       Include="..\..\..\Shopfront\Shopfront.Core\Machines\Checkout\CheckoutMachine.cs"
       Link="shop\CheckoutMachine.cs.txt"

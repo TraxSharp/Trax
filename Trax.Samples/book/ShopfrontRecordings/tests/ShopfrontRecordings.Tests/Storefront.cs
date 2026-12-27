@@ -22,11 +22,18 @@ internal sealed class Storefront : IDisposable
     public string Token { get; }
 
     public static Task<Storefront> SignIn(TestServer hub, string user, bool staff = false) =>
-        SignIn(hub, user, staff ? Roles.Staff : Roles.Customer);
+        SignIn(hub.CreateClient(), user, staff ? Roles.Staff : Roles.Customer);
 
-    public static async Task<Storefront> SignIn(TestServer hub, string user, string role)
+    public static Task<Storefront> SignIn(TestServer hub, string user, string role) =>
+        SignIn(hub.CreateClient(), user, role);
+
+    // The same, on a hub running as a process of its own: the client is the screen's, kept and
+    // disposed with it.
+    public static Task<Storefront> SignIn(HttpClient http, string user, bool staff = false) =>
+        SignIn(http, user, staff ? Roles.Staff : Roles.Customer);
+
+    public static async Task<Storefront> SignIn(HttpClient http, string user, string role)
     {
-        var http = hub.CreateClient();
         using var minted = await http.PostAsJsonAsync(
                 new Uri("/dev/token", UriKind.Relative),
                 new { name = user, roles = new[] { role } }
