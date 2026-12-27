@@ -2,8 +2,21 @@ version: 2
 updates:
   - package-ecosystem: "nuget"
     # Directory.Packages.props at the root pins every third-party package for every folder;
-    # the lockfiles sit beside each project.
-    directory: "/"
+    # the lockfiles sit beside each project. Dependabot finds packages through the projects
+    # beneath each directory it is given and does not search below "/" for them: given only
+    # "/", where no project lives, it found nothing and opened nothing. So it is given every
+    # folder that holds a solution, and the groups below gather each week's bumps across them.
+    directories:
+      - "/Trax.Analyzers"
+      - "/Trax.Core"
+      - "/Trax.Effect"
+      - "/Trax.StateMachine/dotnet"
+      - "/Trax.Mediator"
+      - "/Trax.Scheduler"
+      - "/Trax.Api"
+      - "/Trax.Cli"
+      - "/Trax.Samples"
+      - "/Trax.Docs"
     schedule: { interval: "weekly" }
     # A release gets a week on nuget.org/npm before a bot proposes it, so a
     # hijacked version is usually caught and pulled first. Security updates are
