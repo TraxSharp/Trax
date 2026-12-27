@@ -348,7 +348,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/PlaceOrderTrain.cs",
-      "lines": 40
+      "lines": 39
      }
     ]
    }
@@ -1216,7 +1216,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/IShopfrontDbContext.cs",
-      "lines": 11
+      "lines": 10
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/Models/IProductListing.cs",
@@ -1236,7 +1236,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContext.cs",
-      "lines": 90
+      "lines": 88
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Data/ShopfrontDbContextFactory.cs",
@@ -1244,7 +1244,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs",
-      "lines": 48
+      "lines": 47
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Core/Inventory/Catalogue.cs",
@@ -1252,11 +1252,11 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Hub/Program.cs",
-      "lines": 139
+      "lines": 127
      },
      {
       "path": "Trax.Samples/book/Shopfront/Shopfront.Worker/Program.cs",
-      "lines": 65
+      "lines": 57
      }
     ]
    }
@@ -1618,11 +1618,11 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/ArchitectureGuards.cs",
-      "lines": 63
+      "lines": 62
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/FeatureHooks.cs",
-      "lines": 87
+      "lines": 86
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/GlobalUsings.cs",
@@ -1642,7 +1642,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/FulfilOrderTrainTests.cs",
-      "lines": 68
+      "lines": 67
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/FulfilmentTests.cs",
@@ -1666,7 +1666,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/RefundReturnTrainTests.cs",
-      "lines": 98
+      "lines": 97
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/ScheduleTests.cs",
@@ -1674,7 +1674,7 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/ShopHubTests.cs",
-      "lines": 44
+      "lines": 43
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/IntegrationTests/StaffPageTests.cs",
@@ -1686,11 +1686,11 @@
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestCaller.cs",
-      "lines": 30
+      "lines": 28
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/TestDatabase.cs",
-      "lines": 47
+      "lines": 46
      },
      {
       "path": "Trax.Samples/book/Shopfront/tests/Shopfront.Tests/UnitTests/AssessRiskJunctionTests.cs",

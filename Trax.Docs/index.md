@@ -22,9 +22,9 @@ on the app:
 
 The book's shop is written twice with the same behaviour and the same tests, once with Trax and once
 by hand in plain ASP.NET Core, and CI builds and tests both. By hand it takes 9356 lines. With Trax it
-takes 5055:
+takes 5022:
 
-![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 454. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 487. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2330. In all, 9356 lines against 5055. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
+![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2322. In all, 9356 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
 
 The same four changes were made to both, each from the same starting point. Each takes fewer lines
 with Trax ([the patches](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)):
@@ -41,13 +41,13 @@ says exactly how each number is counted.
 | Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |
 |---|---|---|---|---|---|---|---|---|
 | Returns close 30 days after the order | Plain | +140 -1 | +907 -0 | 4 | 23 | 1028 | 7014 |  |
-|  | Trax | +91 -1 | +610 -0 | 5 | 19 | 816 | 5373 | 67 lines, 7 files |
+|  | Trax | +91 -1 | +610 -0 | 5 | 18 | 762 | 5002 | 67 lines, 7 files |
 | An optional gift message at checkout | Plain | +85 -11 | +589 -2 | 11 | 35 | 1899 | 13235 |  |
-|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 584 | 4226 | 341 lines, 10 files |
+|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 581 | 4201 | 341 lines, 10 files |
 | A finance role that reads every order and return | Plain | +81 -11 | +474 -5 | 13 | 61 | 1893 | 12357 |  |
-|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 614 | 3850 | 16 lines, 3 files |
+|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 607 | 3789 | 16 lines, 3 files |
 | Rename ChoosePayment to SetPayment | Plain | +18 -19 | +18 -18 | 9 | 35 | 1930 | 12835 |  |
-|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 529 | 3677 | 174 lines, 7 files |
+|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 526 | 3652 | 174 lines, 7 files |
 
 **New here?** Read [Trax in five minutes](/docs/introduction): what Trax is for, in pictures, with
 no code.

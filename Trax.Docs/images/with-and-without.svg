@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 546" width="768" height="546" role="img" aria-labelledby="title">
-  <title id="title">The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 454. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 487. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2330. In all, 9356 lines against 5055. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.</title>
+  <title id="title">The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2322. In all, 9356 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.</title>
   <rect width="768" height="546" fill="#151515"/>
   <text x="236" y="28" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:14px;font-weight:600;fill:#e4e2de">Plain ASP.NET Core</text>
   <text x="506" y="28" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:14px;font-weight:600;fill:#5fc9b5">With Trax</text>
@@ -14,7 +14,7 @@
   <rect x="236" y="81" width="38" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
   <text x="282" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">580</text>
   <rect x="506" y="81" width="30" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="544" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">454</text>
+  <text x="544" y="93" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">453</text>
   <text x="16" y="126" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Returns</text>
   <text x="16" y="141" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">who may, the states, staff and the agent</text>
   <rect x="236" y="115" width="65" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
@@ -49,8 +49,8 @@
   <text x="16" y="311" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">database, roles, the two processes</text>
   <rect x="236" y="285" width="78" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
   <text x="322" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">1192</text>
-  <rect x="506" y="285" width="32" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="546" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">487</text>
+  <rect x="506" y="285" width="30" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="544" y="297" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">463</text>
   <text x="16" y="330" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Pages</text>
   <text x="16" y="345" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">the storefront</text>
   <rect x="236" y="319" width="21" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
@@ -67,12 +67,12 @@
   <text x="16" y="413" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11px;font-weight:400;fill:#a09d96">the same checks on both sides</text>
   <rect x="236" y="387" width="200" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
   <text x="444" y="399" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">3046</text>
-  <rect x="506" y="387" width="153" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="667" y="399" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">2330</text>
+  <rect x="506" y="387" width="152" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="666" y="399" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">2322</text>
   <line x1="16" y1="422" x2="752" y2="422" stroke="#2a2a28" stroke-width="1"/>
   <text x="16" y="448" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Lines written</text>
   <text x="236" y="450" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#e4e2de">9356</text>
-  <text x="506" y="450" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#5fc9b5">5055</text>
+  <text x="506" y="450" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:20px;font-weight:600;fill:#5fc9b5">5022</text>
   <text x="16" y="478" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">Counted with wc -l, blank lines and comments included. Trax also writes 3428 lines for you (the TypeScript client, its schema,</text>
   <text x="16" y="494" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">the tests' C# client and the migration), counted on neither side. The plain side leaves out the operations console, the deploy</text>
   <text x="16" y="510" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">tool, live updates, safe repeats of a request and more; its README lists them all.</text>

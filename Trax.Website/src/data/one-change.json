@@ -37,9 +37,9 @@
       "removed": 0
      },
      "toRead": {
-      "files": 19,
-      "lines": 816,
-      "tokens": 5373
+      "files": 18,
+      "lines": 762,
+      "tokens": 5002
      }
     }
    }
@@ -81,8 +81,8 @@
      },
      "toRead": {
       "files": 23,
-      "lines": 584,
-      "tokens": 4226
+      "lines": 581,
+      "tokens": 4201
      }
     }
    }
@@ -124,8 +124,8 @@
      },
      "toRead": {
       "files": 15,
-      "lines": 614,
-      "tokens": 3850
+      "lines": 607,
+      "tokens": 3789
      }
     }
    }
@@ -167,8 +167,8 @@
      },
      "toRead": {
       "files": 22,
-      "lines": 529,
-      "tokens": 3677
+      "lines": 526,
+      "tokens": 3652
      }
     }
    }

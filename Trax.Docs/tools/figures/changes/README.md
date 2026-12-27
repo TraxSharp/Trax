@@ -20,13 +20,13 @@ prints the table below; paste it here and into `Trax.Docs/index.md` after a reru
 | Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |
 |---|---|---|---|---|---|---|---|---|
 | Returns close 30 days after the order | Plain | +140 -1 | +907 -0 | 4 | 23 | 1028 | 7014 |  |
-|  | Trax | +91 -1 | +610 -0 | 5 | 19 | 816 | 5373 | 67 lines, 7 files |
+|  | Trax | +91 -1 | +610 -0 | 5 | 18 | 762 | 5002 | 67 lines, 7 files |
 | An optional gift message at checkout | Plain | +85 -11 | +589 -2 | 11 | 35 | 1899 | 13235 |  |
-|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 584 | 4226 | 341 lines, 10 files |
+|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 581 | 4201 | 341 lines, 10 files |
 | A finance role that reads every order and return | Plain | +81 -11 | +474 -5 | 13 | 61 | 1893 | 12357 |  |
-|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 614 | 3850 | 16 lines, 3 files |
+|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 607 | 3789 | 16 lines, 3 files |
 | Rename ChoosePayment to SetPayment | Plain | +18 -19 | +18 -18 | 9 | 35 | 1930 | 12835 |  |
-|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 529 | 3677 | 174 lines, 7 files |
+|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 526 | 3652 | 174 lines, 7 files |
 
 ## What is counted
 
