@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
-using Trax.Api.Auth;
 
 namespace Shopfront.Tests;
 

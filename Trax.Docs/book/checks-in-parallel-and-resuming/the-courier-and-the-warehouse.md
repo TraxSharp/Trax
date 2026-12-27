@@ -146,7 +146,6 @@ using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Shopfront.Warehouse;
 using Trax.Core.Decisions;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;

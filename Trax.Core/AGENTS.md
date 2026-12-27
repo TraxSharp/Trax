@@ -72,6 +72,10 @@ folder:
   in `.github/ci/deploy/Dockerfile` is the one exception, with its reason), that every folder
   holding a `Dockerfile` has a Dependabot `docker` entry, and that every Postgres and RabbitMQ in
   a compose file is the one `.github/ci/services/Dockerfile` pins for CI.
+- `PackageImplicitUsingsTests` checks that each package's `build/<id>.props` adds as global usings
+  only namespaces the package declares and holds extension classes in, that it honours
+  `TraxImplicitUsings=false`, that `buildTransitive/<id>.props` imports it, that the csproj packs
+  both, and that no namespace is added by two packages.
 - `InteractionMatrixTests`: a new `ChainStepKind` member needs a row in
 [`docs/interaction-matrix.md`](./docs/interaction-matrix.md) naming the test that covers it with
 each existing feature (requeue, cancel, junction events and the rest), and so does each

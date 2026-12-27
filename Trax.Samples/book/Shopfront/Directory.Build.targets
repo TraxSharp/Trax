@@ -39,4 +39,38 @@
       PrivateAssets="all"
     />
   </ItemGroup>
+
+  <!--
+    Each Trax package adds global usings for the namespaces a host wires it up from, through
+    build/<package>.props, which a project reference does not import. Here the build reads the
+    Using items from that file in every Trax project the project references, directly or through
+    another, under the same condition the package applies them, so the shop's files compile here
+    with the using lines they have in the book.
+  -->
+  <Target
+    Name="_TraxImplicitUsingsFromSource"
+    BeforeTargets="GenerateGlobalUsings"
+    DependsOnTargets="IncludeTransitiveProjectReferences"
+    Condition="'$(Language)' == 'C#' And ('$(TraxImplicitUsings)' == 'true' Or ('$(TraxImplicitUsings)' != 'false' And ('$(ImplicitUsings)' == 'true' Or '$(ImplicitUsings)' == 'enable')))"
+  >
+    <ItemGroup>
+      <_TraxUsingsPropsCandidate
+        Include="@(ProjectReference->'%(RootDir)%(Directory)build/%(Filename).props')"
+      />
+      <_TraxUsingsProps
+        Include="@(_TraxUsingsPropsCandidate)"
+        Condition="Exists('%(_TraxUsingsPropsCandidate.FullPath)')"
+      />
+    </ItemGroup>
+    <XmlPeek
+      XmlInputPath="%(_TraxUsingsProps.FullPath)"
+      Query="/Project/ItemGroup/Using/@Include"
+      Condition="'@(_TraxUsingsProps)' != ''"
+    >
+      <Output TaskParameter="Result" ItemName="_TraxSourceUsing" />
+    </XmlPeek>
+    <ItemGroup>
+      <Using Include="@(_TraxSourceUsing)" Exclude="@(Using)" />
+    </ItemGroup>
+  </Target>
 </Project>

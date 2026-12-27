@@ -29,4 +29,19 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Effect.Tests.Data.Sqlite.Integration" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Effect.Data.Sqlite.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Effect.Data.Sqlite.props"
+      Pack="true"
+      PackagePath="build/Trax.Effect.Data.Sqlite.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Effect.Data.Sqlite.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Effect.Data.Sqlite.props"
+    />
+  </ItemGroup>
 </Project>

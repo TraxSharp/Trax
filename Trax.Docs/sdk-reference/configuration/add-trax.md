@@ -23,6 +23,10 @@ subsystems are added in a fixed order: [AddEffects](/docs/sdk-reference/configur
 [AddMediator](/docs/sdk-reference/configuration/add-mediator), then
 [AddScheduler](/docs/sdk-reference/scheduler-api/add-scheduler). Every Trax host calls it once.
 
+`Trax.Effect.Extensions`, and the namespaces of the other registration methods, come with their packages as
+global usings, so `Program.cs` needs no `using` line for them. `<TraxImplicitUsings>false</TraxImplicitUsings>`
+turns that off; see [Namespaces a package imports for you](/docs/reference/packages#namespaces-a-package-imports-for-you).
+
 ## Signature
 
 ```csharp fragment

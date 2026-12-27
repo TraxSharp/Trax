@@ -28,4 +28,19 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Api.GraphQL.PersistedOperations.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Api.GraphQL.PersistedOperations.props"
+      Pack="true"
+      PackagePath="build/Trax.Api.GraphQL.PersistedOperations.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Api.GraphQL.PersistedOperations.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Api.GraphQL.PersistedOperations.props"
+    />
+  </ItemGroup>
 </Project>

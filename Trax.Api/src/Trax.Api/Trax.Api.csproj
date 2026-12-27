@@ -29,4 +29,15 @@
     <InternalsVisibleTo Include="Trax.Api.GraphQL.Audit" />
     <InternalsVisibleTo Include="Trax.Api.Tests.Stress" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Api.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None Update="build/Trax.Api.props" Pack="true" PackagePath="build/Trax.Api.props" />
+    <None
+      Update="buildTransitive/Trax.Api.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Api.props"
+    />
+  </ItemGroup>
 </Project>

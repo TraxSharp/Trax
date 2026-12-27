@@ -95,7 +95,6 @@ using Shopfront.Staff;
 using Shopfront.Trains.RefundReturn;
 using Shopfront.Trains.RefundReturn.Models;
 using Trax.Core.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;

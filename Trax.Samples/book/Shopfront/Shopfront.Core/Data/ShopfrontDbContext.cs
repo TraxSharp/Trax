@@ -2,8 +2,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Auth;
 using Shopfront.Data.Models;
-using Trax.Api.Auth;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Mediator.Services.TrustedExecution;
 
 namespace Shopfront.Data;

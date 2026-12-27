@@ -18,15 +18,6 @@ follows: book/the-operations-console/packages
 using Shopfront.Auth;
 using Shopfront.Data;
 using Shopfront.Extensions;
-using Trax.Api.Auth.Jwt;
-using Trax.Api.Dashboard.Extensions;
-using Trax.Api.GraphQL.Extensions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Data.Services.DomainContext;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Scheduler.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

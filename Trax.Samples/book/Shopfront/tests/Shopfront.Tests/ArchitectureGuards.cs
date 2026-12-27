@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Shopfront.Data;
 using Shopfront.Data.Models;
 using Shopfront.Trains.PlaceOrder;
-using Trax.Api.Auth;
 using Trax.Core.Testing;
 using Trax.Core.Testing.Fixtures;
 using Trax.Effect.Data.Testing;

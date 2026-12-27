@@ -19,4 +19,19 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Effect.Tests.Data.InMemory.Integration" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Effect.Data.InMemory.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Effect.Data.InMemory.props"
+      Pack="true"
+      PackagePath="build/Trax.Effect.Data.InMemory.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Effect.Data.InMemory.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Effect.Data.InMemory.props"
+    />
+  </ItemGroup>
 </Project>

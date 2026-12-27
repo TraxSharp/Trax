@@ -142,7 +142,6 @@ using Shopfront.Extensions;
 using Shopfront.Trains.FulfilOrder;
 using Shopfront.Warehouse;
 using Trax.Core.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;

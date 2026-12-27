@@ -17,7 +17,6 @@ follows: book/the-shops-own-data/the-models
 ```csharp compile=app file=Data/IShopfrontDbContext.cs
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Data.Models;
-using Trax.Effect.Data.Services.DomainContext;
 
 namespace Shopfront.Data;
 
@@ -33,7 +32,6 @@ public interface IShopfrontDbContext : IDomainDataContext
 ```csharp compile=app file=Data/ShopfrontDbContext.cs
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Data.Models;
-using Trax.Effect.Data.Services.DomainContext;
 
 namespace Shopfront.Data;
 

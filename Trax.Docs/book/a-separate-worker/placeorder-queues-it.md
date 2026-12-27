@@ -67,7 +67,6 @@ using Shopfront.Auth;
 using Shopfront.Fraud;
 using Shopfront.Trains.PlaceOrder.Junctions;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Api.Auth;
 using Trax.Core.Exceptions;
 using Trax.Core.Functional;
 using Trax.Effect.Attributes;
@@ -120,7 +119,6 @@ using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Shopfront.Warehouse;
 using Trax.Core.Decisions;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;

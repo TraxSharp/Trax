@@ -19,4 +19,19 @@
     <InternalsVisibleTo Include="Trax.Effect.Tests.Integration" />
     <InternalsVisibleTo Include="Trax.Effect.Tests.Json.Integration" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Effect.Provider.Json.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Effect.Provider.Json.props"
+      Pack="true"
+      PackagePath="build/Trax.Effect.Provider.Json.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Effect.Provider.Json.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Effect.Provider.Json.props"
+    />
+  </ItemGroup>
 </Project>

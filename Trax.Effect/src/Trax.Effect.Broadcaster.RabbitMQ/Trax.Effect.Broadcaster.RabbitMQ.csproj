@@ -18,4 +18,19 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Effect.Tests.Broadcaster" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Effect.Broadcaster.RabbitMQ.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Effect.Broadcaster.RabbitMQ.props"
+      Pack="true"
+      PackagePath="build/Trax.Effect.Broadcaster.RabbitMQ.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Effect.Broadcaster.RabbitMQ.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Effect.Broadcaster.RabbitMQ.props"
+    />
+  </ItemGroup>
 </Project>

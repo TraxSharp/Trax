@@ -17,13 +17,6 @@ follows: book/serve-it-over-graphql/the-catalogue-and-the-orders-become-queries
 ```csharp compile=app file=Program.cs
 using Shopfront.Data;
 using Shopfront.Extensions;
-using Trax.Api.Auth.Jwt;
-using Trax.Api.GraphQL.Extensions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Data.Services.DomainContext;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Shopfront.Tests.Generated;
-using Trax.Api.Auth.Jwt;
 using Trax.Api.GraphQL.Testing;
 using Trax.Client;
 

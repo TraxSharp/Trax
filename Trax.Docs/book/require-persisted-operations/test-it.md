@@ -50,7 +50,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
-using Trax.Api.Auth.Jwt;
 using Trax.Core.Extensions;
 using Trax.StateMachine;
 using Trax.StateMachine.Gherkin;

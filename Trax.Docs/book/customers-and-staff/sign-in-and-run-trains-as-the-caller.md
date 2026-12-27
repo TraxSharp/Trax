@@ -20,16 +20,8 @@ using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Trains.PlaceOrder;
-using Trax.Api.Auth;
-using Trax.Api.Auth.Jwt;
 using Trax.Api.Exceptions;
-using Trax.Api.Extensions;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Data.Services.DomainContext;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Mediator.Extensions;
 using Trax.Mediator.Services.TrainExecution;
 
 var builder = WebApplication.CreateBuilder(args);

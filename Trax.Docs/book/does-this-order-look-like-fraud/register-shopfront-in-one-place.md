@@ -25,7 +25,6 @@ using Shopfront.Fraud;
 using Shopfront.Inventory;
 using Shopfront.Payments;
 using Trax.Core.Decisions;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;
@@ -59,11 +58,6 @@ using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Trains.PlaceOrder;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Data.Services.DomainContext;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

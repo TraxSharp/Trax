@@ -19,13 +19,6 @@ using Shopfront;
 using Shopfront.Extensions;
 using Shopfront.Staff;
 using Shopfront.Suppliers;
-using Trax.Api.Auth;
-using Trax.Effect.Data.Extensions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Scheduler.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

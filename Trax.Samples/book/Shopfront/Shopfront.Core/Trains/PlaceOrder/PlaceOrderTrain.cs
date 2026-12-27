@@ -2,7 +2,6 @@ using Shopfront.Auth;
 using Shopfront.Fraud;
 using Shopfront.Trains.PlaceOrder.Junctions;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Api.Auth;
 using Trax.Core.Exceptions;
 using Trax.Core.Functional;
 using Trax.Effect.Attributes;

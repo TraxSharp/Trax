@@ -51,7 +51,6 @@ using Shopfront.Payments;
 using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Trax.Core.Decisions;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;

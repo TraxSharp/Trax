@@ -1,8 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Shopfront.Auth;
-using Trax.Api.Auth;
-using Trax.Api.Auth.Jwt;
 using Trax.Mediator.Services.TrustedExecution;
 
 namespace Shopfront.Tests;

@@ -20,4 +20,19 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Scheduler.Tests.Integration" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Scheduler.Sqs.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Scheduler.Sqs.props"
+      Pack="true"
+      PackagePath="build/Trax.Scheduler.Sqs.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Scheduler.Sqs.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Scheduler.Sqs.props"
+    />
+  </ItemGroup>
 </Project>

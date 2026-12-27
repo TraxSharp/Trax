@@ -25,8 +25,6 @@ Tests read the database as a member of staff unless they say otherwise, so they 
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Shopfront.Auth;
-using Trax.Api.Auth;
-using Trax.Api.Auth.Jwt;
 using Trax.Mediator.Services.TrustedExecution;
 
 namespace Shopfront.Tests;
@@ -59,7 +57,6 @@ internal static class TestCaller
 ```csharp compile=tests file=tests/Shopfront.Tests/TestDatabase.cs
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
-using Trax.Api.Auth;
 
 namespace Shopfront.Tests;
 
@@ -659,7 +656,6 @@ issuer, and how the application starts: in Development, on the tests' database.
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/ShopHubTests.cs
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using Trax.Api.Auth.Jwt;
 using Trax.Api.GraphQL.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
@@ -775,7 +771,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Shopfront.Data;
 using Shopfront.Data.Models;
 using Shopfront.Trains.PlaceOrder;
-using Trax.Api.Auth;
 using Trax.Core.Testing;
 using Trax.Core.Testing.Fixtures;
 using Trax.Effect.Data.Testing;

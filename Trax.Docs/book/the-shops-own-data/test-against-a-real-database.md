@@ -395,7 +395,6 @@ using Shopfront.Trains.PlaceOrder;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Exceptions;
 using Trax.Effect.Data.Services.DataContext;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Enums;
 using Trax.Effect.Models.Metadata;
 using Trax.Effect.Services.FailureClassifier;

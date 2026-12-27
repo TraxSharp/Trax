@@ -20,7 +20,6 @@ build, and a model change without a migration fails them.
 ```csharp compile=tests file=tests/Shopfront.Tests/TestDatabase.cs
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
-using Trax.Api.Auth;
 
 namespace Shopfront.Tests;
 
@@ -80,7 +79,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
-using Trax.Api.Auth.Jwt;
 using Trax.Core.Extensions;
 using Trax.StateMachine;
 using Trax.StateMachine.Gherkin;
@@ -176,7 +174,6 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Shopfront.Data;
 using Shopfront.Data.Models;
 using Shopfront.Trains.PlaceOrder;
-using Trax.Api.Auth;
 using Trax.Core.Testing;
 using Trax.Core.Testing.Fixtures;
 using Trax.Effect.Data.Testing;

@@ -145,7 +145,6 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Staff;
 using Trax.Core.Decisions;
-using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;

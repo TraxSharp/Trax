@@ -20,11 +20,7 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Effect.Services.FailureClassifier;
-using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -14,8 +14,9 @@ namespace Trax.Docs.Snippets.Tests.Infrastructure;
 /// <c>#line</c> directive maps it back to the page so a diagnostic names the page and the line on
 /// it. The compilation sees the implicit usings of a <c>Microsoft.NET.Sdk.Web</c> project with
 /// <c>ImplicitUsings</c> on, nullable reference types on, and the assemblies this test project
-/// references: the Trax projects of the same checkout and the framework. Trax's own namespaces are
-/// not implied, so a snippet shows its <c>using</c> lines.
+/// references: the Trax projects of the same checkout and the framework. Of Trax's own namespaces,
+/// only those its packages add as global usings are implied (<see cref="TraxImplicitUsingsFor"/>),
+/// as they are in a reader's project; a snippet shows its <c>using</c> lines for the rest.
 /// </para>
 /// <para>
 /// A file holding top-level statements makes the unit an executable, as <c>Program.cs</c> does;
@@ -329,8 +330,11 @@ public static partial class SnippetCompiler
         var trees = new List<SyntaxTree>
         {
             CSharpSyntaxTree.ParseText(
-                string.Concat(implicitUsings.Select(u => $"global using global::{u};\n"))
-                    + (extraSource is null ? "" : extraSource + "\n"),
+                string.Concat(
+                    implicitUsings
+                        .Concat(TraxImplicitUsingsFor(references))
+                        .Select(u => $"global using global::{u};\n")
+                ) + (extraSource is null ? "" : extraSource + "\n"),
                 ParseOptions,
                 path: "ImplicitUsings.g.cs"
             ),
@@ -454,6 +458,54 @@ public static partial class SnippetCompiler
         var severity = diagnostic.Severity == DiagnosticSeverity.Error ? "error" : "warning";
         return $"{where}: {severity} {diagnostic.Id}: {diagnostic.GetMessage()}";
     }
+
+    /// <summary>
+    /// The namespaces each Trax package adds as global usings, from its <c>build/&lt;id&gt;.props</c>,
+    /// keyed by package id, which is also its assembly's name.
+    /// </summary>
+    private static readonly Lazy<IReadOnlyDictionary<string, string[]>> TraxPackageUsings = new(
+        () =>
+            Directory
+                .EnumerateDirectories(RepoRoot.Monorepo, "Trax.*")
+                .SelectMany(folder =>
+                    new[] { Path.Combine(folder, "src"), Path.Combine(folder, "dotnet", "src") }
+                )
+                .Where(Directory.Exists)
+                .SelectMany(Directory.EnumerateDirectories)
+                .Select(project =>
+                    Path.Combine(project, "build", Path.GetFileName(project) + ".props")
+                )
+                .Where(File.Exists)
+                .ToDictionary(
+                    props => Path.GetFileNameWithoutExtension(props),
+                    props =>
+                        System
+                            .Xml.Linq.XDocument.Load(props)
+                            .Descendants("Using")
+                            .Select(u => u.Attribute("Include")?.Value)
+                            .OfType<string>()
+                            .ToArray(),
+                    StringComparer.Ordinal
+                )
+    );
+
+    /// <summary>
+    /// The global usings the Trax packages among <paramref name="references"/> add to a project
+    /// that has the SDK's implicit usings on, as a reader's project has.
+    /// </summary>
+    public static IEnumerable<string> TraxImplicitUsingsFor(
+        IEnumerable<MetadataReference> references
+    ) =>
+        references
+            .OfType<PortableExecutableReference>()
+            .Select(r => Path.GetFileNameWithoutExtension(r.FilePath))
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal)
+            .SelectMany(name =>
+                TraxPackageUsings.Value.TryGetValue(name, out var usings) ? usings : []
+            )
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
 
     private static async Task<IReadOnlyList<MetadataReference>> LoadReferencesAsync(bool tests)
     {
