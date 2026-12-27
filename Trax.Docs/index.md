@@ -61,6 +61,7 @@ no code.
 - [Trax compared](/docs/reference/comparison): with Temporal, Durable Functions, Elsa, MassTransit, XState, Hangfire
   and Quartz.NET, and when each is the better fit.
 - [Versioning and stability](/docs/reference/versioning): what a release may change, and what Trax runs on.
+- [Leaving Trax](/docs/reference/leaving-trax): what you keep and what you rewrite if you stop using it.
 - [Samples](/docs/samples): complete applications you can run.
 
 **Building with it in .NET**
