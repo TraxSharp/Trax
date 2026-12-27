@@ -18,7 +18,11 @@ public class AssessRiskJunctionTests
     {
         await using var db = TestDatabase.NewContext();
 
-        var risk = await new AssessRiskJunction(db).Run((new Customer("TraxJwt:ada"), Cart));
+        var risk = await new AssessRiskJunction(db).Run(
+            new Customer("TraxJwt:ada"),
+            Cart,
+            CancellationToken.None
+        );
 
         risk.Should().Be(new OrderRisk("TraxJwt:ada", 12.00m, FirstOrder: true));
     }
@@ -39,9 +43,13 @@ public class AssessRiskJunctionTests
             await seed.SaveChangesAsync();
         }
         // Read as ada herself, through the filter, as a run of her order does.
-        await using var db = TestDatabase.NewContext(TestCaller.Customer("TraxJwt:ada"));
+        await using var db = TestDatabase.NewContext(TestCaller.Customer("ada"));
 
-        var risk = await new AssessRiskJunction(db).Run((new Customer("TraxJwt:ada"), Cart));
+        var risk = await new AssessRiskJunction(db).Run(
+            new Customer("TraxJwt:ada"),
+            Cart,
+            CancellationToken.None
+        );
 
         risk.FirstOrder.Should().BeFalse();
     }

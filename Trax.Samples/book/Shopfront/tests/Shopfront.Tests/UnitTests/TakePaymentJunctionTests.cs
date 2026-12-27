@@ -74,7 +74,13 @@ public class TakePaymentJunctionTests
                     NullLogger<TakePaymentJunction>.Instance
                 );
                 return await junction
-                    .Run((Ada, Order, Cart, new StockReservation(Guid.NewGuid())))
+                    .Run(
+                        Ada,
+                        Order,
+                        Cart,
+                        new StockReservation(Guid.NewGuid()),
+                        CancellationToken.None
+                    )
                     .ConfigureAwait(false);
             }
         }

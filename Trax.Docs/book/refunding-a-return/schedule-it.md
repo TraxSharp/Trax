@@ -24,7 +24,6 @@ using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
 using Shopfront.Trains.RefundReturn;
 using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
 using Trax.Scheduler.Services.TraxScheduler;
 
 namespace Shopfront.Trains.ReturnOrder.Junctions;
@@ -34,40 +33,41 @@ namespace Shopfront.Trains.ReturnOrder.Junctions;
 // nothing. The order is read here, where the customer is the caller, because the refund runs on
 // the worker, where nobody is.
 internal sealed class ScheduleRefundJunction(IShopfrontDbContext db, ITraxScheduler scheduler)
-    : EffectJunction<(ReturnOrderInput Return, ReturnOrderOutput Check), ReturnOrderOutput>
 {
     public const int MaxRetries = 2;
 
-    public override async Task<ReturnOrderOutput> Run(
-        (ReturnOrderInput Return, ReturnOrderOutput Check) input
+    public async Task<ReturnOrderOutput> Run(
+        ReturnOrderInput input,
+        ReturnOrderOutput check,
+        CancellationToken ct
     )
     {
-        if (!input.Check.Accepted)
-            return input.Check;
+        if (!check.Accepted)
+            return check;
 
-        var orderId = Guid.Parse(input.Return.OrderId, CultureInfo.InvariantCulture);
+        var orderId = Guid.Parse(input.OrderId, CultureInfo.InvariantCulture);
         var order = await db
             .Orders.AsNoTracking()
-            .SingleAsync(o => o.Id == orderId, CancellationToken)
+            .SingleAsync(o => o.Id == orderId, ct)
             .ConfigureAwait(false);
 
         await scheduler
             .ScheduleOnceAsync<IRefundReturnTrain, RefundReturnInput, RefundOutcome>(
-                $"refund-{input.Return.OrderId}",
+                $"refund-{input.OrderId}",
                 new RefundReturnInput
                 {
-                    OrderId = input.Return.OrderId,
+                    OrderId = input.OrderId,
                     CustomerId = order.CustomerId,
-                    Reason = input.Return.Reason,
+                    Reason = input.Reason,
                     Paid = order.Total,
                     TransactionId = order.TransactionId,
                 },
                 TimeSpan.Zero,
                 options => options.MaxRetries(MaxRetries),
-                CancellationToken
+                ct
             )
             .ConfigureAwait(false);
-        return input.Check;
+        return check;
     }
 }
 ```
@@ -85,13 +85,14 @@ namespace Shopfront.Trains.ReturnOrder;
 
 // Run by a return's Checking state, for the customer who owns the return.
 [TraxAuthorize(Roles = Roles.Customer)]
-public class ReturnOrderTrain : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>, IReturnOrderTrain
+public partial class ReturnOrderTrain : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>
 {
     protected override Task<Either<Exception, ReturnOrderOutput>> Junctions() =>
         Chain<CheckTheOrderJunction>().Chain<ScheduleRefundJunction>().Resolve();
 }
 ```
 
+- **It takes the check's input and its answer** as two parameters of its `Run`.
 - **The order is read here.** `ReturnOrder` runs for the return's owner, so the shop's query
   filter shows it her order. The refund runs for nobody, so it gets the amount and the charge in
   its input instead.
@@ -160,7 +161,6 @@ Register the fakes and the return reader with the rest:
 
 ```csharp compile=app file=Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Couriers;
 using Shopfront.Data;
 using Shopfront.Failures;
@@ -173,6 +173,7 @@ using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Shopfront.Warehouse;
 using Trax.Core.Decisions;
+using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;
@@ -186,15 +187,10 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
             .AddSingleton<FakePaymentProvider>()
             .AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())

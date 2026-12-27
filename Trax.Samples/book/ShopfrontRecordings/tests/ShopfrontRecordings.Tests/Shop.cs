@@ -68,9 +68,7 @@ internal sealed class Shop : IAsyncDisposable
     // The shop's database as staff read it: every product and every order.
     public static ShopfrontDbContext Database() =>
         new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>()
-                .UseNpgsql(ConnectionString, ShopfrontDatabase.Npgsql)
-                .Options,
+            new DbContextOptionsBuilder<ShopfrontDbContext>().UseNpgsql(ConnectionString).Options,
             StaffCaller.Instance
         );
 

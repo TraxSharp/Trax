@@ -30,6 +30,7 @@ it rather than relying on Trax to bring it. The tests add Trax's data-layer guar
     <PackageVersion Include="Trax.Effect.Data.Postgres" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Data.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.JunctionProvider.Logging" Version="1.69.0" />
+    <PackageVersion Include="Trax.Effect.JunctionProvider.Progress" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Provider.Parameter" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator.Testing" Version="1.69.0" />
@@ -74,6 +75,7 @@ it rather than relying on Trax to bring it. The tests add Trax's data-layer guar
     <PackageReference Include="Trax.Effect" />
     <PackageReference Include="Trax.Effect.Data.Postgres" />
     <PackageReference Include="Trax.Effect.JunctionProvider.Logging" />
+    <PackageReference Include="Trax.Effect.JunctionProvider.Progress" />
     <PackageReference Include="Trax.Effect.Provider.Parameter" />
     <PackageReference Include="Trax.Mediator" />
   </ItemGroup>
@@ -102,7 +104,6 @@ it rather than relying on Trax to bring it. The tests add Trax's data-layer guar
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Trax.Core.Testing" />
-    <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />
     <PackageReference Include="Trax.Mediator.Testing" />
   </ItemGroup>

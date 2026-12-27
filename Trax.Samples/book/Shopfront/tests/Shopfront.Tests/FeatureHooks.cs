@@ -1,9 +1,10 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
-using Shopfront.Auth;
-using Shopfront.Data;
+using Trax.Api.Auth.Jwt;
 using Trax.Core.Extensions;
 using Trax.StateMachine;
 using Trax.StateMachine.Gherkin;
@@ -26,12 +27,7 @@ public sealed class FeatureHooks
     [BeforeTestRun]
     public static async Task StartTheHub()
     {
-        var db = Context();
-        await using (db.ConfigureAwait(false))
-        {
-            await db.Database.EnsureDeletedAsync().ConfigureAwait(false);
-            await db.Database.MigrateAsync().ConfigureAwait(false);
-        }
+        await TestDatabase.Reset(Database).ConfigureAwait(false);
 
         hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseEnvironment("Development").UseSetting("ConnectionStrings:Shopfront", Database)
@@ -53,6 +49,7 @@ public sealed class FeatureHooks
             )
             .NotNull();
 
+        var tokens = hub.Services.GetRequiredService<TraxDevTokenIssuer>();
         TraxFeatures.Configure(trax =>
         {
             trax.Host = hub.Services;
@@ -64,12 +61,7 @@ public sealed class FeatureHooks
                     new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["Authorization"] =
-                            "Bearer "
-                            + DevJwt.Mint(
-                                $"{person}-{scenario}",
-                                actor.Roles[0],
-                                TimeProvider.System
-                            ),
+                            "Bearer " + tokens.Mint(UserOf(person, scenario), actor.Roles[0]),
                     }
                 );
         });
@@ -88,11 +80,8 @@ public sealed class FeatureHooks
             await hub.DisposeAsync().ConfigureAwait(false);
     }
 
-    private static ShopfrontDbContext Context() =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>()
-                .UseNpgsql(Database, ShopfrontDatabase.Npgsql)
-                .Options,
-            TestCaller.Staff
-        );
+    // A user of the person's own in this scenario. A token's name is letters, digits and dashes,
+    // and the scenario's id holds its title, so the id goes in as a hash.
+    private static string UserOf(string person, string scenario) =>
+        $"{person}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scenario)))[..16]}";
 }

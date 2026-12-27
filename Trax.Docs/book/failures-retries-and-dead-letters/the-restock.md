@@ -55,16 +55,6 @@ namespace Shopfront.Trains.Restock;
 public record RestockOutput(IReadOnlyList<Delivery> Delivered);
 ```
 
-`Trains/Restock/IRestockTrain.cs`:
-
-```csharp compile=app file=Trains/Restock/IRestockTrain.cs
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.Restock;
-
-public interface IRestockTrain : IServiceTrain<RestockInput, RestockOutput>;
-```
-
 `Trains/Restock/Junctions/FindShortProductsJunction.cs`:
 
 ```csharp compile=app file=Trains/Restock/Junctions/FindShortProductsJunction.cs
@@ -137,12 +127,15 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.Restock;
 
-public class RestockTrain : ServiceTrain<RestockInput, RestockOutput>, IRestockTrain
+public partial class RestockTrain : ServiceTrain<RestockInput, RestockOutput>
 {
     protected override Task<Either<Exception, RestockOutput>> Junctions() =>
         Chain<FindShortProductsJunction>().Chain<ReceiveDeliveryJunction>().Resolve();
 }
 ```
+
+As every train is, it is `partial`, and the generator writes `IRestockTrain`, the name the schedule
+asks for it by.
 
 A supplier that does not answer may answer next time, so its failure is transient. The classifier
 says so.

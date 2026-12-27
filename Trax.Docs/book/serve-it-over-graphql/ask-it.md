@@ -34,7 +34,8 @@ Place an order as `ada`. The answer carries the run's `externalId`, which is how
 everything that can follow it:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $ADA" \
   -H 'Content-Type: application/json' -d '{
   "query": "mutation Place($input: PlaceOrderInput!) { dispatch { placeOrder(input: $input) { externalId output { orderId total } } } }",
@@ -99,7 +100,7 @@ else.
 
 ## SDK Reference
 
-> [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute) | [Query models](/docs/sdk-reference/graphql-api/query-models) | [Run progress](/docs/sdk-reference/graphql-api/run-progress) | [AddJunctionEvents](/docs/sdk-reference/configuration/add-junction-events) | [dispatch mutations](/docs/sdk-reference/graphql-api/mutations/dispatch)
+> [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute) | [Query models](/docs/sdk-reference/graphql-api/query-models) | [Run progress](/docs/sdk-reference/graphql-api/run-progress) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [dispatch mutations](/docs/sdk-reference/graphql-api/mutations/dispatch)
 
 ---
 

@@ -20,7 +20,8 @@ dotnet run --urls http://localhost:5080
 ```
 
 ```bash
-LIN=$(curl -s 'http://localhost:5080/dev/token/lin?staff=true')
+LIN=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"lin","roles":["Staff"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $LIN" \
   -H 'Content-Type: application/json' \
   -d '{"query":"mutation { operations { triggerManifest(externalId: \"stock-report\") { success message } } }"}'

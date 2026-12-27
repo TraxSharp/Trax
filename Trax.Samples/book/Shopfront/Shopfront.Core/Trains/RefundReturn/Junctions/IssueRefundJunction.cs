@@ -1,22 +1,24 @@
 using Shopfront.Payments;
 using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.RefundReturn.Junctions;
 
 // Gives the money back through the payment provider, against the order's charge.
 internal sealed class IssueRefundJunction(IRefundProvider payments)
-    : EffectJunction<(RefundCase Refund, RefundAmount Amount), RefundOutcome>
 {
-    public override async Task<RefundOutcome> Run((RefundCase Refund, RefundAmount Amount) input)
+    public async Task<RefundOutcome> Run(
+        RefundCase refund,
+        RefundAmount amount,
+        CancellationToken ct
+    )
     {
         var refundId = await payments
-            .Refund(input.Refund.TransactionId, input.Amount.Amount, CancellationToken)
+            .Refund(refund.TransactionId, amount.Amount, ct)
             .ConfigureAwait(false);
         return new RefundOutcome(
-            input.Refund.OrderId,
-            input.Refund.CustomerId,
-            input.Amount.Amount,
+            refund.OrderId,
+            refund.CustomerId,
+            amount.Amount,
             Refunded: true,
             RefundId: refundId
         );

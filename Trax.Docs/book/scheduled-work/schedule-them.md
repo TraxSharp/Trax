@@ -24,14 +24,12 @@ using Shopfront.Trains.StockReport;
 using Trax.Api.Auth.Jwt;
 using Trax.Api.Dashboard.Extensions;
 using Trax.Api.GraphQL.Extensions;
-using Trax.Effect.Data.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Enums;
 using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
+using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Effect.Models.Manifest;
-using Trax.Effect.Provider.Parameter.Extensions;
 using Trax.Mediator.Extensions;
 using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.Scheduling;
@@ -44,27 +42,13 @@ var connectionString =
 
 builder.Services.AddShopfront(connectionString);
 
-if (builder.Environment.IsDevelopment())
-    builder.Services.AddTraxJwtAuth(jwt =>
-        jwt.UseSymmetricKey(DevJwt.Issuer, DevJwt.Audience, DevJwt.Key)
-    );
-else
-    builder.Services.AddTraxJwtAuth(
-        builder.Configuration["Auth:Authority"]
-            ?? throw new InvalidOperationException("Auth:Authority is not set."),
-        builder.Configuration["Auth:Audience"]
-            ?? throw new InvalidOperationException("Auth:Audience is not set.")
-    );
+// Tokens from Auth:Authority for Auth:Audience; in Development, from the hub's own /dev/token.
+builder.Services.AddTraxJwtAuth(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorization();
 
 builder.Services.AddTrax(trax =>
     trax.AddEffects(effects =>
-            effects
-                .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-                .AddDecisionRecording()
-                .AddJunctionEvents()
+            effects.UsePostgres(connectionString).RecordRuns(junctionData: true)
         )
         .AddMediator(typeof(Program).Assembly)
         .AddScheduler(scheduler =>
@@ -104,22 +88,15 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseTraxGraphQL();
 app.UseTraxApiDashboard(dashboard => dashboard.AllowAnonymousShell());
-
-if (app.Environment.IsDevelopment())
-    app.MapGet(
-            "/dev/token/{user}",
-            (string user, TimeProvider clock, bool staff = false) =>
-                DevJwt.Mint(user, staff ? Roles.Staff : Roles.Customer, clock)
-        )
-        .AllowAnonymous();
+app.MapTraxDevTokens();
 
 await app.RunAsync();
 ```
 
 What the schedule says, line by line:
 
-- **`Schedule<IStockReportTrain>`** names the train by its interface, the manifest by its external
-  id, the input it runs with, and when.
+- **`Schedule<IStockReportTrain>`** names the train by its generated interface, the manifest by its
+  external id, the input it runs with, and when.
 - **`Cron.Daily(hour: 2)`** is two in the morning, in UTC. Every schedule is in UTC, so a shop in
   another time zone converts once, here.
 - **`Exclude.Dates(...)`** skips the listed days. The dates are UTC dates too.

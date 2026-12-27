@@ -17,8 +17,9 @@ shop asks a model to read the email, and the rest stays the same. Either way it 
 the hub lets the `SupportAgent` role send, so a model that misreads an email cannot accept a return
 or touch one the features do not grant it.
 
-It sends the same persisted documents the storefront does, by their ids in the client manifest, and
-it reports in short status lines, one per move.
+It sends through the tests' generated client, so it sends the same persisted documents the
+storefront does, by their ids in the client manifest, and it reports in short status lines, one
+per move.
 
 An email names the return the customer started, the order, and why, if it says:
 
@@ -29,33 +30,33 @@ namespace Shopfront.Tests.Agent;
 
 // An email from a customer about a return they started: which return, which order, and what they
 // wrote. Why is null when the email does not say.
-internal sealed record CustomerEmail(string ReturnId, string OrderId, string? Why);
+internal sealed record CustomerEmail(Guid ReturnId, string OrderId, string? Why);
 ```
 
 `tests/Shopfront.Tests/Agent/Move.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/Agent/Move.cs
+using Shopfront.Tests.Generated;
+
 namespace Shopfront.Tests.Agent;
 
 // What one of the agent's moves did: the state it reached, or the hub's refusal.
-internal sealed record Move(string? State, string? Problem, string? Message);
+internal sealed record Move(OrderReturnMachineState? State, RefusalCode? Problem, string? Message);
 ```
 
 `tests/Shopfront.Tests/Agent/SupportAgent.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/Agent/SupportAgent.cs
-using System.Net.Http.Json;
-using System.Text.Json;
-using Trax.Core.Extensions;
-using Trax.StateMachine;
+using Shopfront.Tests.Generated;
+using Trax.Client;
 
 namespace Shopfront.Tests.Agent;
 
 // A scripted stand-in for the support agent. It reads a customer's email, fills in their return
-// and sends it, signed in with the SupportAgent role, by the persisted ids the storefront's
-// manifest registers. A real shop puts a model where it reads the email; the hub holds either to
-// the moves the features grant the agent. It reports what it did in terse status lines.
-internal sealed class SupportAgent(HttpClient hub, ClientManifest manifest, TextWriter log)
+// and sends it, signed in with the SupportAgent role, through the storefront's generated client.
+// A real shop puts a model where it reads the email; the hub holds either to the moves the
+// features grant the agent. It reports what it did in terse status lines.
+internal sealed class SupportAgent(ShopClient hub, TextWriter log)
 {
     public async Task<Move> Handle(CustomerEmail email)
     {
@@ -64,7 +65,7 @@ internal sealed class SupportAgent(HttpClient hub, ClientManifest manifest, Text
             var described = await Fire(
                     "describe",
                     email.ReturnId,
-                    new { orderId = email.OrderId, reason = why }
+                    new OrderReturnDescribeInput { OrderId = email.OrderId, Reason = why }
                 )
                 .ConfigureAwait(false);
             if (described.Problem is not null)
@@ -74,34 +75,27 @@ internal sealed class SupportAgent(HttpClient hub, ClientManifest manifest, Text
     }
 
     // Fires one of the return's triggers; logs and returns the state it reached or the refusal.
-    public async Task<Move> Fire(string trigger, string returnId, object? input = null)
+    public async Task<Move> Fire(
+        string trigger,
+        Guid returnId,
+        OrderReturnDescribeInput? input = null
+    )
     {
-        var id = manifest
-            .Machines.Single(m => string.Equals(m.Id, "order-return", StringComparison.Ordinal))
-            .Documents.Single(d => string.Equals(d.Operation, trigger, StringComparison.Ordinal))
-            .Id;
+        var returns = hub.OrderReturn;
         var requestId = $"agent-{Guid.NewGuid():N}";
-        object variables = input is null
-            ? new { id = returnId, requestId }
-            : new { id = returnId, input, requestId };
-        var response = await hub.PostAsJsonAsync("/trax/graphql", new { id, variables })
-            .ConfigureAwait(false);
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false);
-        var result = body.GetProperty("data")
-            .GetProperty("machines")
-            .GetProperty("orderReturn")
-            .GetProperty(trigger);
-        var move = result.GetProperty("problem") is { ValueKind: JsonValueKind.Object } problem
-            ? new Move(
-                State: null,
-                problem.GetProperty("code").GetString(),
-                problem.GetProperty("message").GetString()
-            )
-            : new Move(
-                result.GetProperty("state").GetString().NotNull(),
-                Problem: null,
-                Message: null
-            );
+        var answer = trigger switch
+        {
+            "describe" => await returns
+                .DescribeAsync(returnId, input ?? new OrderReturnDescribeInput(), requestId)
+                .ConfigureAwait(false),
+            "send" => await returns.SendAsync(returnId, requestId).ConfigureAwait(false),
+            "accept" => await returns.AcceptAsync(returnId, requestId).ConfigureAwait(false),
+            _ => throw new ArgumentException(
+                $"The agent has no trigger {trigger}.",
+                nameof(trigger)
+            ),
+        };
+        var move = Of(answer);
         await log.WriteLineAsync(
                 move.Problem is null
                     ? $"return {returnId}: {trigger} ok, {move.State}"
@@ -110,6 +104,15 @@ internal sealed class SupportAgent(HttpClient hub, ClientManifest manifest, Text
             .ConfigureAwait(false);
         return move;
     }
+
+    private static Move Of(TraxAnswer<OrderReturnSnapshot> answer) =>
+        answer.Data?.Problem is { } problem
+            ? new Move(State: null, problem.Code, problem.Message)
+            : new Move(
+                answer.Data?.State ?? throw new InvalidOperationException(answer.Message),
+                Problem: null,
+                Message: null
+            );
 }
 ```
 

@@ -24,6 +24,7 @@ follows: book/customers-and-staff/test-it
   <ItemGroup>
     <PackageVersion Include="Trax.Api.Auth.Jwt" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -31,6 +32,7 @@ follows: book/customers-and-staff/test-it
     <PackageVersion Include="Trax.Effect.Data.Postgres" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Data.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.JunctionProvider.Logging" Version="1.69.0" />
+    <PackageVersion Include="Trax.Effect.JunctionProvider.Progress" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Provider.Parameter" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator.Testing" Version="1.69.0" />
@@ -77,6 +79,7 @@ follows: book/customers-and-staff/test-it
     <PackageReference Include="Trax.Effect" />
     <PackageReference Include="Trax.Effect.Data.Postgres" />
     <PackageReference Include="Trax.Effect.JunctionProvider.Logging" />
+    <PackageReference Include="Trax.Effect.JunctionProvider.Progress" />
     <PackageReference Include="Trax.Effect.Provider.Parameter" />
     <PackageReference Include="Trax.Mediator" />
   </ItemGroup>
@@ -85,7 +88,7 @@ follows: book/customers-and-staff/test-it
 
 ## SDK Reference
 
-> [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute) | [Query models](/docs/sdk-reference/graphql-api/query-models) | [Run progress](/docs/sdk-reference/graphql-api/run-progress) | [AddJunctionEvents](/docs/sdk-reference/configuration/add-junction-events) | [dispatch mutations](/docs/sdk-reference/graphql-api/mutations/dispatch)
+> [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute) | [Query models](/docs/sdk-reference/graphql-api/query-models) | [Run progress](/docs/sdk-reference/graphql-api/run-progress) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [dispatch mutations](/docs/sdk-reference/graphql-api/mutations/dispatch)
 
 ---
 

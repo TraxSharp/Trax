@@ -427,7 +427,7 @@ type OrdersConnection {
   "A list of edges."
   edges: [OrdersEdge!]
   "A flattened list of the nodes."
-  nodes: [Order]
+  nodes: [Order!]
   "Identifies the total count of items in the connection."
   totalCount: Int!
 }
@@ -437,7 +437,7 @@ type OrdersEdge {
   "A cursor for use in pagination."
   cursor: String!
   "The item at the end of the edge."
-  node: Order
+  node: Order!
 }
 
 "Information about pagination in a connection."
@@ -504,7 +504,7 @@ type ProductsConnection {
   "A list of edges."
   edges: [ProductsEdge!]
   "A flattened list of the nodes."
-  nodes: [Product]
+  nodes: [Product!]
   "Identifies the total count of items in the connection."
   totalCount: Int!
 }
@@ -514,7 +514,7 @@ type ProductsEdge {
   "A cursor for use in pagination."
   cursor: String!
   "The item at the end of the edge."
-  node: Product
+  node: Product!
 }
 
 """

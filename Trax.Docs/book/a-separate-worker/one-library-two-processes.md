@@ -30,16 +30,14 @@ Shopfront/
 Move the code, from the solution's folder:
 
 ```bash
-mkdir -p Shopfront.Core Shopfront.Hub/Auth Shopfront.Worker
-mv Auth/DevJwt.cs Shopfront.Hub/Auth/
+mkdir -p Shopfront.Core Shopfront.Hub Shopfront.Worker
 mv Auth Data Extensions Failures Fraud Inventory Payments Staff Suppliers Trains ManifestNames.cs Shopfront.Core/
 mv Program.cs appsettings.json Properties Shopfront.Hub/
 mv Shopfront.csproj Shopfront.Hub/Shopfront.Hub.csproj
 ```
 
-The development signing key goes with the hub, which is the only process that signs anyone in.
-Everything else the trains need goes to the library. The namespaces stay as they are: the library's
-root namespace is `Shopfront`, so nothing that moved needs editing.
+Everything the trains need goes to the library; the hub keeps only how it serves. The namespaces
+stay as they are: the library's root namespace is `Shopfront`, so nothing that moved needs editing.
 
 ## SDK Reference
 

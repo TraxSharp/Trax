@@ -141,7 +141,7 @@ public class TakePaymentJunctionTests
         var payments = new ScriptedPaymentProvider();
 
         var payment = await Junction(payments, ReservedCatalogue())
-            .Run((Order, Cart, new StockReservation(Guid.NewGuid())));
+            .Run(Order, Cart, new StockReservation(Guid.NewGuid()), CancellationToken.None);
 
         payments.Charges.Should().Equal(("ada", "tok_visa", 75.00m));
         payment
@@ -158,7 +158,8 @@ public class TakePaymentJunctionTests
         );
 
         var act = () =>
-            Junction(payments, catalogue).Run((Order, Cart, new StockReservation(Guid.NewGuid())));
+            Junction(payments, catalogue)
+                .Run(Order, Cart, new StockReservation(Guid.NewGuid()), CancellationToken.None);
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("The card was declined.");
         catalogue.TryReserve([("TEE", 3)]).Should().BeNull("the three T-shirts are back");
@@ -171,7 +172,8 @@ public class TakePaymentJunctionTests
         var payments = new ScriptedPaymentProvider(new TimeoutException("No answer."));
 
         var act = () =>
-            Junction(payments, catalogue).Run((Order, Cart, new StockReservation(Guid.NewGuid())));
+            Junction(payments, catalogue)
+                .Run(Order, Cart, new StockReservation(Guid.NewGuid()), CancellationToken.None);
 
         await act.Should().ThrowExactlyAsync<TimeoutException>();
         catalogue.TryReserve([("TEE", 3)]).Should().BeNull("the three T-shirts are back");
@@ -210,7 +212,8 @@ public class ShopfrontFailureClassifierTests
 A `PaymentDeclinedException` never reaches the classifier, because the junction turns it into a
 `TrainException` first; the test pins that the classifier has no opinion of its own about it.
 
-The train test gains the classifier and a test for each way the payment fails.
+The train test gains the classifier and a test for each way the payment fails. Each order pays
+with a token no other test uses, which finds its run in the record.
 
 `tests/Shopfront.Tests/IntegrationTests/PlaceOrderTrainTests.cs`:
 
@@ -222,45 +225,40 @@ using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
-using Trax.Effect.Extensions;
 using Trax.Effect.Models.Metadata;
-using Trax.Effect.Provider.Parameter.Extensions;
 using Trax.Effect.Services.FailureClassifier;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
 [TestFixture]
 public class PlaceOrderTrainTests
 {
-    private ServiceProvider _provider = null!;
+    private TrainTestHost _host = null!;
 
     [SetUp]
-    public void BuildTheContainer()
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton<Catalogue>();
-        services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
-        services.AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>();
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory().SaveTrainParameters())
-                .AddMediator(typeof(IPlaceOrderTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
-    }
+    public void BuildTheContainer() =>
+        _host = TrainTestHost
+            .For<IPlaceOrderTrain>(services =>
+                services
+                    .AddSingleton<Catalogue>()
+                    .AddSingleton<IPaymentProvider, FakePaymentProvider>()
+                    .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()
+            )
+            .Build();
 
     [TearDown]
-    public ValueTask DisposeTheContainer() => _provider.DisposeAsync();
+    public ValueTask DisposeTheContainer() => _host.DisposeAsync();
 
-    private static PlaceOrderInput Order(string customerId, string paymentToken, string sku) =>
+    // A payment token no other test uses, to find this run's record among any others.
+    private static string NewToken() => $"tok_{Guid.NewGuid():N}";
+
+    private static PlaceOrderInput Order(string paymentToken, string sku) =>
         new()
         {
-            CustomerId = customerId,
+            CustomerId = "ada",
             Lines = [new OrderLine(sku, 1)],
             PaymentToken = paymentToken,
         };
@@ -268,14 +266,12 @@ public class PlaceOrderTrainTests
     [Test]
     public async Task RunAsync_InStock_ConfirmsTheOrderAndMasksTheReceipt()
     {
-        // A customer no other test uses, to find this run's record among any others.
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var token = NewToken();
 
-        var output = await bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "MUG"));
+        var output = await _host.Bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
         output.ReceiptUrl.Should().StartWith("https://pay.example/receipts/");
-        var run = RunFor(customerId);
+        var run = RunFor(token);
         run.TrainState.Should().Be(TrainState.Completed);
         run.Output.Should().Contain(output.TransactionId).And.NotContain(output.ReceiptUrl);
     }
@@ -283,13 +279,12 @@ public class PlaceOrderTrainTests
     [Test]
     public async Task RunAsync_OutOfStock_FailsAtReserveStockAsPermanent()
     {
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var token = NewToken();
 
-        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "CAP"));
+        var act = () => _host.Bus.RunAsync<PlaceOrderOutput>(Order(token, "CAP"));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("CAP is out of stock.");
-        var run = RunFor(customerId);
+        var run = RunFor(token);
         run.TrainState.Should().Be(TrainState.Failed);
         run.FailureJunction.Should().Be("ReserveStockJunction");
         run.FailureClass.Should().Be(FailureClass.Permanent);
@@ -298,16 +293,11 @@ public class PlaceOrderTrainTests
     [Test]
     public async Task RunAsync_Declined_FailsAtTakePaymentAsPermanent()
     {
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
-
         var act = () =>
-            bus.RunAsync<PlaceOrderOutput>(
-                Order(customerId, FakePaymentProvider.DeclinedToken, "MUG")
-            );
+            _host.Bus.RunAsync<PlaceOrderOutput>(Order(FakePaymentProvider.DeclinedToken, "MUG"));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("The card was declined.");
-        var run = RunFor(customerId);
+        var run = RunFor(FakePaymentProvider.DeclinedToken);
         run.FailureJunction.Should().Be("TakePaymentJunction");
         run.FailureClass.Should().Be(FailureClass.Permanent);
     }
@@ -315,27 +305,26 @@ public class PlaceOrderTrainTests
     [Test]
     public async Task RunAsync_FifthCharge_TimesOutAsTransient()
     {
-        var bus = _provider.GetRequiredService<ITrainBus>();
         for (var i = 0; i < 4; i++)
-            await bus.RunAsync<PlaceOrderOutput>(Order(Guid.NewGuid().ToString(), "tok_visa", "MUG"));
-        var customerId = Guid.NewGuid().ToString();
+            await _host.Bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"));
+        var token = NewToken();
 
-        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "MUG"));
+        var act = () => _host.Bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
         await act.Should().ThrowExactlyAsync<TimeoutException>();
-        var run = RunFor(customerId);
+        var run = RunFor(token);
         run.FailureJunction.Should().Be("TakePaymentJunction");
         run.FailureClass.Should().Be(FailureClass.Transient);
     }
 
-    private Metadata RunFor(string customerId)
+    private Metadata RunFor(string paymentToken)
     {
-        using var scope = _provider.CreateScope();
+        using var scope = _host.Services.CreateScope();
         var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
         return data
             .Metadatas.Where(m => m.Name == typeof(IPlaceOrderTrain).FullName)
             .AsEnumerable()
-            .Single(m => m.Input?.Contains(customerId) == true);
+            .Single(m => m.Input?.Contains(paymentToken, StringComparison.Ordinal) == true);
     }
 }
 ```
@@ -423,7 +412,7 @@ products, their stock and the orders placed against them.
 
 ## SDK Reference
 
-> [UsePostgres](/docs/sdk-reference/configuration/use-postgres) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters) | [AddJunctionLogger](/docs/sdk-reference/configuration/add-junction-logger) | [TraxSensitive](/docs/sdk-reference/attributes/trax-sensitive) | [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier) | [Metadata](/docs/effect/metadata)
+> [UsePostgres](/docs/sdk-reference/configuration/use-postgres) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [TraxSensitive](/docs/sdk-reference/attributes/trax-sensitive) | [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier) | [Metadata](/docs/effect/metadata)
 
 ---
 

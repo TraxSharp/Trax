@@ -167,7 +167,7 @@ public class TakePaymentJunctionTests
         var order = new PlaceOrderInput { CustomerId = "ada", Lines = [new("MUG", 2)] };
         var cart = new PricedCart([new("MUG", 2, 12.00m)], 24.00m);
 
-        var payment = await junction.Run((order, cart));
+        var payment = await junction.Run(order, cart, CancellationToken.None);
 
         payments.Charges.Should().Equal(("ada", 24.00m));
         payment.Should().Be(new Payment("tx_test", 24.00m));

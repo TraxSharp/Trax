@@ -281,15 +281,19 @@ export function currentStep(playback: Playback | null): Step | null {
 const GATE_TRACKS: Record<string, string> = { Yes: ".Yes(", No: ".No(", Unsure: ".Unsure(" };
 
 /**
- * The line (0-based) of the train's source that declares a step: `Chain<Name>` for a junction, the routing step
- * for a question, and the track's `.When(...)`, `.AtLeast(...)` or `.Yes(...)` for a route. -1 when not found.
+ * The line (0-based) of the train's source that declares a step: `Chain<Name>` for a junction, or the name of an
+ * inline step (`Chain("Name", ...)`), the routing step for a question, and the track's `.When(...)`, `.AtLeast(...)`
+ * or `.Yes(...)` for a route. -1 when not found.
  */
 export function lineOf(code: string, step: Step): number {
   const lines = code.split("\n");
   const find = (needle: string) => lines.findIndex((l) => l.includes(needle));
   switch (step.kind) {
-    case "JUNCTION":
-      return find(`Chain<${step.name}>`);
+    case "JUNCTION": {
+      // An inline step is named by its first argument: `Chain("Name", ...)`.
+      const typed = find(`Chain<${step.name}>`);
+      return typed >= 0 ? typed : find(`"${step.name}"`);
+    }
     case "ROUTE": {
       const gate = step.answer ? GATE_TRACKS[step.answer] : undefined;
       if (gate) return find(gate);

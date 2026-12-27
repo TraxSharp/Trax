@@ -20,6 +20,7 @@ build, and a model change without a migration fails them.
 ```csharp compile=tests file=tests/Shopfront.Tests/TestDatabase.cs
 using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
+using Trax.Api.Auth;
 
 namespace Shopfront.Tests;
 
@@ -30,19 +31,20 @@ internal static class TestDatabase
         "Host=localhost;Database=shopfront_tests;Username=postgres;Password=shopfront";
 
     // A context for a caller; staff, who read every order, unless the test says otherwise.
-    public static ShopfrontDbContext NewContext(IShopfrontCaller? caller = null) =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>()
-                .UseNpgsql(ConnectionString, ShopfrontDatabase.Npgsql)
-                .Options,
-            caller ?? TestCaller.Staff
-        );
+    public static ShopfrontDbContext NewContext(TraxCaller? caller = null) =>
+        new(Options(ConnectionString), caller ?? TestCaller.Staff);
+
+    // A context built with no caller, as the EF tools build it: it sees no orders.
+    public static ShopfrontDbContext NobodysContext() => new(Options(ConnectionString));
+
+    public static DbContextOptions<ShopfrontDbContext> Options(string connectionString) =>
+        new DbContextOptionsBuilder<ShopfrontDbContext>().UseNpgsql(connectionString).Options;
 
     // Drops the database and migrates a new one, as the hub does: the seeded catalogue, and no
     // orders or runs.
-    public static async Task Reset()
+    public static async Task Reset(string connectionString = ConnectionString)
     {
-        var db = NewContext();
+        var db = new ShopfrontDbContext(Options(connectionString), TestCaller.Staff);
         await using (db.ConfigureAwait(false))
         {
             await db.Database.EnsureDeletedAsync().ConfigureAwait(false);
@@ -65,17 +67,20 @@ internal static class TestDatabase
 }
 ```
 
-The returns features' hub gets its database the same way, migrated rather than created:
+The returns features' hub gets its database the same way, migrated rather than created. Its
+people sign in with tokens from the hub's own Development issuer, `TraxDevTokenIssuer`, which
+`AddTraxJwtAuth` registers in Development:
 
 `tests/Shopfront.Tests/FeatureHooks.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/FeatureHooks.cs
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
-using Shopfront.Auth;
-using Shopfront.Data;
+using Trax.Api.Auth.Jwt;
 using Trax.Core.Extensions;
 using Trax.StateMachine;
 using Trax.StateMachine.Gherkin;
@@ -98,12 +103,7 @@ public sealed class FeatureHooks
     [BeforeTestRun]
     public static async Task StartTheHub()
     {
-        var db = Context();
-        await using (db.ConfigureAwait(false))
-        {
-            await db.Database.EnsureDeletedAsync().ConfigureAwait(false);
-            await db.Database.MigrateAsync().ConfigureAwait(false);
-        }
+        await TestDatabase.Reset(Database).ConfigureAwait(false);
 
         hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseEnvironment("Development").UseSetting("ConnectionStrings:Shopfront", Database)
@@ -125,6 +125,7 @@ public sealed class FeatureHooks
             )
             .NotNull();
 
+        var tokens = hub.Services.GetRequiredService<TraxDevTokenIssuer>();
         TraxFeatures.Configure(trax =>
         {
             trax.Host = hub.Services;
@@ -136,12 +137,7 @@ public sealed class FeatureHooks
                     new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["Authorization"] =
-                            "Bearer "
-                            + DevJwt.Mint(
-                                $"{person}-{scenario}",
-                                actor.Roles[0],
-                                TimeProvider.System
-                            ),
+                            "Bearer " + tokens.Mint(UserOf(person, scenario), actor.Roles[0]),
                     }
                 );
         });
@@ -160,18 +156,16 @@ public sealed class FeatureHooks
             await hub.DisposeAsync().ConfigureAwait(false);
     }
 
-    private static ShopfrontDbContext Context() =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>()
-                .UseNpgsql(Database, ShopfrontDatabase.Npgsql)
-                .Options,
-            TestCaller.Staff
-        );
+    // A user of the person's own in this scenario. A token's name is letters, digits and dashes,
+    // and the scenario's id holds its title, so the id goes in as a hash.
+    private static string UserOf(string person, string scenario) =>
+        $"{person}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scenario)))[..16]}";
 }
 ```
 
 The architecture guards check the same in CI, without a database: a context listed in
-`MigrationContexts` must match its latest migration.
+`MigrationContexts` must match its latest migration. The census builds the model with the
+constructor that takes only options, the one the EF tools use.
 
 `tests/Shopfront.Tests/ArchitectureGuards.cs`:
 
@@ -182,6 +176,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Shopfront.Data;
 using Shopfront.Data.Models;
 using Shopfront.Trains.PlaceOrder;
+using Trax.Api.Auth;
 using Trax.Core.Testing;
 using Trax.Core.Testing.Fixtures;
 using Trax.Effect.Data.Testing;
@@ -221,7 +216,7 @@ public static class ArchitectureGuards
                 var options = new DbContextOptionsBuilder<ShopfrontDbContext>()
                     .UseNpgsql("Host=localhost;Database=model_only")
                     .Options;
-                using var context = new ShopfrontDbContext(options, NoShopfrontCaller.Instance);
+                using var context = new ShopfrontDbContext(options);
                 return [context.Model];
             }
         }
@@ -230,7 +225,7 @@ public static class ArchitectureGuards
             new()
             {
                 OwnerType = typeof(Order),
-                PrincipalAccessorType = typeof(IShopfrontCaller),
+                PrincipalAccessorType = typeof(TraxCaller),
                 OwnerIdProperties = new HashSet<string>(StringComparer.Ordinal)
                 {
                     nameof(Order.CustomerId),
@@ -257,7 +252,7 @@ Passed!  - Failed:     0, Passed:    76, Skipped:     0, Total:    76 - Shopfron
 
 ## SDK Reference
 
-> [Deployment topologies](/docs/reference/deployment-topologies) | [Move a domain data context to EF migrations](/docs/effect/move-a-domain-data-context-to-ef-migrations) | [UseRabbitMq](/docs/sdk-reference/configuration/use-rabbit-mq) | [AddTraxHealthCheck](/docs/sdk-reference/graphql-api/add-trax-health-check) | [Health and liveness](/docs/scheduler/health-and-liveness) | [Startup refusals](/docs/security/startup-refusals) | [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard)
+> [Deployment topologies](/docs/reference/deployment-topologies) | [Move a domain data context to EF migrations](/docs/effect/move-a-domain-data-context-to-ef-migrations) | [UseRabbitMq](/docs/sdk-reference/configuration/use-rabbit-mq) | [AddTraxHealthChecks](/docs/sdk-reference/scheduler-api/add-trax-health-checks) | [AddTraxHealthCheck](/docs/sdk-reference/graphql-api/add-trax-health-check) | [Health and liveness](/docs/scheduler/health-and-liveness) | [Startup refusals](/docs/security/startup-refusals) | [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard)
 
 ---
 

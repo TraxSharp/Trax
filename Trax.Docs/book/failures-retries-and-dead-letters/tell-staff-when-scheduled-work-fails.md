@@ -43,7 +43,6 @@ one.
 
 ```csharp compile=app file=Extensions/ShopfrontServiceCollectionExtensions.cs
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Data;
 using Shopfront.Failures;
 using Shopfront.Fraud;
@@ -52,6 +51,7 @@ using Shopfront.Payments;
 using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Trax.Core.Decisions;
+using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;
@@ -64,15 +64,10 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
             .AddSingleton<IPaymentProvider, FakePaymentProvider>()
             .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()

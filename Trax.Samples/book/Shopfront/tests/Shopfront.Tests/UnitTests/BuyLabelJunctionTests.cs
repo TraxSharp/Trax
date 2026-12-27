@@ -37,7 +37,10 @@ public class BuyLabelJunctionTests
         );
 
         var label = await junction.Run(
-            (Order, new Box("Small", 1m), new CourierRates(4.00m, 1.50m))
+            Order,
+            new Box("Small", 1m),
+            new CourierRates(4.00m, 1.50m),
+            CancellationToken.None
         );
 
         label.Price.Should().Be(5.50m);
@@ -51,8 +54,8 @@ public class BuyLabelJunctionTests
         var junction = new BuyLabelJunction(courier, NullLogger<BuyLabelJunction>.Instance);
         var rates = new CourierRates(4.00m, 1.50m);
 
-        var first = await junction.Run((Order, new Box("Small", 1m), rates));
-        var again = await junction.Run((Order, new Box("Large", 3m), rates));
+        var first = await junction.Run(Order, new Box("Small", 1m), rates, CancellationToken.None);
+        var again = await junction.Run(Order, new Box("Large", 3m), rates, CancellationToken.None);
 
         again
             .TrackingNumber.Should()

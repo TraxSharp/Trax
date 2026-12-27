@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
+using Shopfront.Auth;
 
 namespace ShopfrontRecordings;
 
@@ -22,9 +23,17 @@ internal sealed class Storefront : IDisposable
     public static async Task<Storefront> SignIn(TestServer hub, string user, bool staff = false)
     {
         var http = hub.CreateClient();
-        var path = staff ? $"/dev/token/{user}?staff=true" : $"/dev/token/{user}";
-        var token = await http.GetStringAsync(new Uri(path, UriKind.Relative))
+        using var minted = await http.PostAsJsonAsync(
+                new Uri("/dev/token", UriKind.Relative),
+                new { name = user, roles = new[] { staff ? Roles.Staff : Roles.Customer } }
+            )
             .ConfigureAwait(false);
+        minted.EnsureSuccessStatusCode();
+        var token =
+            (await minted.Content.ReadFromJsonAsync<JsonElement>().ConfigureAwait(false))
+                .GetProperty("token")
+                .GetString()
+            ?? throw new InvalidOperationException("The hub minted no token.");
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return new Storefront(http, token);
     }

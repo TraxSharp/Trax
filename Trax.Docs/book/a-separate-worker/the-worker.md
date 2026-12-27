@@ -23,8 +23,7 @@ using Trax.Api.Auth;
 using Trax.Effect.Data.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
+using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Mediator.Extensions;
 using Trax.Scheduler.Extensions;
 
@@ -35,6 +34,7 @@ var connectionString =
     ?? throw new InvalidOperationException("ConnectionStrings:Shopfront is not set.");
 
 builder.Services.AddShopfront(connectionString);
+
 // The trains ask who the caller is. On the worker nobody is, and that is the answer they get.
 builder.Services.AddTraxPrincipalAccessor();
 
@@ -42,10 +42,7 @@ builder.Services.AddTrax(trax =>
     trax.AddEffects(effects =>
             effects
                 .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-                .AddDecisionRecording()
-                .AddJunctionEvents()
+                .RecordRuns(junctionData: true)
                 .AddLifecycleHook<StaffFailureHook>()
         )
         .AddMediator(mediator =>
@@ -67,11 +64,12 @@ if (app.Environment.IsDevelopment())
         "/dev/supplier/{state}",
         (string state, FakeSupplier supplier) =>
         {
-            supplier.IsDown = state == "down";
+            supplier.IsDown = string.Equals(state, "down", StringComparison.Ordinal);
             return Results.NoContent();
         }
     );
 }
+
 await app.RunAsync();
 ```
 

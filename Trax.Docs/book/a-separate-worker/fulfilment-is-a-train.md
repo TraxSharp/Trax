@@ -68,16 +68,6 @@ namespace Shopfront.Trains.FulfilOrder;
 public record FulfilOrderOutput(Guid OrderId, string TrackingNumber);
 ```
 
-`Shopfront.Core/Trains/FulfilOrder/IFulfilOrderTrain.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/FulfilOrder/IFulfilOrderTrain.cs
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.FulfilOrder;
-
-public interface IFulfilOrderTrain : IServiceTrain<FulfilOrderInput, FulfilOrderOutput>;
-```
-
 `Shopfront.Core/Trains/FulfilOrder/Junctions/PackOrderJunction.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Trains/FulfilOrder/Junctions/PackOrderJunction.cs
@@ -110,7 +100,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.FulfilOrder;
 
-public class FulfilOrderTrain : ServiceTrain<FulfilOrderInput, FulfilOrderOutput>, IFulfilOrderTrain
+public partial class FulfilOrderTrain : ServiceTrain<FulfilOrderInput, FulfilOrderOutput>
 {
     protected override Task<Either<Exception, FulfilOrderOutput>> Junctions() =>
         Chain<PackOrderJunction>().Resolve();

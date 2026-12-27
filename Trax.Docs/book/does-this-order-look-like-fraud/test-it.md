@@ -14,7 +14,8 @@ follows: book/does-this-order-look-like-fraud/read-the-decisions
 
 A decision is tested like any other dependency: replace the decider. `ScriptedDecider` answers each
 question with what the test says and keeps every request it was asked. Registered after
-`AddShopfront`, it replaces the rule.
+`AddShopfront`, it replaces the rule. Each run is found again by a payment token no other test
+uses.
 
 `tests/Shopfront.Tests/IntegrationTests/PlaceOrderTrainTests.cs`:
 
@@ -28,49 +29,45 @@ using Shopfront.Trains.PlaceOrder;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Decisions;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.InMemory.Extensions;
+using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
-using Trax.Effect.Extensions;
 using Trax.Effect.Models.Metadata;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
 [TestFixture]
 public class PlaceOrderTrainTests
 {
-    private ServiceProvider _provider = null!;
+    private TrainTestHost? _host;
 
     private async Task Build(Action<IServiceCollection>? replace = null)
     {
-        await TestDatabase.Reset();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddShopfront(TestDatabase.ConnectionString);
-        replace?.Invoke(services);
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory().SaveTrainParameters())
-                .AddMediator(typeof(IPlaceOrderTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
+        await TestDatabase.Reset().ConfigureAwait(false);
+        _host = TrainTestHost
+            .For<IPlaceOrderTrain>(services =>
+            {
+                services.AddShopfront(TestDatabase.ConnectionString);
+                replace?.Invoke(services);
+            })
+            .Build();
     }
 
     [TearDown]
-    public ValueTask DisposeTheContainer() => _provider.DisposeAsync();
+    public async ValueTask DisposeTheContainer()
+    {
+        if (_host is not null)
+            await _host.DisposeAsync().ConfigureAwait(false);
+    }
 
-    private static PlaceOrderInput Order(
-        string customerId,
-        string paymentToken,
-        string sku,
-        int quantity = 1
-    ) =>
+    // A payment token no other test uses, to find this run's record among any others.
+    private static string NewToken() => $"tok_{Guid.NewGuid():N}";
+
+    private static PlaceOrderInput Order(string paymentToken, string sku, int quantity = 1) =>
         new()
         {
-            CustomerId = customerId,
+            CustomerId = "ada",
             Lines = [new OrderLine(sku, quantity)],
             PaymentToken = paymentToken,
         };
@@ -79,13 +76,12 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_InStock_StoresTheOrderAndMasksTheReceipt()
     {
         await Build();
-        // A customer no other test uses, to find this run's record among any others.
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var token = NewToken();
+        var bus = _host.NotNull().Bus;
 
-        var output = await bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "MUG"));
+        var output = await bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
-        var run = RunFor(customerId);
+        var run = await RunForAsync(token);
         run.TrainState.Should().Be(TrainState.Completed);
         run.Output.Should().Contain(output.TransactionId).And.NotContain(output.ReceiptUrl);
         await using var db = TestDatabase.NewContext();
@@ -97,13 +93,13 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_LargeFirstOrder_IsHeldBeforeStockOrPayment()
     {
         await Build();
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var token = NewToken();
+        var bus = _host.NotNull().Bus;
 
-        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "MUG", 9));
+        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG", 9));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("*You have not been charged.");
-        RunFor(customerId).FailureJunction.Should().Be("RefuseOrderJunction");
+        (await RunForAsync(token)).FailureJunction.Should().Be("RefuseOrderJunction");
         (await TestDatabase.StockOf("MUG")).Should().Be(10);
     }
 
@@ -112,27 +108,29 @@ public class PlaceOrderTrainTests
     {
         var decider = new ScriptedDecider().YesNo<LooksFraudulent>(0.9);
         await Build(services => services.AddSingleton<IDecider>(decider));
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
-        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "MUG"));
+        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"));
 
         await act.Should().ThrowAsync<TrainException>();
-        decider.Requests.Should().ContainSingle()
-            .Which.State.Should().Be(new OrderRisk(customerId, 12.00m, FirstOrder: true));
+        decider
+            .Requests.Should()
+            .ContainSingle()
+            .Which.State.Should()
+            .Be(new OrderRisk("ada", 12.00m, FirstOrder: true));
     }
 
     [Test]
     public async Task RunAsync_OutOfStock_FailsAtReserveStockAsPermanent()
     {
         await Build();
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var token = NewToken();
+        var bus = _host.NotNull().Bus;
 
-        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "CAP"));
+        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "CAP"));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("CAP is out of stock.");
-        var run = RunFor(customerId);
+        var run = await RunForAsync(token);
         run.TrainState.Should().Be(TrainState.Failed);
         run.FailureJunction.Should().Be("ReserveStockJunction");
         run.FailureClass.Should().Be(FailureClass.Permanent);
@@ -142,16 +140,13 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_Declined_FailsAtTakePaymentAndStoresNoOrder()
     {
         await Build();
-        var customerId = Guid.NewGuid().ToString();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () =>
-            bus.RunAsync<PlaceOrderOutput>(
-                Order(customerId, FakePaymentProvider.DeclinedToken, "MUG")
-            );
+            bus.RunAsync<PlaceOrderOutput>(Order(FakePaymentProvider.DeclinedToken, "MUG"));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("The card was declined.");
-        var run = RunFor(customerId);
+        var run = await RunForAsync(FakePaymentProvider.DeclinedToken);
         run.FailureJunction.Should().Be("TakePaymentJunction");
         run.FailureClass.Should().Be(FailureClass.Permanent);
         await using var db = TestDatabase.NewContext();
@@ -163,27 +158,33 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_FifthCharge_TimesOutAsTransient()
     {
         await Build();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
         for (var i = 0; i < 4; i++)
-            await bus.RunAsync<PlaceOrderOutput>(Order(Guid.NewGuid().ToString(), "tok_visa", "MUG"));
-        var customerId = Guid.NewGuid().ToString();
+            await bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"));
+        var token = NewToken();
 
-        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(customerId, "tok_visa", "MUG"));
+        var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
         await act.Should().ThrowExactlyAsync<TimeoutException>();
-        var run = RunFor(customerId);
+        var run = await RunForAsync(token);
         run.FailureJunction.Should().Be("TakePaymentJunction");
         run.FailureClass.Should().Be(FailureClass.Transient);
     }
 
-    private Metadata RunFor(string customerId)
+    private async Task<Metadata> RunForAsync(string paymentToken)
     {
-        using var scope = _provider.CreateScope();
-        var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
-        return data
-            .Metadatas.Where(m => m.Name == typeof(IPlaceOrderTrain).FullName)
-            .AsEnumerable()
-            .Single(m => m.Input?.Contains(customerId) == true);
+        var scope = _host.NotNull().Services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
+            var runs = await data
+                .Metadatas.Where(m => m.Name == typeof(IPlaceOrderTrain).FullName)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            return runs.Single(m =>
+                m.Input?.Contains(paymentToken, StringComparison.Ordinal) == true
+            );
+        }
     }
 }
 ```
@@ -227,7 +228,7 @@ public class AssessRiskJunctionTests
     {
         await using var db = TestDatabase.NewContext();
 
-        var risk = await new AssessRiskJunction(db).Run((Order("ada"), Cart));
+        var risk = await new AssessRiskJunction(db).Run(Order("ada"), Cart, CancellationToken.None);
 
         risk.Should().Be(new OrderRisk("ada", 12.00m, FirstOrder: true));
     }
@@ -249,7 +250,7 @@ public class AssessRiskJunctionTests
         }
         await using var db = TestDatabase.NewContext();
 
-        var risk = await new AssessRiskJunction(db).Run((Order("ada"), Cart));
+        var risk = await new AssessRiskJunction(db).Run(Order("ada"), Cart, CancellationToken.None);
 
         risk.FirstOrder.Should().BeFalse();
     }
@@ -329,7 +330,7 @@ and order as themselves, and staff who see every order.
 
 ## SDK Reference
 
-> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [AddDecisionRecording](/docs/sdk-reference/configuration/add-decision-recording) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
+> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
 
 ---
 

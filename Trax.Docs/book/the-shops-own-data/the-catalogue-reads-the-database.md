@@ -171,39 +171,37 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Exceptions;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class TakePaymentJunction(
+internal sealed class TakePaymentJunction(
     IPaymentProvider payments,
     Catalogue catalogue,
     ILogger<TakePaymentJunction> logger
-) : EffectJunction<(PlaceOrderInput Order, PricedCart Cart, StockReservation Reservation), Payment>
+)
 {
-    public override async Task<Payment> Run(
-        (PlaceOrderInput Order, PricedCart Cart, StockReservation Reservation) input
+    public async Task<Payment> Run(
+        PlaceOrderInput order,
+        PricedCart cart,
+        StockReservation reservation,
+        CancellationToken ct
     )
     {
         ChargeResult charge;
         try
         {
-            charge = await payments.Charge(
-                input.Order.CustomerId,
-                input.Order.PaymentToken,
-                input.Cart.Total,
-                CancellationToken
-            );
+            charge = await payments
+                .Charge(order.CustomerId, order.PaymentToken, cart.Total, ct)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             // However the charge failed, the order stops here, so its stock goes back, even when
             // the run itself was cancelled.
-            await catalogue.Release(
-                [.. input.Cart.Lines.Select(l => (l.Sku, l.Quantity))],
-                CancellationToken.None
-            );
-            logger.LogInformation("Released reservation {ReservationId}", input.Reservation.Id);
+            await catalogue
+                .Release([.. cart.Lines.Select(l => (l.Sku, l.Quantity))], CancellationToken.None)
+                .ConfigureAwait(false);
+            logger.LogInformation("Released reservation {ReservationId}", reservation.Id);
 
             if (ex is PaymentDeclinedException)
                 throw new TrainException(ex.Message);
@@ -212,16 +210,15 @@ internal class TakePaymentJunction(
 
         logger.LogInformation(
             "Charged {Total} as {TransactionId}",
-            input.Cart.Total,
+            cart.Total,
             charge.TransactionId
         );
-        return new Payment(charge.TransactionId, input.Cart.Total, charge.ReceiptUrl);
+        return new Payment(charge.TransactionId, cart.Total, charge.ReceiptUrl);
     }
 }
 ```
 
-Confirming the order now stores it. The junction asks Memory for the input as well, for the
-customer.
+Confirming the order now stores it. `Run` takes the input as well, for the customer.
 
 `Trains/PlaceOrder/Junctions/ConfirmOrderJunction.cs`:
 
@@ -229,27 +226,31 @@ customer.
 using Shopfront.Data;
 using Shopfront.Data.Models;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class ConfirmOrderJunction(IShopfrontDbContext db, ILogger<ConfirmOrderJunction> logger)
-    : EffectJunction<(PlaceOrderInput Input, PricedCart Cart, Payment Payment), PlaceOrderOutput>
+internal sealed class ConfirmOrderJunction(
+    IShopfrontDbContext db,
+    ILogger<ConfirmOrderJunction> logger
+)
 {
-    public override async Task<PlaceOrderOutput> Run(
-        (PlaceOrderInput Input, PricedCart Cart, Payment Payment) input
+    public async Task<PlaceOrderOutput> Run(
+        PlaceOrderInput input,
+        PricedCart cart,
+        Payment payment,
+        CancellationToken ct
     )
     {
         var order = new Order
         {
             Id = Guid.NewGuid(),
-            CustomerId = input.Input.CustomerId,
-            Total = input.Cart.Total,
-            TransactionId = input.Payment.TransactionId,
+            CustomerId = input.CustomerId,
+            Total = cart.Total,
+            TransactionId = payment.TransactionId,
             PlacedAt = DateTime.UtcNow,
             Items =
             [
-                .. input.Cart.Lines.Select(l => new OrderItem
+                .. cart.Lines.Select(l => new OrderItem
                 {
                     Sku = l.Sku,
                     Quantity = l.Quantity,
@@ -258,15 +259,10 @@ internal class ConfirmOrderJunction(IShopfrontDbContext db, ILogger<ConfirmOrder
             ],
         };
         db.Orders.Add(order);
-        await db.SaveChangesAsync(CancellationToken);
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
         logger.LogInformation("Confirmed order {OrderId}", order.Id);
-        return new PlaceOrderOutput(
-            order.Id,
-            order.Total,
-            order.TransactionId,
-            input.Payment.ReceiptUrl
-        );
+        return new PlaceOrderOutput(order.Id, order.Total, order.TransactionId, payment.ReceiptUrl);
     }
 }
 ```

@@ -36,36 +36,23 @@ using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Enums;
 using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
 using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Effect.Models.Manifest;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.StateMachine.Persistence;
 using Trax.Mediator.Extensions;
 using Trax.Scheduler.Extensions;
-using Trax.Scheduler.Services.JobSubmitter;
 using Trax.Scheduler.Services.Scheduling;
+using Trax.StateMachine.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString =
     builder.Configuration.GetConnectionString("Shopfront")
     ?? throw new InvalidOperationException("ConnectionStrings:Shopfront is not set.");
-var development = builder.Environment.IsDevelopment();
 
 builder.Services.AddShopfront(connectionString);
 
-if (development)
-    builder.Services.AddTraxJwtAuth(jwt =>
-        jwt.UseSymmetricKey(DevJwt.Issuer, DevJwt.Audience, DevJwt.Key)
-    );
-else
-    builder.Services.AddTraxJwtAuth(
-        builder.Configuration["Auth:Authority"]
-            ?? throw new InvalidOperationException("Auth:Authority is not set."),
-        builder.Configuration["Auth:Audience"]
-            ?? throw new InvalidOperationException("Auth:Audience is not set.")
-    );
+// Tokens from Auth:Authority for Auth:Audience; in Development, from the hub's own /dev/token.
+builder.Services.AddTraxJwtAuth(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorization();
 
 // The storefront is served from another origin, which the browser asks the hub to allow.
@@ -80,17 +67,12 @@ builder.Services.AddCors(cors =>
             .AllowAnyMethod()
     )
 );
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
 
 builder.Services.AddTrax(trax =>
     trax.AddEffects(effects =>
             effects
                 .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-                .AddJunctionProgress()
-                .AddDecisionRecording()
-                .AddJunctionEvents()
+                .RecordRuns(junctionData: true)
                 .AddLifecycleHook<StaffFailureHook>()
         )
         // Checkout and the parcel are classes in the library. Returns are derived from
@@ -102,22 +84,12 @@ builder.Services.AddTrax(trax =>
         )
         .AddMediator(typeof(ManifestNames).Assembly)
         .AddScheduler(scheduler =>
-        {
-            // The hub hands every job to the worker through Postgres and runs none itself.
-            scheduler.OverrideSubmitter(services =>
-                services.AddScoped<IJobSubmitter, PostgresJobSubmitter>()
-            );
-
-            // In Development, retries come seconds apart, and a run whose worker died is given up
-            // on after a minute rather than an hour, to be watched.
-            if (development)
-                scheduler
-                    .DefaultRetryDelay(TimeSpan.FromSeconds(5))
-                    .MaxRetryDelay(TimeSpan.FromSeconds(30))
-                    .DefaultJobTimeout(TimeSpan.FromSeconds(30))
-                    .StaleInProgressTimeout(TimeSpan.FromMinutes(1));
-
-            return scheduler
+            // The hub hands every job to the worker through Postgres and runs none itself. In
+            // Development, retries come seconds apart and a dead worker's run is given up on
+            // after a minute, to be watched.
+            scheduler
+                .QueueForWorkers()
+                .FastInDevelopment()
                 .Schedule<IStockReportTrain>(
                     ManifestNames.StockReport,
                     new StockReportInput(),
@@ -138,11 +110,12 @@ builder.Services.AddTrax(trax =>
                 .Schedule<IRestockTrain>(
                     ManifestNames.Restock,
                     new RestockInput { Threshold = 3 },
-                    development ? Every.Minutes(1) : Every.Hours(1),
+                    builder.Environment.IsDevelopment() ? Every.Minutes(1) : Every.Hours(1),
                     options => options.MaxRetries(2)
-                );
-        })
+                )
+        )
 );
+
 builder.Services.AddTraxGraphQL(graphql =>
     graphql
         .AddDbContext<ShopfrontDbContext>()
@@ -171,16 +144,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseTraxGraphQL();
 app.UseTraxApiDashboard(dashboard => dashboard.AllowAnonymousShell());
-
-if (development)
-{
-    app.MapGet(
-            "/dev/token/{user}",
-            (string user, TimeProvider clock, bool staff = false) =>
-                DevJwt.Mint(user, staff ? Roles.Staff : Roles.Customer, clock)
-        )
-        .AllowAnonymous();
-}
+app.MapTraxDevTokens();
 
 // Serves, or with --trax-export-client writes the client manifest and exits.
 await app.RunTraxAsync(args);

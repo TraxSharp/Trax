@@ -22,7 +22,8 @@ A minute and a half later the hub has failed the run, as before. Start the worke
 `lin`, who is staff, find the run and ask where it can resume:
 
 ```bash
-LIN=$(curl -s 'http://localhost:5080/dev/token/lin?staff=true')
+LIN=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"lin","roles":["Staff"]}' | cut -d'"' -f4)
 curl -s $G -H "Authorization: Bearer $LIN" -H 'Content-Type: application/json' \
   -d '{"query":"{ operations { executions(take: 1, trainName: \"Shopfront.Trains.FulfilOrder.IFulfilOrderTrain\", trainState: FAILED) { items { id trainState failureReason } } } }"}'
 ```

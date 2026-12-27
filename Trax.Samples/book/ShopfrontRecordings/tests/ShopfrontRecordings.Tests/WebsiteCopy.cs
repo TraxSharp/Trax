@@ -172,11 +172,7 @@ internal static class WebsiteCopy
         var found = new JsonObject();
         foreach (var state in new[] { "Cart", "Address", "Payment", "Placing" })
             found[$"state:{state}"] = Find($"m.In(CheckoutState.{state})");
-        found["state:Placed"] =
-            Array.FindIndex(
-                lines,
-                l => string.Equals(l.Trim(), "CheckoutState.Placed,", StringComparison.Ordinal)
-            ) + 1;
+        found["state:Placed"] = Find(".OnDone(CheckoutState.Placed");
         found["state:Failed"] = Find(".OnFailed(CheckoutState.Failed)");
         found["event:start"] = Find(".Start<CheckoutStart>");
         foreach (var trigger in new[] { "SetLines", "SetAddress", "ChoosePayment", "PlaceOrder" })

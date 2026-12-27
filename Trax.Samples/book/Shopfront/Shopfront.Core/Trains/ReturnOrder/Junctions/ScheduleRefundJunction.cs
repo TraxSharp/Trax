@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
 using Shopfront.Trains.RefundReturn;
 using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
 using Trax.Scheduler.Services.TraxScheduler;
 
 namespace Shopfront.Trains.ReturnOrder.Junctions;
@@ -13,39 +12,40 @@ namespace Shopfront.Trains.ReturnOrder.Junctions;
 // nothing. The order is read here, where the customer is the caller, because the refund runs on
 // the worker, where nobody is.
 internal sealed class ScheduleRefundJunction(IShopfrontDbContext db, ITraxScheduler scheduler)
-    : EffectJunction<(ReturnOrderInput Return, ReturnOrderOutput Check), ReturnOrderOutput>
 {
     public const int MaxRetries = 2;
 
-    public override async Task<ReturnOrderOutput> Run(
-        (ReturnOrderInput Return, ReturnOrderOutput Check) input
+    public async Task<ReturnOrderOutput> Run(
+        ReturnOrderInput input,
+        ReturnOrderOutput check,
+        CancellationToken ct
     )
     {
-        if (!input.Check.Accepted)
-            return input.Check;
+        if (!check.Accepted)
+            return check;
 
-        var orderId = Guid.Parse(input.Return.OrderId, CultureInfo.InvariantCulture);
+        var orderId = Guid.Parse(input.OrderId, CultureInfo.InvariantCulture);
         var order = await db
             .Orders.AsNoTracking()
-            .SingleAsync(o => o.Id == orderId, CancellationToken)
+            .SingleAsync(o => o.Id == orderId, ct)
             .ConfigureAwait(false);
 
         await scheduler
             .ScheduleOnceAsync<IRefundReturnTrain, RefundReturnInput, RefundOutcome>(
-                $"refund-{input.Return.OrderId}",
+                $"refund-{input.OrderId}",
                 new RefundReturnInput
                 {
-                    OrderId = input.Return.OrderId,
+                    OrderId = input.OrderId,
                     CustomerId = order.CustomerId,
-                    Reason = input.Return.Reason,
+                    Reason = input.Reason,
                     Paid = order.Total,
                     TransactionId = order.TransactionId,
                 },
                 TimeSpan.Zero,
                 options => options.MaxRetries(MaxRetries),
-                CancellationToken
+                ct
             )
             .ConfigureAwait(false);
-        return input.Check;
+        return check;
     }
 }

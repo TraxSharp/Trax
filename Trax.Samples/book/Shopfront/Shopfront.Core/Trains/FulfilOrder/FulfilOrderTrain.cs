@@ -7,7 +7,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.FulfilOrder;
 
-public class FulfilOrderTrain : ServiceTrain<FulfilOrderInput, FulfilOrderOutput>, IFulfilOrderTrain
+public partial class FulfilOrderTrain : ServiceTrain<FulfilOrderInput, FulfilOrderOutput>
 {
     protected override Task<Either<Exception, FulfilOrderOutput>> Junctions() =>
         Parallel(p =>

@@ -96,9 +96,7 @@ using Shopfront.Trains.RefundReturn;
 using Shopfront.Trains.RefundReturn.Models;
 using Trax.Core.Extensions;
 using Trax.Effect.Data.InMemory.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
@@ -109,36 +107,34 @@ namespace Shopfront.Tests.IntegrationTests;
 public class RefundReturnTrainTests
 {
     private const string AdasOrder = "5d0c4b1e-8f8a-4c39-9a51-3e1f0b6f2a10";
-    private ServiceProvider? _provider;
+    private TrainTestHost? _host;
     private readonly List<string> _toStaff = [];
 
     [SetUp]
     public void BuildTheContainer()
     {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddShopfront(TestDatabase.ConnectionString);
-        services.AddSingleton<IStaffNotifier>(new ListStaffNotifier(_toStaff));
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory())
-                .AddMediator(typeof(IRefundReturnTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
         _toStaff.Clear();
+        _host = TrainTestHost
+            .For<IRefundReturnTrain>(services =>
+                services
+                    .AddShopfront(TestDatabase.ConnectionString)
+                    .AddSingleton<IStaffNotifier>(new ListStaffNotifier(_toStaff))
+            )
+            .Effects(effects => effects.UseInMemory())
+            .Build();
     }
 
     [TearDown]
     public async ValueTask DisposeTheContainer()
     {
-        if (_provider is not null)
-            await _provider.DisposeAsync().ConfigureAwait(false);
+        if (_host is not null)
+            await _host.DisposeAsync().ConfigureAwait(false);
     }
 
     private Task<RefundOutcome> Refund(string reason, decimal paid) =>
-        _provider
+        _host
             .NotNull()
-            .GetRequiredService<ITrainBus>()
-            .RunAsync<RefundOutcome>(
+            .Bus.RunAsync<RefundOutcome>(
                 new RefundReturnInput
                 {
                     OrderId = AdasOrder,
@@ -150,7 +146,7 @@ public class RefundReturnTrainTests
             );
 
     private FakePaymentProvider Payments =>
-        _provider.NotNull().GetRequiredService<FakePaymentProvider>();
+        _host.NotNull().Services.GetRequiredService<FakePaymentProvider>();
 
     [Test]
     public async Task RunAsync_ItArrivedBroken_RefundsEverything()

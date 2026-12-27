@@ -46,9 +46,8 @@ using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Enums;
 using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
+using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Effect.Models.Manifest;
-using Trax.Effect.Provider.Parameter.Extensions;
 using Trax.Mediator.Extensions;
 using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.Scheduling;
@@ -58,43 +57,25 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString =
     builder.Configuration.GetConnectionString("Shopfront")
     ?? throw new InvalidOperationException("ConnectionStrings:Shopfront is not set.");
-var development = builder.Environment.IsDevelopment();
 
 builder.Services.AddShopfront(connectionString);
 
-if (development)
-    builder.Services.AddTraxJwtAuth(jwt =>
-        jwt.UseSymmetricKey(DevJwt.Issuer, DevJwt.Audience, DevJwt.Key)
-    );
-else
-    builder.Services.AddTraxJwtAuth(
-        builder.Configuration["Auth:Authority"]
-            ?? throw new InvalidOperationException("Auth:Authority is not set."),
-        builder.Configuration["Auth:Audience"]
-            ?? throw new InvalidOperationException("Auth:Audience is not set.")
-    );
+// Tokens from Auth:Authority for Auth:Audience; in Development, from the hub's own /dev/token.
+builder.Services.AddTraxJwtAuth(builder.Configuration, builder.Environment);
 builder.Services.AddAuthorization();
 
 builder.Services.AddTrax(trax =>
     trax.AddEffects(effects =>
             effects
                 .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-                .AddDecisionRecording()
-                .AddJunctionEvents()
+                .RecordRuns(junctionData: true)
                 .AddLifecycleHook<StaffFailureHook>()
         )
         .AddMediator(typeof(Program).Assembly)
         .AddScheduler(scheduler =>
-        {
             // In Development, retries come seconds apart rather than minutes, to be watched.
-            if (development)
-                scheduler
-                    .DefaultRetryDelay(TimeSpan.FromSeconds(5))
-                    .MaxRetryDelay(TimeSpan.FromSeconds(30));
-
-            return scheduler
+            scheduler
+                .FastInDevelopment()
                 .Schedule<IStockReportTrain>(
                     ManifestNames.StockReport,
                     new StockReportInput(),
@@ -115,10 +96,10 @@ builder.Services.AddTrax(trax =>
                 .Schedule<IRestockTrain>(
                     ManifestNames.Restock,
                     new RestockInput { Threshold = 3 },
-                    development ? Every.Minutes(1) : Every.Hours(1),
+                    builder.Environment.IsDevelopment() ? Every.Minutes(1) : Every.Hours(1),
                     options => options.MaxRetries(2)
-                );
-        })
+                )
+        )
 );
 builder.Services.AddTraxGraphQL(graphql =>
     graphql
@@ -136,26 +117,19 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseTraxGraphQL();
 app.UseTraxApiDashboard(dashboard => dashboard.AllowAnonymousShell());
+app.MapTraxDevTokens();
 
-if (development)
+// Takes the fake supplier down, or brings it back.
+if (app.Environment.IsDevelopment())
 {
-    app.MapGet(
-            "/dev/token/{user}",
-            (string user, TimeProvider clock, bool staff = false) =>
-                DevJwt.Mint(user, staff ? Roles.Staff : Roles.Customer, clock)
-        )
-        .AllowAnonymous();
-
-    // Takes the fake supplier down, or brings it back.
     app.MapPost(
-            "/dev/supplier/{state}",
-            (string state, FakeSupplier supplier) =>
-            {
-                supplier.IsDown = state == "down";
-                return Results.NoContent();
-            }
-        )
-        .AllowAnonymous();
+        "/dev/supplier/{state}",
+        (string state, FakeSupplier supplier) =>
+        {
+            supplier.IsDown = string.Equals(state, "down", StringComparison.Ordinal);
+            return Results.NoContent();
+        }
+    );
 }
 
 await app.RunAsync();
@@ -167,8 +141,9 @@ What is new:
   failure makes it a dead letter.
 - **The backoff** spaces the retries out. The first waits `DefaultRetryDelay`, five minutes by
   default, and each one after it waits twice as long as the last, up to `MaxRetryDelay`, an hour by
-  default. Development uses five seconds and thirty, so the whole story takes less than a minute.
-  These are the scheduler's settings, shared by every manifest.
+  default. These are the scheduler's settings, shared by every manifest. **`FastInDevelopment()`**
+  makes them five seconds and thirty in Development only, so the whole story takes less than a
+  minute; anywhere else it changes nothing.
 - **`AddLifecycleHook<StaffFailureHook>()`** registers the hook. It goes last in `AddEffects`,
   after the effects that need the data provider before them.
 - **The restock runs every hour**, and every minute in Development.

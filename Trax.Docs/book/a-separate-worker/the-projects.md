@@ -12,7 +12,6 @@ moves:
   - Shopfront.csproj -> Shopfront.Hub/Shopfront.Hub.csproj
   - Program.cs -> Shopfront.Hub/Program.cs
   - appsettings.json -> Shopfront.Hub/appsettings.json
-  - Auth/DevJwt.cs -> Shopfront.Hub/Auth/DevJwt.cs
   - Auth/ -> Shopfront.Core/Auth/
   - Data/ -> Shopfront.Core/Data/
   - Extensions/ -> Shopfront.Core/Extensions/
@@ -43,6 +42,7 @@ the API around it:
     <PackageVersion Include="Trax.Api.Auth.Jwt" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.Dashboard" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -50,6 +50,7 @@ the API around it:
     <PackageVersion Include="Trax.Effect.Data.Postgres" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Data.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.JunctionProvider.Logging" Version="1.69.0" />
+    <PackageVersion Include="Trax.Effect.JunctionProvider.Progress" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Provider.Parameter" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator.Testing" Version="1.69.0" />
@@ -143,6 +144,7 @@ injection.
     <PackageReference Include="Trax.Api.Dashboard" />
     <PackageReference Include="Trax.Api.GraphQL" />
     <PackageReference Include="Trax.Effect.JunctionProvider.Logging" />
+    <PackageReference Include="Trax.Effect.JunctionProvider.Progress" />
     <PackageReference Include="Trax.Effect.Provider.Parameter" />
     <PackageReference Include="Trax.Scheduler" />
   </ItemGroup>
@@ -169,6 +171,7 @@ GraphQL, no console, no sign-in.
 
   <ItemGroup>
     <PackageReference Include="Trax.Effect.JunctionProvider.Logging" />
+    <PackageReference Include="Trax.Effect.JunctionProvider.Progress" />
     <PackageReference Include="Trax.Effect.Provider.Parameter" />
     <PackageReference Include="Trax.Scheduler" />
   </ItemGroup>
@@ -199,6 +202,7 @@ GraphQL, no console, no sign-in.
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Trax.Api.GraphQL.Testing" />
     <PackageReference Include="Trax.Core.Testing" />
     <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />

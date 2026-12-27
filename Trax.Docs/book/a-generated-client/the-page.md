@@ -13,8 +13,9 @@ follows: book/a-generated-client/generate-the-client
 # 17.6 The page
 
 `connection.ts` signs in and points the client at the hub. In Development the token comes from the
-hub's `/dev/token` endpoint, as it has for `curl`. A socket cannot carry a header, so the token goes
-in the socket's first message as well.
+hub's `/dev/token` endpoint, as it has for `curl`. `configureTrax` takes the hub's address and the
+token: requests go to its `/trax/graphql` with the token as a bearer header, and the socket, which
+cannot carry a header, sends it in its first message.
 
 ```ts file=web/src/connection.ts
 import { configureTrax } from "./trax/index.g";
@@ -22,17 +23,15 @@ import { configureTrax } from "./trax/index.g";
 const HUB = "http://localhost:5080";
 
 // Signs in as a customer with a Development token from the hub, and points the generated client at
-// it. Every request carries the token; the socket, which cannot carry a header, sends it when it
-// opens.
+// it.
 export async function signIn(user: string): Promise<void> {
-  const token = await (await fetch(`${HUB}/dev/token/${user}`)).text();
-  configureTrax({
-    url: `${HUB}/trax/graphql`,
-    socketUrl: `${HUB.replace("http", "ws")}/trax/graphql`,
-    headers: () => ({ Authorization: `Bearer ${token}` }),
-    connectionParams: () => ({ authToken: token }),
-    user,
+  const answer = await fetch(`${HUB}/dev/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: user, roles: ["Customer"] }),
   });
+  const { token } = (await answer.json()) as { token: string };
+  configureTrax({ hub: HUB, token, user });
 }
 ```
 
@@ -74,14 +73,14 @@ export function App() {
 
 The catalogue lists the products and buys one. A refusal a train meant the customer to read, a
 `TrainException`, arrives as a `TraxOperationError` with the train's message; anything else stays
-on the server, as it always has.
+on the server, as it always has. `CatalogueNode` is the type of one row the document asked for.
 
 ```tsx file=web/src/Catalogue.tsx
 import { useEffect, useState } from "react";
-import { catalogue, placeOrder, TraxOperationError, type CatalogueResult } from "./trax/index.g";
+import { catalogue, placeOrder, TraxOperationError, type CatalogueNode } from "./trax/index.g";
 
-// GraphQL lets every level be null, and the generated type says so.
-type Product = NonNullable<NonNullable<NonNullable<CatalogueResult>["nodes"]>[number]>;
+// GraphQL lets every node be null, and the generated type says so.
+type Product = NonNullable<CatalogueNode>;
 
 export function Catalogue({ onPlaced }: { onPlaced: (runId: string) => void }) {
   const [products, setProducts] = useState<Product[]>([]);
@@ -149,9 +148,9 @@ export function OrderProgress({ runId }: { runId: string }) {
 
 ```tsx file=web/src/MyOrders.tsx
 import { useEffect, useState } from "react";
-import { myOrders, type MyOrdersResult } from "./trax/index.g";
+import { myOrders, type MyOrdersNode } from "./trax/index.g";
 
-type Order = NonNullable<NonNullable<NonNullable<MyOrdersResult>["nodes"]>[number]>;
+type Order = NonNullable<MyOrdersNode>;
 
 export function MyOrders() {
   const [orders, setOrders] = useState<Order[]>([]);

@@ -14,41 +14,13 @@ follows: book/staff-decide-returns/staff-in-the-features
 
 `Refunding` runs `IApproveReturnTrain`. It takes the same input as the check and gives the same
 output, so it can reuse the check's last junction: the one that schedules the refund
-([chapter 16](/docs/book/refunding-a-return/schedule-it)). Its first junction is the decision staff
-already made.
-
-`Shopfront.Core/Trains/ApproveReturn/IApproveReturnTrain.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/ApproveReturn/IApproveReturnTrain.cs
-using Shopfront.Trains.ReturnOrder;
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.ApproveReturn;
-
-public interface IApproveReturnTrain : IServiceTrain<ReturnOrderInput, ReturnOrderOutput>;
-```
-
-`Shopfront.Core/Trains/ApproveReturn/Junctions/StaffAcceptedJunction.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/ApproveReturn/Junctions/StaffAcceptedJunction.cs
-using Shopfront.Trains.ReturnOrder;
-using Trax.Effect.Services.EffectJunction;
-
-namespace Shopfront.Trains.ApproveReturn.Junctions;
-
-// Staff accepted the return: it is refunded with no check of its own.
-internal sealed class StaffAcceptedJunction : EffectJunction<ReturnOrderInput, ReturnOrderOutput>
-{
-    public override Task<ReturnOrderOutput> Run(ReturnOrderInput input) =>
-        Task.FromResult(new ReturnOrderOutput(Accepted: true));
-}
-```
+([chapter 16](/docs/book/refunding-a-return/schedule-it)). Its first step is the decision staff
+already made, which needs no class: an inline step answers that the return is accepted.
 
 `Shopfront.Core/Trains/ApproveReturn/ApproveReturnTrain.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Trains/ApproveReturn/ApproveReturnTrain.cs
 using Shopfront.Auth;
-using Shopfront.Trains.ApproveReturn.Junctions;
 using Shopfront.Trains.ReturnOrder;
 using Shopfront.Trains.ReturnOrder.Junctions;
 using Trax.Core.Functional;
@@ -60,12 +32,16 @@ namespace Shopfront.Trains.ApproveReturn;
 // Run by a return's Refunding state, which staff put it in when they accept a return the check
 // could not decide. It refunds as the check's acceptance does; the run acts for the return's owner.
 [TraxAuthorize(Roles = Roles.Staff)]
-public class ApproveReturnTrain
-    : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>,
-        IApproveReturnTrain
+public partial class ApproveReturnTrain : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>
 {
     protected override Task<Either<Exception, ReturnOrderOutput>> Junctions() =>
-        Chain<StaffAcceptedJunction>().Chain<ScheduleRefundJunction>().Resolve();
+        // Staff accepted the return: it is refunded with no check of its own.
+        Chain(
+                "StaffAcceptedJunction",
+                (ReturnOrderInput _) => new ReturnOrderOutput(Accepted: true)
+            )
+            .Chain<ScheduleRefundJunction>()
+            .Resolve();
 }
 ```
 
@@ -78,7 +54,7 @@ order it reads is hers.
 
 ## SDK Reference
 
-> [Invoking trains](/docs/statemachine/invoking-trains) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize)
+> [Invoking trains](/docs/statemachine/invoking-trains) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [Chain](/docs/sdk-reference/train-methods/chain)
 
 ---
 

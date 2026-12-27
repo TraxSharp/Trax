@@ -59,12 +59,10 @@ using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Trains.PlaceOrder;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.Extensions;
 using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
+using Trax.Effect.JunctionProvider.Progress.Extensions;
 using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -76,13 +74,7 @@ var connectionString =
 builder.Services.AddShopfront(connectionString);
 
 builder.Services.AddTrax(trax =>
-    trax.AddEffects(effects =>
-            effects
-                .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-                .AddDecisionRecording()
-        )
+    trax.AddEffects(effects => effects.UsePostgres(connectionString).RecordRuns(junctionData: true))
         .AddMediator(typeof(Program).Assembly)
 );
 
@@ -108,10 +100,10 @@ app.MapPost(
 await app.RunAsync();
 ```
 
-`AddDecisionRecording` writes every question a run asks to `trax.decision`, with the answer, the
-decider that gave it, each shadow's answer and whether it agreed, and the track taken. It writes as
-each decision is made, before the train acts on it, so a run that fails afterwards still shows what
-it decided. It needs the data provider before it.
+`RecordRuns`, from chapter 3, already writes every question a run asks to `trax.decision`, with
+the answer, the decider that gave it, each shadow's answer and whether it agreed, and the track
+taken. It writes as each decision is made, before the train acts on it, so a run that fails
+afterwards still shows what it decided.
 
 Each answer is stored with a hash of the value it was about, not the value. Without a key the hash
 is a plain SHA-256; a deployment that wants it keyed sets one, as
@@ -119,7 +111,7 @@ is a plain SHA-256; a deployment that wants it keyed sets one, as
 
 ## SDK Reference
 
-> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [AddDecisionRecording](/docs/sdk-reference/configuration/add-decision-recording) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
+> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
 
 ---
 

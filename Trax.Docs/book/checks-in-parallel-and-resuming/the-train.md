@@ -24,7 +24,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.FulfilOrder;
 
-public class FulfilOrderTrain : ServiceTrain<FulfilOrderInput, FulfilOrderOutput>, IFulfilOrderTrain
+public partial class FulfilOrderTrain : ServiceTrain<FulfilOrderInput, FulfilOrderOutput>
 {
     protected override Task<Either<Exception, FulfilOrderOutput>> Junctions() =>
         Parallel(p =>
@@ -49,7 +49,7 @@ What is new:
   written on the parameter it is handed, `b.Chain<...>()`, the way a track of a `Switch` is. Each
   branch starts from a copy of the run's Memory and has a dependency injection scope of its own,
   so two branches never share a database context. When both have finished, what each returned
-  joins the run's Memory, and `BuyLabelJunction` reads both. The box and the rates take two
+  joins the run's Memory, and `BuyLabelJunction` takes both as parameters of its `Run`. The box and the rates take two
   seconds each, and the step takes two.
 - **What a branch may do** is checked when the process starts, like every chain. Two branches may
   not return the same type, since the join would have two values for one type, and a branch may

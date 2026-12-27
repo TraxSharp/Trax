@@ -22,7 +22,6 @@ Trains/
 ├── StockReport/
 │   ├── StockReportInput.cs
 │   ├── StockReportOutput.cs
-│   ├── IStockReportTrain.cs
 │   ├── StockReportTrain.cs
 │   ├── Junctions/
 │   │   └── CountStockJunction.cs
@@ -31,7 +30,6 @@ Trains/
 └── LowStockCheck/
     ├── LowStockCheckInput.cs
     ├── LowStockCheckOutput.cs
-    ├── ILowStockCheckTrain.cs
     ├── LowStockCheckTrain.cs
     └── Junctions/
         ├── FindLowStockJunction.cs
@@ -70,16 +68,6 @@ using Shopfront.Trains.StockReport.Models;
 namespace Shopfront.Trains.StockReport;
 
 public record StockReportOutput(DateTime TakenAt, int Units, IReadOnlyList<StockLine> Lines);
-```
-
-`Trains/StockReport/IStockReportTrain.cs`:
-
-```csharp compile=app file=Trains/StockReport/IStockReportTrain.cs
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.StockReport;
-
-public interface IStockReportTrain : IServiceTrain<StockReportInput, StockReportOutput>;
 ```
 
 `Trains/StockReport/Junctions/CountStockJunction.cs`:
@@ -130,14 +118,15 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.StockReport;
 
-public class StockReportTrain : ServiceTrain<StockReportInput, StockReportOutput>, IStockReportTrain
+public partial class StockReportTrain : ServiceTrain<StockReportInput, StockReportOutput>
 {
     protected override Task<Either<Exception, StockReportOutput>> Junctions() =>
         Chain<CountStockJunction>().Resolve();
 }
 ```
 
-The train carries no `[TraxAuthorize]` and no GraphQL attribute. Nobody asks for it: the scheduler
+As with `PlaceOrderTrain`, the generator writes `IStockReportTrain`, which the schedule names. The
+train carries no `[TraxAuthorize]` and no GraphQL attribute. Nobody asks for it: the scheduler
 runs it, as trusted infrastructure, and it is not part of the API.
 
 A scheduled run has no caller. The products have no owner, so the report reads them all; a train

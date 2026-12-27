@@ -34,9 +34,8 @@ public class OrderFilterTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<List<string>> OwnersSeenBy(IShopfrontCaller caller)
+    private static async Task<List<string>> OwnersSeenBy(ShopfrontDbContext db)
     {
-        var db = TestDatabase.NewContext(caller);
         await using (db.ConfigureAwait(false))
         {
             return await db
@@ -49,20 +48,24 @@ public class OrderFilterTests
 
     [Test]
     public async Task Orders_ACustomer_SeesOnlyTheirOwn() =>
-        (await OwnersSeenBy(TestCaller.Customer("TraxJwt:ada"))).Should().Equal("TraxJwt:ada");
+        (await OwnersSeenBy(TestDatabase.NewContext(TestCaller.Customer("ada"))))
+            .Should()
+            .Equal("TraxJwt:ada");
 
     [Test]
     public async Task Orders_Staff_SeeEveryOrder() =>
-        (await OwnersSeenBy(TestCaller.Staff)).Should().Equal("TraxJwt:ada", "TraxJwt:grace");
+        (await OwnersSeenBy(TestDatabase.NewContext(TestCaller.Staff)))
+            .Should()
+            .Equal("TraxJwt:ada", "TraxJwt:grace");
 
     [Test]
     public async Task Orders_Nobody_SeesNothing() =>
-        (await OwnersSeenBy(NoShopfrontCaller.Instance)).Should().BeEmpty();
+        (await OwnersSeenBy(TestDatabase.NobodysContext())).Should().BeEmpty();
 
     [Test]
     public async Task Items_ACustomer_SeesOnlyTheirOrdersItems()
     {
-        await using var db = TestDatabase.NewContext(TestCaller.Customer("TraxJwt:ada"));
+        await using var db = TestDatabase.NewContext(TestCaller.Customer("ada"));
 
         (await db.Set<OrderItem>().CountAsync()).Should().Be(1);
     }

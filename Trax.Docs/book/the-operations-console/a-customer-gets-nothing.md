@@ -15,7 +15,8 @@ follows: book/the-operations-console/open-it
 The console's requests are ordinary GraphQL, so the gate is easy to see from `curl`. As staff:
 
 ```bash
-LIN=$(curl -s 'http://localhost:5080/dev/token/lin?staff=true')
+LIN=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"lin","roles":["Staff"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $LIN" \
   -H 'Content-Type: application/json' \
   -d '{"query":"{ operations { executions(take: 2) { items { name trainState failureJunction } } } }"}'
@@ -28,7 +29,8 @@ curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $LIN" \
 As a customer, the same request is refused:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $ADA" \
   -H 'Content-Type: application/json' \
   -d '{"query":"{ operations { executions(take: 2) { items { name } } } }"}'

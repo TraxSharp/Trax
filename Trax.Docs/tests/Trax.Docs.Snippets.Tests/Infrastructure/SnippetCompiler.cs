@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Trax.Effect.Generators;
 
 namespace Trax.Docs.Snippets.Tests.Infrastructure;
 
@@ -73,6 +74,7 @@ public static partial class SnippetCompiler
         "Microsoft.VisualStudio.TestPlatform",
         "Microsoft.VisualStudio.CodeCoverage",
         "testhost",
+        "Trax.Effect.Generators",
     ];
 
     /// <summary>
@@ -268,6 +270,9 @@ public static partial class SnippetCompiler
                     ImplicitUsings,
                     references,
                     $"[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"{TestsAssemblyName}\")]"
+                        // The Web SDK's generator makes a top-level program public, so a test
+                        // project can derive from a fixture of it.
+                        + (unit.IsTests ? "\npublic partial class Program;" : "")
                 )
                 .ConfigureAwait(false);
             return Report(
@@ -331,17 +336,7 @@ public static partial class SnippetCompiler
             ),
         };
 
-        foreach (var fence in fences)
-            trees.Add(
-                CSharpSyntaxTree.ParseText(
-                    string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"#line {fence.FirstCodeLine} \"{fence.Page}\"\n{fence.Code}\n"
-                    ),
-                    ParseOptions,
-                    path: fence.Page
-                )
-            );
+        trees.AddRange(fences.Select(FenceTree));
 
         // The context files join the project; a test project sees them through its reference.
         foreach (var context in withContext ? ContextFilesFor(page) : [])
@@ -353,11 +348,27 @@ public static partial class SnippetCompiler
                 )
             );
 
+        if (
+            string.Equals(assemblyName, TestsAssemblyName, StringComparison.Ordinal)
+            && page.StartsWith(BookProject.Folder, StringComparison.Ordinal)
+        )
+            trees.AddRange(await BookTestsClientAsync().ConfigureAwait(false));
+
+        return Compile(assemblyName, trees, references);
+    }
+
+    // The project as the SDK builds it: an executable when a file holds top-level statements, and
+    // Trax.Effect's generator run over it, as it runs in every project that references the package.
+    private static CSharpCompilation Compile(
+        string assemblyName,
+        List<SyntaxTree> trees,
+        IEnumerable<MetadataReference> references
+    )
+    {
         var executable = trees.Exists(t =>
             t.GetCompilationUnitRoot().Members.OfType<GlobalStatementSyntax>().Any()
         );
-
-        return CSharpCompilation.Create(
+        var compilation = CSharpCompilation.Create(
             assemblyName,
             trees,
             references,
@@ -367,6 +378,53 @@ public static partial class SnippetCompiler
                 specificDiagnosticOptions: MSBuildNoWarn
             )
         );
+        CSharpGeneratorDriver
+            .Create(new TrainInterfaceGenerator())
+            .WithUpdatedParseOptions(ParseOptions)
+            .RunGeneratorsAndUpdateCompilation(compilation, out var generated, out _);
+        return (CSharpCompilation)generated;
+    }
+
+    // A fence as its own file, mapped back to the page it is on.
+    private static SyntaxTree FenceTree(Fence fence) =>
+        CSharpSyntaxTree.ParseText(
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"#line {fence.FirstCodeLine} \"{fence.Page}\"\n{fence.Code}\n"
+            ),
+            ParseOptions,
+            path: fence.Page
+        );
+
+    // The book's test project holds the C# client trax client writes from the storefront's
+    // manifest, which the book runs and does not print: the sample's copy stands in for it.
+    private static async Task<List<SyntaxTree>> BookTestsClientAsync()
+    {
+        var folder = Path.Combine(
+            RepoRoot.Monorepo,
+            "Trax.Samples",
+            "book",
+            "Shopfront",
+            "tests",
+            "Shopfront.Tests",
+            "Generated"
+        );
+        var trees = new List<SyntaxTree>();
+        if (!Directory.Exists(folder))
+            return trees;
+        foreach (
+            var file in Directory
+                .EnumerateFiles(folder, "*.g.cs", SearchOption.AllDirectories)
+                .Order(StringComparer.Ordinal)
+        )
+            trees.Add(
+                CSharpSyntaxTree.ParseText(
+                    await File.ReadAllTextAsync(file).ConfigureAwait(false),
+                    ParseOptions,
+                    path: file
+                )
+            );
+        return trees;
     }
 
     private static IReadOnlyList<string> Report(CSharpCompilation compilation) =>

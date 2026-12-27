@@ -12,8 +12,11 @@ export type MyOrdersResult = {
     id: string;
     total: number;
     placedAt: string;
-  } | null> | null;
+  }> | null;
 } | null;
+
+/** One node of the page 'MyOrders' answers. */
+export type MyOrdersNode = NonNullable<NonNullable<MyOrdersResult>["nodes"]>[number];
 
 /** Requires a signed-in caller. The host checks it either way. */
 export function myOrders(): Promise<MyOrdersResult> {

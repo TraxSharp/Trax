@@ -90,57 +90,48 @@ internal class ReserveStockJunction(Catalogue catalogue, ILogger<ReserveStockJun
 ```csharp compile=app file=Trains/PlaceOrder/Junctions/TakePaymentJunction.cs
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class TakePaymentJunction(IPaymentProvider payments, ILogger<TakePaymentJunction> logger)
-    : EffectJunction<(PlaceOrderInput Order, PricedCart Cart), Payment>
+internal sealed class TakePaymentJunction(
+    IPaymentProvider payments,
+    ILogger<TakePaymentJunction> logger
+)
 {
-    public override async Task<Payment> Run((PlaceOrderInput Order, PricedCart Cart) input)
+    public async Task<Payment> Run(PlaceOrderInput order, PricedCart cart, CancellationToken ct)
     {
-        var transactionId = await payments.Charge(
-            input.Order.CustomerId,
-            input.Cart.Total,
-            CancellationToken
-        );
-        logger.LogInformation(
-            "Charged {Total} as {TransactionId}",
-            input.Cart.Total,
-            transactionId
-        );
-        return new Payment(transactionId, input.Cart.Total);
+        var transactionId = await payments
+            .Charge(order.CustomerId, cart.Total, ct)
+            .ConfigureAwait(false);
+        logger.LogInformation("Charged {Total} as {TransactionId}", cart.Total, transactionId);
+        return new Payment(transactionId, cart.Total);
     }
 }
 ```
 
-`TakePaymentJunction` takes a tuple. It needs the customer, which is on the input, and the total,
-which is on the priced cart, so it asks for both.
+`TakePaymentJunction` needs two values: the customer, which is on the input, and the total, which
+is on the priced cart. A junction that reads more than one value has no base class. It is a class
+with one public `Run` method, and each parameter is a value the train hands it.
 
-It also hands the payment provider its `CancellationToken`. Every junction has one, the token the
-train was run with, and a junction passes it to everything it waits on. When the customer gives
-up on the request, the charge is abandoned with it instead of running on for nobody.
+The last parameter is the `CancellationToken` the train was run with, and the junction passes it to
+everything it waits on. When the customer gives up on the request, the charge is abandoned with it
+instead of running on for nobody. An `EffectJunction` has the same token as its `CancellationToken`
+property.
 
 `Trains/PlaceOrder/Junctions/ConfirmOrderJunction.cs`:
 
 ```csharp compile=app file=Trains/PlaceOrder/Junctions/ConfirmOrderJunction.cs
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class ConfirmOrderJunction(ILogger<ConfirmOrderJunction> logger)
-    : EffectJunction<(PricedCart Cart, Payment Payment), PlaceOrderOutput>
+internal sealed class ConfirmOrderJunction(ILogger<ConfirmOrderJunction> logger)
 {
-    public override Task<PlaceOrderOutput> Run((PricedCart Cart, Payment Payment) input)
+    public PlaceOrderOutput Run(PricedCart cart, Payment payment)
     {
-        var output = new PlaceOrderOutput(
-            Guid.NewGuid(),
-            input.Cart.Total,
-            input.Payment.TransactionId
-        );
+        var output = new PlaceOrderOutput(Guid.NewGuid(), cart.Total, payment.TransactionId);
         logger.LogInformation("Confirmed order {OrderId}", output.OrderId);
-        return Task.FromResult(output);
+        return output;
     }
 }
 ```

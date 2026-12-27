@@ -4,8 +4,8 @@ export { configureTrax, requireSecureSocket, TraxOperationError, type TraxConnec
 export { checkout, checkoutServer, useCheckout, useRememberedCheckout } from "./checkout/checkout.client.g";
 export { orderReturn, orderReturnServer, useOrderReturn, useRememberedOrderReturn } from "./order-return/order-return.client.g";
 export type * from "./types.g";
-export { catalogue, type CatalogueResult } from "./documents/catalogue.g";
-export { myOrders, type MyOrdersResult } from "./documents/myOrders.g";
+export { catalogue, type CatalogueResult, type CatalogueNode } from "./documents/catalogue.g";
+export { myOrders, type MyOrdersResult, type MyOrdersNode } from "./documents/myOrders.g";
 export { placeOrder, type PlaceOrderResult } from "./documents/placeOrder.g";
 export { readRunProgress, followRunProgress, useRunProgress, runProgressDocumentId, runProgressEventsDocumentId, type RunProgress, type RunProgressEvent, type RunProgressView } from "./progress.g";
-export { readReturnsView, type ReturnsViewResult, returnsViewDocumentId, watchReturnsView, returnsViewPushDocumentId } from "./views.g";
+export { readReturnsView, type ReturnsViewResult, returnsViewDocumentId, watchReturnsView, returnsViewPushDocumentId, useReturnsView } from "./views.g";

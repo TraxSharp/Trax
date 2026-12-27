@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { myOrders, type MyOrdersResult } from "./trax/index.g";
+import { myOrders, type MyOrdersNode } from "./trax/index.g";
 
-type Order = NonNullable<NonNullable<NonNullable<MyOrdersResult>["nodes"]>[number]>;
+type Order = NonNullable<MyOrdersNode>;
 
 // The orders the signed-in person may read: a customer's own, or every order for staff.
 export function MyOrders({ title = "Your orders" }: { title?: string }) {

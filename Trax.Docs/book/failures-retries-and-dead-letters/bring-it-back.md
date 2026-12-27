@@ -21,7 +21,8 @@ was fixed. In the console, open it under **Dead letters** and choose **Requeue**
 member of staff:
 
 ```bash
-LIN=$(curl -s 'http://localhost:5080/dev/token/lin?staff=true')
+LIN=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"lin","roles":["Staff"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $LIN" \
   -H 'Content-Type: application/json' \
   -d '{"query":"{ operations { deadLetters { deadLetters(take: 5) { items { id manifestName status reason } } } } }"}'

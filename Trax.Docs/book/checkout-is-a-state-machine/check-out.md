@@ -15,7 +15,8 @@ follows: book/checkout-is-a-state-machine/serve-it
 Start the hub and the worker as before, and sign in as `ada`. Start a checkout:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | jq -r .token)
 G=http://localhost:5080/trax/graphql
 curl -s $G -H "Authorization: Bearer $ADA" -H 'Content-Type: application/json' \
   -d '{"query":"mutation { machines { checkout { start(requestId: \"r-1\") { id state dueAt } } } }"}'

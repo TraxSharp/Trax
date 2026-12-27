@@ -12,60 +12,30 @@ follows: book/the-operations-console/a-customer-gets-nothing
 
 # 8.7 Test it
 
-The host tests check the gate both ways, and that the console is served.
+The host tests check the gate both ways, and that the console is served. They start the hub
+through the same fixture as `HostTests`.
 
 `tests/Shopfront.Tests/IntegrationTests/ConsoleTests.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/ConsoleTests.cs
 using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shopfront.Auth;
 using Trax.Core.Extensions;
 
 namespace Shopfront.Tests.IntegrationTests;
 
-[TestFixture]
-public class ConsoleTests
+public class ConsoleTests : ShopHubTests
 {
     private const string Executions =
         "{ operations { executions(take: 10) { items { name trainState } } } }";
 
-    private WebApplicationFactory<Program>? _app;
-
-    [SetUp]
-    public async Task StartTheApplication()
-    {
-        await TestDatabase.Reset();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString)
-        );
-    }
-
-    [TearDown]
-    public async ValueTask StopTheApplication()
-    {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private HttpClient SignedIn(string user, string role)
-    {
-        var client = _app.NotNull().CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            DevJwt.Mint(user, role, TimeProvider.System)
-        );
-        return client;
-    }
+    private HttpClient SignedIn(string user, string role) => Hub.As(user, role);
 
     [Test]
     public async Task Console_IsServed()
     {
-        var response = await _app.NotNull().CreateClient().GetAsync("/trax/dashboard/");
+        var response = await Hub.Anonymous().GetAsync("/trax/dashboard/");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -111,7 +81,7 @@ public class ConsoleTests
     [Test]
     public async Task Executions_Anonymous_IsNotAuthorized()
     {
-        var response = await _app.NotNull().CreateClient().Post(Executions);
+        var response = await Hub.Anonymous().Post(Executions);
 
         response.ErrorCodes().Should().Contain("TRAX_AUTHORIZATION");
     }

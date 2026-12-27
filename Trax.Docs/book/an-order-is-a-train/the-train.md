@@ -12,16 +12,6 @@ follows: book/an-order-is-a-train/the-junctions
 
 # 1.6 The train
 
-`Trains/PlaceOrder/IPlaceOrderTrain.cs`:
-
-```csharp compile=app file=Trains/PlaceOrder/IPlaceOrderTrain.cs
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.PlaceOrder;
-
-public interface IPlaceOrderTrain : IServiceTrain<PlaceOrderInput, PlaceOrderOutput>;
-```
-
 `Trains/PlaceOrder/PlaceOrderTrain.cs`:
 
 ```csharp compile=app file=Trains/PlaceOrder/PlaceOrderTrain.cs
@@ -31,7 +21,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.PlaceOrder;
 
-public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, IPlaceOrderTrain
+public partial class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>
 {
     protected override Task<Either<Exception, PlaceOrderOutput>> Junctions() =>
         Chain<PriceCartJunction>()
@@ -53,12 +43,13 @@ own ([Memory](/docs/core/memory#storage-by-type)).
 Nothing reads the `StockReservation` yet. In chapter 3 the payment starts failing, and
 `TakePaymentJunction` takes the reservation too, to give the stock back before the order stops.
 
-`IPlaceOrderTrain` is how the rest of the application asks for the train, and its full name is the
-name Trax records each run under.
+The class is `partial`, and that is all it takes for Trax.Effect's source generator to write
+`IPlaceOrderTrain` beside it, in the same namespace. The interface is how the rest of the
+application asks for the train, and its full name is the name Trax records each run under.
 
 ## SDK Reference
 
-> [Junctions](/docs/sdk-reference/train-methods/junctions) | [Chain](/docs/sdk-reference/train-methods/chain) | [Run / RunEither](/docs/sdk-reference/train-methods/run) | [TrainException](/docs/sdk-reference/trains-and-junctions/train-exception) | [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters) | [AddMediator](/docs/sdk-reference/configuration/add-mediator)
+> [Junctions](/docs/sdk-reference/train-methods/junctions) | [Chain](/docs/sdk-reference/train-methods/chain) | [ServiceTrain](/docs/sdk-reference/trains-and-junctions/service-train) | [Run / RunEither](/docs/sdk-reference/train-methods/run) | [TrainException](/docs/sdk-reference/trains-and-junctions/train-exception) | [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters) | [AddMediator](/docs/sdk-reference/configuration/add-mediator)
 
 ---
 

@@ -114,16 +114,14 @@ m.In(CheckoutState.Payment)
     .To(CheckoutState.Placing);
 // ...
 m.In(CheckoutState.Placing)
-    .Context<CheckoutContext>()
-    .Invokes<IPlaceOrderTrain, PlaceOrderInput, PlaceOrderOutput>(OrderFor)
-    .OnDone(
-        CheckoutState.Placed,
-// ...
+    .Context<PlacingContext>()
+    .Invokes<IPlaceOrderTrain>()
+    .Takes((PlacingContext c) => c.Lines, c => c.PaymentToken)
+    .OnDone(CheckoutState.Placed, reduce: SetFromInput((PlacedContext c) => c.OrderId))
     .OnFailed(CheckoutState.Failed)
     .OnCancelled(CheckoutState.Failed);
 
 m.In(CheckoutState.Failed)
-    .Context<CheckoutContext>()
     .On(CheckoutTrigger.Retry)
     .Requires(Roles.Customer)
     .To(CheckoutState.Placing);
@@ -134,7 +132,8 @@ m.In(CheckoutState.Failed)
 - `AnyAuthenticated` and `Requires` say who may send it.
 - `When` is the guard, and `Because` is the reason the client gets back when it fails, written
   next to the rule.
-- `Invokes` names the train a state runs, and `OnDone` and `OnFailed` where its result leads.
+- `Invokes` names the train a state runs, `Takes` what of the checkout it is given, and `OnDone` and
+  `OnFailed` where its result leads.
 
 That is all you write for the checkout's rules. From it, Trax serves each move as a GraphQL
 mutation, generates a TypeScript client that knows which moves each state allows, stores each

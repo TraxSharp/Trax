@@ -19,7 +19,8 @@ dotnet run --urls http://localhost:5080
 Mint a token for a member of staff and copy it:
 
 ```bash
-curl -s 'http://localhost:5080/dev/token/lin?staff=true'
+curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"lin","roles":["Staff"]}' | jq -r .token
 ```
 
 Open `http://localhost:5080/trax/dashboard` and paste the token when the console asks for a
@@ -33,9 +34,6 @@ chapter 3, the declined card:
 - **Input and output** is the stored JSON. The receipt link on a completed order's output is
   `{"_redacted": true}`, as `[TraxSensitive]` made it.
 - **Timeline** is the run's junctions in order, each with its timing, the step that failed marked.
-  For this run it says no steps were recorded: steps come from junction events, which the hub has
-  recorded only since chapter 7 added `AddJunctionEvents()`. Open an order placed since then, such
-  as the declined card from chapter 7, to see them.
 - **Decisions** shows the fraud check of every run since chapter 5: the live rule's answer, the
   shadow's, and whether they agreed.
 

@@ -126,7 +126,7 @@
       "project": "book/Shopfront/Shopfront.slnx",
       "upstream": ["Trax.Api", "Trax.Cli"],
       "paths": ["Trax.Samples/book/"],
-      "dotnet": { "api-dashboard": true, "web": "book/Shopfront/web", "postgres": "shopfront", "postgres-user": "postgres", "postgres-password": "shopfront", "rabbitmq": true, "rabbitmq-user": "guest", "rabbitmq-password": "guest", "databases": [], "timeout": 15, "test-args": "" }
+      "dotnet": { "api-dashboard": true, "state-machine": true, "web": "book/Shopfront/web", "postgres": "shopfront", "postgres-user": "postgres", "postgres-password": "shopfront", "rabbitmq": true, "rabbitmq-user": "guest", "rabbitmq-password": "guest", "databases": [], "timeout": 15, "test-args": "" }
     },
     {
       "name": "book-sample-plain",

@@ -28,6 +28,7 @@ needs from here on. `Directory.Packages.props` gains its version:
     <PackageVersion Include="Trax.Api.Auth.Jwt" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.Dashboard" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -35,6 +36,7 @@ needs from here on. `Directory.Packages.props` gains its version:
     <PackageVersion Include="Trax.Effect.Data.Postgres" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Data.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.JunctionProvider.Logging" Version="1.69.0" />
+    <PackageVersion Include="Trax.Effect.JunctionProvider.Progress" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Provider.Parameter" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator.Testing" Version="1.69.0" />
@@ -84,6 +86,7 @@ and the test project references it:
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Trax.Api.GraphQL.Testing" />
     <PackageReference Include="Trax.Core.Testing" />
     <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />
@@ -172,49 +175,23 @@ public class StockJunctionTests
 }
 ```
 
-The host test checks what the host declares: both manifests, the check after the report.
+The host test checks what the host declares, through the hub fixture: both manifests, the check
+after the report.
 
 `tests/Shopfront.Tests/IntegrationTests/ScheduleTests.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/ScheduleTests.cs
-using System.Net.Http.Headers;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shopfront.Auth;
 using Trax.Core.Extensions;
 
 namespace Shopfront.Tests.IntegrationTests;
 
-[TestFixture]
-public class ScheduleTests
+public class ScheduleTests : ShopHubTests
 {
-    private WebApplicationFactory<Program>? _app;
-
-    [SetUp]
-    public async Task StartTheApplication()
-    {
-        await TestDatabase.Reset();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString)
-        );
-    }
-
-    [TearDown]
-    public async ValueTask StopTheApplication()
-    {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
-    }
-
     [Test]
     public async Task Manifests_TheReportAndTheCheckAreScheduled()
     {
-        var client = _app.NotNull().CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            DevJwt.Mint("lin", Roles.Staff, TimeProvider.System)
-        );
+        var client = Hub.As("lin", Roles.Staff);
 
         var response = await client.Post(
             "{ operations { manifests(take: 10) { items { externalId cronExpression } } } }"

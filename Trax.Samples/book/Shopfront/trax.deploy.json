@@ -20,9 +20,9 @@
     "Auth__Authority",
     "Auth__Audience",
     "Storefront__Origin",
-    "Broadcast__AllowInsecureTransport"
+    "RabbitMq__AllowInsecureTransport"
   ],
-  "secrets": ["Broadcast__SigningKey"],
+  "secrets": ["RabbitMq__SigningKey"],
   "environments": {
     "local": { "target": "compose", "drainTimeout": "00:05:00" },
     "cluster": {
@@ -36,7 +36,7 @@
         "Auth__Authority": "https://login.example.com/",
         "Auth__Audience": "shopfront",
         "Storefront__Origin": "https://shop.example.com",
-        "Broadcast__AllowInsecureTransport": "true"
+        "RabbitMq__AllowInsecureTransport": "true"
       }
     }
   }

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Metadata;
 using Shopfront.Data;
 using Shopfront.Data.Models;
 using Shopfront.Trains.PlaceOrder;
+using Trax.Api.Auth;
 using Trax.Core.Testing;
 using Trax.Core.Testing.Fixtures;
 using Trax.Effect.Data.Testing;
@@ -43,7 +44,7 @@ public static class ArchitectureGuards
                 var options = new DbContextOptionsBuilder<ShopfrontDbContext>()
                     .UseNpgsql("Host=localhost;Database=model_only")
                     .Options;
-                using var context = new ShopfrontDbContext(options, NoShopfrontCaller.Instance);
+                using var context = new ShopfrontDbContext(options);
                 return [context.Model];
             }
         }
@@ -52,7 +53,7 @@ public static class ArchitectureGuards
             new()
             {
                 OwnerType = typeof(Order),
-                PrincipalAccessorType = typeof(IShopfrontCaller),
+                PrincipalAccessorType = typeof(TraxCaller),
                 OwnerIdProperties = new HashSet<string>(StringComparer.Ordinal)
                 {
                     nameof(Order.CustomerId),

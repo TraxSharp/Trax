@@ -1,9 +1,8 @@
 using Shopfront.Inventory;
-using Shopfront.Machines;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Exceptions;
-using Trax.Effect.Services.EffectJunction;
+using Trax.StateMachine.Persistence;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
@@ -13,36 +12,20 @@ internal sealed class TakePaymentJunction(
     IServiceProvider services,
     ILogger<TakePaymentJunction> logger
 )
-    : EffectJunction<
-        (Customer Customer, PlaceOrderInput Order, PricedCart Cart, StockReservation Reservation),
-        Payment
-    >
 {
-    public override async Task<Payment> Run(
-        (
-            Customer Customer,
-            PlaceOrderInput Order,
-            PricedCart Cart,
-            StockReservation Reservation
-        ) input
+    public async Task<Payment> Run(
+        Customer customer,
+        PlaceOrderInput order,
+        PricedCart cart,
+        StockReservation reservation,
+        CancellationToken ct
     )
     {
-        // Every try of one checkout's order carries the same key, so a retry is never charged twice.
-        var idempotencyKey = InvokedRuns.Current(services) is { } checkout
-            ? $"checkout:{checkout.InstanceId}"
-            : null;
-
         ChargeResult charge;
         try
         {
             charge = await payments
-                .Charge(
-                    input.Customer.Id,
-                    input.Order.PaymentToken,
-                    input.Cart.Total,
-                    idempotencyKey,
-                    CancellationToken
-                )
+                .Charge(customer.Id, order.PaymentToken, cart.Total, IdempotencyKey(), ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -50,12 +33,9 @@ internal sealed class TakePaymentJunction(
             // However the charge failed, the order stops here, so its stock goes back, even when
             // the run itself was cancelled.
             await catalogue
-                .Release(
-                    [.. input.Cart.Lines.Select(l => (l.Sku, l.Quantity))],
-                    CancellationToken.None
-                )
+                .Release([.. cart.Lines.Select(l => (l.Sku, l.Quantity))], CancellationToken.None)
                 .ConfigureAwait(false);
-            logger.LogInformation("Released reservation {ReservationId}", input.Reservation.Id);
+            logger.LogInformation("Released reservation {ReservationId}", reservation.Id);
 
             if (ex is PaymentDeclinedException)
                 throw new TrainException(ex.Message);
@@ -64,9 +44,25 @@ internal sealed class TakePaymentJunction(
 
         logger.LogInformation(
             "Charged {Total} as {TransactionId}",
-            input.Cart.Total,
+            cart.Total,
             charge.TransactionId
         );
-        return new Payment(charge.TransactionId, input.Cart.Total, charge.ReceiptUrl);
+        return new Payment(charge.TransactionId, cart.Total, charge.ReceiptUrl);
+    }
+
+    // Every try of one checkout's order carries the same key, so a retry is never charged twice.
+    // InvokedRun resolves only in a run a machine invoked, and throws in any other.
+    private string? IdempotencyKey()
+    {
+        try
+        {
+            return services.GetService<InvokedRun>() is { } checkout
+                ? $"checkout:{checkout.InstanceId}"
+                : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

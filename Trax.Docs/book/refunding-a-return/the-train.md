@@ -38,17 +38,6 @@ public record RefundReturnInput : IManifestProperties
 }
 ```
 
-`Shopfront.Core/Trains/RefundReturn/IRefundReturnTrain.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/IRefundReturnTrain.cs
-using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.RefundReturn;
-
-public interface IRefundReturnTrain : IServiceTrain<RefundReturnInput, RefundOutcome>;
-```
-
 `Shopfront.Core/Trains/RefundReturn/Models/RefundAmount.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/Models/RefundAmount.cs
@@ -80,6 +69,7 @@ The chain:
 `Shopfront.Core/Trains/RefundReturn/RefundReturnTrain.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/RefundReturnTrain.cs
+using System.Globalization;
 using Shopfront.Returns;
 using Shopfront.Trains.RefundReturn.Junctions;
 using Shopfront.Trains.RefundReturn.Models;
@@ -90,18 +80,51 @@ namespace Shopfront.Trains.RefundReturn;
 
 // Scheduled by the return check once it accepts a return, with retries. A retry runs from the
 // top with both answers replayed, or, once the refund is made, from the checkpoint.
-public class RefundReturnTrain : ServiceTrain<RefundReturnInput, RefundOutcome>, IRefundReturnTrain
+public partial class RefundReturnTrain : ServiceTrain<RefundReturnInput, RefundOutcome>
 {
+    public const decimal ReturnPostage = 4.95m;
+
     protected override Task<Either<Exception, RefundOutcome>> Junctions() =>
-        Chain<LoadRefundCaseJunction>()
+        // The case the questions are asked about: the order, why it came back and what was paid.
+        Chain(
+                "LoadRefundCaseJunction",
+                (RefundReturnInput r) =>
+                    new RefundCase(
+                        Guid.Parse(r.OrderId, CultureInfo.InvariantCulture),
+                        r.CustomerId,
+                        r.Reason,
+                        r.Paid,
+                        r.TransactionId
+                    )
+            )
             // One call asks both questions about the customer's reason.
             .Decide<RefundCase>(q =>
                 q.Choice<WhatWentWrong>().YesNo<RefundWithoutACheck>().DecidedBy<ReturnReader>()
             )
             .Switch<WhatWentWrong>(fault =>
                 fault
-                    .When(WhatWentWrong.OurMistake, t => t.Chain<RefundInFullJunction>())
-                    .When(WhatWentWrong.ChangedMind, t => t.Chain<RefundLessPostageJunction>())
+                    // Our mistake: everything paid comes back, and the shop pays for the return.
+                    .When(
+                        WhatWentWrong.OurMistake,
+                        t =>
+                            t.Chain(
+                                "RefundInFullJunction",
+                                (RefundCase r) => new RefundAmount(r.Paid, "in full")
+                            )
+                    )
+                    // The customer changed their mind: the return postage comes off.
+                    .When(
+                        WhatWentWrong.ChangedMind,
+                        t =>
+                            t.Chain(
+                                "RefundLessPostageJunction",
+                                (RefundCase r) =>
+                                    new RefundAmount(
+                                        Math.Max(r.Paid - ReturnPostage, 0m),
+                                        "less the return postage"
+                                    )
+                            )
+                    )
             )
             .Gate<RefundWithoutACheck>(check =>
                 check
@@ -121,99 +144,43 @@ Read it top to bottom:
 2. **`Decide`** asks both questions of the return reader and stores the answers. It routes nothing.
 3. **`Switch<WhatWentWrong>`** routes on the first answer: our mistake refunds in full, a change of
    mind keeps the return postage.
+
+`LoadRefundCaseJunction`, `RefundInFullJunction` and `RefundLessPostageJunction` are inline
+steps: a name and a lambda whose parameters are the values it reads from Memory. Each is a line of
+arithmetic, so a class of its own would only hold the line. The run records an inline step under
+its name, as it records a junction. A lambda may read only its parameters: one that captures
+anything is refused when the chain is read.
 4. **`Gate<RefundWithoutACheck>`** routes on the second: at 0.8 or more the refund is paid,
    below it staff are asked to look.
 5. **`Checkpoint<RefundOutcome>`** stores the outcome once either track has made one.
 6. **`EmailCustomer`** tells the customer.
 
-The junctions:
-
-`Shopfront.Core/Trains/RefundReturn/Junctions/LoadRefundCaseJunction.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/Junctions/LoadRefundCaseJunction.cs
-using System.Globalization;
-using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
-
-namespace Shopfront.Trains.RefundReturn.Junctions;
-
-// The case the questions are asked about: the order, why it came back and what was paid for it.
-internal sealed class LoadRefundCaseJunction : EffectJunction<RefundReturnInput, RefundCase>
-{
-    public override Task<RefundCase> Run(RefundReturnInput input) =>
-        Task.FromResult(
-            new RefundCase(
-                Guid.Parse(input.OrderId, CultureInfo.InvariantCulture),
-                input.CustomerId,
-                input.Reason,
-                input.Paid,
-                input.TransactionId
-            )
-        );
-}
-```
-
-`Shopfront.Core/Trains/RefundReturn/Junctions/RefundInFullJunction.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/Junctions/RefundInFullJunction.cs
-using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
-
-namespace Shopfront.Trains.RefundReturn.Junctions;
-
-// Our mistake: everything the customer paid comes back, and the shop pays for the return.
-internal sealed class RefundInFullJunction : EffectJunction<RefundCase, RefundAmount>
-{
-    public override Task<RefundAmount> Run(RefundCase refund) =>
-        Task.FromResult(new RefundAmount(refund.Paid, "in full"));
-}
-```
-
-`Shopfront.Core/Trains/RefundReturn/Junctions/RefundLessPostageJunction.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/Junctions/RefundLessPostageJunction.cs
-using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
-
-namespace Shopfront.Trains.RefundReturn.Junctions;
-
-// The customer changed their mind: the return postage comes off the refund.
-internal sealed class RefundLessPostageJunction : EffectJunction<RefundCase, RefundAmount>
-{
-    public const decimal ReturnPostage = 4.95m;
-
-    public override Task<RefundAmount> Run(RefundCase refund) =>
-        Task.FromResult(
-            new RefundAmount(
-                Math.Max(refund.Paid - ReturnPostage, 0m),
-                "less the return postage"
-            )
-        );
-}
-```
+The junctions that do something take the case and the amount as the parameters of their `Run`:
 
 `Shopfront.Core/Trains/RefundReturn/Junctions/IssueRefundJunction.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Trains/RefundReturn/Junctions/IssueRefundJunction.cs
 using Shopfront.Payments;
 using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.RefundReturn.Junctions;
 
 // Gives the money back through the payment provider, against the order's charge.
 internal sealed class IssueRefundJunction(IRefundProvider payments)
-    : EffectJunction<(RefundCase Refund, RefundAmount Amount), RefundOutcome>
 {
-    public override async Task<RefundOutcome> Run((RefundCase Refund, RefundAmount Amount) input)
+    public async Task<RefundOutcome> Run(
+        RefundCase refund,
+        RefundAmount amount,
+        CancellationToken ct
+    )
     {
         var refundId = await payments
-            .Refund(input.Refund.TransactionId, input.Amount.Amount, CancellationToken)
+            .Refund(refund.TransactionId, amount.Amount, ct)
             .ConfigureAwait(false);
         return new RefundOutcome(
-            input.Refund.OrderId,
-            input.Refund.CustomerId,
-            input.Amount.Amount,
+            refund.OrderId,
+            refund.CustomerId,
+            amount.Amount,
             Refunded: true,
             RefundId: refundId
         );
@@ -227,29 +194,31 @@ internal sealed class IssueRefundJunction(IRefundProvider payments)
 using System.Globalization;
 using Shopfront.Staff;
 using Shopfront.Trains.RefundReturn.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.RefundReturn.Junctions;
 
 // Not paid yet: staff are told, and a person decides.
 internal sealed class AskStaffJunction(IStaffNotifier staff)
-    : EffectJunction<(RefundCase Refund, RefundAmount Amount), RefundOutcome>
 {
-    public override async Task<RefundOutcome> Run((RefundCase Refund, RefundAmount Amount) input)
+    public async Task<RefundOutcome> Run(
+        RefundCase refund,
+        RefundAmount amount,
+        CancellationToken ct
+    )
     {
         await staff
             .Notify(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"A refund of {input.Amount.Amount:0.00} for order {input.Refund.OrderId} waits for a person: \"{input.Refund.Reason}\""
+                    $"A refund of {amount.Amount:0.00} for order {refund.OrderId} waits for a person: \"{refund.Reason}\""
                 ),
-                CancellationToken
+                ct
             )
             .ConfigureAwait(false);
         return new RefundOutcome(
-            input.Refund.OrderId,
-            input.Refund.CustomerId,
-            input.Amount.Amount,
+            refund.OrderId,
+            refund.CustomerId,
+            amount.Amount,
             Refunded: false,
             RefundId: null
         );
@@ -296,7 +265,7 @@ internal sealed class EmailCustomerJunction(ICustomerMailer mail)
 
 ## SDK Reference
 
-> [Decide](/docs/sdk-reference/train-methods/decide) | [Switch](/docs/sdk-reference/train-methods/switch) | [Gate](/docs/sdk-reference/train-methods/gate) | [Checkpoint](/docs/sdk-reference/train-methods/checkpoint) | [Checkpoints and branches](/docs/core/checkpoints-and-branches)
+> [Decide](/docs/sdk-reference/train-methods/decide) | [Switch](/docs/sdk-reference/train-methods/switch) | [Gate](/docs/sdk-reference/train-methods/gate) | [Checkpoint](/docs/sdk-reference/train-methods/checkpoint) | [Checkpoints and branches](/docs/core/checkpoints-and-branches) | [Chain](/docs/sdk-reference/train-methods/chain)
 
 ---
 

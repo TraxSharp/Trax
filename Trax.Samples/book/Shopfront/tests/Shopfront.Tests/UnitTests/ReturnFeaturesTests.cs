@@ -2,6 +2,7 @@ using System.Globalization;
 using Shopfront.Trains.ReturnOrder;
 using Trax.Core.Extensions;
 using Trax.StateMachine.Gherkin;
+using Trax.StateMachine.Testing;
 
 namespace Shopfront.Tests.UnitTests;
 
@@ -65,28 +66,10 @@ public class ReturnFeaturesTests
     }
 
     [Test]
-    public async Task TheCommittedMachines_AreWhatTheFeaturesDerive()
-    {
-        var derived = FeatureMachines.Derive(Glossary, await FilesAsync().ConfigureAwait(false));
-
-        derived.Succeeded.Should().BeTrue(string.Join('\n', derived.Problems));
-        foreach (var (id, ir) in derived.Irs)
-            (await ReadAsync($"{id}.ir.json").ConfigureAwait(false))
-                .Should()
-                .Be(ir, "run trax machine from-gherkin again");
-        (await ReadAsync("host.json").ConfigureAwait(false))
-            .Should()
-            .Be(derived.Host, "run trax machine from-gherkin again");
-        (await ReadAsync("access.txt").ConfigureAwait(false))
-            .Should()
-            .Be(derived.Access.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
-        (await ReadAsync("glossary.json").ConfigureAwait(false))
-            .Should()
-            .Be(Lexicon.Json.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
-    }
-
-    private static async Task<string> ReadAsync(string file) =>
-        (await File.ReadAllTextAsync(Path.Combine(Machines, file)).ConfigureAwait(false))
-            .Replace("\r\n", "\n", StringComparison.Ordinal)
-            .TrimEnd('\n');
+    public Task TheCommittedMachines_AreWhatTheFeaturesDerive() =>
+        CommittedMachines.AssertCurrentAsync(
+            Features,
+            Machines,
+            [typeof(IReturnOrderTrain).Assembly]
+        );
 }

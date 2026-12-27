@@ -27,7 +27,8 @@ dotnet run --project Shopfront.Worker --urls http://localhost:5081
 Place an order as `ada`, as in chapter 7:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $ADA" \
   -H 'Content-Type: application/json' -d '{
   "query": "mutation Place($input: PlaceOrderInput!) { dispatch { placeOrder(input: $input) { externalId output { orderId total } } } }",

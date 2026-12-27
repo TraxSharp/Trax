@@ -1,15 +1,10 @@
-import { useEffect, useState } from "react";
 import { MyOrders } from "./MyOrders";
-import { useOrderReturn, watchReturnsView, type ReturnsViewResult } from "./trax/index.g";
-
-type Return = ReturnsViewResult["orderReturn"][number];
+import { useOrderReturn, useReturnsView } from "./trax/index.g";
 
 // The returns view, as the hub pushes it: the whole view at once, then again whenever a return the
 // signed-in person may see is written. A customer is pushed their own; staff, every customer's.
-function useReturns(): Return[] {
-  const [returns, setReturns] = useState<Return[]>([]);
-  useEffect(() => watchReturnsView((view) => setReturns(view.orderReturn)), []);
-  return returns;
+function useReturns() {
+  return useReturnsView().view?.orderReturn ?? [];
 }
 
 export function MyReturns() {

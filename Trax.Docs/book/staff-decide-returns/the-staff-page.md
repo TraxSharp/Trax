@@ -24,14 +24,16 @@ Export the manifest again and generate the client, as in
 dotnet run --project Shopfront.Hub -- --trax-export-client ../web/src/trax/manifest.json
 cd web
 dotnet trax client --manifest src/trax/manifest.json --out src/trax --documents 'src/graphql/*.graphql'
+dotnet trax client --target dotnet --manifest src/trax/manifest.json --documents 'src/graphql/*.graphql' \
+  --name Shop --namespace Shopfront.Tests.Generated --out ../tests/Shopfront.Tests/Generated
 ```
 
-`views.g.ts` now has `watchReturnsView` beside `readReturnsView`, and the return's client has
-`Accept` and `Refuse`.
+`views.g.ts` now has `useReturnsView` beside `readReturnsView`, the return's client has `Accept`
+and `Refuse`, and the tests' client has the same.
 
 The storefront signs in as Ada. With `?staff` in the address it signs in as Bo, a staff member,
 and shows the staff page instead. A deployed shop takes both from the identity provider the hub
-trusts; the Development token endpoint takes `staff=true`.
+trusts; in Development the hub's `/dev/token` mints a token with the roles it is asked for.
 
 `web/src/connection.ts`:
 
@@ -42,17 +44,16 @@ import { configureTrax } from "./trax/index.g";
 const HUB = import.meta.env.VITE_HUB_URL ?? "http://localhost:5080";
 
 // Signs in with a Development token from the hub, as a customer or as staff, and points the
-// generated client at it. Every request carries the token; the socket, which cannot carry a header, sends it when it
-// opens. A deployed storefront gets its token from the identity provider the hub trusts instead.
+// generated client at it. A deployed storefront gets its token from the identity provider the hub
+// trusts instead.
 export async function signIn(user: string, staff = false): Promise<void> {
-  const token = await (await fetch(`${HUB}/dev/token/${user}${staff ? "?staff=true" : ""}`)).text();
-  configureTrax({
-    url: `${HUB}/trax/graphql`,
-    socketUrl: `${HUB.replace("http", "ws")}/trax/graphql`,
-    headers: () => ({ Authorization: `Bearer ${token}` }),
-    connectionParams: () => ({ authToken: token }),
-    user,
+  const answer = await fetch(`${HUB}/dev/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: user, roles: [staff ? "Staff" : "Customer"] }),
   });
+  const { token } = (await answer.json()) as { token: string };
+  configureTrax({ hub: HUB, token, user });
 }
 ```
 
@@ -83,9 +84,9 @@ heading now, so the staff page can say whose orders they are.
 
 ```tsx file=web/src/MyOrders.tsx
 import { useEffect, useState } from "react";
-import { myOrders, type MyOrdersResult } from "./trax/index.g";
+import { myOrders, type MyOrdersNode } from "./trax/index.g";
 
-type Order = NonNullable<NonNullable<NonNullable<MyOrdersResult>["nodes"]>[number]>;
+type Order = NonNullable<MyOrdersNode>;
 
 // The orders the signed-in person may read: a customer's own, or every order for staff.
 export function MyOrders({ title = "Your orders" }: { title?: string }) {
@@ -110,25 +111,20 @@ export function MyOrders({ title = "Your orders" }: { title?: string }) {
 }
 ```
 
-The returns, for both pages, come from the push. `watchReturnsView` returns the function that stops
-it, which is what an effect's cleanup wants. A staff member decides a return with the machine's own
+The returns, for both pages, come from the push. `useReturnsView` subscribes while the component is
+on the page and holds the latest view, `undefined` until the first one arrives. A staff member decides a return with the machine's own
 hook, opened by its id: `can` asks the twin whether the move is allowed, as on the checkout page.
 
 `web/src/Returns.tsx`:
 
 ```tsx file=web/src/Returns.tsx
-import { useEffect, useState } from "react";
 import { MyOrders } from "./MyOrders";
-import { useOrderReturn, watchReturnsView, type ReturnsViewResult } from "./trax/index.g";
-
-type Return = ReturnsViewResult["orderReturn"][number];
+import { useOrderReturn, useReturnsView } from "./trax/index.g";
 
 // The returns view, as the hub pushes it: the whole view at once, then again whenever a return the
 // signed-in person may see is written. A customer is pushed their own; staff, every customer's.
-function useReturns(): Return[] {
-  const [returns, setReturns] = useState<Return[]>([]);
-  useEffect(() => watchReturnsView((view) => setReturns(view.orderReturn)), []);
-  return returns;
+function useReturns() {
+  return useReturnsView().view?.orderReturn ?? [];
 }
 
 export function MyReturns() {

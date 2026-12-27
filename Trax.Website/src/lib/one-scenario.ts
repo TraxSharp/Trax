@@ -105,7 +105,7 @@ export const roles: Role[] = [
           "</button>",
           '{ret.problem && <p role="alert">{ret.problem.message}</p>}',
         ],
-        names: ["export function useRememberedOrderReturn", "problem { code message }", "availableEvents"],
+        names: ["export const useRememberedOrderReturn = hooks.useRemembered"],
       },
     ],
     more: { href: "#live-updates", label: "Pages that update live" },
@@ -199,7 +199,7 @@ export const roles: Role[] = [
     ],
     quotes: [
       {
-        source: `${SHOP}/web/src/trax/order-return/order-return.client.g.ts`,
+        source: `${SHOP}/web/src/trax/manifest.json`,
         label: "the request, from the API Trax serves, in",
         lines: ["send(id: $id, requestId: $requestId)", "  { state problem { code message } }"],
         names: ["send(id: $id, requestId: $requestId", "problem { code message }"],

@@ -49,13 +49,13 @@ x-trax: &trax
   RabbitMq__Password: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
   Auth__Audience: ${Auth__Audience:?set Auth__Audience}
   Auth__Authority: ${Auth__Authority:?set Auth__Authority}
-  Broadcast__AllowInsecureTransport: ${Broadcast__AllowInsecureTransport:?set Broadcast__AllowInsecureTransport}
-  Broadcast__SigningKey: ${Broadcast__SigningKey:?set Broadcast__SigningKey}
+  RabbitMq__AllowInsecureTransport: ${RabbitMq__AllowInsecureTransport:?set RabbitMq__AllowInsecureTransport}
+  RabbitMq__SigningKey: ${RabbitMq__SigningKey:?set RabbitMq__SigningKey}
   Storefront__Origin: ${Storefront__Origin:?set Storefront__Origin}
 ```
 
 No password is inside a connection string or a URI: Npgsql reads `PGPASSWORD`, and the hub and the
-worker read the broker's host, user and password apart, as 19.3 set them up to. Every value comes
+worker read the broker's host, user and password apart, as 20.3 set them up to. Every value comes
 from `.env`, and compose stops when one is missing. The hub, trimmed:
 
 ```yaml
@@ -96,7 +96,7 @@ What each part does for Shopfront:
   image: it reaches `login.example.com` on 443, `database` and `rabbitmq`, and nothing else. The
   hub's port is published there, on `127.0.0.1:8080` only.
 - **Migrated once, before it starts.** `migrate` runs the new hub image with `--trax-migrate`,
-  which applies Trax's migrations and the shop's (`MigrateOnDeploy`) and exits. Every serving
+  which applies Trax's migrations and the shop's (`Migrate`) and exits. Every serving
   process has `TRAX_MIGRATIONS=skip`.
 - **Drained before it is replaced.** `drain` runs the same image with `--trax-drain 00:05:00`: every
   running host stops starting new work, and it waits for what is busy. `resume` ends the drain
@@ -114,8 +114,8 @@ RABBITMQ_PASSWORD=$(openssl rand -base64 24)
 Auth__Authority=https://login.example.com/
 Auth__Audience=shopfront
 Storefront__Origin=https://shop.example.com
-Broadcast__AllowInsecureTransport=true
-Broadcast__SigningKey=$(openssl rand -base64 32)
+RabbitMq__AllowInsecureTransport=true
+RabbitMq__SigningKey=$(openssl rand -base64 32)
 TRAX_DRAIN_FORCE=false
 TRAX_IMAGE_TAG=latest
 EOF
@@ -123,7 +123,7 @@ chmod 600 .env
 ```
 
 `Auth__Authority` is your identity provider, and its host is the hub's `egress`.
-`Broadcast__AllowInsecureTransport` is `true` because the broker trax runs is reached by name on the
+`RabbitMq__AllowInsecureTransport` is `true` because the broker trax runs is reached by name on the
 stack's own network. A base64 password often holds a `/` or a `+`, which reaches Postgres and
 RabbitMQ intact. Then run what trax printed:
 
@@ -191,7 +191,7 @@ otherwise. So:
   after more than an hour, not a minute, and the restock runs hourly.
 
 Each process also warns that it reaches RabbitMQ without TLS, which is what
-`Broadcast__AllowInsecureTransport` allows for the broker on the stack's network, and that it
+`RabbitMq__AllowInsecureTransport` allows for the broker on the stack's network, and that it
 reaches Postgres without TLS, which is what `TRAX_POSTGRES_INSECURE_TRANSPORT: allow` allows for the
 database on the same network. Without it, `UsePostgres` refuses a server that is not on the machine
 unless the connection string verifies it (see
@@ -251,7 +251,7 @@ release replaces the services anyway.
 
 Run the three commands, not a bare `podman compose up -d`: compose stops every container whose image
 changed before it starts any, so the old worker would be gone before the drain began. Under compose
-the hub is down while its container is replaced, for a few seconds; on a cluster it is not (19.10).
+the hub is down while its container is replaced, for a few seconds; on a cluster it is not (20.10).
 
 To stop it, `podman compose down`; the database's volume stays, and `down -v` removes it too.
 

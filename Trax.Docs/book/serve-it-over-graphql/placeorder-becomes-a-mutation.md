@@ -23,6 +23,9 @@ follow it.
 using Shopfront.Auth;
 using Shopfront.Fraud;
 using Shopfront.Trains.PlaceOrder.Junctions;
+using Shopfront.Trains.PlaceOrder.Models;
+using Trax.Api.Auth;
+using Trax.Core.Exceptions;
 using Trax.Core.Functional;
 using Trax.Effect.Attributes;
 using Trax.Effect.Services.ServiceTrain;
@@ -32,10 +35,17 @@ namespace Shopfront.Trains.PlaceOrder;
 [TraxMutation(GraphQLOperation.Run)]
 [TraxAuthorize(Roles = Roles.Customer)]
 [TraxRunProgress]
-public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, IPlaceOrderTrain
+public partial class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>
 {
     protected override Task<Either<Exception, PlaceOrderOutput>> Junctions() =>
-        Chain<IdentifyCustomerJunction>()
+        // The customer the order is for: the caller, or the owner of the checkout that placed it.
+        Chain(
+                "IdentifyCustomerJunction",
+                (PlaceOrderInput _, TraxCaller caller) =>
+                    new Customer(
+                        caller.UserKey ?? throw new TrainException("Sign in to place an order.")
+                    )
+            )
             .Chain<PriceCartJunction>()
             .Chain<AssessRiskJunction>()
             .Gate<OrderRisk, LooksFraudulent>(gate =>
@@ -51,13 +61,14 @@ public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, 
 }
 ```
 
-The field's name comes from the interface: `IPlaceOrderTrain` without its `I` and `Train` is
-`placeOrder`. Its argument is the train's input, `PlaceOrderInput`, which has no customer in it,
-so the schema has none either: there is nothing a caller could send to order as someone else.
+The field's name comes from the interface the generator writes: `IPlaceOrderTrain` without its `I`
+and `Train` is `placeOrder`. Its argument is the train's input, `PlaceOrderInput`, which has no
+customer in it, so the schema has none either: there is nothing a caller could send to order as
+someone else.
 
 ## SDK Reference
 
-> [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute) | [Query models](/docs/sdk-reference/graphql-api/query-models) | [Run progress](/docs/sdk-reference/graphql-api/run-progress) | [AddJunctionEvents](/docs/sdk-reference/configuration/add-junction-events) | [dispatch mutations](/docs/sdk-reference/graphql-api/mutations/dispatch)
+> [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [TraxMutation](/docs/sdk-reference/graphql-api/trax-graphql-attribute) | [Query models](/docs/sdk-reference/graphql-api/query-models) | [Run progress](/docs/sdk-reference/graphql-api/run-progress) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [dispatch mutations](/docs/sdk-reference/graphql-api/mutations/dispatch)
 
 ---
 

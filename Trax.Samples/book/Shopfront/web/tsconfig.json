@@ -6,12 +6,27 @@
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "@traxsharp/state-machine": [
+        "../../../../Trax.StateMachine/ts/src/index.ts",
+        "./node_modules/@traxsharp/state-machine/dist/index.d.ts"
+      ],
+      "@traxsharp/state-machine/client": [
+        "../../../../Trax.StateMachine/ts/src/client/index.ts",
+        "./node_modules/@traxsharp/state-machine/dist/client/index.d.ts"
+      ],
+      "@traxsharp/state-machine/react": [
+        "../../../../Trax.StateMachine/ts/src/react.ts",
+        "./node_modules/@traxsharp/state-machine/dist/react.d.ts"
+      ]
+    }
   },
   "include": ["src"]
 }

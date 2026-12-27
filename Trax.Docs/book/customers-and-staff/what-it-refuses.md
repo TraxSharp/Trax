@@ -30,13 +30,13 @@ ASPNETCORE_ENVIRONMENT=Production Auth__Authority=https://id.example Auth__Audie
   dotnet run --urls http://localhost:5080
 ```
 
-It starts, and `/dev/token/ada` answers `404`: Production reads its keys from the identity
-provider, never sees the development key, and has no route that mints tokens. Had the development key been registered there, the host
-would have refused it by its marker.
+It starts, and `POST /dev/token` answers `404`: Production reads its keys from the identity
+provider and has no route that mints tokens. Leave out `Auth__Authority` and it does not start at
+all, with a message naming the setting.
 
 ## SDK Reference
 
-> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxPrincipal](/docs/security/inject-the-current-principal) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing)
+> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxCaller](/docs/sdk-reference/api-auth/trax-caller) | [Chain](/docs/sdk-reference/train-methods/chain) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing) | [TraxHubTests](/docs/sdk-reference/testing/graphql-testing) | [TrainTestHost](/docs/sdk-reference/testing/mediator-testing)
 
 ---
 

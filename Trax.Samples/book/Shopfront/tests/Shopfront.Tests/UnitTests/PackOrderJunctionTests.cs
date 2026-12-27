@@ -32,10 +32,9 @@ public class PackOrderJunctionTests
         );
 
         var parcel = await junction.Run(
-            (
-                new FulfilOrderInput { OrderId = orderId, Items = 2 },
-                new ShippingLabel("TRK-1", 5.50m)
-            )
+            new FulfilOrderInput { OrderId = orderId, Items = 2 },
+            new ShippingLabel("TRK-1", 5.50m),
+            CancellationToken.None
         );
 
         parcel.Should().Be(new FulfilOrderOutput(orderId, "TRK-1"));

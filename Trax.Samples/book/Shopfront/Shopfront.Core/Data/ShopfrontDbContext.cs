@@ -1,24 +1,33 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Shopfront.Auth;
 using Shopfront.Data.Models;
+using Trax.Api.Auth;
 using Trax.Effect.Data.Services.DomainContext;
+using Trax.Mediator.Services.TrustedExecution;
 
 namespace Shopfront.Data;
 
 public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfrontDbContext
 {
-    private readonly IShopfrontCaller caller;
+    // Who reads the orders: the signed-in customer. Staff read them all.
+    private readonly TraxCaller caller;
 
     [ActivatorUtilitiesConstructor]
-    public ShopfrontDbContext(DbContextOptions<ShopfrontDbContext> options, IShopfrontCaller caller)
+    public ShopfrontDbContext(DbContextOptions<ShopfrontDbContext> options, TraxCaller caller)
         : base(options) => this.caller = caller;
 
+    // Built with no caller, by the EF tools or a test: nobody is signed in, so it sees no orders.
     public ShopfrontDbContext(DbContextOptions<ShopfrontDbContext> options)
-        : this(options, NoShopfrontCaller.Instance) { }
+        : this(options, new TraxCaller(new HttpContextAccessor(), new TrustedExecutionScope())) { }
 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
 
     protected override string Schema => "shop";
+
+    // The migrations' history goes in the shop's own schema, beside its tables.
+    protected override bool MigrationsHistoryInSchema => true;
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
@@ -58,7 +67,8 @@ public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfr
             order.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
             // A customer reads their own orders; staff read them all; nobody else reads any.
             order.HasQueryFilter(o =>
-                caller.IsStaff || (caller.CustomerId != null && o.CustomerId == caller.CustomerId)
+                caller.IsInRole(Roles.Staff)
+                || (caller.UserKey != null && o.CustomerId == caller.UserKey)
             );
         });
 
@@ -67,12 +77,12 @@ public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfr
             item.Property(i => i.UnitPrice).HasPrecision(10, 2);
             // An item is readable exactly when its order is.
             item.HasQueryFilter(i =>
-                caller.IsStaff
+                caller.IsInRole(Roles.Staff)
                 || Set<Order>()
                     .Any(o =>
                         o.Id == i.OrderId
-                        && caller.CustomerId != null
-                        && o.CustomerId == caller.CustomerId
+                        && caller.UserKey != null
+                        && o.CustomerId == caller.UserKey
                     )
             );
         });

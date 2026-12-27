@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Couriers;
 using Shopfront.Data;
 using Shopfront.Failures;
@@ -12,6 +11,7 @@ using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Shopfront.Warehouse;
 using Trax.Core.Decisions;
+using Trax.Effect.Data.Services.DomainContext;
 using Trax.Effect.Services.FailureClassifier;
 
 namespace Shopfront.Extensions;
@@ -25,15 +25,10 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString, ShopfrontDatabase.Npgsql),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
             .AddSingleton<FakePaymentProvider>()
             .AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())

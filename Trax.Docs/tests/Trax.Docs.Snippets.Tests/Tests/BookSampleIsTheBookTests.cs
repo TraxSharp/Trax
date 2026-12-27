@@ -49,6 +49,10 @@ public class BookSampleIsTheBookTests
         ("Shopfront.Core/Data/Migrations/*", "dotnet ef migrations add, chapter 20"),
         ("web/package-lock.json", "npm install, chapter 17"),
         ("web/src/trax/**", "the hub's --trax-export-client and trax client, chapter 17"),
+        (
+            "tests/Shopfront.Tests/Generated/**",
+            "trax client --target dotnet, the tests' client of the hub, chapter 17"
+        ),
     ];
 
     [Test]

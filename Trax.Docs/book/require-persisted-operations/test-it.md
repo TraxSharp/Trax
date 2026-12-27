@@ -12,8 +12,10 @@ follows: book/require-persisted-operations/what-stops-working
 
 # 19.5 Test it
 
-The host tests write their documents as text. A fixture for the folder sets the Development-only
-switch for the whole run:
+Most host tests now send the storefront's documents by id, through the generated client. The rest
+still write a document as text, for what no client asks: an order's owner, a run's progress by
+hand, the operators' queries. A fixture for the folder sets the Development-only switch for the
+whole run:
 
 `tests/Shopfront.Tests/IntegrationTests/DocumentsAsText.cs`:
 
@@ -42,12 +44,14 @@ reads the manifest from the copy the test project makes (below):
 `tests/Shopfront.Tests/FeatureHooks.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/FeatureHooks.cs
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
-using Shopfront.Auth;
-using Shopfront.Data;
+using Trax.Api.Auth.Jwt;
+using Trax.Core.Extensions;
 using Trax.StateMachine;
 using Trax.StateMachine.Gherkin;
 using Trax.StateMachine.Gherkin.Reqnroll;
@@ -69,11 +73,7 @@ public sealed class FeatureHooks
     [BeforeTestRun]
     public static async Task StartTheHub()
     {
-        await using (var db = Context())
-        {
-            await db.Database.EnsureDeletedAsync();
-            await db.Database.EnsureCreatedAsync();
-        }
+        await TestDatabase.Reset(Database).ConfigureAwait(false);
 
         hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseEnvironment("Development").UseSetting("ConnectionStrings:Shopfront", Database)
@@ -82,26 +82,32 @@ public sealed class FeatureHooks
         var features = Path.Combine(AppContext.BaseDirectory, "features");
         // The hub runs only the documents it registered, so the bindings send each step by the
         // persisted id the storefront's client manifest holds for it.
-        var manifest = Path.Combine(AppContext.BaseDirectory, "manifest.json");
+        var manifest = ClientManifest.Read(
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "manifest.json"))
+                .ConfigureAwait(false)
+        );
 
         // The lexicon is read with the trains' records, as the hub reads them.
-        var lexicon = Lexicon.ReadDirectory(
-            features,
-            [typeof(Shopfront.Trains.ReturnOrder.IReturnOrderTrain).Assembly]
-        )!;
+        var lexicon = Lexicon
+            .ReadDirectory(
+                features,
+                [typeof(Shopfront.Trains.ReturnOrder.IReturnOrderTrain).Assembly]
+            )
+            .NotNull();
 
+        var tokens = hub.Services.GetRequiredService<TraxDevTokenIssuer>();
         TraxFeatures.Configure(trax =>
         {
             trax.Host = hub.Services;
             trax.Client = client;
             trax.Glossary = lexicon.GlossaryOrThrow();
-            trax.Manifest = ClientManifest.Read(File.ReadAllText(manifest));
+            trax.Manifest = manifest;
             trax.Credential = (actor, person, scenario) =>
                 new FeatureCredential(
-                    new Dictionary<string, string>
+                    new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["Authorization"] =
-                            "Bearer " + DevJwt.Mint($"{person}-{scenario}", actor.Roles[0], TimeProvider.System),
+                            "Bearer " + tokens.Mint(UserOf(person, scenario), actor.Roles[0]),
                     }
                 );
         });
@@ -110,27 +116,24 @@ public sealed class FeatureHooks
     // The hub hands every job to the worker, and these tests start none: a scenario that waits for
     // the check's answer runs in memory only (ReturnFeaturesTests).
     [BeforeScenario("in-memory")]
-    public static void InMemoryOnly() =>
+    public void InMemoryOnly() =>
         Assert.Ignore("Runs in memory only: no worker answers the check here.");
 
     [AfterTestRun]
     public static async Task StopTheHub()
     {
         if (hub is not null)
-            await hub.DisposeAsync();
+            await hub.DisposeAsync().ConfigureAwait(false);
     }
 
-    private static ShopfrontDbContext Context() =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>().UseNpgsql(Database).Options,
-            TestCaller.Staff
-        );
+    // A user of the person's own in this scenario. A token's name is letters, digits and dashes,
+    // and the scenario's id holds its title, so the id goes in as a hash.
+    private static string UserOf(string person, string scenario) =>
+        $"{person}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scenario)))[..16]}";
 }
 ```
 
-One test class checks the refusal itself, with the switch set back. It needs a registered
-document's id: the client manifest the storefront is generated from holds the checkout's, and the
-test project copies it beside the tests.
+The test project copies the manifest beside the tests:
 
 `tests/Shopfront.Tests/Shopfront.Tests.csproj`:
 
@@ -174,6 +177,8 @@ test project copies it beside the tests.
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Reqnroll.NUnit" />
+    <PackageReference Include="Trax.Api.GraphQL.Testing" />
+    <PackageReference Include="Trax.Client" />
     <PackageReference Include="Trax.Core.Testing" />
     <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />
@@ -184,92 +189,48 @@ test project copies it beside the tests.
 </Project>
 ```
 
+One test class checks the refusal itself, with the switch set back in its own hub. The generated
+client sends a registered document by its id, and `ShopDocuments` holds each document's text, to
+send the same one as text.
+
 `tests/Shopfront.Tests/IntegrationTests/PersistedOperationsTests.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/PersistedOperationsTests.cs
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shopfront.Auth;
+using Shopfront.Tests.Generated;
 using Trax.Core.Extensions;
-using Trax.StateMachine;
 
 namespace Shopfront.Tests.IntegrationTests;
 
-[TestFixture]
-public class PersistedOperationsTests
+public class PersistedOperationsTests : ShopHubTests
 {
-    private static readonly ClientManifest Manifest = ClientManifest.Read(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "manifest.json"))
-    );
-
-    private static readonly ClientManifestDocument StartCheckout = Manifest
-        .Machines.Single(m => string.Equals(m.Id, "checkout", StringComparison.Ordinal))
-        .Documents.Single(d => string.Equals(d.Operation, "start", StringComparison.Ordinal));
-
-    private WebApplicationFactory<Program>? _app;
-
-    [SetUp]
-    public async Task StartTheApplication()
+    // As deployed: only registered documents run.
+    protected override void ConfigureHost(IWebHostBuilder host)
     {
-        await TestDatabase.Reset();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString)
-                // As deployed: only registered documents run.
-                .UseSetting("PersistedOperations:Require", "true")
-        );
-    }
-
-    [TearDown]
-    public async ValueTask StopTheApplication()
-    {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private HttpClient Ada()
-    {
-        var client = _app.NotNull().CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            DevJwt.Mint("ada", Roles.Customer, TimeProvider.System)
-        );
-        return client;
+        base.ConfigureHost(host);
+        host.UseSetting("PersistedOperations:Require", "true");
     }
 
     [Test]
     public async Task ARegisteredDocument_SentByItsId_Runs()
     {
-        using var ada = Ada();
+        var started = await Shop("ada", Roles.Customer).Checkout.StartAsync(requestId: "s");
 
-        var response = await ada.PostAsJsonAsync(
-            "/trax/graphql",
-            new { id = StartCheckout.Id, variables = new { requestId = "s" } }
-        );
-
-        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
-        body.GetProperty("data")
-            .GetProperty("machines")
-            .GetProperty("checkout")
-            .GetProperty("start")
-            .GetProperty("state")
-            .GetString()
-            .Should()
-            .Be("Cart");
+        started.Data.NotNull().State.Should().Be(CheckoutMachineState.Cart);
     }
 
     [Test]
     public async Task TheSameDocument_SentAsText_IsRefused()
     {
-        using var ada = Ada();
+        using var ada = Hub.As("ada", Roles.Customer);
 
         var response = await ada.PostAsJsonAsync(
             "/trax/graphql",
-            new { query = StartCheckout.Document, variables = new { requestId = "s" } }
+            new { query = ShopDocuments.CheckoutStart.Text, variables = new { requestId = "s" } }
         );
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

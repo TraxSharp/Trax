@@ -13,7 +13,8 @@ follows: book/checkout-is-a-state-machine/export-the-definition
 # 12.9 Test it
 
 The tests check the machine against the committed files, and drive a checkout through the API as
-a customer would.
+a customer would, on the hub fixture from chapter 6. Part 6 gives them a generated client instead of
+GraphQL written by hand.
 
 `tests/Shopfront.Tests/UnitTests/CheckoutMachineTests.cs`:
 
@@ -55,64 +56,35 @@ public class CheckoutMachineTests
 `tests/Shopfront.Tests/IntegrationTests/CheckoutTests.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/CheckoutTests.cs
-using System.Net.Http.Headers;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shopfront.Auth;
 using Trax.Core.Extensions;
 
 namespace Shopfront.Tests.IntegrationTests;
 
-[TestFixture]
-public class CheckoutTests
+public class CheckoutTests : ShopHubTests
 {
-    private WebApplicationFactory<Program>? _app;
+    private HttpClient SignedIn(string user) => Hub.As(user, Roles.Customer);
 
-    [SetUp]
-    public async Task StartTheApplication()
-    {
-        await TestDatabase.Reset();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString)
-        );
-    }
+    private static async Task<JsonElement> Send(HttpClient client, string id, string mutation) =>
+        (
+            await client
+                .Post(
+                    $"mutation($id: UUID!) {{ machines {{ checkout {{ {mutation} {{ state problem {{ code message }} }} }} }} }}",
+                    new { id }
+                )
+                .ConfigureAwait(false)
+        )
+            .GetProperty("data")
+            .GetProperty("machines")
+            .GetProperty("checkout");
 
-    [TearDown]
-    public async ValueTask StopTheApplication()
-    {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private HttpClient SignedIn(string user)
-    {
-        var client = _app.NotNull().CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            DevJwt.Mint(user, Roles.Customer, TimeProvider.System)
-        );
-        return client;
-    }
-
-    private static async Task<JsonElement> Send(HttpClient client, string id, string mutation)
-    {
-        var response = await client
-            .Post(
-                $"mutation($id: UUID!) {{ machines {{ checkout {{ {mutation} {{ state problem {{ code message }} }} }} }} }}",
-                new { id }
-            )
-            .ConfigureAwait(false);
-        return response.GetProperty("data").GetProperty("machines").GetProperty("checkout");
-    }
-
-    private static async Task<string> Start(HttpClient client)
-    {
-        var response = await client
-            .Post("mutation { machines { checkout { start(requestId: \"s\") { id } } } }")
-            .ConfigureAwait(false);
-        return response
+    private static async Task<string> Start(HttpClient client) =>
+        (
+            await client
+                .Post("mutation { machines { checkout { start(requestId: \"s\") { id } } } }")
+                .ConfigureAwait(false)
+        )
             .GetProperty("data")
             .GetProperty("machines")
             .GetProperty("checkout")
@@ -120,7 +92,6 @@ public class CheckoutTests
             .GetProperty("id")
             .GetString()
             .NotNull();
-    }
 
     [Test]
     public async Task Checkout_EveryStep_ReachesPlacing()
@@ -160,10 +131,9 @@ public class CheckoutTests
             "setAddress(id: $id, input: { address: \"1 Main St\" }, requestId: \"a\")"
         );
 
-        var answer = refused.GetProperty("setAddress");
-        answer.GetProperty("problem").GetProperty("code").GetString().Should().Be("GUARD_FAILED");
-        answer
-            .GetProperty("problem")
+        var problem = refused.GetProperty("setAddress").GetProperty("problem");
+        problem.GetProperty("code").GetString().Should().Be("GUARD_FAILED");
+        problem
             .GetProperty("message")
             .GetString()
             .Should()

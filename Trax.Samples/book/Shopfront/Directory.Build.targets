@@ -21,4 +21,22 @@
     <PackageReference Remove="@(_TraxReferenced)" />
     <ProjectReference Include="@(_TraxReferenced->'%(ProjectPath)')" />
   </ItemGroup>
+
+  <!--
+    The Trax.Effect package carries a source generator and an analyzer (the interface of a partial
+    train, and the refusal of an inline step that captures state), which every project referencing
+    it gets from the package. A project reference does not carry them, so here they are referenced
+    from source as well.
+  -->
+  <PropertyGroup>
+    <_TraxEffectGenerators>$(MSBuildThisFileDirectory)../../../Trax.Effect/src/Trax.Effect.Generators/Trax.Effect.Generators.csproj</_TraxEffectGenerators>
+  </PropertyGroup>
+  <ItemGroup Condition="'@(_TraxReferenced)' != '' and Exists('$(_TraxEffectGenerators)')">
+    <ProjectReference
+      Include="$(_TraxEffectGenerators)"
+      ReferenceOutputAssembly="false"
+      OutputItemType="Analyzer"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
 </Project>
