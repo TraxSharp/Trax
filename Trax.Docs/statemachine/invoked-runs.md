@@ -192,7 +192,7 @@ at fault.
 | Refused | Why |
 | --- | --- |
 | a train that is not registered with `AddMediator(...)` | the run cannot be queued or dispatched |
-| a plain `Junction` anywhere in the train's chain, inside a `Parallel` branch or a routing step's tracks too | only an `EffectJunction` reads the run's cancel flag, so leaving the state could not stop it on another host |
+| a plain `Junction` anywhere in the train's chain, inside a `Parallel` branch or a routing step's tracks too | only an `EffectJunction` reads the run's cancel flag, so leaving the state could not stop it on another host. An inline step, or a class with a `Run` of its own and no junction base, runs as an `EffectJunction` and is not refused |
 | an `IChain<I>` whose registered class is not an `EffectJunction`, or that the container builds with a factory | the same; the junction it runs must be known |
 | a train that is not a `ServiceTrain` | only a `ServiceTrain`'s run is sealed to its junctions |
 | anything the chain recorder refuses, or a chain that cannot be read outside a request | the chain cannot be checked |

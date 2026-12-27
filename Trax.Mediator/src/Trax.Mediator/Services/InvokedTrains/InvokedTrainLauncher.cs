@@ -256,9 +256,12 @@ internal sealed class InvokedTrainLauncher(
             var step = recorder.Steps[i];
             switch (step.Kind)
             {
+                // A named step, inline or a class with a Run of its own, runs in a service
+                // train as an EffectJunction whatever the class derives from.
                 case ChainStepKind.Chain
                 or ChainStepKind.ShortCircuit
                     when step.Junction is { } junction
+                        && step.Name is null
                         && !DerivesFrom(junction, typeof(EffectJunction<,>)):
                     into.Add(
                         $"{at}, whose chain{where} runs the plain junction {junction.Name} at step "
