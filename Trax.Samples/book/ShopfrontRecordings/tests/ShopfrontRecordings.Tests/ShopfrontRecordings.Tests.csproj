@@ -30,6 +30,12 @@
       Link="shop\RefundReturnTrain.cs.txt"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <!-- The rules the support agent's recording quotes: who may move a return. -->
+    <None
+      Include="..\..\..\Shopfront\features\returns.lexicon"
+      Link="shop\returns.lexicon.txt"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>

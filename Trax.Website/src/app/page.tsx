@@ -5,7 +5,7 @@ import LessCode from "@/components/landing/LessCode";
 import MachineOnServer from "@/components/landing/MachineOnServer";
 import LiveUpdates from "@/components/landing/LiveUpdates";
 import Decisions from "@/components/landing/Decisions";
-import AgentsOnTheBoard from "@/components/landing/AgentsOnTheBoard";
+import AgentsFollowTheRules from "@/components/landing/AgentsFollowTheRules";
 import ShipIt from "@/components/landing/ShipIt";
 import TryWithAgent from "@/components/landing/TryWithAgent";
 import PackageList from "@/components/landing/PackageList";
@@ -25,7 +25,7 @@ export default function Home() {
       <MachineOnServer />
       <Decisions />
       <LiveUpdates />
-      <AgentsOnTheBoard />
+      <AgentsFollowTheRules />
       <ShipIt />
       <TryWithAgent />
       <PackageList />

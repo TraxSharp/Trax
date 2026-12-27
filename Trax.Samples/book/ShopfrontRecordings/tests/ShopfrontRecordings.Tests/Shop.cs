@@ -12,14 +12,16 @@ namespace ShopfrontRecordings;
 // The shop as it runs: the hub, which serves the storefront and holds every checkout, and a worker,
 // which runs the workflows the hub queues. Both are the shop's own Program, in Development, on the
 // suite's Postgres and RabbitMQ and a database of their own, new for each run. The one thing the
-// recorder changes is the worker's fake supplier, which it takes down (TakeTheSupplierDown).
+// recorder changes is the worker's fake supplier, which it takes down (TakeTheSupplierDown). A
+// recording may start the hub alone and the worker later (StartWorker): the hub queues its jobs in
+// Postgres, and they wait there until a worker takes them.
 internal sealed class Shop : IAsyncDisposable
 {
     public const string ConnectionString =
         "Host=localhost;Database=shopfront_recordings;Username=postgres;Password=shopfront";
 
     private readonly WebApplicationFactory<Program> _hub;
-    private readonly WebApplicationFactory<worker::Program>? _worker;
+    private WebApplicationFactory<worker::Program>? _worker;
 
     private Shop(WebApplicationFactory<Program> hub, WebApplicationFactory<worker::Program>? worker)
     {
@@ -33,7 +35,7 @@ internal sealed class Shop : IAsyncDisposable
     public IServiceProvider WorkerServices =>
         _worker?.Services ?? throw new InvalidOperationException("This shop runs no worker.");
 
-    public static async Task<Shop> Start()
+    public static async Task<Shop> Start(bool worker = true)
     {
         await Reset().ConfigureAwait(false);
         var hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
@@ -42,12 +44,22 @@ internal sealed class Shop : IAsyncDisposable
         );
         // The hub first: it migrates, and the worker finds the tables it made.
         _ = hub.Server;
+        var shop = new Shop(hub, worker: null);
+        if (worker)
+            await shop.StartWorker().ConfigureAwait(false);
+        return shop;
+    }
+
+    public async Task StartWorker()
+    {
+        if (_worker is not null)
+            throw new InvalidOperationException("The worker has started already.");
         var worker = new WebApplicationFactory<worker::Program>().WithWebHostBuilder(host =>
             Quiet(host.UseEnvironment("Development"))
                 .UseSetting("ConnectionStrings:Shopfront", ConnectionString)
         );
+        _worker = worker;
         await TakeTheSupplierDown(worker).ConfigureAwait(false);
-        return new Shop(hub, worker);
     }
 
     // The shop restocks every product with three or fewer left from its fake supplier, every

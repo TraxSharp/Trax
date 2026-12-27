@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ShopfrontRecordings;
 
 // Records the shop for traxsharp.net: the checkout ("The server holds the state"), a refund
-// retried through two failures, and a checkout followed live.
+// retried through two failures, a checkout followed live, and the support agent held to the
+// shop's rules.
 // Prints the website's copies between markers, for save-recordings to write into
 // Trax.Website/src/data. Run by hand, in the trax-test runner: trax-test book-recordings.
 [TestFixture]
@@ -127,6 +128,79 @@ public sealed class RecordingsTests
                 )
                 .ConfigureAwait(false);
         }
+    }
+
+    // The support agent fills in and sends Ada's return and is refused accepting it. Nothing in
+    // this copy depends on the run, so it must match the website's file byte for byte; when it
+    // does not, the printed copy is the new one to save.
+    [Test]
+    public async Task Agent()
+    {
+        var documents = await PersistedDocuments.Read().ConfigureAwait(false);
+        var recording = await AgentTake.Record(documents).ConfigureAwait(false);
+        var copy = await AgentCopy.Build(recording).ConfigureAwait(false);
+        var text = copy.ToJsonString();
+        await Print("agent-recordings.json", copy).ConfigureAwait(false);
+
+        var moves = copy["moves"]?.AsArray() ?? [];
+        string? State(int i) => moves[i]?["return"]?["state"]?.GetValue<string>();
+        string? Problem(int i) => moves[i]?["answer"]?["problem"]?["code"]?.GetValue<string>();
+        Assert.That(
+            moves.Select((_, i) => State(i)),
+            Is.EqualTo(new[] { "Draft", "Draft", "Draft", "Checking", "Accepted" }),
+            "states"
+        );
+        Assert.That(
+            moves.Select((_, i) => Problem(i)),
+            Is.EqualTo(new string?[] { null, null, "FORBIDDEN", null, null }),
+            "refusals"
+        );
+        Assert.That(
+            moves[^1]
+                ?["reads"]?.AsArray()
+                .Where(r =>
+                    string.Equals(r?["reader"]?.GetValue<string>(), "Sam", StringComparison.Ordinal)
+                )
+                .Select(r => r?["via"]?.GetValue<string>()),
+            Is.EqualTo(new[] { "move:Describe", "refused:Accept", "move:Send" }),
+            "what the hub recorded of Sam"
+        );
+        foreach (var screen in new[] { "Ada", "Bo" })
+            Assert.That(
+                moves.Select(m =>
+                    m?["views"]?[screen]?.AsArray().Single()?["status"]?.GetValue<string>()
+                ),
+                Is.EqualTo(
+                    new[] { "Not sent", "Not sent", "Not sent", "Being checked", "Accepted" }
+                ),
+                $"{screen}'s screen"
+            );
+
+        var saved = Path.Combine(
+            RepositoryRoot(),
+            "Trax.Website",
+            "src",
+            "data",
+            "agent-recordings.json"
+        );
+        Assert.That(
+            File.Exists(saved) ? await File.ReadAllTextAsync(saved).ConfigureAwait(false) : "",
+            Is.EqualTo(text + "\n"),
+            "the website's agent-recordings.json is not this recording: save the printed copy"
+        );
+    }
+
+    // The repository's root: the nearest folder above the test's own that holds Trax.Website.
+    private static string RepositoryRoot()
+    {
+        for (
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            dir is not null;
+            dir = dir.Parent
+        )
+            if (Directory.Exists(Path.Combine(dir.FullName, "Trax.Website")))
+                return dir.FullName;
+        throw new InvalidOperationException("No folder above the tests holds Trax.Website.");
     }
 
     // What each scenario must show: the end it was recorded for on both screens, and the orders,

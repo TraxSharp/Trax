@@ -7,7 +7,8 @@ using Shopfront.Auth;
 namespace ShopfrontRecordings;
 
 // One screen of the storefront, signed in as its customer the way the storefront signs in: a
-// Development token from the hub's /dev/token. Staff sign in the same way, as staff. Every request is a persisted id and its variables.
+// Development token from the hub's /dev/token. Staff and the support agent sign in the same way,
+// with their own role. Every request is a persisted id and its variables.
 internal sealed class Storefront : IDisposable
 {
     private readonly HttpClient _http;
@@ -20,12 +21,15 @@ internal sealed class Storefront : IDisposable
 
     public string Token { get; }
 
-    public static async Task<Storefront> SignIn(TestServer hub, string user, bool staff = false)
+    public static Task<Storefront> SignIn(TestServer hub, string user, bool staff = false) =>
+        SignIn(hub, user, staff ? Roles.Staff : Roles.Customer);
+
+    public static async Task<Storefront> SignIn(TestServer hub, string user, string role)
     {
         var http = hub.CreateClient();
         using var minted = await http.PostAsJsonAsync(
                 new Uri("/dev/token", UriKind.Relative),
-                new { name = user, roles = new[] { staff ? Roles.Staff : Roles.Customer } }
+                new { name = user, roles = new[] { role } }
             )
             .ConfigureAwait(false);
         minted.EnsureSuccessStatusCode();

@@ -14,13 +14,15 @@ internal sealed class PersistedDocuments
         Dictionary<string, string> checkout,
         Dictionary<string, string> @return,
         string runProgress,
-        string runProgressEvents
+        string runProgressEvents,
+        string returns
     )
     {
         _checkout = checkout;
         _return = @return;
         RunProgress = runProgress;
         RunProgressEvents = runProgressEvents;
+        Returns = returns;
     }
 
     // The query that reads a run's steps, and the subscription that follows them.
@@ -28,13 +30,16 @@ internal sealed class PersistedDocuments
 
     public string RunProgressEvents { get; }
 
+    // The returns view: each return the caller may read, with its status as the view labels it.
+    public string Returns { get; }
+
     // The checkout's document for an operation: start, setLines, placeOrder, changed (the push).
     public string Checkout(string operation) =>
         _checkout.TryGetValue(operation, out var id)
             ? id
             : throw new InvalidOperationException($"The manifest has no checkout {operation}.");
 
-    // The return's document for an operation: start, describe, send.
+    // The return's document for an operation: start, describe, send, accept, get.
     public string Return(string operation) =>
         _return.TryGetValue(operation, out var id)
             ? id
@@ -80,11 +85,26 @@ internal sealed class PersistedDocuments
                 .GetString()
                 .NotNull();
 
+        string View(string operation) =>
+            root.GetProperty("views")
+                .EnumerateArray()
+                .Single(v =>
+                    string.Equals(
+                        v.GetProperty("operation").GetString(),
+                        operation,
+                        StringComparison.Ordinal
+                    )
+                )
+                .GetProperty("id")
+                .GetString()
+                .NotNull();
+
         return new PersistedDocuments(
             Machine("checkout"),
             Machine("order-return"),
             Progress("query"),
-            Progress("subscription")
+            Progress("subscription"),
+            View("returns")
         );
     }
 }
