@@ -506,7 +506,7 @@ f.write()
 # included): Trax.Samples/book/Shopfront with Trax, and ShopfrontPlain beside it, the same behaviour
 # by hand in plain ASP.NET Core, built and tested in CI like Shopfront (its README lists what it
 # leaves out). Counted from the files on every run, so the figure follows either side when it
-# changes. What a command writes for Trax (the TypeScript client, the EF migration) is not written
+# changes. What a command writes for Trax (the TypeScript client, the tests' C# client, the EF migration) is not written
 # by anyone, and is counted apart.
 import glob, json
 
@@ -516,12 +516,12 @@ PLAIN = "Trax.Samples/book/ShopfrontPlain"
 SC, PC, PH = f"{SHOP}/Shopfront.Core", f"{PLAIN}/ShopfrontPlain.Core", f"{PLAIN}/ShopfrontPlain.Hub"
 
 
-def files(*globs):
-    # Every file the globs match, once, with its line count as wc -l gives it.
+def files(*globs, skip=("bin", "obj", "node_modules")):
+    # Every file the globs match, once, with its line count as wc -l gives it, leaving out the folders in skip.
     seen = {}
     for g in globs:
         paths = [q for q in glob.glob(os.path.join(ROOT, g), recursive=True)
-                 if os.path.isfile(q) and not any(d in q.split(os.sep) for d in ("bin", "obj", "node_modules"))]
+                 if os.path.isfile(q) and not any(d in q.split(os.sep) for d in skip)]
         if not paths:
             raise SystemExit(f"draw.py: nothing matches {g}")
         for path in paths:
@@ -537,7 +537,7 @@ rows = [
      "one machine", files(f"{SC}/Machines/Checkout/**/*.cs")),
     ("Placing an order", "price, stock, fraud, pay once",
      "a service per step, the endpoints", files(f"{PC}/PlaceOrder/*.cs", f"{PC}/Fraud/*.cs", f"{PC}/Payments/*.cs", f"{PH}/Orders/*.cs"),
-     "one workflow and its steps", files(f"{SC}/Trains/PlaceOrder/**/*.cs", f"{SC}/Fraud/*.cs", f"{SC}/Payments/*.cs", f"{SC}/Machines/InvokedRuns.cs")),
+     "one workflow and its steps", files(f"{SC}/Trains/PlaceOrder/**/*.cs", f"{SC}/Fraud/*.cs", f"{SC}/Payments/*.cs")),
     ("Returns", "who may, the states, staff and the agent",
      "the rules, two jobs, the endpoints", files(f"{PC}/Returns/*.cs", f"{PH}/Returns/*.cs"),
      "three feature files, two steps", files(f"{SHOP}/features/returns.feature", f"{SHOP}/features/staff.feature",
@@ -570,9 +570,11 @@ rows = [
      "three queries, the rest written for you", files(f"{SHOP}/web/src/graphql/*.graphql")),
     ("Tests", "the same checks on both sides",
      "every test of the Trax shop, ported", files(f"{PLAIN}/tests/ShopfrontPlain.Tests/**/*.cs", f"{PLAIN}/web/src/*.test.ts"),
-     "", files(f"{SHOP}/tests/Shopfront.Tests/**/*.cs", f"{SHOP}/web/src/*.test.ts")),
+     "", files(f"{SHOP}/tests/Shopfront.Tests/**/*.cs", f"{SHOP}/web/src/*.test.ts",
+               skip=("bin", "obj", "node_modules", "Generated"))),
 ]
-GENERATED = files(f"{SHOP}/web/src/trax/**/*.ts", f"{SHOP}/web/src/trax/**/*.graphql", f"{SC}/Data/Migrations/*.cs")
+GENERATED = files(f"{SHOP}/web/src/trax/**/*.ts", f"{SHOP}/web/src/trax/**/*.graphql", f"{SC}/Data/Migrations/*.cs",
+                  f"{SHOP}/tests/Shopfront.Tests/Generated/**/*.cs")
 # From ShopfrontPlain/README.md, "Trax also does, not written here".
 LEFT_OUT = ["the operations console", "the deploy tool", "live updates to the page", "safe repeats of the same request",
             "checking the page's copy of the rules against the server's", "recovering a check whose worker died"]
@@ -603,7 +605,7 @@ f = Fig("with-and-without", 96 + H_ROW * len(rows) + 76,
         "The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. "
         + " ".join(f"{j}: {p} against {t}." for j, _, p, t in rows)
         + f" In all, {plain_total} lines against {trax_total}. Trax also writes {generated} lines for you, the TypeScript "
-        "client, its schema and the migration, counted on neither side.")
+        "client, its schema, the tests' C# client and the migration, counted on neither side.")
 LX, RX, BAR = 236, 506, 200
 PX = BAR / max(max(p, t) for _, _, p, t in rows)
 f.text(LX, 28, "Plain ASP.NET Core", 14, TEXT, 600)
@@ -621,9 +623,9 @@ f.line(16, y + 4, 752, y + 4, EDGE, 1)
 f.text(16, y + 30, "Lines written", 13.5)
 f.text(LX, y + 32, str(plain_total), 20, TEXT, 600)
 f.text(RX, y + 32, str(trax_total), 20, STATE, 600)
-f.lines(16, y + 60, [f"Counted with wc -l, blank lines and comments included. Trax also writes {generated} lines for you (the TypeScript client, its schema and the",
-                     "migration), counted on neither side. The plain side leaves out the operations console, the deploy tool, live updates,",
-                     "safe repeats of a request and more; its README lists them all."], 11.5, MUTED, 16)
+f.lines(16, y + 60, [f"Counted with wc -l, blank lines and comments included. Trax also writes {generated} lines for you (the TypeScript client, its schema,",
+                     "the tests' C# client and the migration), counted on neither side. The plain side leaves out the operations console, the deploy",
+                     "tool, live updates, safe repeats of a request and more; its README lists them all."], 11.5, MUTED, 16)
 f.write()
 
 # ---------------------------------------------------------------- one change
@@ -633,10 +635,8 @@ f.write()
 CHANGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "changes")
 # (folder, the change, why Trax costs more where it does; empty where it does not)
 CHANGE_ROWS = [
-    ("1-return-window", "Returns close 30 days after the order",
-     "The order's date is not in the return, so Trax needs a lookup class besides the rule and the scenario."),
-    ("2-gift-message", "An optional gift message at checkout",
-     "Trax costs more only in its tests, which spell out their GraphQL; the shop's own code is smaller."),
+    ("1-return-window", "Returns close 30 days after the order", ""),
+    ("2-gift-message", "An optional gift message at checkout", ""),
     ("3-finance-role", "A finance role that reads every order and return", ""),
     ("4-rename-payment-move", "Rename ChoosePayment to SetPayment", ""),
 ]
@@ -701,5 +701,5 @@ for c in changes:
         f.text(16, y + 49, c["note"], 11, MUTED)
     y += H_ROW
 f.lines(16, y + 6, ["Lines added and removed by hand, from the same starting point on each side. What a command writes for Trax (the",
-                     "machine files and the TypeScript client) is counted on neither side."], 11.5, MUTED, 16)
+                     "machine files, the TypeScript client and the tests' C# client) is counted on neither side."], 11.5, MUTED, 16)
 f.write()

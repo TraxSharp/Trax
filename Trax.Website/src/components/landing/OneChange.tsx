@@ -68,8 +68,8 @@ export default function OneChange() {
         ))}
       </ul>
       <p className="mt-4 text-xs text-text-muted">
-        What a command writes for Trax, the machine files and the TypeScript client, is counted on neither side. Open a
-        change to read both versions of it.
+        What a command writes for Trax, the machine files, the TypeScript client and the tests&apos; C# client, is counted
+        on neither side. Open a change to read both versions of it.
       </p>
     </div>
   );

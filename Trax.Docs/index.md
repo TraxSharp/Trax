@@ -22,14 +22,14 @@ on the app:
 
 The book's shop is written twice with the same behaviour and the same tests, once with Trax and once
 by hand in plain ASP.NET Core, and CI builds and tests both. By hand it takes 9356 lines. With Trax it
-takes 5764:
+takes 5055:
 
-![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 290. Placing an order: 580 against 492. Returns: 992 against 371. Refunds: 324 against 312. Fulfilment: 341 against 254. Scheduled work: 811 against 260. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 706. Pages: 319 against 323. Calls from the page: 557 against 34. Tests: 3046 against 2668. In all, 9356 lines against 5764. Trax also writes 3392 lines for you, the TypeScript client, its schema and the migration, counted on neither side.](/docs-images/with-and-without.svg)
+![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 454. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 487. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2330. In all, 9356 lines against 5055. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
 
-The same four changes were made to both, each from the same starting point. Trax costs more on two
-of them, and the figure says why ([the patches](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)):
+The same four changes were made to both, each from the same starting point. Each takes fewer lines
+with Trax ([the patches](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)):
 
-![What one change costs in the book's shop, written twice: lines added and removed by hand, plain ASP.NET Core against Trax. Returns close 30 days after the order: 141 lines in 4 files against 163 lines in 4 files. An optional gift message at checkout: 96 lines in 11 files against 104 lines in 8 files. A finance role that reads every order and return: 92 lines in 13 files against 57 lines in 10 files. Rename ChoosePayment to SetPayment: 37 lines in 9 files against 14 lines in 4 files. What a command writes for Trax is counted on neither side.](/docs-images/one-change.svg)
+![What one change costs in the book's shop, written twice: lines added and removed by hand, plain ASP.NET Core against Trax. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files. An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files. A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files. Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files. What a command writes for Trax is counted on neither side.](/docs-images/one-change.svg)
 
 **New here?** Read [Trax in five minutes](/docs/introduction): what Trax is for, in pictures, with
 no code.

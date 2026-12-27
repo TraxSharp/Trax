@@ -55,7 +55,11 @@ test("each side changes only its own shop, and only Trax has files a command wro
     for (const path of perFile(read(`${changes}/${x.folder}/plain.patch`)).keys())
       assert.ok(path.startsWith("Trax.Samples/book/ShopfrontPlain/"), `${x.folder}: ${path}`);
     for (const path of generatedOf(x.folder))
-      assert.match(path, /^Trax\.Samples\/book\/Shopfront\/(machines|web\/src\/trax)\//, `${x.folder}: ${path} is not generated`);
+      assert.match(
+        path,
+        /^Trax\.Samples\/book\/Shopfront\/(machines|web\/src\/trax|tests\/Shopfront\.Tests\/Generated)\//,
+        `${x.folder}: ${path} is not generated`,
+      );
   }
 });
 
