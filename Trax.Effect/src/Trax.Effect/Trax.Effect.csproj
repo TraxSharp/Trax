@@ -31,6 +31,7 @@
       Projects="../Trax.Effect.Generators/Trax.Effect.Generators.csproj"
       Targets="GetTargetPath"
       Properties="Configuration=$(Configuration)"
+      RemoveProperties="TargetFramework"
     >
       <Output TaskParameter="TargetOutputs" ItemName="_TraxEffectGenerators" />
     </MSBuild>
