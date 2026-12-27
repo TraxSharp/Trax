@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import data from "@/data/one-change.json";
 import { HUE, alpha } from "@/lib/hue";
-import { changedOf, longestChangeOf, patchesOf, type Cost, type OneChange as Data } from "@/lib/one-change";
+import { changedOf, longestChangeOf, patchesOf, tokensOf, type Cost, type Detail, type OneChange as Data } from "@/lib/one-change";
 import { n } from "@/lib/written-twice";
 import { useOnScreen } from "./useOnScreen";
 
@@ -14,7 +14,7 @@ const TRAX = HUE.green;
 
 // One side of one change: a bar for the lines added and removed, grown when the chart is first on screen, and the
 // counts under it.
-function Side({ cost, hue, grown }: { cost: Cost; hue: string; grown: boolean }) {
+function Side({ cost, detail, hue, grown }: { cost: Cost; detail: Detail; hue: string; grown: boolean }) {
   const share = Math.max((changedOf(cost) / longest) * 100, 1.5);
   return (
     <span className="block min-w-0">
@@ -27,6 +27,9 @@ function Side({ cost, hue, grown }: { cost: Cost; hue: string; grown: boolean })
       </span>
       <span className="block font-mono text-xs text-text-muted tabular-nums">
         +{n(cost.added)} -{n(cost.removed)}, {cost.files} files
+      </span>
+      <span className="block font-mono text-xs text-text-muted tabular-nums">
+        {n(tokensOf(detail))} tokens, read {detail.toRead.files} files
       </span>
     </span>
   );
@@ -42,7 +45,8 @@ export default function OneChange() {
       <h3 className="text-lg font-semibold text-text-primary">What one change costs</h3>
       <p className="mt-2 text-sm text-text-secondary">
         Four changes, each made to both shops from the same starting point. Every number is counted from the change
-        itself: the lines added and removed by hand, and the files they are in.
+        itself: the lines added and removed by hand and the files they are in, then the tokens those lines change and
+        the files read to find where the change goes.
       </p>
       <div className="mt-4 hidden gap-6 pb-3 text-sm font-semibold sm:grid sm:grid-cols-[13rem_minmax(0,1fr)_minmax(0,1fr)]">
         <span />
@@ -57,11 +61,11 @@ export default function OneChange() {
             </a>
             <span className="min-w-0">
               <span className="text-xs text-text-muted sm:hidden">Plain ASP.NET Core</span>
-              <Side cost={x.plain} hue={PLAIN} grown={grown} />
+              <Side cost={x.plain} detail={x.detail.plain} hue={PLAIN} grown={grown} />
             </span>
             <span className="min-w-0">
               <span className="text-xs text-accent sm:hidden">With Trax</span>
-              <Side cost={x.trax} hue={TRAX} grown={grown} />
+              <Side cost={x.trax} detail={x.detail.trax} hue={TRAX} grown={grown} />
             </span>
             {x.note && <span className="text-xs text-text-muted sm:col-span-3">{x.note}</span>}
           </li>

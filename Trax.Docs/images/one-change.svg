@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 316" width="768" height="316" role="img" aria-labelledby="title">
-  <title id="title">What one change costs in the book's shop, written twice: lines added and removed by hand, plain ASP.NET Core against Trax. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files. An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files. A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files. Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files. What a command writes for Trax is counted on neither side.</title>
-  <rect width="768" height="316" fill="#151515"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 404" width="768" height="404" role="img" aria-labelledby="title">
+  <title id="title">What one change costs in the book's shop, written twice, plain ASP.NET Core against Trax: lines added and removed by hand, then the tokens they change and the files read to find where the change goes. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files; 907 tokens, 23 files to read (1028 lines) against 610 tokens, 19 files to read (816 lines). An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files; 591 tokens, 35 files to read (1899 lines) against 544 tokens, 23 files to read (584 lines). A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files; 479 tokens, 61 files to read (1893 lines) against 269 tokens, 15 files to read (614 lines). Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files; 36 tokens, 35 files to read (1930 lines) against 12 tokens, 22 files to read (529 lines). What a command writes for Trax is counted on neither side.</title>
+  <rect width="768" height="404" fill="#151515"/>
   <text x="236" y="28" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:14px;font-weight:600;fill:#e4e2de">Plain ASP.NET Core</text>
   <text x="506" y="28" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:14px;font-weight:600;fill:#5fc9b5">With Trax</text>
   <text x="16" y="58" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Returns close 30 days</text>
@@ -8,33 +8,46 @@
   <rect x="236" y="47" width="160" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
   <text x="404" y="59" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">141</text>
   <text x="236" y="77" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+140 -1, 4 files</text>
+  <text x="236" y="92" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">907 tokens, read 23 files</text>
   <rect x="506" y="47" width="104" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
   <text x="618" y="59" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">92</text>
   <text x="506" y="77" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+91 -1, 5 files</text>
-  <text x="16" y="116" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">An optional gift message</text>
-  <text x="16" y="132" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">at checkout</text>
-  <rect x="236" y="105" width="109" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="353" y="117" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">96</text>
-  <text x="236" y="135" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+85 -11, 11 files</text>
-  <rect x="506" y="105" width="84" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="598" y="117" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">74</text>
-  <text x="506" y="135" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+69 -5, 9 files</text>
-  <text x="16" y="174" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">A finance role that reads</text>
-  <text x="16" y="190" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">every order and return</text>
-  <rect x="236" y="163" width="104" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="348" y="175" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">92</text>
-  <text x="236" y="193" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+81 -11, 13 files</text>
-  <rect x="506" y="163" width="51" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="565" y="175" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">45</text>
-  <text x="506" y="193" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+43 -2, 7 files</text>
-  <text x="16" y="232" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Rename ChoosePayment to</text>
-  <text x="16" y="248" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">SetPayment</text>
-  <rect x="236" y="221" width="42" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
-  <text x="286" y="233" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">37</text>
-  <text x="236" y="251" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+18 -19, 9 files</text>
-  <rect x="506" y="221" width="14" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
-  <text x="528" y="233" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">12</text>
-  <text x="506" y="251" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+6 -6, 4 files</text>
-  <text x="16" y="282" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">Lines added and removed by hand, from the same starting point on each side. What a command writes for Trax (the</text>
-  <text x="16" y="298" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">machine files, the TypeScript client and the tests' C# client) is counted on neither side.</text>
+  <text x="506" y="92" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">610 tokens, read 19 files</text>
+  <text x="506" y="107" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">a command wrote 67 lines</text>
+  <text x="16" y="134" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">An optional gift message</text>
+  <text x="16" y="150" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">at checkout</text>
+  <rect x="236" y="123" width="109" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="353" y="135" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">96</text>
+  <text x="236" y="153" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+85 -11, 11 files</text>
+  <text x="236" y="168" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">591 tokens, read 35 files</text>
+  <rect x="506" y="123" width="84" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="598" y="135" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">74</text>
+  <text x="506" y="153" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+69 -5, 9 files</text>
+  <text x="506" y="168" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">544 tokens, read 23 files</text>
+  <text x="506" y="183" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">a command wrote 341 lines</text>
+  <text x="16" y="210" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">A finance role that reads</text>
+  <text x="16" y="226" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">every order and return</text>
+  <rect x="236" y="199" width="104" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="348" y="211" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">92</text>
+  <text x="236" y="229" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+81 -11, 13 files</text>
+  <text x="236" y="244" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">479 tokens, read 61 files</text>
+  <rect x="506" y="199" width="51" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="565" y="211" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">45</text>
+  <text x="506" y="229" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+43 -2, 7 files</text>
+  <text x="506" y="244" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">269 tokens, read 15 files</text>
+  <text x="506" y="259" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">a command wrote 16 lines</text>
+  <text x="16" y="286" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">Rename ChoosePayment to</text>
+  <text x="16" y="302" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13.5px;font-weight:400;fill:#e4e2de">SetPayment</text>
+  <rect x="236" y="275" width="42" height="14" rx="3" fill="#686560" fill-opacity="0.4" stroke="#686560"/>
+  <text x="286" y="287" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">37</text>
+  <text x="236" y="305" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+18 -19, 9 files</text>
+  <text x="236" y="320" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">36 tokens, read 35 files</text>
+  <rect x="506" y="275" width="14" height="14" rx="3" fill="#5fc9b5" fill-opacity="0.4" stroke="#5fc9b5"/>
+  <text x="528" y="287" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12.5px;font-weight:400;fill:#e4e2de">12</text>
+  <text x="506" y="305" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">+6 -6, 4 files</text>
+  <text x="506" y="320" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">12 tokens, read 22 files</text>
+  <text x="506" y="335" style="font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:11px;font-weight:400;fill:#a09d96">a command wrote 174 lines</text>
+  <text x="16" y="354" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">Lines and tokens added and removed by hand, from the same starting point on each side. Files to read: the files</text>
+  <text x="16" y="370" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">touched and the hand-written files they name, as the shop was before. What a command writes for Trax (the machine</text>
+  <text x="16" y="386" style="font-family:ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:11.5px;font-weight:400;fill:#a09d96">files, the TypeScript client and the tests' C# client) is counted on neither side.</text>
 </svg>

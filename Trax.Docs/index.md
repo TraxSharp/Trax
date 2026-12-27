@@ -29,7 +29,25 @@ takes 5055:
 The same four changes were made to both, each from the same starting point. Each takes fewer lines
 with Trax ([the patches](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)):
 
-![What one change costs in the book's shop, written twice: lines added and removed by hand, plain ASP.NET Core against Trax. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files. An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files. A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files. Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files. What a command writes for Trax is counted on neither side.](/docs-images/one-change.svg)
+![What one change costs in the book's shop, written twice, plain ASP.NET Core against Trax: lines added and removed by hand, then the tokens they change and the files read to find where the change goes. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files; 907 tokens, 23 files to read (1028 lines) against 610 tokens, 19 files to read (816 lines). An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files; 591 tokens, 35 files to read (1899 lines) against 544 tokens, 23 files to read (584 lines). A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files; 479 tokens, 61 files to read (1893 lines) against 269 tokens, 15 files to read (614 lines). Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files; 36 tokens, 35 files to read (1930 lines) against 12 tokens, 22 files to read (529 lines). What a command writes for Trax is counted on neither side.](/docs-images/one-change.svg)
+
+Lines are one measure. The same patches also give the tokens each side changes, cut by a fixed rule
+rather than any model's tokenizer, and the files someone has to read to find where the change goes:
+the files touched and the hand-written files they name, as the shop was before the change. What a
+command writes for Trax is shown apart and counted on neither side.
+[The patches' README](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)
+says exactly how each number is counted.
+
+| Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |
+|---|---|---|---|---|---|---|---|---|
+| Returns close 30 days after the order | Plain | +140 -1 | +907 -0 | 4 | 23 | 1028 | 7014 |  |
+|  | Trax | +91 -1 | +610 -0 | 5 | 19 | 816 | 5373 | 67 lines, 7 files |
+| An optional gift message at checkout | Plain | +85 -11 | +589 -2 | 11 | 35 | 1899 | 13235 |  |
+|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 584 | 4226 | 341 lines, 10 files |
+| A finance role that reads every order and return | Plain | +81 -11 | +474 -5 | 13 | 61 | 1893 | 12357 |  |
+|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 614 | 3850 | 16 lines, 3 files |
+| Rename ChoosePayment to SetPayment | Plain | +18 -19 | +18 -18 | 9 | 35 | 1930 | 12835 |  |
+|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 529 | 3677 | 174 lines, 7 files |
 
 **New here?** Read [Trax in five minutes](/docs/introduction): what Trax is for, in pictures, with
 no code.

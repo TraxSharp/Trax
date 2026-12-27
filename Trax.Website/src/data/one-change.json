@@ -18,6 +18,30 @@
    "generated": {
     "lines": 67,
     "files": 7
+   },
+   "detail": {
+    "plain": {
+     "tokens": {
+      "added": 907,
+      "removed": 0
+     },
+     "toRead": {
+      "files": 23,
+      "lines": 1028,
+      "tokens": 7014
+     }
+    },
+    "trax": {
+     "tokens": {
+      "added": 610,
+      "removed": 0
+     },
+     "toRead": {
+      "files": 19,
+      "lines": 816,
+      "tokens": 5373
+     }
+    }
    }
   },
   {
@@ -37,6 +61,30 @@
    "generated": {
     "lines": 341,
     "files": 10
+   },
+   "detail": {
+    "plain": {
+     "tokens": {
+      "added": 589,
+      "removed": 2
+     },
+     "toRead": {
+      "files": 35,
+      "lines": 1899,
+      "tokens": 13235
+     }
+    },
+    "trax": {
+     "tokens": {
+      "added": 542,
+      "removed": 2
+     },
+     "toRead": {
+      "files": 23,
+      "lines": 584,
+      "tokens": 4226
+     }
+    }
    }
   },
   {
@@ -56,6 +104,30 @@
    "generated": {
     "lines": 16,
     "files": 3
+   },
+   "detail": {
+    "plain": {
+     "tokens": {
+      "added": 474,
+      "removed": 5
+     },
+     "toRead": {
+      "files": 61,
+      "lines": 1893,
+      "tokens": 12357
+     }
+    },
+    "trax": {
+     "tokens": {
+      "added": 269,
+      "removed": 0
+     },
+     "toRead": {
+      "files": 15,
+      "lines": 614,
+      "tokens": 3850
+     }
+    }
    }
   },
   {
@@ -75,6 +147,30 @@
    "generated": {
     "lines": 174,
     "files": 7
+   },
+   "detail": {
+    "plain": {
+     "tokens": {
+      "added": 18,
+      "removed": 18
+     },
+     "toRead": {
+      "files": 35,
+      "lines": 1930,
+      "tokens": 12835
+     }
+    },
+    "trax": {
+     "tokens": {
+      "added": 6,
+      "removed": 6
+     },
+     "toRead": {
+      "files": 22,
+      "lines": 529,
+      "tokens": 3677
+     }
+    }
    }
   }
  ]

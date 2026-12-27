@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import data from "../src/data/one-change.json" with { type: "json" };
-import { changedOf, type Cost, type OneChange } from "../src/lib/one-change.ts";
+import { changedOf, tokensOf, type Cost, type OneChange } from "../src/lib/one-change.ts";
 
 const c = data as unknown as OneChange;
 const repo = (path: string) => new URL(`../../${path}`, import.meta.url);
@@ -74,6 +74,33 @@ test("the docs figure gives the same counts", () => {
     for (const side of [x.plain, x.trax])
       assert.ok(
         svg.includes(`${changedOf(side)} lines in ${side.files} files`) && svg.includes(`+${side.added} -${side.removed}, ${side.files} files`),
+        `${x.folder}: the figure gives other counts: run draw.py again`,
+      );
+});
+
+test("tokens and files to read are counted wherever lines are", () => {
+  for (const x of c.changes)
+    for (const side of ["plain", "trax"] as const) {
+      const cost = x[side];
+      const d = x.detail[side];
+      const where = `${x.folder} ${side}: run draw.py again`;
+      // Tokens are matched across a removed line and the lines added after it, so one side may be 0 where the other
+      // is not; together they are never 0 when a line changed.
+      if (changedOf(cost) > 0) assert.ok(tokensOf(d) > 0, where);
+      // A changed file that existed before is read, so there is something to read whenever a line was removed.
+      if (cost.removed > 0) assert.ok(d.toRead.files > 0 && d.toRead.lines > 0, where);
+      if (d.toRead.lines > 0) assert.ok(d.toRead.tokens > d.toRead.lines, where);
+      assert.ok(d.toRead.files === 0 || d.toRead.lines > 0, where);
+    }
+});
+
+test("the docs figure gives the same tokens and files to read", () => {
+  const svg = read("Trax.Docs/images/one-change.svg");
+  for (const x of c.changes)
+    for (const d of [x.detail.plain, x.detail.trax])
+      assert.ok(
+        svg.includes(`${tokensOf(d)} tokens, read ${d.toRead.files} files`) &&
+          svg.includes(`${tokensOf(d)} tokens, ${d.toRead.files} files to read (${d.toRead.lines} lines)`),
         `${x.folder}: the figure gives other counts: run draw.py again`,
       );
 });

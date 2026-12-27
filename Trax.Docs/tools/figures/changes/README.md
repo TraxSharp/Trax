@@ -13,9 +13,49 @@ so no change builds on another.
 | `3-finance-role` | A `Finance` role reads every order and every return and moves none of them. |
 | `4-rename-payment-move` | The checkout move `ChoosePayment` is `SetPayment` wherever a caller sees it, the storefront included. |
 
-`Trax.Docs/tools/figures/draw.py` counts the lines each patch adds and removes, leaving out the files
-`generated.txt` lists, and draws `Trax.Docs/images/one-change.svg` and
-`Trax.Website/src/data/one-change.json` from them.
+`Trax.Docs/tools/figures/draw.py` counts each patch, leaving out the files `generated.txt` lists, and
+draws `Trax.Docs/images/one-change.svg` and `Trax.Website/src/data/one-change.json` from the counts. It
+prints the table below; paste it here and into `Trax.Docs/index.md` after a rerun.
+
+| Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |
+|---|---|---|---|---|---|---|---|---|
+| Returns close 30 days after the order | Plain | +140 -1 | +907 -0 | 4 | 23 | 1028 | 7014 |  |
+|  | Trax | +91 -1 | +610 -0 | 5 | 19 | 816 | 5373 | 67 lines, 7 files |
+| An optional gift message at checkout | Plain | +85 -11 | +589 -2 | 11 | 35 | 1899 | 13235 |  |
+|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 584 | 4226 | 341 lines, 10 files |
+| A finance role that reads every order and return | Plain | +81 -11 | +474 -5 | 13 | 61 | 1893 | 12357 |  |
+|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 614 | 3850 | 16 lines, 3 files |
+| Rename ChoosePayment to SetPayment | Plain | +18 -19 | +18 -18 | 9 | 35 | 1930 | 12835 |  |
+|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 529 | 3677 | 174 lines, 7 files |
+
+## What is counted
+
+- **Lines.** The lines the patch adds and removes by hand, per side.
+- **Tokens.** The same lines, cut into tokens by draw.py's own rule, so no model's tokenizer is
+  involved: a string literal on one line is one token, an identifier or a number is one, and every
+  other character that is not white space is one. Comments are cut the same way. Each run of removed
+  lines and the added lines after it are matched token by token (`difflib`), so renaming one word in
+  a long line is one token out and one in, not the whole line twice.
+- **Files touched.** The files the patch changes by hand. Generated files are left out.
+- **Files to read.** A rough measure of what someone, or an agent, reads to find where the change
+  goes: the touched files that existed before the change, plus the hand-written files of the same
+  shop they name, as the shop was before the change. A C# file names the files that declare a type
+  (`class`, `record`, `struct`, `interface`, `enum`) it mentions; a TypeScript file names its
+  relative imports; a feature names the lexicons in its folder. Names are taken from the file before
+  the change and from the lines the patch adds to it, so a new file counts what it refers to but not
+  itself. Generated files (`machines/`, `web/src/trax/`, `tests/*/Generated/`, the EF migration,
+  `*.g.cs`, `*.g.ts`) are never in the list. The list's total lines (`wc -l`) and tokens are given
+  with it. It reads names, not meaning, so a common type name pulls in its file wherever it appears.
+- **Written by a command.** The lines and files the Trax patch changes in generated paths. Nobody
+  writes them and nobody reads them to make the change, so they are shown apart and added to neither
+  side.
+
+## Not automated yet
+
+The other measure is to give each change request, in words, to the same model with the same
+instructions against each shop, and record the tokens it reads and writes, its tool calls, the time
+it takes and whether the shop's suite passes after. That needs a model API, and the test runner
+refuses uploads, so it cannot call one. It has not been run.
 
 ## How each side does it
 

@@ -508,7 +508,7 @@ f.write()
 # leaves out). Counted from the files on every run, so the figure follows either side when it
 # changes. What a command writes for Trax (the TypeScript client, the tests' C# client, the EF migration) is not written
 # by anyone, and is counted apart.
-import glob, json
+import difflib, glob, json, re
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 SHOP = "Trax.Samples/book/Shopfront"
@@ -642,46 +642,130 @@ CHANGE_ROWS = [
 ]
 
 
-def patch_counts(path, generated):
-    # Lines added and removed by hand, the files they are in, and what a command wrote, from a unified diff.
-    files, cur = {}, None
+# Tokens, so the measure leans on no model's tokenizer: a string literal on one line is one token, an identifier or
+# a number is one, and every other character that is not white space is one. Comments are tokenized like code.
+TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\\n])*`|[A-Za-z_][A-Za-z0-9_]*|[0-9][0-9_.]*|\S')
+tokens = lambda text: TOKEN.findall(text)
+# A file someone wrote: in the shop, not in bin/obj/node_modules, not under a path a command writes.
+SOURCE = (".cs", ".ts", ".tsx", ".feature", ".lexicon", ".graphql", ".sql")
+MADE = re.compile(r"/(machines|web/src/trax|tests/[^/]+/Generated|bin|obj|node_modules)/|/Shopfront\.Core/Data/Migrations/.*\.cs$|\.g\.(cs|ts)$")
+
+
+def read_text(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def shop_index(shop):
+    # The shop before the change: its hand-written sources, and the C# types each declares.
+    paths = sorted(os.path.relpath(q, ROOT) for q in glob.glob(os.path.join(ROOT, shop, "**", "*"), recursive=True)
+                   if os.path.isfile(q) and q.endswith(SOURCE) and not MADE.search(os.path.relpath(q, ROOT)))
+    declared = {}
+    for path in paths:
+        if path.endswith(".cs"):
+            for name in re.findall(r"\b(?:class|record|struct|interface|enum)\s+([A-Za-z_]\w*)", read_text(path)):
+                declared.setdefault(name, set()).add(path)
+    return set(paths), declared
+
+
+def references(path, text, shop):
+    # The hand-written files a file names: C#, the types it names that another file of the shop declares;
+    # TypeScript, its relative imports; a feature, the lexicons beside it.
+    sources, declared = shop
+    found = set()
+    if path.endswith(".cs"):
+        for name in set(tokens(text)):
+            found |= declared.get(name, set())
+    elif path.endswith((".ts", ".tsx")):
+        for rel in re.findall(r"""(?:from|import)\s*\(?\s*["'](\.{1,2}/[^"']+)["']""", text):
+            base = os.path.normpath(os.path.join(os.path.dirname(path), rel))
+            found |= {base + ext for ext in ("", ".ts", ".tsx", "/index.ts", "/index.tsx")} & sources
+    elif path.endswith(".feature"):
+        found |= {q for q in sources if q.endswith(".lexicon") and os.path.dirname(q) == os.path.dirname(path)}
+    return (found & sources) - {path}
+
+
+def token_diff(removed, added):
+    # Tokens a block of removed lines and the added lines after it change, matched token by token, so a renamed word
+    # in a long line is one token out and one in.
+    a, b = tokens("\n".join(removed)), tokens("\n".join(added))
+    out = inn = 0
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op != "equal":
+            out += i2 - i1
+            inn += j2 - j1
+    return inn, out
+
+
+def patch_counts(path, generated, shop):
+    # Per side, from a unified diff: lines and tokens added and removed by hand and the files they are in; the files
+    # to read; and what a command wrote, apart.
+    files, cur, block = {}, None, ([], [])
+
+    def flush():
+        if cur and (block[0] or block[1]):
+            inn, out = token_diff(*block)
+            files[cur][2] += inn
+            files[cur][3] += out
+        block[0].clear(); block[1].clear()
+
     with open(path, encoding="utf-8") as fh:
         for line in fh.read().split("\n"):
             if line.startswith("diff "):
-                cur = None
+                flush(); cur = None
             elif line.startswith("+++ "):
                 cur = line[4:].split("\t")[0].strip()
-                files[cur] = [0, 0]
+                files[cur] = [0, 0, 0, 0, []]
             elif line.startswith("--- ") or cur is None:
                 continue
             elif line.startswith("+"):
-                files[cur][0] += 1
+                files[cur][0] += 1; files[cur][4].append(line[1:]); block[1].append(line[1:])
             elif line.startswith("-"):
-                files[cur][1] += 1
+                if block[1]:
+                    flush()
+                files[cur][1] += 1; block[0].append(line[1:])
+            else:
+                flush()
+        flush()
     hand = {k: v for k, v in files.items() if k not in generated}
     made = {k: v for k, v in files.items() if k in generated}
+    to_read = set()
+    for k, v in hand.items():
+        before = read_text(k) if os.path.isfile(os.path.join(ROOT, k)) else ""
+        if before:
+            to_read.add(k)
+        to_read |= references(k, before + "\n" + "\n".join(v[4]), shop)
+    texts = [read_text(q) for q in sorted(to_read)]
     return ({"added": sum(v[0] for v in hand.values()), "removed": sum(v[1] for v in hand.values()), "files": len(hand)},
+            {"tokens": {"added": sum(v[2] for v in hand.values()), "removed": sum(v[3] for v in hand.values())},
+             "toRead": {"files": len(to_read), "lines": sum(t.count("\n") for t in texts),
+                        "tokens": sum(len(tokens(t)) for t in texts)}},
             {"lines": sum(v[0] + v[1] for v in made.values()), "files": len(made)})
 
 
+SHOPS = {"trax": shop_index(SHOP), "plain": shop_index(PLAIN)}
 changes = []
 for folder, title, note in CHANGE_ROWS:
     with open(os.path.join(CHANGES, folder, "generated.txt"), encoding="utf-8") as fh:
         made = set(fh.read().split())
-    trax, written = patch_counts(os.path.join(CHANGES, folder, "trax.patch"), made)
-    plain, _ = patch_counts(os.path.join(CHANGES, folder, "plain.patch"), set())
-    changes.append({"folder": folder, "change": title, "note": note, "plain": plain, "trax": trax, "generated": written})
+    trax, trax_more, written = patch_counts(os.path.join(CHANGES, folder, "trax.patch"), made, SHOPS["trax"])
+    plain, plain_more, _ = patch_counts(os.path.join(CHANGES, folder, "plain.patch"), set(), SHOPS["plain"])
+    changes.append({"folder": folder, "change": title, "note": note, "plain": plain, "trax": trax, "generated": written,
+                    "detail": {"plain": plain_more, "trax": trax_more}})
 
 with open(os.path.join(ROOT, "Trax.Website/src/data/one-change.json"), "w") as fh:
     json.dump({"generator": "Trax.Docs/tools/figures/draw.py", "changes": changes}, fh, indent=1)
     fh.write("\n")
 
 changed = lambda side: side["added"] + side["removed"]
-H_ROW = 58
-f = Fig("one-change", 44 + H_ROW * len(changes) + 40,
-        "What one change costs in the book's shop, written twice: lines added and removed by hand, plain ASP.NET Core against Trax. "
+moved = lambda more: more["tokens"]["added"] + more["tokens"]["removed"]
+read_line = lambda more: f"{moved(more)} tokens, {more['toRead']['files']} files to read ({more['toRead']['lines']} lines)"
+H_ROW = 76
+f = Fig("one-change", 44 + H_ROW * len(changes) + 56,
+        "What one change costs in the book's shop, written twice, plain ASP.NET Core against Trax: lines added and removed by hand, then the tokens they change and the files read to find where the change goes. "
         + " ".join(f"{c['change']}: {changed(c['plain'])} lines in {c['plain']['files']} files against "
-                   f"{changed(c['trax'])} lines in {c['trax']['files']} files." for c in changes)
+                   f"{changed(c['trax'])} lines in {c['trax']['files']} files; {read_line(c['detail']['plain'])} against "
+                   f"{read_line(c['detail']['trax'])}." for c in changes)
         + " What a command writes for Trax is counted on neither side.")
 LX, RX, BAR = 236, 506, 160
 PX = BAR / max(max(changed(c["plain"]), changed(c["trax"])) for c in changes)
@@ -692,14 +776,28 @@ for c in changes:
     cut = c["change"].rfind(" ", 0, 26) if len(c["change"]) > 26 else len(c["change"])
     f.text(16, y + 14, c["change"][:cut], 13.5)
     f.text(16, y + 30, c["change"][cut + 1:], 13.5)
-    for x, side, col in ((LX, c["plain"], LINE), (RX, c["trax"], STATE)):
+    for x, side, more, col in ((LX, c["plain"], c["detail"]["plain"], LINE), (RX, c["trax"], c["detail"]["trax"], STATE)):
         w = max(round(changed(side) * PX), 3)
         f.add(f'<rect x="{x}" y="{y + 3}" width="{w}" height="14" rx="3" fill="{col}" fill-opacity="0.4" stroke="{col}"/>')
         f.text(x + w + 8, y + 15, f"{changed(side)}", 12.5)
         f.text(x, y + 33, f"+{side['added']} -{side['removed']}, {side['files']} files", 11, MUTED, mono=True)
+        f.text(x, y + 48, f"{moved(more)} tokens, read {more['toRead']['files']} files", 11, MUTED, mono=True)
+    f.text(RX, y + 63, f"a command wrote {c['generated']['lines']} lines", 11, MUTED, mono=True)
     if c["note"]:
         f.text(16, y + 49, c["note"], 11, MUTED)
     y += H_ROW
-f.lines(16, y + 6, ["Lines added and removed by hand, from the same starting point on each side. What a command writes for Trax (the",
-                     "machine files, the TypeScript client and the tests' C# client) is counted on neither side."], 11.5, MUTED, 16)
+f.lines(16, y + 6, ["Lines and tokens added and removed by hand, from the same starting point on each side. Files to read: the files",
+                     "touched and the hand-written files they name, as the shop was before. What a command writes for Trax (the machine",
+                     "files, the TypeScript client and the tests' C# client) is counted on neither side."], 11.5, MUTED, 16)
 f.write()
+
+# The table in changes/README.md and Trax.Docs/index.md, printed to paste after a rerun.
+print("| Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |")
+print("|---|---|---|---|---|---|---|---|---|")
+for c in changes:
+    for name, side in (("Plain", "plain"), ("Trax", "trax")):
+        cost, more = c[side], c["detail"][side]
+        made = f"{c['generated']['lines']} lines, {c['generated']['files']} files" if side == "trax" else ""
+        print(f"| {c['change'] if side == 'plain' else ''} | {name} | +{cost['added']} -{cost['removed']} "
+              f"| +{more['tokens']['added']} -{more['tokens']['removed']} | {cost['files']} | {more['toRead']['files']} "
+              f"| {more['toRead']['lines']} | {more['toRead']['tokens']} | {made} |")

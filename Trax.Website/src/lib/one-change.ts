@@ -8,6 +8,14 @@ export interface Cost {
   files: number;
 }
 
+/** What one side's change reads and writes beyond its lines. */
+export interface Detail {
+  /** Tokens added and removed by hand, cut by draw.py's own rule (no model's tokenizer). */
+  tokens: { added: number; removed: number };
+  /** The files touched plus the hand-written files they name, as the shop was before the change. */
+  toRead: { files: number; lines: number; tokens: number };
+}
+
 export interface Change {
   folder: string;
   change: string;
@@ -17,6 +25,7 @@ export interface Change {
   trax: Cost;
   /** What a command wrote for the Trax side: counted on neither side. */
   generated: { lines: number; files: number };
+  detail: { plain: Detail; trax: Detail };
 }
 
 export interface OneChange {
@@ -26,6 +35,9 @@ export interface OneChange {
 
 /** Lines added and removed, the length of a change's bar. */
 export const changedOf = (cost: Cost) => cost.added + cost.removed;
+
+/** Tokens added and removed. */
+export const tokensOf = (d: Detail) => d.tokens.added + d.tokens.removed;
 
 /** The longest bar on either side, which every bar is drawn against. */
 export const longestChangeOf = (c: OneChange) =>
