@@ -228,7 +228,10 @@ impl GraphQLMachineServer {
     /// option no limit or timer can honour: a timeout or a message size of zero, or a timeout or a resubscribe delay
     /// past 2^31 - 1 ms.
     pub fn new(options: GraphQLMachineServerOptions) -> Result<Self, ConfigError> {
-        // The socket's TLS needs a process-wide crypto provider; another one already installed is kept.
+        // The socket's TLS needs a process-wide crypto provider; another one already installed is kept. rustls
+        // deprecates ring's provider because it has no post-quantum key exchange, which it never had here either;
+        // moving to aws-lc-rs adds crates and a C build, and is a change of its own.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         require_secure(&options.endpoint, "https", options.allow_insecure_transport)?;
         require_secure(&options.socket, "wss", options.allow_insecure_transport)?;

@@ -99,7 +99,7 @@ internal static class ReferenceAssembliesExtensions
     /// Adds <c>YamlDotNet</c>.
     /// </summary>
     public static ReferenceAssemblies AddYamlDotNet(this ReferenceAssemblies referenceAssemblies, string? version = null) =>
-        referenceAssemblies.AddPackages([new PackageIdentity("YamlDotNet", version ?? "18.1.0")]);
+        referenceAssemblies.AddPackages([new PackageIdentity("YamlDotNet", version ?? "18.1.2")]);
 
     /// <summary>
     /// Adds the xUnit v3 API.
