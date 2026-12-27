@@ -41,7 +41,7 @@ Vitest:
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "typescript": "~5.9.3",
-    "vite": "^8.3.3",
+    "vite": "^8.4.4",
     "vitest": "^4.1.12"
   }
 }
