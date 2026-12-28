@@ -79,9 +79,9 @@ The [Glossary](/docs/reference/glossary) gives every Trax name its plain meaning
 The book's shop is written twice with the same behaviour and the same tests, once
 [with Trax](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/book/Shopfront) and once
 [by hand in plain ASP.NET Core](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/book/ShopfrontPlain),
-and CI builds and tests both. By hand it takes 9356 lines. With Trax it takes 5022:
+and CI builds and tests both. By hand it takes 9358 lines. With Trax it takes 5022:
 
-![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2322. In all, 9356 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
+![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3048 against 2322. In all, 9358 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
 
 The same four changes were made to both, each from the same starting point. Each takes fewer lines
 with Trax:

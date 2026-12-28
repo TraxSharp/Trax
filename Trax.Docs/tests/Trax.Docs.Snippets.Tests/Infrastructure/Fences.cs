@@ -162,8 +162,7 @@ public static partial class Fences
     public static async Task<IReadOnlyList<Fence>> InRepositoryReadmeAsync()
     {
         var file = System.IO.Path.Combine(RepoRoot.Monorepo, "README.md");
-        return In("../README.md", await File.ReadAllTextAsync(file).ConfigureAwait(false))
-            .ToList();
+        return In("../README.md", await File.ReadAllTextAsync(file).ConfigureAwait(false)).ToList();
     }
 
     private static List<string> GroupsOf(IEnumerable<string> words, int openLine)

@@ -73,11 +73,11 @@ version of each.
 The book's shop is in the repository twice with the same behaviour and the same tests: once with
 Trax, and once by hand in plain ASP.NET Core
 ([`Trax.Samples/book/ShopfrontPlain`](Trax.Samples/book/ShopfrontPlain)). CI builds and tests both.
-Trax's side is 5022 lines and the hand-written side 9356, before counting what the plain side leaves
+Trax's side is 5022 lines and the hand-written side 9358, before counting what the plain side leaves
 out. The figure is counted from the files on every redraw.
 
 <p align="center">
-  <img src="Trax.Docs/images/with-and-without.svg" width="768" alt="The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2322. In all, 9356 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.">
+  <img src="Trax.Docs/images/with-and-without.svg" width="768" alt="The book&#x27;s shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3048 against 2322. In all, 9358 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests&#x27; C# client and the migration, counted on neither side.">
 </p>
 
 ## Example

@@ -15,7 +15,7 @@ The book's shop is written twice, with the same behaviour and the same tests:
 - [By hand in plain ASP.NET Core](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/book/ShopfrontPlain):
   controllers, EF Core, hand-written state checks and a hand-written client.
 
-CI builds and tests both. Counted with `wc -l`, feature by feature, the plain shop takes 9356 lines
+CI builds and tests both. Counted with `wc -l`, feature by feature, the plain shop takes 9358 lines
 and the Trax shop 5022. The files a Trax command writes (the TypeScript client, its schema, the tests'
 C# client and the migration) are counted on neither side. [The docs home](/docs) shows both figures.
 
