@@ -186,23 +186,25 @@ internal sealed class BoundRun
         if (returned == typeof(void) || returned == typeof(Task) || returned == typeof(ValueTask))
             return typeof(Unit);
 
-        if (
-            returned.IsGenericType
-            && (
-                returned.GetGenericTypeDefinition() == typeof(Task<>)
-                || returned.GetGenericTypeDefinition() == typeof(ValueTask<>)
-            )
-        )
+        if (IsTaskOf(returned))
             return returned.GetGenericArguments()[0];
 
         return returned;
     }
 
+    private static bool IsTaskOf(Type returned) =>
+        returned.IsGenericType
+        && (
+            returned.GetGenericTypeDefinition() == typeof(Task<>)
+            || returned.GetGenericTypeDefinition() == typeof(ValueTask<>)
+        );
+
     private static bool OutputAnnotatedNullable(MethodInfo method)
     {
         var info = new NullabilityInfoContext().Create(method.ReturnParameter);
 
-        if (method.ReturnType.IsGenericType && info.GenericTypeArguments.Length == 1)
+        // Only an awaited answer is unwrapped, as OutputOf does: List<T?> is not a nullable output.
+        if (IsTaskOf(method.ReturnType))
             info = info.GenericTypeArguments[0];
 
         return info.ReadState == NullabilityState.Nullable;
