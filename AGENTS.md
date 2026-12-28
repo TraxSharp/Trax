@@ -32,8 +32,12 @@ Published rule pages, all under [traxsharp.net/docs](https://traxsharp.net/docs)
 **A code change and its docs change land in the same pull request.** If you change a public API,
 the page under `Trax.Docs/sdk-reference/` changes with it, and a new migration gets its section in
 `Trax.Docs/reference/schema-migrations.md`. `PublicApiIsDocumentedTests` and
-`MigrationsAreDocumentedTests` in `Trax.Docs` fail the build when either is missing. The site is
-published from releases, not from `main` (`Trax.Docs/adr/0043`).
+`MigrationsAreDocumentedTests` in `Trax.Docs` fail the build when either is missing. A change to
+what an app's code looks like (a new API, a lexicon line, a test helper, a CLI command) also
+updates the agent skill that teaches it, under `Trax.Docs/skills/`: the router in
+`Trax.Docs/skills/trax/SKILL.md` ("Which skill next") says which skill owns which area. No test
+notices a skill that still teaches the old way. The site is published from releases, not from
+`main` (`Trax.Docs/adr/0043`).
 
 ## Layout
 
