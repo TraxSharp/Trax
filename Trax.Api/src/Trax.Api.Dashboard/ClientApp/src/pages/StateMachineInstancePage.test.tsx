@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate, type NavigateFunction } from "react-router-dom";
 import { ConsoleClientProvider } from "../lib/consoleClient";
 import { AppRoutes } from "../AppRoutes";
 import { createMockClient, createMockStore } from "../mock";
@@ -30,9 +30,15 @@ function host() {
       }),
     },
   });
+  let navigate: NavigateFunction | null = null;
+  function Navigator() {
+    navigate = useNavigate();
+    return null;
+  }
   render(
     <ConsoleClientProvider client={client}>
       <MemoryRouter initialEntries={[`/machines/source-partition/system/${MACHINE_IDS.idle}`]}>
+        <Navigator />
         <AppRoutes />
       </MemoryRouter>
     </ConsoleClientProvider>,
@@ -60,6 +66,12 @@ function host() {
   return {
     push,
     reads: () => reads,
+    // Moves the router as a link to another instance of the machine would.
+    open: async (to: string) => {
+      await act(async () => {
+        await navigate?.(to);
+      });
+    },
     // The host writes the instance: what a read returns from now on.
     write: (next: string, at: string) => {
       state = next;
@@ -103,4 +115,28 @@ test("an instance deleted under the page says so", async () => {
   await waitFor(() => expect(lit()).toEqual(["Ingested"]));
   await h.push({ deleted: true, updatedAt: "2026-07-07T12:00:00.000Z" });
   expect(await screen.findByText(/This instance was deleted or has expired/)).toBeInTheDocument();
+});
+
+test("opening another instance does not show the last one's feed event", async () => {
+  const h = host();
+  await waitFor(() => expect(lit()).toEqual(["Ingested"]));
+  // The feed says the first instance moved, later than any read of the second.
+  await h.push({ state: "Failed", updatedAt: "2026-07-07T12:00:00.000Z" });
+  await waitFor(() => expect(lit()).toEqual(["Failed"]));
+
+  await h.open(`/machines/source-partition/system/${MACHINE_IDS.queued}`);
+  await waitFor(() => expect(screen.getAllByText(MACHINE_IDS.queued).length).toBeGreaterThan(0));
+  await waitFor(() => expect(lit()).toEqual(["Ingested"]));
+  expect(screen.queryByText(/This instance was deleted or has expired/)).toBeNull();
+});
+
+test("opening another instance does not carry the last one's deleted banner", async () => {
+  const h = host();
+  await waitFor(() => expect(lit()).toEqual(["Ingested"]));
+  await h.push({ deleted: true, updatedAt: "2026-07-07T12:00:00.000Z" });
+  expect(await screen.findByText(/This instance was deleted or has expired/)).toBeInTheDocument();
+
+  await h.open(`/machines/source-partition/system/${MACHINE_IDS.queued}`);
+  await waitFor(() => expect(screen.getAllByText(MACHINE_IDS.queued).length).toBeGreaterThan(0));
+  expect(screen.queryByText(/This instance was deleted or has expired/)).toBeNull();
 });
