@@ -143,11 +143,14 @@ updates:
         update-types: ["version-update:semver-major"]
       # Held to Microsoft.Playwright in Directory.Packages.props; see the nuget ignore above.
       - dependency-name: "playwright"
-  # The book's web project, which the book prints file by file (BookSampleIsTheBookTests), so a
-  # version bump to its package.json is a change to the book and is made there by hand. A limit of
-  # zero turns version updates off and leaves security updates on.
+  # The book's web projects, which the book prints file by file (BookSampleIsTheBookTests), so a
+  # version bump to a package.json is a change to the book and is made there by hand. ShopfrontPlain's
+  # is held to Shopfront's versions, so both are in one entry and a security fix moves them in one PR.
+  # A limit of zero turns version updates off and leaves security updates on.
   - package-ecosystem: "npm"
-    directory: "/Trax.Samples/book/Shopfront/web"
+    directories:
+      - "/Trax.Samples/book/Shopfront/web"
+      - "/Trax.Samples/book/ShopfrontPlain/web"
     schedule: { interval: "weekly" }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 0

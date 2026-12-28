@@ -877,6 +877,84 @@ jobs:
             --tools-dir "$RUNNER_TEMP/engine" --documents 'src/graphql/*.graphql' --check) \
             || { echo "::error::The Recovery page's generated client is out of date. Regenerate it with the commands in Trax.Samples/samples/Recovery/README.md and commit the result."; exit 1; }
 
+  # The ChatService sample's page, its own npm project: typechecked and built. It has no lint or
+  # test scripts of its own; Dependabot bumps it with the other npm projects, so this is what
+  # catches a bump that breaks it.
+  chatservice-client:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.folders), 'Trax.Samples')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      CLIENT: Trax.Samples/samples/ChatService/Trax.Samples.ChatService.Client
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            registry.npmjs.org:443
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install (locked, no install scripts)
+        working-directory: ${{ env.CLIENT }}
+        run: npm ci --ignore-scripts
+      - name: Build
+        # tsc -b typechecks it, then vite builds it.
+        working-directory: ${{ env.CLIENT }}
+        run: npm run build
+
+  # The trax-hints VS Code extension in Trax.Core/plugins/vscode, compiled. It is not published from
+  # here; this keeps a Dependabot bump of its TypeScript or VS Code types from breaking it unseen.
+  trax-hints:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.folders), 'Trax.Core')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PLUGIN: Trax.Core/plugins/vscode/trax-hints
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            registry.npmjs.org:443
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install (locked, no install scripts)
+        working-directory: ${{ env.PLUGIN }}
+        run: npm ci --ignore-scripts
+      - name: Compile
+        working-directory: ${{ env.PLUGIN }}
+        run: npm run compile
+
   # The StateMachine sample's page (Trax.Samples/samples/StateMachine/web), its own npm project on
   # the client `trax client` generated from the host. It builds the engine from
   # Trax.StateMachine/ts/src, as the Recovery page does. Besides its build, it exports the host's
@@ -1629,7 +1707,7 @@ jobs:
   # The coverage upload is not among them: it is information, and it never fails a run.
   result:
     name: CI result
-    needs: [changes, dotnet, suite, adr-guard, website, api-dashboard, recovery-client, statemachine-client, checkin-web, board-client, state-machine, state-machine-rust, deploy-cluster, egress, sandbox-escape, release-tooling]
+    needs: [changes, dotnet, suite, adr-guard, website, api-dashboard, recovery-client, chatservice-client, trax-hints, statemachine-client, checkin-web, board-client, state-machine, state-machine-rust, deploy-cluster, egress, sandbox-escape, release-tooling]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
