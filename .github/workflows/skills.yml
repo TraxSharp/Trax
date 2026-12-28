@@ -14,12 +14,14 @@ name: Skills
 #   publish  waits for approval on the `skills-deploy` environment, then fast-forwards `skills` to
 #            exactly the commit prepare made and tags it skills-v<version>, with the deploy key.
 #
-# The workflow relies on repository settings it cannot check, set up once as
+# The workflow relies on repository settings, set up once as
 # Trax.Docs/contributing/writing-docs.md "Setting up the skills branch" says: rulesets on `skills`
 # and `skills-v*` whose only bypass is deploy keys, and the key held as a `skills-deploy`
 # environment secret behind required reviewers. With those, an approved run of this workflow is
-# the only way to change what consumers install. Before approving, read the diff prepare prints
-# between `skills` and the commit it made.
+# the only way to change what consumers install. stage's first step reads the rules in force on
+# `skills` and stops unless they refuse updates, deletion and force pushes; the bypass list and the
+# environment are not readable with this token, so they stay the maintainer's to check. Before
+# approving, read the diff prepare prints between `skills` and the commit it made.
 on:
   workflow_dispatch:
     inputs:
@@ -59,6 +61,19 @@ jobs:
             ci.dot.net:443
             dot.net:443
             api.nuget.org:443
+      - name: The skills branch refuses updates
+        # The rules GitHub applies to `skills`, from every ruleset: readable with contents: read.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/skills" --jq '[.[].type] | unique | join(" ")')
+          echo "Rules on skills: ${rules:-none}"
+          for rule in update deletion non_fast_forward; do
+            if ! [[ " $rules " == *" $rule "* ]]; then
+              echo "::error::The skills branch has no '$rule' rule. Set up its ruleset as Trax.Docs/contributing/writing-docs.md 'Setting up the skills branch' says, then re-run."
+              exit 1
+            fi
+          done
       - name: Only a release tag
         id: ref
         env:
