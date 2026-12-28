@@ -1,6 +1,6 @@
 ---
 name: trax-write-machines-as-features
-description: Use when a Trax app's state machines are written as Gherkin features and a lexicon (a features/ folder with a *.lexicon file, or an older hand-written glossary.json, a machines/ folder with *.ir.json, host.json, access.txt and glossary.json, a host calling ServeFeatures), or when the user wants behaviour written as scenarios rather than a Machine class. Covers writing and changing the lexicon and the .feature files, moving a hand-written glossary.json to a lexicon, the step dialect derivation reads (named people, owner's instances, server steps, outcomes, time passing, view reads), trax machine from-gherkin, run, missing, usage, explain and diagram, trax lexicon format, reviewing access.txt, fixing derivation and lexicon problems, the Reqnroll host bindings, and how each lexicon line maps to the IR, host.json, GraphQL and the C# builder.
+description: Use when a Trax app's state machines are written as Gherkin features and a lexicon (a features/ folder with a *.lexicon file, or an older hand-written glossary.json, a machines/ folder with *.ir.json, host.json, access.txt and glossary.json, a host calling ServeFeatures), or when the user wants behaviour written as scenarios rather than a Machine class. Covers writing and changing the lexicon and the .feature files, moving a hand-written glossary.json to a lexicon, the step dialect derivation reads (named people, owner's instances, staff on every owner's instances (Read by, Moved by), server steps, outcomes, time passing, time windows and lookups, child machines, view reads), decisions a decider makes (Decision, Decides) and trax machine eval, trax machine from-gherkin, run, missing, usage, explain and diagram, trax lexicon format, reviewing access.txt, fixing derivation and lexicon problems, the Reqnroll host bindings, and how each lexicon line maps to the IR, host.json, GraphQL and the C# builder.
 metadata:
   internal: true
 ---
@@ -35,10 +35,11 @@ unless given `--glossary features/glossary.json`, which reads the JSON as it is.
 says the same thing, delete `features/glossary.json`, run `from-gherkin`, and compare the `machines/glossary.json` it
 writes with the old file: the IRs, `host.json` and `access.txt` should not change. Ask the user before moving one.
 
-A new machine can go either way. Write it as features unless it needs something only C# has: a child machine
-(`Spawns`), a delegate guard or reducer, `RequiresPolicy`, `Anonymous`, `InvokedRunLimit`, or a timer whose duration
-a context field holds. Say which, and why, before choosing C#. One person acting on another person's instance is
-neither: it needs instances shared between people, which Trax does not have yet.
+A new machine can go either way. Write it as features unless it needs something only C# has: a delegate guard or
+reducer, `RequiresPolicy`, `Anonymous`, `InvokedRunLimit`, or a timer whose duration a context field holds. Say
+which, and why, before choosing C#. A child machine (`Spawns:`), staff who see and move every customer's instance
+(`Read by:`, `Moved by:`), a time window (`was less than 30 days ago`), a value the server fetches (`Lookup:`) and a
+decision a model makes (`Decision:`) are all features.
 
 ## Never edit machines/ by hand
 
@@ -66,6 +67,9 @@ exported manifest (`trax-generate-a-client`).
 6. Run the features on the committed files: `trax machine run --features features --machines machines`.
 7. `trax machine missing --features features` lists what the lexicon names and no scenario shows, each with a
    stub that is checked to derive clean. Use it before calling the work finished.
+   `trax machine usage --features features --unused` lists the lexicon's phrases no step says, and
+   `trax machine diagram --machines machines --format html --out board.html` draws the event-storming board, with the
+   scenarios behind each sticky, for the user to review.
 8. Run the host tests (below), regenerate the client if the IR changed, and commit `features/` and `machines/`
    together.
 
@@ -78,9 +82,9 @@ fails on every Then it cannot read, and check that each Then you meant to be che
 
 - **Name people, never "I".** `Given Ada is a passenger`, then `Ada ...`. `her`, `his` and `their` mean the step's own
   person and nobody else.
-- **A person acts on their own instance only.** `When Ada checks in for her booking in seat "14C"`, never
-  `When Kit checks in Ada's booking`. Nobody fires a system machine: `When check-in opens for the flight`, not
-  `When Kit opens check-in for the flight`.
+- **A person acts on their own instance**, `When Ada checks in for her booking in seat "14C"`, unless their actor is
+  under the machine's `Read by:` and the trigger's `Moved by:`: then `When Bo accepts Ada's return` (below). Nobody
+  fires a system machine: `When check-in opens for the flight`, not `When Kit opens check-in for the flight`.
 - **A step with no person is the server's.** `When Ada's booking misses the flight` makes `Miss` server-only. A trigger is
   either a person's or the server's, never both: use two triggers.
 - **Quote every value.** `When Ada gives passport "X1234567" for her booking`. An unquoted value is part of the phrase.
@@ -109,15 +113,24 @@ These keep access closed. Do not work around them:
   an actor a scenario shows refused, and that refusal is correct.
 - A system machine is read through a view, never fired by a person. If a person needs to change it, their own machine
   changes state and a policy moves the system machine.
-- One person acting on another's instance is refused because Trax has no shared instances yet. Do not route around it
-  with a system machine that a person can effectively drive, nor with a C# machine, where a client acts on its own
-  instances too. Tell the user it needs shared instances, which Trax does not have yet.
+- One person reads another's instance only through `Read by:` on the machine, and moves it only through `Moved by:`
+  on that trigger. Each shows in `access.txt` as a `read by:` or `moved by:` line, and every such read and move is
+  recorded. Do not route around them with a system machine a person can effectively drive, a custom rule, or a
+  server-only trigger a train fires for the person: none of those shows who may act, and none is recorded.
 
 ## Lexicon syntax that is not obvious
 
 - Every line starts with a keyword and has one form. There is no free text; a note goes after `#`. A keyword attaches
   to the nearest open block, so a machine's `Context:` lines go before its first `State:`.
 - Phrases, labels and text values are quoted. Indentation is for reading only.
+- The top level names `Actor:` lines, each with `Roles:` or `Any signed-in`, then `Machine:`, `View:` and
+  `Decision:` blocks. `Constant: EmptyBoard is "...."` names a value, and `Type: Size` with `Values: "S", "M", "L"` (or
+  `Has:` lines, one per field) names a type a field can be.
+- A machine's `Started by: "has an order"` is the phrase that starts one, `Begins in:` its first state and
+  `Starts with:` its first context. `Differential` alone has derivation write the IR's differential block from the scenarios, the corpus that
+  holds the engines to each other.
+- A trigger's context change is `Sets:`, or alone on its line `Keeps`, `Clears` or `Resets`, or
+  `Reduces with: <reduction>` for a C# one.
 - A field is `<name> is a <type>` with clauses after commas: `Input: seat is a string`,
   `Context: approved is a boolean, may be empty`. A field a line writes (`Sets:`, `Returns:`, `Stores:`) needs no
   `Context:` line; its type comes from what writes it, and it is never null unless `Context: <field> may be empty`.
@@ -129,12 +142,119 @@ These keep access closed. Do not work around them:
 - `Runs: <Train> in <State>` names the train's interface; a plain name needs `Trains in: <namespace>` at the top.
   `Input: memberId from the owner` (or `owner` in `Takes:`) gives the train the instance owner, set by the server. Use
   it whenever the train checks who it acts for.
+- Under `Runs:`, `Example:` is what an in-memory run answers with where an outcome's `when` does not say, and
+  `Stores:` copies an output field into context on every done outcome.
 - Pass the train assemblies (`from-gherkin --trains bin/<Trains>.dll`, the same on `run`, `missing`, `usage` and
   `explain`) and `Takes:` and `Returns:` can be left out: they are read from the train's records, and a `Returns:`
   that disagrees is a problem.
 - Two user machines of one owner that a policy joins need a `Link:`
   ([links](https://traxsharp.net/docs/reference/feature-files#links)): a context field on the target holding the
   source's id.
+
+## Staff, time windows, lookups and child machines
+
+Staff who see and act on every customer's instance, from the book's returns:
+
+```text
+Actor: staff "a staff member"
+  Roles: Staff
+
+Machine: order-return "return"
+  Owned by: customer
+  Read by: staff, support
+  Trigger: Accept "accepts {subject}"
+    Moved by: staff
+```
+
+```gherkin
+Scenario: Staff accept a return the check could not decide
+  Given Ada's return could not be checked
+  When Bo accepts Ada's return
+  Then Ada's return is being refunded
+```
+
+That derives these `access.txt` lines; name each in your summary:
+
+```text
+order-return Accept moved by: staff
+order-return Accept: staff
+order-return read by: staff, support
+```
+
+An actor under `Moved by:` must also be under `Read by:`, and names roles no owner holds. A reader who fires a trigger
+not naming them on someone else's instance is refused, which a scenario shows with `Then Bo is not allowed`.
+
+**A time window** is a guard on a date with a zone: `Guard: fresh when openedAt was at most 2 hours ago`, with
+`was less than`, `was at most`, `was more than` or `was at least`, in days, hours, minutes or seconds. The server
+reads its own clock; a scenario's clock starts at `2026-01-01T00:00:00Z` and moves with `When 2 hours pass`.
+
+**A lookup** is a value the server fetches for the move rather than one the instance holds. The guard says
+`lookup <name>`, and the machine says where it comes from, with the value an in-memory run reads instead:
+
+```text
+  Guard: inWindow when lookup orderedAt is absent or was less than 30 days ago
+    Holds: "was ordered less than 30 days ago"
+    Fails: "was ordered 30 days ago or more"
+  Lookup: orderedAt from orderId, example "2026-11-20T12:00:00Z"
+```
+
+The host registers it beside `ServeFeatures` with `.Lookup("orderedAt", (Guid orderId, MachineLookupOwner owner, ...)
+=> ...)`, reading the owner's data with `owner`, never the caller's. `Lookup: deliveredAt with Shop.Lookups.DeliveredAt`
+binds an `IMachineLookup` class instead. A move that reads a lookup the host never registered fails, so register every
+one the lexicon names ([Add guards, trains, timers, policies and views](https://traxsharp.net/docs/statemachine/write-machines-as-features#add-guards-trains-timers-policies-and-views)).
+
+**A child machine** is a state that starts another machine of the lexicon and waits for it:
+`Spawns: parcel in Shipping`, then `Outcome:` lines `when it is done`, `when it fails` and `when it is called off`. The
+child marks the states it ends in, `State: Arrived "has arrived" ends` and `State: Lost "is lost" fails`, and the
+parent's state holds its id in a context field `parcelId`, a uuid that may be empty. A state that spawns runs no train.
+
+## Decisions
+
+A decision is a question a decider (a model, or a rule table) answers when an instance enters a state, with every
+answer it may give declared. Write it in the lexicon, not in a C# train, when the app is written as features. The
+SupportDesk sample's:
+
+```text
+Decision: ticket-route "Which team should handle this support ticket?"
+  About: message
+  Option: Refund    "The customer wants their money back for something they paid for." at 0.7 costly
+  Option: Escalate  "Something is broken or unsafe: an outage, lost data, a break-in to an account or a legal threat."
+  Option: SelfServe "A how-to question the help centre already answers."
+  At least: 0.5
+  Eval: at least 0.8
+  Decided by: support-model
+
+Decides: ticket-route in Triaging
+  Outcome: "the ticket goes to refunds"  when Refund and context refund is at most 200
+  Outcome: "the ticket goes to a person" when Refund
+  Outcome: "the ticket is escalated"     when Escalate
+  Outcome: "the ticket gets an article"  when SelfServe
+  Outcome: "the triage is unsure"        when unsure
+  Outcome: "the triage fails"            when it fails
+  Outcome: "the triage is called off"    when it is called off
+```
+
+- `About:` is the one context field the decider is given. `Option:` says what an answer means in quotes, since the
+  decider judges by the words. `… yes or no` after the question asks a yes or no; `… on a scale` with `Level:` lines,
+  lowest first, asks a score.
+- `at 0.7` is that answer's bar and `At least:` the bar for the rest; an answer under its bar is unsure.
+  `Refuses to guess` makes an unsure answer fail instead, and then the decision has no `when unsure` outcome.
+- **A `costly` answer is taken only where the context agrees:** its first outcome has a rule on another context field,
+  and a later one catches the same answer when that rule fails. A bar is not a guard; the text can talk a model into
+  any confidence.
+- `Decided by:` names the key of the `IDecider` the host registers (`default` without it), never an endpoint.
+- A scenario reaches the decision and names an outcome in a When (`When the ticket goes to a person`). In CI nobody is
+  asked: that When answers it, so the features prove the routing.
+- `trax machine eval --features features --endpoint http://127.0.0.1:8080/v1/decide --model jev-1.13.0` asks a live
+  decider every such case and writes `<name>.answers` beside each feature; commit them. `--decider bin/<App>.dll`
+  asks an `IDecider` class from an assembly you built instead. `trax machine eval --features features --check` and
+  `from-gherkin --check` fail when an answer is stale or the decision's accuracy is under `Eval: at least`. The
+  endpoint comes from the command line only, and one that is not loopback needs `--allow-remote`: say so before
+  sending the features' text anywhere.
+
+A decision in a C# train, outside features, is `trax-write-a-decider`.
+[Add a decision](https://traxsharp.net/docs/statemachine/write-machines-as-features#add-a-decision) and
+[Under Decision:](https://traxsharp.net/docs/reference/lexicon#under-decision) have every rule.
 
 ## Testing
 

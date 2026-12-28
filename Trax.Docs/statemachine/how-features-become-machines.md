@@ -185,7 +185,7 @@ Some of each side has no counterpart on the other:
 
 - **Only from features:** server-only triggers (a hand-written machine has no public call for one), policies between
   machines, views, the started system instance at its fixed key, and provenance.
-- **Only in C#:** spawning a child machine (`Spawns`, `Ends`, `Fails`), delegate guards and reducers, `RequiresPolicy`,
+- **Only in C#:** delegate guards and reducers, `RequiresPolicy`,
   `Anonymous`, `InvokedRunLimit`, and a timer whose duration a context field holds. A machine that needs one of
   these is written in C#. One host serves both kinds: `ServeFeatures` and the assemblies of `[TraxMachine]` classes go
   in the same `AddStateMachines` call.

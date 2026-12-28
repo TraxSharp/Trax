@@ -14,6 +14,11 @@ each decision is recorded and can be replayed. [Decisions](https://traxsharp.net
 explains the model; this skill is when to use it, the steps and the traps. Load
 `trax-write-a-train` too if the train does not exist yet.
 
+**An app whose machines are written as features** routes a machine's state by a decision in the lexicon, not in a C#
+train: `Decision:` and `Decides:` lines, checked against a live decider with `trax machine eval`. Load
+`trax-write-machines-as-features` and read its Decisions section. The `IDecider` the host registers under each
+`Decided by:` key is the same interface this skill writes.
+
 ## Decide first: decider or `if`
 
 | The choice | Where it goes |
