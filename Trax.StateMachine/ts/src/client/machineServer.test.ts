@@ -831,6 +831,7 @@ describe('retryClosedSocket', () => {
   });
 
   it('lets a graphql-ws client retrying forever end a 4403 close, so the stream stops FORBIDDEN', async () => {
+    vi.useFakeTimers();
     // A socket the host refuses as soon as it is opened.
     let opened = 0;
     class RefusingSocket {
@@ -866,8 +867,9 @@ describe('retryClosedSocket', () => {
     const messages: StreamMessage[] = [];
     server.subscribe('i-1', (m) => messages.push(m));
 
-    await vi.waitFor(() => expect(messages).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Every timer the sockets and the stream set runs to the end: what the stream delivers after that is all it ever
+    // will, so the count below proves there is no second message or socket, not only none within a window.
+    await vi.runAllTimersAsync();
 
     expect(messages).toEqual([{ type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Forbidden.', reason: 'refused' }]);
     expect(opened).toBe(1);
@@ -935,12 +937,14 @@ describe('a stream over a graphql-ws client that retries by itself', () => {
   });
 
   it('ends as lost once the socket closed past the most attempts in a row, though graphql-ws never told the sink', async () => {
+    vi.useFakeTimers();
     // 1006 is a close graphql-ws retries with retryClosedSocket: the sink hears nothing.
     const { socket, counter } = closingAt(1006);
     const { messages } = followOver(socket, 2);
 
-    await vi.waitFor(() => expect(messages).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Every timer the sockets and the stream set runs to the end: what the stream delivers after that is all it ever
+    // will, so the count below proves there is no second message or socket, not only none within a window.
+    await vi.runAllTimersAsync();
 
     expect(messages).toEqual([LOST(2)]);
     // The first socket, then one per attempt; none after the stream was lost.
@@ -949,12 +953,14 @@ describe('a stream over a graphql-ws client that retries by itself', () => {
   });
 
   it('counts a close graphql-ws hands the sink once, not once as a close and again as an error', async () => {
+    vi.useFakeTimers();
     // 4500 is a close graphql-ws does not retry: it hands the sink the close event, and the stream subscribes again.
     const { socket, counter } = closingAt(4500);
     const { messages } = followOver(socket, 2);
 
-    await vi.waitFor(() => expect(messages).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Every timer the sockets and the stream set runs to the end: what the stream delivers after that is all it ever
+    // will, so the count below proves there is no second message or socket, not only none within a window.
+    await vi.runAllTimersAsync();
 
     expect(messages).toEqual([LOST(2)]);
     expect(counter.opened).toBe(3);
