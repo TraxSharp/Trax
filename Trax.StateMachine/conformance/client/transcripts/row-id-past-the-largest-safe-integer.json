@@ -1,0 +1,29 @@
+{
+  "about": "A push whose rowId is past 2^53 - 1 (2^53, 1e19) is not one a host wrote: no client's JSON reader tells it from its neighbours, so it is dropped and the instance read again. 2^53 - 1 itself is held as its decimal text.",
+  "machine": "turnstile",
+  "instance": "i-1",
+  "documents": {
+    "start": "$requestId: String!",
+    "coin": "$id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String",
+    "push": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "steps": [
+    { "client": "start" },
+    { "subscribe": { "id": "i-1" } },
+    { "request": "get", "answer": { "id": "i-1", "revision": 1, "state": "Unlocked", "context": { "paidWith": "dollar" } } },
+    { "view": { "status": "ready" } },
+    { "push": { "revision": 2, "state": "Locked", "context": {}, "rowId": 9007199254740992 } },
+    { "request": "get", "variables": { "id": "i-1" }, "hold": "fence" },
+    { "view": { "status": "ready", "state": "Unlocked", "revision": 1, "error": null }, "once": true },
+    { "respond": "fence", "answer": { "id": "i-1", "revision": 1, "state": "Unlocked", "context": { "paidWith": "dollar" } } },
+    { "push": { "revision": 2, "state": "Locked", "context": {}, "rowId": 1e+19 } },
+    { "request": "get", "variables": { "id": "i-1" }, "hold": "fence" },
+    { "view": { "status": "ready", "state": "Unlocked", "revision": 1, "error": null }, "once": true },
+    { "respond": "fence", "answer": { "id": "i-1", "revision": 1, "state": "Unlocked", "context": { "paidWith": "dollar" } } },
+    { "push": { "revision": 2, "state": "Locked", "context": {}, "rowId": 9007199254740991 } },
+    { "view": { "status": "ready", "state": "Locked", "revision": 2, "rowId": "9007199254740991", "error": null } }
+  ]
+}

@@ -462,8 +462,9 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
             const problem: unknown = change.problem;
             if (problem != null && (!isContext(problem) || typeof problem.code !== 'string'))
               return deliver({ type: 'reconnected' });
-            // A rowId is a whole number, as a host serves a GraphQL Long, or null.
-            if (change.rowId != null && !Number.isInteger(change.rowId)) return deliver({ type: 'reconnected' });
+            // A rowId is a whole number, as a host serves a GraphQL Long, or null; past 2^53 - 1 a double does not
+            // tell it from its neighbours, so no host's rowId reads as one.
+            if (change.rowId != null && !Number.isSafeInteger(change.rowId)) return deliver({ type: 'reconnected' });
             if (change.problem) {
               if (change.problem.code === CLIENT_OUTDATED) deliver(OUTDATED);
               else if (change.problem.code === NOT_FOUND) deliver({ type: 'gone', notFound: true, reason: 'completed' });

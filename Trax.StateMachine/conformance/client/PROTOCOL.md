@@ -383,9 +383,12 @@ A `dueAt` is an instant written as RFC 3339 writes one, narrowed so every client
 second at most 59 (no leap second). A lowercase `t` or `z`, an offset past 14 hours, a time without its offset or its
 seconds, and a date that does not exist are not instants (`malformed-*-due-at-spelling`).
 
-A push's `rowId`, the row's incarnation, is a whole JSON number, as a host serves a GraphQL `Long` (`"rowId": 7`),
-or null; a client holds it as its decimal text, so the view's `rowId` is `"7"`. A `rowId` that is anything else (a
-fraction, a string, a boolean) makes the push malformed.
+A `revision` and a push's `rowId` are whole JSON numbers of at most 2^53 - 1 (9007199254740991) either way, the
+largest a double holds exactly: past it the TypeScript and Rust clients, which read a number as a double, cannot tell
+one from its neighbours, so no client takes one, however it is written (`2^53`, `2^53 + 1`, `1e19`). A push's `rowId`,
+the row's incarnation, is one such number, as a host serves a GraphQL `Long` (`"rowId": 7`), or null; a client holds
+it as its decimal text, so the view's `rowId` is `"7"`. A `rowId` that is anything else (a fraction, a string, a
+boolean, a number past the bound) makes the push malformed.
 
 A context nests at most 64 levels, the snapshot that holds it counting as one: no store writes a snapshot deeper,
 and every engine refuses to read one. One that deep is read, however deep the answer or socket message around it, so
@@ -393,7 +396,7 @@ a client's JSON reader takes the whole envelope; one deeper is not one a store w
 
 **Malformed answers and pushes.** An answer the client cannot take as one a host wrote fails its request
 `TRANSPORT_ERROR` and changes nothing: one that is not an object, or whose `revision` is not a whole number from zero
-(a fraction, a string, a negative), whose `dueAt` is not an instant, whose `dueAtKnown` is
+to 2^53 - 1 (a fraction, a string, a negative, a larger one), whose `dueAt` is not an instant, whose `dueAtKnown` is
 not a boolean, whose `state` is not a string or is missing
 beside no problem, or whose context is not an object or nests too deep. A push like that, or one whose `gone` is not
 a boolean, whose `problem` is neither null nor an object with a code, or whose `next` carries no `data` object with

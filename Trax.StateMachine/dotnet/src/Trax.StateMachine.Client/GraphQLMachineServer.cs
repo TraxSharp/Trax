@@ -409,7 +409,10 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             return null;
         if (node is JsonValue value && value.GetValueKind() == JsonValueKind.Number)
         {
-            if (value.TryGetValue<long>(out var whole))
+            if (
+                value.TryGetValue<long>(out var whole)
+                && whole is >= -(long)MaxSafeInteger and <= (long)MaxSafeInteger
+            )
                 return whole.ToString(CultureInfo.InvariantCulture);
             if (
                 value.TryGetValue<double>(out var number)
@@ -456,10 +459,12 @@ public sealed partial class GraphQLMachineServer : IMachineServer
             return true;
         if (node is not JsonValue value)
             return false;
+        // Past 2^53 - 1 the TypeScript and Rust clients, which read a number as a double, cannot tell a revision from
+        // its neighbours, so no client takes one.
         if (value.TryGetValue<long>(out var whole))
         {
             revision = whole;
-            return whole >= 0;
+            return whole is >= 0 and <= (long)MaxSafeInteger;
         }
         // 2.0 is the whole number a JavaScript host may write for 2.
         if (

@@ -586,10 +586,13 @@ fn snapshot_of(value: &Value) -> Result<ServerSnapshot, TransportError> {
         }
     };
     let due_at = if known { due_at } else { DueAt::Unknown };
-    // A host serves rowId as a GraphQL Long: a whole number, or null. Anything else no host wrote.
+    // A host serves rowId as a GraphQL Long: a whole number, or null. Anything else no host wrote, and neither did one
+    // past 2^53 - 1, which a double does not tell from its neighbours.
     let row_id = match value.get("rowId") {
         None | Some(Value::Null) => None,
-        Some(Value::Number(n)) if n.fract() == 0.0 && n.is_finite() => Some(trax_state_machine::number_text(*n)),
+        Some(Value::Number(n)) if n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER => {
+            Some(trax_state_machine::number_text(*n))
+        }
         Some(row) => {
             return Err(TransportError(format!(
                 "The server answered a rowId that is not a whole number: {}.",
