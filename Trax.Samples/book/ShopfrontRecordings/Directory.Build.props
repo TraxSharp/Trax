@@ -3,11 +3,14 @@
     Not part of the book. The recorder of the shop's demos on traxsharp.net: tests that start the
     shop's hub and worker in the trax-test runner, drive them as the storefront does, and print
     what came back. Like Shopfront it keeps Trax.Samples/Directory.Build.props out, and adds only
-    what every project in this repository does: a committed lockfile, restored in locked mode, and
+    what every project in this repository does: a committed lockfile, restored in locked mode, a package audit that fails on an advisory, and
     the Trax.Analyzers profile (Trax.Docs/adr/0061).
   -->
   <PropertyGroup>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Every package audited, and an advisory fails the restore, as in every folder. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
     <_RecordingsTraxAnalyzers>$(MSBuildThisFileDirectory)../../../Trax.Analyzers/Trax.Analyzers.InRepo.props</_RecordingsTraxAnalyzers>
   </PropertyGroup>
 

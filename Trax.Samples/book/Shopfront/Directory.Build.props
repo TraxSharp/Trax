@@ -3,11 +3,14 @@
     Not part of the book. Shopfront is the project the Trax book builds, file for file, and a reader's
     copy has no Directory.Build.props: this one stops Trax.Samples/Directory.Build.props applying, so
     the projects build here as they do there. It adds only what every project in this repository
-    does: a committed lockfile, restored in locked mode, and the Trax.Analyzers profile
+    does: a committed lockfile, restored in locked mode, a package audit that fails on an advisory, and the Trax.Analyzers profile
     (Trax.Docs/adr/0061). Outside the repository the profile is not there and nothing is imported.
   -->
   <PropertyGroup>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Every package audited, and an advisory fails the restore, as in every folder. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
     <_ShopfrontTraxAnalyzers>$(MSBuildThisFileDirectory)../../../Trax.Analyzers/Trax.Analyzers.InRepo.props</_ShopfrontTraxAnalyzers>
   </PropertyGroup>
 
