@@ -54,12 +54,17 @@ a table that is silently missing when the feature is on.
   and the runner nonce store in [Remote Execution](/docs/scheduler/remote-execution) are the
   features whose tables ship this way.
 
-**Unenforced:** nothing checks it, and this is the weakest point in the migration story. A
-`Migrations/` folder added to a feature package would embed its scripts, run no part of
-them, and pass every guard in either repo. A census of embedded `.sql` resources outside the
-two provider assemblies would close it, and does not exist.
+**Enforced elsewhere:** `FeatureTablesShipInTheProviderSetTests` in Trax.Effect's `Tests.Meta`
+fails when a shipped project (any `src/` csproj) other than `Trax.Effect.Data.Postgres` and
+`Trax.Effect.Data.Sqlite` embeds a `.sql` file.
+
+Not covered: the scan reads `EmbeddedResource` items as written, so one built from another item
+(`@(...)`) and SQL kept as a C# string are not seen.
 
 ## Changelog
+
+- **2026-12-28**: Enforced: `FeatureTablesShipInTheProviderSetTests` refuses embedded `.sql`
+  outside the two provider assemblies.
 
 - **2026-09-28**: Points to [0036](./0036-a-feature-table-ships-with-its-model-in-effect.md), which
   ships the table's model with its DDL.
