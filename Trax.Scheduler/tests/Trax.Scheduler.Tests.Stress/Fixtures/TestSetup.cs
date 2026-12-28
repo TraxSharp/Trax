@@ -202,7 +202,10 @@ public abstract class TestSetup
                     },
                 }
             );
-            manifest.ExternalId = string.Create(CultureInfo.InvariantCulture, $"stress-{i}");
+            manifest.ExternalId = string.Create(
+                CultureInfo.InvariantCulture,
+                $"stress-{groupId}-{i}"
+            );
             manifest.ManifestGroupId = groupId;
             await DataContext.Track(manifest).ConfigureAwait(false);
         }
