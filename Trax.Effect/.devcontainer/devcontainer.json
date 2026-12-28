@@ -2,6 +2,7 @@
   "name": "Trax.Effect Development",
   "dockerComposeFile": "docker-compose.yml",
   "service": "app",
+  "workspaceFolder": "/workspace",
   "forwardPorts": [5000, 5001],
-  "postCreateCommand": "dotnet restore"
+  "postCreateCommand": "dotnet restore Trax.Effect/Trax.Effect.slnx"
 }

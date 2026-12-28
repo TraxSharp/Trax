@@ -174,8 +174,9 @@ updates:
       # it is taken by hand. Security fixes still arrive: ignore rules do not apply to them.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-  # The images the devcontainer and the compose files run, pinned by digest, so without
-  # these nothing ever moves them. The SDK image stays on global.json's major, so a major is taken by hand.
+  # The SDK image the devcontainer runs, pinned by digest, so without this nothing ever moves it. Its tag
+  # is the exact SDK global.json pins (DevcontainerTests), so only the digest comes by bot; a new SDK is
+  # taken by hand, with global.json.
   - package-ecosystem: "docker"
     directory: "/Trax.Effect/.devcontainer"
     schedule: { interval: "weekly" }
@@ -184,7 +185,7 @@ updates:
       docker: { patterns: ["*"] }
     ignore:
       - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
   # The ASP.NET runtime the Scheduler's sandbox escape image and its cluster proof's launcher build on,
   # pinned by digest in their Containerfiles. The two move together; a major is taken by hand.
   - package-ecosystem: "docker"
