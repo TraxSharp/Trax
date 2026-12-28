@@ -498,9 +498,23 @@ run stop between steps when the return leaves Checking before it finishes.
 
 ## 7. Watch the train move the return
 
-Start the app again, and run the commands from step 5 in a new terminal, with a new token: start a
-return, fill it in for order `A-1001`, and send it. It answers `Checking`, as before. A moment later
-the train has run. Ask for the return:
+Start the app again with the same `dotnet run` command. Back in the second terminal, sign Ada in
+again (a token lasts only as long as the run of the app that signed it), start a new return, fill
+it in for order `A-1001`, and send it:
+
+```bash
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | cut -d'"' -f4)
+curl -s $G -H "Authorization: Bearer $ADA" -H 'Content-Type: application/json' \
+  -d '{"query":"mutation { machines { orderReturn { start(requestId: \"r-5\") { id state } } } }"}'
+ID=<the new return's id>
+send 'describe(id: $id, input: { orderId: \"A-1001\", reason: \"It arrived broken\" }, requestId: \"r-6\")'
+send 'send(id: $id, requestId: \"r-7\")'
+```
+
+Each request id is new: a request the server has seen before answers as it did the first time,
+so `r-1` would hand back the first return. The send answers `Checking`, as before, and the
+scheduler picks up the train's run. A moment later, ask for the return:
 
 ```bash
 curl -s $G -H "Authorization: Bearer $ADA" -H 'Content-Type: application/json' -d '{
