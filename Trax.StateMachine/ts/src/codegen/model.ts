@@ -220,7 +220,7 @@ const SHARED_OUTPUT = /^sharedOutput\d+$/;
  * exported, so it is checked before any of it is written.
  */
 export function checkNames(ir: IrDocument): void {
-  if (typeof ir.id !== "string" || !/^[a-z][a-z0-9]*([-_][a-z0-9]+)*$/.test(ir.id))
+  if (typeof ir.id !== "string" || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(ir.id))
     throw new Error(
       `The machine id ${JSON.stringify(ir.id)} is not kebab-case (lowercase letters and digits in words joined by '-'), so it cannot name generated code.`,
     );
@@ -300,11 +300,11 @@ const hasProtoKey = (value: unknown): boolean =>
       ? Object.prototype.hasOwnProperty.call(value, "__proto__") || Object.values(value).some(hasProtoKey)
       : false;
 
-// A machine id is kebab/snake (ship-to-store); its type prefix is PascalCase (ShipToStore) and its exported const is
-// camelCase (shipToStore). Splitting on - and _ is what makes a multi-word id emit valid identifiers.
+// A machine id is kebab-case (ship-to-store), as checkNames and every C# validator hold it; its type prefix is
+// PascalCase (ShipToStore) and its exported const is camelCase (shipToStore).
 export const pascal = (id: string): string =>
   id
-    .split(/[-_]+/)
+    .split("-")
     .filter((s) => s.length > 0)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
     .join("");
