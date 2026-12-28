@@ -101,7 +101,7 @@ describe('a suite that runs only weekly', () => {
     for (const name of ['api-stress', 'scheduler-stress']) {
       const suite = config.suites.find((s) => s.name === name);
       assert.equal(suite?.ci, 'weekly');
-      assert.deepEqual(filterTerms(suite.dotnet['test-args']), ['TestCategory=Stress']);
+      assert.deepEqual(filterTerms(suite.dotnet['test-args']), ['TestCategory=Stress', 'TestCategory!=Timing']);
     }
   });
 });
@@ -111,7 +111,7 @@ describe('a suite that runs only weekly', () => {
 const filterTerms = (testArgs) => {
   const args = (testArgs ?? '').split(' ');
   const at = args.indexOf('--filter');
-  return at < 0 ? [] : args[at + 1].split(/[|&]/);
+  return at < 0 ? [] : args[at + 1].split(/[|&]/).map((t) => t.replace(/[()]/g, ''));
 };
 
 // The folder's own job: its row under packages, or for a folder with no row (Trax.StateMachine/dotnet)
@@ -132,14 +132,40 @@ const splitProblems = (config) => {
       problems.push(`${suite.name} runs ${term}, but the ${suite.folder} job does not leave out ${opposite}`);
     }
   }
-  for (const row of config.packages) {
+  // Every row with a filter, a folder's or a suite's: a filter selects the [Explicit] tests it matches,
+  // so each leaves those categories out unless it is the row that runs them.
+  for (const row of [...config.packages, ...config.suites]) {
     const terms = filterTerms(row.dotnet?.['test-args']);
     if (terms.length === 0) continue;
     for (const category of ['Stress', 'Timing'])
-      if (!terms.includes(`TestCategory!=${category}`))
-        problems.push(`${row.folder} has a filter, which selects the [Explicit] tests it matches, but does not leave out TestCategory!=${category}`);
+      if (!terms.includes(`TestCategory!=${category}`) && !terms.includes(`TestCategory=${category}`))
+        problems.push(`${row.name ?? row.folder} has a filter, which selects the [Explicit] tests it matches, but does not leave out TestCategory!=${category}`);
+  }
+  // And the other way: a folder job that leaves tests out names a suite that runs them, by the same
+  // prefix or by a suite over the whole project of that namespace, so no exclusion drops tests from CI.
+  for (const row of config.packages) {
+    for (const term of filterTerms(row.dotnet?.['test-args'])) {
+      if (!term.startsWith('FullyQualifiedName!~')) continue;
+      const prefix = term.slice('FullyQualifiedName!~'.length);
+      const runs = config.suites.some(
+        (suite) =>
+          suite.folder === row.folder &&
+          (filterTerms(suite.dotnet?.['test-args']).includes(`FullyQualifiedName~${prefix}`) ||
+            (filterTerms(suite.dotnet?.['test-args']).length === 0 && `${rootNamespace(suite)}.` === prefix)),
+      );
+      if (!runs) problems.push(`${row.folder} leaves out ${prefix}, but no suite runs it`);
+    }
   }
   return problems;
+};
+
+// A suite's test project's root namespace: its RootNamespace, or the project's name.
+const rootNamespace = (suite) => {
+  if (!suite.project || suite.project.endsWith('.slnx')) return null;
+  const dir = suite.project.endsWith('.csproj') ? dirname(suite.project) : suite.project;
+  const name = dir.split('/').pop();
+  const csproj = readFileSync(join(root, suite.folder, dir, `${name}.csproj`), 'utf8');
+  return /<RootNamespace>([^<]+)<\/RootNamespace>/.exec(csproj)?.[1] ?? name;
 };
 
 describe('a suite carved out of a folder job', () => {
@@ -167,5 +193,63 @@ describe('a suite carved out of a folder job', () => {
     row.dotnet['test-args'] = row.dotnet['test-args'].replace('&TestCategory!=Timing', '');
     assert.equal(splitProblems(broken).length, 1);
     assert.match(splitProblems(broken)[0], /^Trax\.Api .*TestCategory!=Timing$/);
+  });
+
+  it('is reported when a filtered suite stops leaving out a category of [Explicit] tests', () => {
+    const broken = structuredClone(config);
+    const suite = broken.suites.find((s) => s.name === 'scheduler-integration-a-l');
+    suite.dotnet['test-args'] = suite.dotnet['test-args'].replace('&TestCategory!=Stress', '');
+    assert.deepEqual(splitProblems(broken), [
+      'scheduler-integration-a-l has a filter, which selects the [Explicit] tests it matches, but does not leave out TestCategory!=Stress',
+    ]);
+  });
+
+  it('is reported when the folder row leaves out a prefix no suite runs', () => {
+    const broken = structuredClone(config);
+    const row = broken.packages.find((p) => p.folder === 'Trax.Scheduler');
+    row.dotnet['test-args'] += '&FullyQualifiedName!~Trax.Scheduler.Tests.Integration.IntegrationTests.M';
+    assert.deepEqual(splitProblems(broken), [
+      'Trax.Scheduler leaves out Trax.Scheduler.Tests.Integration.IntegrationTests.M, but no suite runs it',
+    ]);
+  });
+});
+
+// Every .NET build in the repository, the book's included, imports Trax.Analyzers.InRepo.props and
+// builds with -warnaserror, so a rule tightened there can break any of them.
+const upstreamClosure = (config, folders) => {
+  const closed = new Set(folders);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const p of config.packages)
+      if (closed.has(p.folder))
+        for (const u of p.upstream)
+          if (!closed.has(u)) grew = closed.add(u);
+  }
+  return closed;
+};
+
+const analyzerProblems = (config) =>
+  config.suites
+    .filter((s) => s.dotnet && (s.ci === undefined || s.ci === true))
+    .filter((s) => !upstreamClosure(config, s.upstream).has('Trax.Analyzers'))
+    .map((s) => `${s.name} builds .NET under the analyzer profile, but Trax.Analyzers is not upstream of it`);
+
+describe('a suite that builds .NET', () => {
+  const config = JSON.parse(readFileSync(join(root, '.github/ci/packages.json'), 'utf8'));
+
+  it('runs when the analyzers change', () => {
+    assert.deepEqual(analyzerProblems(config), []);
+  });
+
+  it('is reported when nothing upstream of it reaches the analyzers', () => {
+    const broken = structuredClone(config);
+    broken.suites.find((s) => s.name === 'book-sample').upstream = [];
+    assert.deepEqual(analyzerProblems(broken), [
+      'book-sample builds .NET under the analyzer profile, but Trax.Analyzers is not upstream of it',
+    ]);
+  });
+
+  it('runs book-sample-plain for a change to an analyzer rule', () => {
+    assert.ok(suitesFor('Trax.Analyzers/rules.txt').includes('book-sample-plain'));
   });
 });

@@ -70,7 +70,7 @@
       "project": "tests/Trax.Api.Tests.Stress",
       "upstream": [],
       "paths": [],
-      "dotnet": { "postgres": "trax", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress" }
+      "dotnet": { "postgres": "trax", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress&TestCategory!=Timing" }
     },
     {
       "name": "scheduler-stress",
@@ -79,7 +79,7 @@
       "project": "tests/Trax.Scheduler.Tests.Stress",
       "upstream": [],
       "paths": [],
-      "dotnet": { "postgres": "trax_scheduler_stress", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress" }
+      "dotnet": { "postgres": "trax_scheduler_stress", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress&TestCategory!=Timing" }
     },
     {
       "name": "console-browser",
@@ -119,7 +119,7 @@
       "project": "tests/Trax.Scheduler.Tests.Integration",
       "upstream": ["Trax.Scheduler"],
       "paths": [],
-      "dotnet": { "coverage": true, "postgres": "trax_scheduler_tests", "rabbitmq": false, "databases": ["trax_scheduler_default_submitter", "trax_scheduler_builder_validation", "trax_scheduler_builder_settings"], "timeout": 15, "test-args": "--filter FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.A|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.B|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.C|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.D|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.E|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.F|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.G|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.H|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.I|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.J|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.K|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.L|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.Timers." }
+      "dotnet": { "coverage": true, "postgres": "trax_scheduler_tests", "rabbitmq": false, "databases": ["trax_scheduler_default_submitter", "trax_scheduler_builder_validation", "trax_scheduler_builder_settings"], "timeout": 15, "test-args": "--filter (FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.A|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.B|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.C|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.D|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.E|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.F|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.G|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.H|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.I|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.J|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.K|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.L|FullyQualifiedName~Trax.Scheduler.Tests.Integration.IntegrationTests.Timers.)&TestCategory!=Stress&TestCategory!=Timing" }
     },
     {
       "name": "book-sample",
@@ -133,7 +133,7 @@
       "name": "book-sample-plain",
       "folder": "Trax.Samples",
       "project": "book/ShopfrontPlain/ShopfrontPlain.slnx",
-      "upstream": [],
+      "upstream": ["Trax.Analyzers"],
       "paths": ["Trax.Samples/book/"],
       "dotnet": { "web": "book/ShopfrontPlain/web", "postgres": "shopfront_plain", "postgres-user": "postgres", "postgres-password": "shopfront", "rabbitmq": false, "databases": [], "timeout": 15, "test-args": "" }
     },
@@ -187,7 +187,7 @@
       "project": "tests/Trax.StateMachine.Tests/Trax.StateMachine.Tests.csproj",
       "upstream": ["Trax.Effect"],
       "paths": ["Trax.StateMachine/"],
-      "dotnet": { "state-machine": true, "conformance": true, "postgres": "", "rabbitmq": false, "databases": [], "timeout": 15, "test-args": "--filter TestCategory=CrossEngine" }
+      "dotnet": { "state-machine": true, "conformance": true, "postgres": "", "rabbitmq": false, "databases": [], "timeout": 15, "test-args": "--filter TestCategory=CrossEngine&TestCategory!=Stress&TestCategory!=Timing" }
     },
     {
       "name": "deploy-cluster",
