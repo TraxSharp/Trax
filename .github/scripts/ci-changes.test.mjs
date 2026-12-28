@@ -124,7 +124,8 @@ const splitProblems = (config) => {
   const problems = [];
   for (const suite of config.suites) {
     const job = folderJob(config, suite.folder);
-    if (!job || job === suite) continue;
+    // A solution of its own is in no folder's solution, so no folder job runs its tests.
+    if (!job || job === suite || (suite.project?.endsWith('.slnx') && suite.project !== job.dotnet.solution)) continue;
     const excluded = new Set(filterTerms(job.dotnet['test-args']));
     for (const term of filterTerms(suite.dotnet?.['test-args'])) {
       const opposite = term.replace('~', '!~').replace(/=(?!.*=)/, '!=');
