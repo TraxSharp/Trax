@@ -228,9 +228,14 @@ public partial class ClientSurfaceTests
     {
         var path = Path.Combine(RepoRoot.Path, "..", "conformance", "testees.json");
         if (!File.Exists(path))
+        {
+            // Skips in an isolated build; under CI the whole folder is checked out.
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+                Assert.Fail("conformance/testees.json is absent, and CI checks out the folder.");
             Assert.Ignore(
                 "conformance/testees.json is absent, so there is no testee list to hold the columns to."
             );
+        }
 
         using var json = JsonDocument.Parse(
             await File.ReadAllTextAsync(path).ConfigureAwait(false)

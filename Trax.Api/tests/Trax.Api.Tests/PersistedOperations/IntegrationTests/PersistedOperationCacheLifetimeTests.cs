@@ -38,8 +38,7 @@ public class PersistedOperationCacheLifetimeTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable.");
+        PostgresFixture.RequireReachable();
 
         _clock = new ManualClock();
         _sp = await GraphQLFixture.BuildAsync(

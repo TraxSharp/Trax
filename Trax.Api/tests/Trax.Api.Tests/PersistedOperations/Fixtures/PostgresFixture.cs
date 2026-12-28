@@ -47,7 +47,7 @@ public class PostgresFixture
             return;
 
         // Skip when Postgres isn't reachable. Integration tests further down
-        // call Assert.Ignore themselves; unit tests under this namespace
+        // call RequireReachable themselves; unit tests under this namespace
         // shouldn't be blocked by a connection failure here.
         if (!IsPostgresReachable())
             return;
@@ -77,6 +77,25 @@ public class PostgresFixture
             await _services.DisposeAsync();
             _services = null;
         }
+    }
+
+    /// <summary>
+    /// Skips the calling fixture when Postgres is unreachable on a developer's machine, and fails
+    /// it under CI (where <c>CI</c> is set), which starts Postgres for Trax.Api: a skip there would
+    /// report the persisted-operation suites green without running them.
+    /// </summary>
+    public static void RequireReachable()
+    {
+        if (IsPostgresReachable())
+            return;
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+            Assert.Fail(
+                "Postgres is not reachable, and CI starts it for Trax.Api (.github/ci/packages.json), "
+                    + "so this test must run there."
+            );
+        Assert.Ignore(
+            "Postgres not reachable. Run docker compose up -d database in Trax.Samples to run this."
+        );
     }
 
     /// <summary>

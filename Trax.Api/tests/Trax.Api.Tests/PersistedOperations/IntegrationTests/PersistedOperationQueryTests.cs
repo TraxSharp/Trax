@@ -28,8 +28,7 @@ public class PersistedOperationQueryTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable; skipping integration tests.");
+        PostgresFixture.RequireReachable();
 
         _sp = await GraphQLFixture.BuildAsync();
         _executor = await GraphQLFixture.GetExecutorAsync(_sp.NotNull());

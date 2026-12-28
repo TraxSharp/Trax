@@ -29,10 +29,7 @@ public class DbPersistedOperationStorageTests
     [SetUp]
     public async Task SetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore(
-                "Postgres not reachable; integration tests skipped. Run docker compose up -d in Trax.Samples to enable."
-            );
+        PostgresFixture.RequireReachable();
 
         await PostgresFixture.ClearAsync();
 

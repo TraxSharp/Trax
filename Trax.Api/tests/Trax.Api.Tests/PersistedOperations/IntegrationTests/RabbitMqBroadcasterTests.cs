@@ -72,8 +72,15 @@ public class RabbitMqBroadcasterTests
     [SetUp]
     public async Task SetUp()
     {
-        if (!await IsRabbitMqReachableAsync())
-            Assert.Ignore("RabbitMQ not reachable.");
+        if (await IsRabbitMqReachableAsync())
+            return;
+        // Skips on a developer's machine; fails under CI, which starts RabbitMQ for Trax.Api.
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+            Assert.Fail(
+                "RabbitMQ is not reachable, and CI starts it for Trax.Api (.github/ci/packages.json), "
+                    + "so this test must run there."
+            );
+        Assert.Ignore("RabbitMQ not reachable.");
     }
 
     [Test]

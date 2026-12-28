@@ -52,8 +52,7 @@ public class PersistedOperationTransportTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable; skipping integration tests.");
+        PostgresFixture.RequireReachable();
 
         _app = await StartAsync(po => po.AllowOperations("Allowed").AllowIntrospection());
     }

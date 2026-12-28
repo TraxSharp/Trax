@@ -39,8 +39,7 @@ public class PersistedOperationBroadcastFailureTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable.");
+        PostgresFixture.RequireReachable();
 
         _changingNode = await GraphQLFixture.BuildAsync(
             po => po.SingleNode(),

@@ -47,8 +47,7 @@ public class HotChocolateCacheInvalidationTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable; skipping HC cache invalidation tests.");
+        PostgresFixture.RequireReachable();
 
         _sp = await GraphQLFixture.BuildAsync();
         _store = _sp.NotNull().GetRequiredService<IPersistedOperationStore>();
