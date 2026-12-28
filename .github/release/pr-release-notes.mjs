@@ -15,12 +15,12 @@
 // those layers' squares, in its heading and in the commit list.
 //
 // .releaserc.json names this file in place of @semantic-release/release-notes-generator, and the
-// options it is given pass through to that generator.
-import { generateNotes as generateCommitNotes } from '@semantic-release/release-notes-generator';
-
+// options it is given pass through to that generator. The generator is imported when the notes are
+// generated, so pr-lint.mjs can read this file's layers and sections with nothing installed.
 const WRITE_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
 
 export async function generateNotes(pluginConfig, context) {
+  const { generateNotes: generateCommitNotes } = await import('@semantic-release/release-notes-generator');
   const commitNotes = await generateCommitNotes(pluginConfig, context);
   const { owner, repo } = repositoryOf(context);
   const sections = await collectPullRequestNotes({
