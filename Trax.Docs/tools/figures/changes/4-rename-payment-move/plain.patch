@@ -1,0 +1,177 @@
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs	2026-12-18 10:53:29.184605530 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutInput.cs	2026-12-18 11:26:42.540691209 -0700
+@@ -2,7 +2,7 @@
+ 
+ namespace ShopfrontPlain.Checkouts;
+ 
+-// What an event carries: SetLines the lines, SetAddress the address, ChoosePayment the token.
++// What an event carries: SetLines the lines, SetAddress the address, SetPayment the token.
+ public sealed record CheckoutInput(
+     IReadOnlyList<OrderLine>? Lines = null,
+     string? Address = null,
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs	2026-12-18 10:53:29.184605530 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutRules.cs	2026-12-18 11:26:42.540823619 -0700
+@@ -21,7 +21,7 @@
+         state switch
+         {
+             Cart => [SetLines, SetAddress],
+-            Address => [Back, ChoosePayment],
++            Address => [Back, SetPayment],
+             CheckoutState.Payment => [Back, CheckoutTrigger.PlaceOrder],
+             Failed => [Retry],
+             Placed => [Track],
+@@ -39,7 +39,7 @@
+         {
+             SetLines when input.Lines is null => "lines",
+             SetAddress when input.Address is null => "address",
+-            ChoosePayment when input.PaymentToken is null => "paymentToken",
++            SetPayment when input.PaymentToken is null => "paymentToken",
+             _ => null,
+         };
+ 
+@@ -50,7 +50,7 @@
+             SetAddress
+                 when checkout.Lines is not { Count: > 0 } || string.IsNullOrEmpty(input.Address) =>
+                 NeedsCartAndAddress,
+-            ChoosePayment when string.IsNullOrEmpty(input.PaymentToken) => NeedsPayment,
++            SetPayment when string.IsNullOrEmpty(input.PaymentToken) => NeedsPayment,
+             _ => null,
+         };
+ 
+@@ -83,7 +83,7 @@
+             SetLines => Cart,
+             SetAddress => Address,
+             Back => checkout.State == CheckoutState.Payment ? Address : Cart,
+-            ChoosePayment => CheckoutState.Payment,
++            SetPayment => CheckoutState.Payment,
+             CheckoutTrigger.PlaceOrder or Retry => Placing,
+             StartOver => Cart,
+             Track => Shipping,
+@@ -97,7 +97,7 @@
+             case SetAddress:
+                 checkout.Address = input.Address;
+                 break;
+-            case ChoosePayment:
++            case SetPayment:
+                 checkout.PaymentToken = input.PaymentToken;
+                 break;
+             case StartOver:
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutTrigger.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutTrigger.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutTrigger.cs	2026-12-18 10:53:29.184605530 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Checkouts/CheckoutTrigger.cs	2026-12-18 11:26:42.540504417 -0700
+@@ -6,7 +6,7 @@
+     SetLines = 0,
+     SetAddress = 1,
+     Back = 2,
+-    ChoosePayment = 3,
++    SetPayment = 3,
+     PlaceOrder = 4,
+     Retry = 5,
+     StartOver = 6,
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/PersistedOperations.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/PersistedOperations.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/PersistedOperations.cs	2026-12-18 10:35:25.668773403 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Hosting/PersistedOperations.cs	2026-12-18 11:26:42.540969775 -0700
+@@ -19,7 +19,7 @@
+         ("POST", "/api/checkouts/{id}/SetLines"),
+         ("POST", "/api/checkouts/{id}/SetAddress"),
+         ("POST", "/api/checkouts/{id}/Back"),
+-        ("POST", "/api/checkouts/{id}/ChoosePayment"),
++        ("POST", "/api/checkouts/{id}/SetPayment"),
+         ("POST", "/api/checkouts/{id}/PlaceOrder"),
+         ("POST", "/api/checkouts/{id}/Retry"),
+         ("POST", "/api/checkouts/{id}/StartOver"),
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutRulesTests.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutRulesTests.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutRulesTests.cs	2026-12-18 10:53:29.188727705 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutRulesTests.cs	2026-12-18 11:26:42.541089140 -0700
+@@ -61,9 +61,9 @@
+             .BeNull();
+ 
+     [Test]
+-    public void ChoosePayment_NoToken_IsRefused() =>
++    public void SetPayment_NoToken_IsRefused() =>
+         CheckoutRules
+-            .Guard(InCart(), CheckoutTrigger.ChoosePayment, new(PaymentToken: ""))
++            .Guard(InCart(), CheckoutTrigger.SetPayment, new(PaymentToken: ""))
+             .Should()
+             .Be(CheckoutRules.NeedsPayment);
+ 
+@@ -80,7 +80,7 @@
+         var checkout = CheckoutRules.Start(db, "ada", Now);
+         Fire(checkout, CheckoutTrigger.SetLines, new([new("MUG", 2)]));
+         Fire(checkout, CheckoutTrigger.SetAddress, new(Address: "1 Main St"));
+-        Fire(checkout, CheckoutTrigger.ChoosePayment, new(PaymentToken: "tok_visa"));
++        Fire(checkout, CheckoutTrigger.SetPayment, new(PaymentToken: "tok_visa"));
+ 
+         Fire(checkout, CheckoutTrigger.PlaceOrder, new());
+ 
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs	2026-12-18 10:53:29.188765616 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Checkouts/CheckoutTests.cs	2026-12-18 11:27:47.056681701 -0700
+@@ -89,8 +89,7 @@
+         var id = await Start(client).ConfigureAwait(false);
+         await Send(client, id, "SetLines", new([new OrderLine("MUG", 2)])).ConfigureAwait(false);
+         await Send(client, id, "SetAddress", new(Address: "1 Main St")).ConfigureAwait(false);
+-        await Send(client, id, "ChoosePayment", new(PaymentToken: paymentToken))
+-            .ConfigureAwait(false);
++        await Send(client, id, "SetPayment", new(PaymentToken: paymentToken)).ConfigureAwait(false);
+         return id;
+     }
+ 
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts
+--- Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts	2026-12-18 10:53:29.190218746 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/api/checkoutRules.ts	2026-12-18 11:26:42.541504914 -0700
+@@ -9,7 +9,7 @@
+ 
+ const available: Record<CheckoutState, CheckoutEvent[]> = {
+   Cart: ["SetLines", "SetAddress"],
+-  Address: ["Back", "ChoosePayment"],
++  Address: ["Back", "SetPayment"],
+   Payment: ["Back", "PlaceOrder"],
+   Placing: [],
+   Placed: ["Track"],
+@@ -29,7 +29,7 @@
+     return { code: "NO_TRANSITION", message: `No transition from '${state}' on '${move.event}'.` };
+   if (move.event === "SetAddress" && (!context.lines?.length || !move.input.address))
+     return { code: "GUARD_FAILED", message: "Put something in the cart and give an address to send it to." };
+-  if (move.event === "ChoosePayment" && !move.input.paymentToken)
++  if (move.event === "SetPayment" && !move.input.paymentToken)
+     return { code: "GUARD_FAILED", message: "Choose how to pay." };
+   return null;
+ }
+@@ -46,7 +46,7 @@
+       return { state: "Address", context: { ...context, address: move.input.address } };
+     case "Back":
+       return { state: state === "Payment" ? "Address" : "Cart", context };
+-    case "ChoosePayment":
++    case "SetPayment":
+       return { state: "Payment", context: { ...context, paymentToken: move.input.paymentToken } };
+     case "PlaceOrder":
+     case "Retry":
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts
+--- Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts	2026-12-18 10:27:59.024215467 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/api/types.ts	2026-12-18 11:26:42.541325346 -0700
+@@ -62,7 +62,7 @@
+   SetLines: { lines: OrderLine[] };
+   SetAddress: { address: string };
+   Back: undefined;
+-  ChoosePayment: { paymentToken: string };
++  SetPayment: { paymentToken: string };
+   PlaceOrder: undefined;
+   Retry: undefined;
+   StartOver: undefined;
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx
+--- Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx	2026-12-18 10:53:29.190089713 -0700
++++ Trax.Samples/book/ShopfrontPlain/web/src/Checkout.tsx	2026-12-18 11:26:42.541419944 -0700
+@@ -53,8 +53,8 @@
+       )}
+       {state === "Address" && (
+         <>
+-          <button onClick={() => send("ChoosePayment", { paymentToken: "tok_visa" })}>Pay by card</button>
+-          <button onClick={() => send("ChoosePayment", { paymentToken: "tok_chargeDeclined" })}>
++          <button onClick={() => send("SetPayment", { paymentToken: "tok_visa" })}>Pay by card</button>
++          <button onClick={() => send("SetPayment", { paymentToken: "tok_chargeDeclined" })}>
+             Pay with a test card that declines
+           </button>
+           <button onClick={() => send("Back")}>Back</button>

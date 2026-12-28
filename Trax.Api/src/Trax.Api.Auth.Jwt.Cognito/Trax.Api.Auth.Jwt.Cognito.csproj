@@ -25,4 +25,19 @@
     <None Include="..\..\SECURITY-DISCLAIMER.md" Pack="true" PackagePath="\" />
     <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Api.Auth.Jwt.Cognito.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Api.Auth.Jwt.Cognito.props"
+      Pack="true"
+      PackagePath="build/Trax.Api.Auth.Jwt.Cognito.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Api.Auth.Jwt.Cognito.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Api.Auth.Jwt.Cognito.props"
+    />
+  </ItemGroup>
 </Project>

@@ -45,6 +45,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     );
     private readonly Dictionary<string, Func<JsonObject, JsonNode?, JsonObject>> _customReducers =
         new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Type> _lookups = new(StringComparer.Ordinal);
     private bool _usedDeclarative;
     private bool _systemOwned;
     private readonly HashSet<TTrigger> _serverOnly = [];
@@ -65,6 +66,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     private CallerRuleDraft? _startRule;
     private CallerRuleDraft? _getRule;
     private CallerRuleDraft? _watchRule;
+    private CallerRuleDraft? _readByRule;
+    private readonly Dictionary<TTrigger, CallerRuleDraft> _movedBy = [];
     private CallerRuleDraft? _discardRule;
 
     // States whose validator is a Holds delegate (not rebuilt from Context/Requires since), so the IR exporter
@@ -156,6 +159,24 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     }
 
     /// <inheritdoc/>
+    public IMachineBuilder<TState, TTrigger> Lookup(string name, Type lookupType)
+    {
+        ArgumentNullException.ThrowIfNull(lookupType);
+        if (
+            !typeof(IMachineLookup).IsAssignableFrom(lookupType)
+            || lookupType.IsAbstract
+            || lookupType.IsInterface
+        )
+            throw new InvalidOperationException(
+                $"The lookup '{name}' is bound to {lookupType.Name}, which is not a class that implements "
+                    + "IMachineLookup."
+            );
+        _lookups[name] = lookupType;
+        _lookupParameters.Remove(name);
+        return this;
+    }
+
+    /// <inheritdoc/>
     public IMachineBuilder<TState, TTrigger> CustomReducer(
         string name,
         Func<JsonObject, JsonNode?, JsonObject> reducer
@@ -206,6 +227,23 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         ArgumentNullException.ThrowIfNull(rule);
         _watchRule = new CallerRuleDraft($"The machine '{_id}' push (changed)", read: true);
         rule(new ReadRuleBuilder(_watchRule));
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles)
+    {
+        _readByRule = new CallerRuleDraft($"The machine '{_id}' ReadBy", read: false);
+        _readByRule.Requires(roles);
+        return this;
+    }
+
+    /// <inheritdoc/>
+    public IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles)
+    {
+        var rule = new CallerRuleDraft($"The machine '{_id}' MovedBy({trigger})", read: false);
+        rule.Requires(roles);
+        _movedBy[trigger] = rule;
         return this;
     }
 
@@ -346,7 +384,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 "A machine needs a StartsAt(state, () => context). Add `.StartsAt(State.X, () => new JsonObject())` in Configure."
             );
 
+        ApplyDefaultContext();
         RefuseUnboundCustomNames();
+        RefuseLookupFieldsOutsideTheirContexts();
 
         // The persistence layer runs one bound effect per machine; a second would be declared and never run.
         if (_effects.Count > 1)
@@ -366,6 +406,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         var declaredInputs = DeclaredInputs();
         var inputSchemas = InputSchemas(declaredInputs);
+        RefuseSetsFromMissingFields(declaredInputs, invokes);
         RefuseUnreadableComparisons(invokes, inputSchemas);
         var rules = BuildRules();
 
@@ -396,6 +437,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         Dictionary<TTrigger, (Type Type, ContextSchema Schema)> declaredInputs
     )
     {
+        if (_samplesFromRules)
+            AddSamplesFromRules(declaredInputs);
         var differential =
             _diffSamples.Count > 0
             || _diffSeeds.Count > 0
@@ -529,6 +572,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             Start = _start,
             ServerWrites = serverWrites,
             BindsCustomHandlers = _customGuards.Count > 0 || _customReducers.Count > 0,
+            Lookups = new Dictionary<string, Type>(_lookups, StringComparer.Ordinal),
+            LookupParameters = new Dictionary<string, IReadOnlyList<string>>(
+                _lookupParameters,
+                StringComparer.Ordinal
+            ),
             Decisions = new Dictionary<TState, Features.DeclaredDecision>(_decisions),
         };
     }
@@ -615,6 +663,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     private MachineRules BuildRules()
     {
         var problems = new List<string>();
+        var movedBy = BuildMovedBy(problems);
         var events = new Dictionary<string, CallerRule>(StringComparer.Ordinal);
         foreach (var group in _edgeRules.GroupBy(e => e.Trigger))
         {
@@ -664,7 +713,41 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             _getRule?.Build(),
             _watchRule?.Build(),
             _discardRule?.Build()
-        );
+        )
+        {
+            ReadBy = _readByRule?.Build(),
+            MovedBy = movedBy,
+        };
+    }
+
+    // The triggers roles fire on every owner's instances: each role is also a reader, since a move answers with the
+    // instance, and a system instance has no owner to move across.
+    private Dictionary<string, CallerRule> BuildMovedBy(List<string> problems)
+    {
+        if (_systemOwned && _readByRule is not null)
+            problems.Add(
+                "it is system-owned and declares ReadBy: a system instance has no owner to read across, and is read "
+                    + "through a view."
+            );
+        var movedBy = new Dictionary<string, CallerRule>(StringComparer.Ordinal);
+        var readers =
+            _readByRule?.Build()?.RoleSets.SelectMany(s => s).ToHashSet(StringComparer.Ordinal)
+            ?? [];
+        foreach (var (trigger, draft) in _movedBy)
+        {
+            var rule = draft.Build().NotNull();
+            if (_systemOwned)
+                problems.Add(
+                    $"it is system-owned and declares MovedBy({trigger}): a system instance has no owner."
+                );
+            foreach (var role in rule.RoleSets.SelectMany(s => s).Where(r => !readers.Contains(r)))
+                problems.Add(
+                    $"MovedBy({trigger}) names the role '{role}', which ReadBy does not: a role that moves an "
+                        + "instance it does not own reads it too. Add it to ReadBy."
+                );
+            movedBy[trigger.ToString()] = rule;
+        }
+        return movedBy;
     }
 
     // One trigger's input as an edge declared it with WithInput, or nothing.
@@ -884,6 +967,8 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     {
         var state = draft.State;
         var train = draft.TrainType.Name;
+        if (draft.Takes is { } takes)
+            problems.AddRange(TakesProblems(state, train, takes));
         if (draft.Spawn is { } spawn)
             problems.AddRange(SpawnProblems(state, spawn));
         else if (!draft.TrainType.IsInterface)
@@ -933,7 +1018,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         foreach (var draft in _invokes.Where(d => !IsValueTuple(d.OutputType)))
             try
             {
-                outputSchemas[draft] = SchemaReflection.ForInput(draft.OutputType);
+                outputSchemas[draft] = draft.Output ?? SchemaReflection.ForInput(draft.OutputType);
             }
             catch (InvalidOperationException ex)
             {
@@ -964,11 +1049,11 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 )
             );
         if (field is null)
-            yield return $"the state {state} spawns {spawn.ChildMachine.Name} and writes its id into "
+            yield return $"the state {state} spawns {spawn.ChildName} and writes its id into "
                 + $"'{spawn.ChildIdField}', which is not a field of its context "
                 + $"({declared?.Name ?? "an empty context"}). Declare it on the state's context as a Guid?.";
         else if (field.PropertyType != typeof(Guid?) && field.PropertyType != typeof(Guid))
-            yield return $"the state {state} spawns {spawn.ChildMachine.Name} and writes its id into "
+            yield return $"the state {state} spawns {spawn.ChildName} and writes its id into "
                 + $"'{spawn.ChildIdField}', which {declared.NotNull().Name} declares as a {field.PropertyType.Name}. "
                 + "Declare it as a Guid?.";
     }
@@ -1321,6 +1406,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             .ToList();
         var rules = _declarativeTransitions
             .Select(t => t.Guard)
+            .Concat(_declarativeTransitions.SelectMany(t => t.Checks.Select(c => c.Rule)))
             .Concat(_stateInvariants.Values.SelectMany(list => list))
             .Concat(outcomeEdges.Select(e => e.Guard))
             .OfType<Rule>();
@@ -1329,6 +1415,13 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                 throw new InvalidOperationException(
                     $"The machine uses the custom rule '{name}', but no C# handler is bound to it. "
                         + $"Add `.CustomGuard(\"{name}\", (context, input) => ...)` in Configure."
+                );
+        foreach (var name in rules.SelectMany(Rules.LookupNames).Distinct(StringComparer.Ordinal))
+            if (!_lookups.ContainsKey(name) && !_lookupParameters.ContainsKey(name))
+                throw new InvalidOperationException(
+                    $"The machine reads the lookup '{name}', but no lookup is bound to it. Add "
+                        + $"`.LookupFrom(\"{name}\", (MyContext c) => c.Key)` in Configure and register its "
+                        + $"delegate on the host, or `.Lookup<TLookup>(\"{name}\")` with an IMachineLookup."
                 );
 
         foreach (
@@ -1512,6 +1605,13 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public IStateBuilder<TState, TTrigger> Requires(Rule constraint)
         {
+            // A requirement holds at any time, and a stored snapshot is read against it long after its move.
+            if (Rules.ReadsFacts(constraint))
+                throw new InvalidOperationException(
+                    $"The machine '{owner._id}' requires of {state} a rule that compares an age or reads a lookup. "
+                        + "A state's requirement holds at any time, so it cannot read what belongs to one move: put "
+                        + "the rule on a transition's When(...) instead."
+                );
             owner._usedDeclarative = true;
             if (!owner._stateInvariants.TryGetValue(state, out var list))
                 owner._stateInvariants[state] = list = [];
@@ -1569,6 +1669,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return new InvokeBuilder(owner, this, draft);
         }
 
+        public IInvokeInputBuilder<TState, TTrigger> Invokes<TTrain>()
+            where TTrain : class => owner.InvokesTaking(typeof(TTrain), state, this);
+
         public IInvokeBuilder<TState, TTrigger> InvokesAsOwner<TTrain, TInput, TOutput>(
             Func<JsonObject, string?, TInput> input
         )
@@ -1602,6 +1705,36 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             )
             {
                 Spawn = new SpawnDefinition(typeof(TChild), MemberPath.Of(childId), context),
+            };
+            owner._invokes.Add(draft);
+            return new InvokeBuilder(owner, this, draft);
+        }
+
+        public IInvokeBuilder<TState, TTrigger> SpawnsMachine(
+            string machine,
+            string childIdField,
+            ContextSchema output
+        )
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(machine);
+            ArgumentException.ThrowIfNullOrWhiteSpace(childIdField);
+            var draft = new InvokeDraft(
+                state,
+                typeof(JsonObject),
+                typeof(JsonObject),
+                typeof(JsonObject),
+                (_, _) => null
+            )
+            {
+                Spawn = new SpawnDefinition(
+                    typeof(JsonObject),
+                    childIdField,
+                    CreateChildContext: null
+                )
+                {
+                    ChildMachineId = machine,
+                },
+                Output = output,
             };
             owner._invokes.Add(draft);
             return new InvokeBuilder(owner, this, draft);
@@ -1651,8 +1784,15 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         /// <summary>The child machine a spawning state starts; null for a state that invokes a train.</summary>
         public SpawnDefinition? Spawn { get; init; }
 
+        /// <summary>The context fields an <c>Invokes&lt;TTrain&gt;()</c> takes; null for any other invoke.</summary>
+        public InvokeTakes? Takes { get; init; }
+
         /// <summary>What the state does, as a refusal names it: "invokes IMyTrain" or "spawns MyMachine".</summary>
-        public string Doing => $"{(Spawn is null ? "invokes" : "spawns")} {TrainType.Name}";
+        public string Doing =>
+            Spawn is { } spawn ? $"spawns {spawn.ChildName}" : $"invokes {TrainType.Name}";
+
+        /// <summary>The output's schema as the IR gives it, for a spawn replayed from its IR; else read from the type.</summary>
+        public ContextSchema? Output { get; init; }
 
         public List<OutcomeEdge<TState>> Done { get; } = [];
         public List<OutcomeEdge<TState>> Failed { get; } = [];
@@ -1689,25 +1829,34 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         // Compiled the way a transition's declarative When/Reduce are, so an outcome edge runs the same rule and
         // reduction interpreters as every other edge, and exports as the same data.
+        // An outcome is applied when the train ends, with the time and nothing the server looks up: the train can
+        // fetch what its outcome depends on and return it in its output.
         private OutcomeEdge<TState> Edge(TState target, Rule? when, Reduction? reduce) =>
-            new(
-                target,
-                when,
-                reduce,
-                when is null
-                    ? null
-                    : (ctx, input) => RuleEvaluator.Evaluate(when, ctx, input, owner._customGuards),
-                reduce is null
-                    ? null
-                    : (ctx, input) =>
-                        ReductionEvaluator.Apply(
-                            reduce,
-                            ctx,
-                            input,
-                            owner._initialContext?.Invoke() ?? new JsonObject(),
-                            owner._customReducers
-                        )
-            );
+            Rules.LookupNames(when).FirstOrDefault() is { } lookup
+                ? throw new InvalidOperationException(
+                    $"The machine '{owner._id}' guards an outcome of {draft.State} with the lookup '{lookup}'. An outcome "
+                        + "is applied when its train ends, with no lookup: return the value in the train's output "
+                        + "and compare the output instead."
+                )
+                : new(
+                    target,
+                    when,
+                    reduce,
+                    when is null
+                        ? null
+                        : (ctx, input, facts) =>
+                            RuleEvaluator.Evaluate(when, ctx, input, owner._customGuards, facts),
+                    reduce is null
+                        ? null
+                        : (ctx, input) =>
+                            ReductionEvaluator.Apply(
+                                reduce,
+                                ctx,
+                                input,
+                                owner._initialContext?.Invoke() ?? new JsonObject(),
+                                owner._customReducers
+                            )
+                );
 
         public IStateBuilder<TState, TTrigger> Holds(Func<JsonObject, string?> validator) =>
             state.Holds(validator);
@@ -1728,6 +1877,9 @@ public sealed partial class MachineBuilder<TState, TTrigger>
         )
             where TTrain : Trax.Effect.Services.ServiceTrain.IServiceTrain<TInput, TOutput> =>
             state.Invokes<TTrain, TInput, TOutput>(input);
+
+        public IInvokeInputBuilder<TState, TTrigger> Invokes<TTrain>()
+            where TTrain : class => state.Invokes<TTrain>();
 
         public IInvokeBuilder<TState, TTrigger> Spawns<TChild, TContext, TOutput>(
             Expression<Func<TContext, Guid?>> childId,
@@ -1757,6 +1909,28 @@ public sealed partial class MachineBuilder<TState, TTrigger>
     {
         private Func<JsonObject, JsonNode?, bool>? _guard;
         private string? _guardMessage;
+
+        // One When and its Because: the condition, its rule when it has one, and its message.
+        private sealed record Condition(
+            Func<JsonObject, JsonNode?, bool> Guard,
+            Rule? Rule,
+            string? Message
+        );
+
+        // The conditions already closed by a Because: the first is the edge's guard, the rest its checks.
+        private readonly List<Condition> _closed = [];
+
+        // A When after a Because starts the edge's next check; a When before one replaces the condition it follows.
+        private void CloseCheck()
+        {
+            if (_guard is null || _guardMessage is null)
+                return;
+            _closed.Add(new Condition(_guard, _guardRule, _guardMessage));
+            _guard = null;
+            _guardRule = null;
+            _guardMessage = null;
+        }
+
         private Func<JsonObject, JsonNode?, JsonObject>? _reduce;
         private Type? _effectType;
         private string? _effectKeyPrefix;
@@ -1771,6 +1945,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public ITransitionBuilder<TState, TTrigger> When(Func<JsonObject, JsonNode?, bool> guard)
         {
+            CloseCheck();
             // The edge's guard is now a delegate; drop any rule recorded earlier so the declarative model
             // does not export a guard the engine no longer runs.
             _guard = guard;
@@ -1780,6 +1955,7 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public ITransitionBuilder<TState, TTrigger> When(Rule guard)
         {
+            CloseCheck();
             owner._usedDeclarative = true;
             _guardRule = guard;
             // Compile the rule down to the delegate the engine already runs; the engine is untouched.
@@ -1844,16 +2020,56 @@ public sealed partial class MachineBuilder<TState, TTrigger>
             return this;
         }
 
+        // The conditions after the first, as the engine asks them and as the IR writes them.
+        private (List<TransitionCheck> Engine, List<DeclarativeCheck> Declared) ChecksOf(
+            List<Condition> checks
+        ) =>
+            (
+                [
+                    .. checks.Select(c => new TransitionCheck(c.Guard, c.Message.NotNull())
+                    {
+                        GuardWithFacts = Timed(c.Rule),
+                    }),
+                ],
+                [.. checks.Select(c => new DeclarativeCheck(c.Rule, c.Message.NotNull()))]
+            );
+
+        // A rule that reads the move's facts (its time, a lookup), as the engine asks it with them; null for any other.
+        private Func<JsonObject, JsonNode?, Facts, bool>? Timed(Rule? rule)
+        {
+            if (rule is null || !Rules.ReadsFacts(rule))
+                return null;
+            var guards = owner._customGuards;
+            return (context, input, facts) =>
+                RuleEvaluator.Evaluate(rule, context, input, guards, facts);
+        }
+
         public IStateBuilder<TState, TTrigger> To(TState target)
         {
+            // Every condition, closed or still open, in order: the first is the guard, the rest are checks, and a
+            // check needs its own message or a refusal could not say which condition failed.
+            var conditions = new List<Condition>(_closed);
+            if (_guard is not null)
+                conditions.Add(new Condition(_guard, _guardRule, _guardMessage));
+            if (conditions.Skip(1).Any(c => c.Message is null))
+                throw new InvalidOperationException(
+                    $"The machine '{owner._id}' has a transition {from} -{trigger}-> {target} with a condition after "
+                        + "the first and no Because(...) of its own. Each When(...) after the first needs a Because(...), "
+                        + "so a refusal can say which condition failed."
+                );
+            var first = conditions.Count > 0 ? conditions[0] : null;
+            var (engineChecks, declarativeChecks) = ChecksOf([.. conditions.Skip(1)]);
             owner._transitions.Add(
                 new TransitionDefinition<TState, TTrigger>
                 {
                     From = from,
                     Trigger = trigger,
                     To = target,
-                    Guard = _guard,
-                    GuardMessage = _guardMessage,
+                    Guard = first?.Guard,
+                    GuardWithFacts = Timed(first?.Rule),
+                    // A Because with no When before it is kept, as it always was, though no guard reads it.
+                    GuardMessage = first is null ? _guardMessage : first.Message,
+                    Checks = engineChecks,
                     Reduce = _reduce,
                 }
             );
@@ -1872,9 +2088,12 @@ public sealed partial class MachineBuilder<TState, TTrigger>
                     from,
                     trigger,
                     target,
-                    _guardRule,
+                    first?.Rule,
                     _reduction
                 )
+                {
+                    Checks = declarativeChecks,
+                }
             );
             RecordRuleAndWrites(target);
             return state;
@@ -1978,6 +2197,12 @@ public sealed partial class MachineBuilder<TState, TTrigger>
 
         public IDifferentialBuilder<TState, TTrigger> EmptySample(TTrigger trigger) =>
             Sample(trigger, new JsonObject());
+
+        public IDifferentialBuilder<TState, TTrigger> SamplesFromRules()
+        {
+            owner._samplesFromRules = true;
+            return this;
+        }
 
         public IDifferentialBuilder<TState, TTrigger> Seed<TContext>(
             TState state,

@@ -815,6 +815,29 @@ namespace Trax.Effect.Models.MachinePolicyFire
         public long? TargetRowId { get; set; }
     }
 }
+namespace Trax.Effect.Models.MachineRead
+{
+    public class MachineRead
+    {
+        public MachineRead() { }
+        [System.ComponentModel.DataAnnotations.Schema.Column("draft_row_id")]
+        public long DraftRowId { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("id")]
+        public long Id { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("instance_id")]
+        public System.Guid InstanceId { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("machine")]
+        public string Machine { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("owner_key")]
+        public string OwnerKey { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("read_at")]
+        public System.DateTimeOffset ReadAt { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("reader_key")]
+        public string ReaderKey { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.Column("via")]
+        public string Via { get; set; }
+    }
+}
 namespace Trax.Effect.Models.Manifest.DTOs
 {
     public class CreateManifest

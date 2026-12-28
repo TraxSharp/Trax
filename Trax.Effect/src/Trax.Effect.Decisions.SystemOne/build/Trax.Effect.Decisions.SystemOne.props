@@ -1,0 +1,9 @@
+<Project>
+  <!-- Trax.Effect.Decisions.SystemOne: the namespaces a host wires the package up from, as global usings, so Program.cs
+       needs no using line for them. They follow the SDK's implicit usings (ImplicitUsings enable).
+       TraxImplicitUsings=false turns them off; TraxImplicitUsings=true turns them on without the
+       SDK's. -->
+  <ItemGroup Condition="'$(Language)' == 'C#' And ('$(TraxImplicitUsings)' == 'true' Or ('$(TraxImplicitUsings)' != 'false' And ('$(ImplicitUsings)' == 'true' Or '$(ImplicitUsings)' == 'enable')))">
+    <Using Include="Trax.Effect.Decisions.SystemOne.Extensions" />
+  </ItemGroup>
+</Project>

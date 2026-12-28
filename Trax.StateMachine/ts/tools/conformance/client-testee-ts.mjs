@@ -155,6 +155,7 @@ export function createClientTestee(engine) {
         startInput: r.startInput ?? undefined,
         newRequestId: minter,
         retryDelays: r.retryDelays,
+        ...(typeof r.now === "string" ? { now: () => new Date(r.now) } : {}),
       });
       return { socket: builtSocket, server: builtServer, controller: built, newRequestId: minter };
     } catch (err) {

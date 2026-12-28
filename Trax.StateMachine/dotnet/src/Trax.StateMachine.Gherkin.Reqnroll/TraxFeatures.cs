@@ -34,6 +34,19 @@ public static class TraxFeatures
                     + ", which the glossary does not declare as a decision.",
                 nameof(configure)
             );
+        var unarrangeable = options
+            .Arrangers.Keys.Where(l =>
+                !options.Glossary.Inner.Machines.Values.Any(m => m.Lookups.ContainsKey(l))
+            )
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (unarrangeable.Count > 0)
+            throw new ArgumentException(
+                "TraxFeatureDriverOptions.Arrange names "
+                    + string.Join(", ", unarrangeable.Select(l => $"'{l}'"))
+                    + ", which no machine of the glossary looks up.",
+                nameof(configure)
+            );
         s_options = options;
     }
 

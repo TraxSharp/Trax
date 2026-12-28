@@ -146,6 +146,24 @@ internal static class FeatureDerivation
                     KeyValuePair.Create(r, (JsonNode?)machine.Reductions[r].Type)
                 )
             );
+        if (machine.Lookups.Count > 0)
+            handlers["lookups"] = new JsonObject(
+                machine
+                    .Lookups.OrderBy(l => l.Key, StringComparer.Ordinal)
+                    .Select(l =>
+                        KeyValuePair.Create(
+                            l.Key,
+                            l.Value.From is { } from
+                                ? new JsonObject
+                                {
+                                    ["from"] = new JsonArray([
+                                        .. from.Select(f => JsonValue.Create(f)),
+                                    ]),
+                                }
+                                : (JsonNode?)l.Value.Type
+                        )
+                    )
+            );
         if (handlers.Count > 0)
             entry["handlers"] = handlers;
 
@@ -283,6 +301,13 @@ internal static class FeatureDerivation
                 entry[name] = value.NotNull().DeepClone();
             if (machine.Invokes.Count > 0)
                 entry["invokes"] = Invokes(machine);
+            if (machine.Shapes.Values.Any(s => s.Ends is not null))
+                entry["ends"] = new JsonObject(
+                    machine
+                        .Shapes.Values.Where(s => s.Ends is not null)
+                        .OrderBy(s => s.Name, StringComparer.Ordinal)
+                        .Select(s => KeyValuePair.Create(s.Name, (JsonNode?)s.Ends))
+                );
             Handlers(entry, machine, JsonNode.Parse(ir).NotNull().AsObject());
             machines[id] = entry;
         }
@@ -302,6 +327,15 @@ internal static class FeatureDerivation
         var invokes = new JsonObject();
         foreach (var invoke in machine.Invokes.Values.OrderBy(i => i.State, StringComparer.Ordinal))
         {
+            if (invoke.Spawns is { } child)
+            {
+                invokes[invoke.State] = new JsonObject
+                {
+                    ["spawns"] = child,
+                    ["childId"] = invoke.ChildId,
+                };
+                continue;
+            }
             var input = new JsonObject();
             foreach (
                 var (field, from) in invoke.Input.OrderBy(kv => kv.Key, StringComparer.Ordinal)

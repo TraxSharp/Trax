@@ -55,7 +55,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.PlaceOrder;
 
-public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, IPlaceOrderTrain
+public partial class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>
 {
     protected override Task<Either<Exception, PlaceOrderOutput>> Junctions() =>
         Chain<PriceCartJunction>()
@@ -148,7 +148,7 @@ is in. The default is five seconds, which every order would pay for a slow candi
 
 ## SDK Reference
 
-> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [AddDecisionRecording](/docs/sdk-reference/configuration/add-decision-recording) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
+> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
 
 ---
 

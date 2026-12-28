@@ -80,7 +80,7 @@ Playwright, so the browser tests and the script download one browser build (cent
 `.github/ci/packages.json`) out of this folder's job, so its tests run once.
 `LexiconsAreCheckedTests` requires every `.lexicon` to have a test that checks every file derived
 into `machines/`, `access.txt` included: a sample's calls `CommittedMachines.AssertCurrentAsync`
-(Trax.Samples.Shared.Testing), and the book's Shopfront, its own solution, reads each file itself.
+(Trax.StateMachine.Testing), and the book's Shopfront calls it too or reads each file itself.
 
 `tests/Trax.Samples.ApiDashboard.Browser/` drives the operations console in chromium. CI runs it in
 its own job, `console-browser`, whenever Trax.Api or anything upstream changes, or the project

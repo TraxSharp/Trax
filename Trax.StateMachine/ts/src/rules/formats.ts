@@ -93,6 +93,21 @@ function isDateTime(value: string, zoneless: boolean): boolean {
   return zoneless || m[7] !== undefined || (local >= 24 * 60 && local <= lastMinute - 24 * 60);
 }
 
+/**
+ * The instant `value` names, in ticks of 100 ns from 0001-01-01T00:00:00Z, or null when it is not a date-time with a
+ * zone (`Z` or `+hh:mm`) that a DateTimeOffset holds. A date-time without a zone names no instant. Exact to the tick,
+ * as the C# and Rust engines read it. Never throws.
+ */
+export function instantTicks(value: unknown): bigint | null {
+  if (typeof value !== "string" || !isDateTime(value, false)) return null;
+  const m = dateTime.exec(value);
+  if (m === null || (m[7] === undefined && m[8] === undefined)) return null;
+  const fraction = /^\.([0-9]{1,7})/.exec(value.slice(19, 27));
+  const offset = m[8] === undefined ? 0 : (Number(m[9]) * 60 + Number(m[10])) * (m[8] === "-" ? -1 : 1);
+  const seconds = BigInt(minuteOf(m) - offset) * 60n + BigInt(Number(m[6]));
+  return seconds * 10_000_000n + BigInt((fraction?.[1] ?? "").padEnd(7, "0"));
+}
+
 const instant =
   /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.[0-9]+)?(?:Z|([+-])([0-9]{2}):([0-9]{2}))$/;
 

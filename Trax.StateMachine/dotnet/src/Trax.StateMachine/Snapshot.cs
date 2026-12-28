@@ -16,7 +16,7 @@ namespace Trax.StateMachine;
 /// discriminated by <see cref="State"/> — the mechanism that makes an illegal (state, data)
 /// pair unrepresentable. A snapshot is only ever produced by
 /// <see cref="SnapshotMachine{TState,TTrigger}.Rehydrate"/> (which validates it) or by
-/// <see cref="SnapshotMachine{TState,TTrigger}.Advance"/> (which produces a validated successor),
+/// <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> (which produces a validated successor),
 /// so a <see cref="Snapshot"/> in hand is always well-formed for its definition.</para>
 /// </summary>
 public sealed record Snapshot

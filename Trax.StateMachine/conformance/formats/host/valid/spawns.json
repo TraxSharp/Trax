@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "machines": {
+    "order": {
+      "schemaHash": "h",
+      "owner": "user",
+      "start": {
+        "anyAuthenticated": true
+      },
+      "read": {
+        "anyAuthenticated": true
+      },
+      "triggers": {
+        "Ship": {
+          "anyAuthenticated": true
+        }
+      },
+      "invokes": {
+        "Shipping": {
+          "spawns": "parcel",
+          "childId": "parcelId"
+        }
+      }
+    },
+    "parcel": {
+      "schemaHash": "h",
+      "owner": "user",
+      "read": {
+        "anyAuthenticated": true
+      },
+      "triggers": {
+        "Send": {
+          "anyAuthenticated": true
+        }
+      },
+      "ends": {
+        "Arrived": "done",
+        "Lost": "failed"
+      }
+    }
+  }
+}

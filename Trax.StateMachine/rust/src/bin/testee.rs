@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, Write};
 
 use trax_state_machine::{
-    canonical_wire, JsString, Machine, Map, PlanAnswer, PlanEvent, PlanInvalid, Refusal, Snapshot, Value,
+    canonical_wire, Facts, JsString, Machine, Map, PlanAnswer, PlanEvent, PlanInvalid, Refusal, Snapshot, Value,
 };
 
 fn main() {
@@ -208,9 +208,23 @@ fn handle(request: &Value, machines: &mut HashMap<String, Machine>) -> Value {
                 }
                 _ => request.get("input"),
             };
+            // The time of the move, when the case fixes one (PROTOCOL.md, advance, now).
+            let mut facts = match request.get("now").and_then(Value::as_str) {
+                Some(now) => match Facts::at(now) {
+                    Some(facts) => facts,
+                    None => return error(format!("'{now}' is not a date-time with a zone")),
+                },
+                None => Facts::default(),
+            };
+            // The values the case's lookups gave for the move (PROTOCOL.md, advance, lookups).
+            if let Some(Value::Object(lookups)) = request.get("lookups") {
+                for (name, value) in lookups.iter() {
+                    facts = facts.with_lookup(&name.to_string_lossy(), value.clone());
+                }
+            }
             let result = match op {
-                "advance" => machine.advance(&snapshot, trigger, input),
-                "outcome" => machine.apply_outcome(&snapshot, trigger, input),
+                "advance" => machine.advance_with(&snapshot, trigger, input, &facts),
+                "outcome" => machine.apply_outcome_with(&snapshot, trigger, input, &facts),
                 _ => machine.apply_timer(&snapshot, trigger),
             };
             step(machine, result, answer)

@@ -206,6 +206,104 @@ public class TraxClientTests
     }
 
     [Test]
+    public async Task A_document_with_a_result_path_reads_the_value_at_it()
+    {
+        var host = new Host("""{"data":{"machines":{"order":{"start":{"id":7}}}}}""");
+        var start = new TraxDocument<TraxNoVariables, RunsRun>(
+            "Start",
+            TraxOperationKind.Mutation,
+            "trax_machine_order_start_abc",
+            "mutation Start { machines { order { start { id } } } }"
+        )
+        {
+            ResultPath = ["machines", "order", "start"],
+        };
+
+        var answer = await Client(host).SendAsync(start, TraxNoVariables.Instance);
+
+        answer.Succeeded.Should().BeTrue();
+        answer.Data.NotNull().Id.Should().Be(7);
+    }
+
+    [TestCase("""{"data":{"machines":null}}""", false)]
+    [TestCase("""{"data":{"machines":{"order":null}},"errors":[{"message":"No."}]}""", false)]
+    [TestCase("""{"data":{"machines":[1]}}""", true)]
+    public async Task A_null_on_the_result_path_is_no_data_and_anything_else_is_a_failure(
+        string body,
+        bool fails
+    )
+    {
+        var host = new Host(body);
+        var start = new TraxDocument<TraxNoVariables, RunsRun>(
+            "Start",
+            TraxOperationKind.Mutation,
+            Id: null,
+            "mutation Start { machines { order { start { id } } } }"
+        )
+        {
+            ResultPath = ["machines", "order", "start"],
+        };
+
+        var answer = await Client(host).SendAsync(start, TraxNoVariables.Instance);
+
+        answer.Data.Should().BeNull();
+        answer.Succeeded.Should().BeFalse();
+        (answer.Failure is not null).Should().Be(fails);
+        if (fails)
+            answer.Failure.NotNull().Message.Should().Contain("data.machines.order.start");
+    }
+
+    [Test]
+    public async Task A_stream_reads_each_frame_at_the_result_path_and_ends_on_a_null_there()
+    {
+        var socket = new HandSocket();
+        var events = new EventLog<ChangedDomain>();
+        var client = new TraxClient(
+            new TraxHttpTransport(
+                new TraxHttpTransportOptions
+                {
+                    Http = new HttpClient(new Host("{}")),
+                    HandlerFollowsNoRedirects = true,
+                    Endpoint = new Uri("https://host/trax/graphql"),
+                    Socket = socket,
+                }
+            )
+        );
+        var changed = new TraxDocument<TraxNoVariables, ChangedDomain>(
+            "Changed",
+            TraxOperationKind.Subscription,
+            "trax_console_Changed_abc",
+            "subscription Changed { onDataChanged { domain } }"
+        )
+        {
+            ResultPath = ["onDataChanged"],
+        };
+
+        using var stream = client.Subscribe(changed, TraxNoVariables.Instance, events.Add);
+        var opened = await socket.Subscriptions.Take(Wait);
+        opened.Sink.Next(
+            (JsonObject)JsonNode.Parse("""{"data":{"onDataChanged":{"domain":"runs"}}}""").NotNull()
+        );
+        opened.Sink.Next(
+            (JsonObject)JsonNode.Parse("""{"data":{"onDataChanged":null}}""").NotNull()
+        );
+
+        var seen = await events.Take(2);
+        seen[0]
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedDomain>.Next>()
+            .Which.Data.Domain.Should()
+            .Be("runs");
+        seen[1]
+            .Should()
+            .BeOfType<TraxStreamEvent<ChangedDomain>.Ended>()
+            .Which.Failure.NotNull()
+            .Message.Should()
+            .Contain("data.onDataChanged");
+        opened.Disposed.Should().BeTrue();
+    }
+
+    [Test]
     public async Task A_stream_the_socket_drops_is_subscribed_again_and_says_so()
     {
         var socket = new HandSocket();

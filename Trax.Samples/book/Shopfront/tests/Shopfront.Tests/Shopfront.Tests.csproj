@@ -37,6 +37,8 @@
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Reqnroll.NUnit" />
+    <PackageReference Include="Trax.Api.GraphQL.Testing" />
+    <PackageReference Include="Trax.Client" />
     <PackageReference Include="Trax.Core.Testing" />
     <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />

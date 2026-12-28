@@ -13,8 +13,8 @@ Part of the [Recovery](/docs/samples/recovery) sample tour. Three state machines
 [`Invokes`](/docs/statemachine/invoking-trains): a
 state names a train, entering the state queues one run in the transaction that moves the machine, and only
 that entry of the state receives the run's outcome. The host adds `AddStateMachines(...)` before
-`AddMediator(...)`, `AddJunctionProgress()` so a run can be cancelled from any host, and an
-`ISnapshotPrincipal` that maps each demo key to a user.
+`AddMediator(...)` and `AddJunctionProgress()` so a run can be cancelled from any host. Each demo key is a user:
+the `ISnapshotPrincipal` `AddTraxGraphQL` registers keys instances by the caller's principal id.
 
 ## One instance per index partition
 

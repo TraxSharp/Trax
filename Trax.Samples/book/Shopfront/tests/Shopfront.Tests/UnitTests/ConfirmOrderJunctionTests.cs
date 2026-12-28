@@ -24,7 +24,7 @@ public class ConfirmOrderJunctionTests
                 db,
                 NullLogger<ConfirmOrderJunction>.Instance,
                 new FakeTimeProvider()
-            ).Run((new Customer("TraxJwt:ada"), cart, payment));
+            ).Run(new Customer("TraxJwt:ada"), cart, payment, CancellationToken.None);
 
             output.TransactionId.Should().Be("tx_test");
         }

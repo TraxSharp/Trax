@@ -1,0 +1,20 @@
+{
+  "name": "Cart + SetAddress with an address and a long gift message is refused by the check, though the guard holds",
+  "given": {
+    "machine": "gift",
+    "version": 1,
+    "state": "Cart",
+    "context": {}
+  },
+  "when": {
+    "trigger": "SetAddress",
+    "input": {
+      "address": "1 Main St",
+      "giftMessage": "Happy birthday, Ada"
+    }
+  },
+  "expect": {
+    "outcome": "rejected",
+    "reason": "GUARD_FAILED"
+  }
+}

@@ -77,6 +77,10 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
 - **Nothing is recorded.** `Junction` writes no metadata; `EffectJunction` adds the per-junction metadata the junction effects read.
 - **Dependencies come through the constructor.** The train builds the junction itself from Memory or, in a `ServiceTrain`, the container. `[Inject]` properties on a junction built this way stay `null` (see [Inject](/docs/sdk-reference/attributes/inject)).
 
+## Without a base class
+
+A step does not have to derive from `Junction`. A class with one public `Run` method and no `IJunction<,>` can be chained by type, and an inline step can be chained by name; both bind their parameters one by one from Memory and the container, may return their output directly, and are recorded as junctions are. See [Chain](/docs/sdk-reference/train-methods/chain#inline-steps).
+
 ## Example
 
 ```csharp compile

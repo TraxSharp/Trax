@@ -86,7 +86,6 @@ builder.Services.AddTrax(trax =>
 builder.AddDemoSignIn(DemoTokens.Issuer);
 builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
 
 // ── GraphQL ─────────────────────────────────────────────────────────────────
 // Persisted documents only, everywhere: Trax generates and registers one per machine operation and per view, the page

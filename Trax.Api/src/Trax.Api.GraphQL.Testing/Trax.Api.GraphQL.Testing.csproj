@@ -6,10 +6,18 @@
     <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
     <AssemblyName>Trax.Api.GraphQL.Testing</AssemblyName>
     <Authors>Theauxm,mark-keaton</Authors>
-    <PackageDescription>Architecture-guard checkers for Trax .NET GraphQL: cross-schema edge manifest validity and edge-resolver placement / loader use. Framework-agnostic: returns offender lists you assert on.</PackageDescription>
+    <PackageDescription>Test support for Trax .NET hosts: TraxHub and TraxHubTests, a host under test whose callers sign in with the app's own issuer; TraxHubSocket, a graphql-transport-ws client over a test server; a train test's caller; and the architecture-guard checkers for cross-schema GraphQL, which return offender lists you assert on.</PackageDescription>
     <PackageTags>trax;testing;architecture;guards;graphql;hotchocolate</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trax.Api.GraphQL.Testing.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Trax.Api.GraphQL/Trax.Api.GraphQL.csproj" />
@@ -17,6 +25,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../Trax.Core/src/Trax.Core.Testing/Trax.Core.Testing.csproj" />
+    <ProjectReference Include="../../../Trax.Mediator/src/Trax.Mediator.Testing/Trax.Mediator.Testing.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="NUnit" />
   </ItemGroup>

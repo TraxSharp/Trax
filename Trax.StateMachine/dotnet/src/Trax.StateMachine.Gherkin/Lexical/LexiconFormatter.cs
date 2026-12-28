@@ -25,6 +25,7 @@ internal static class LexiconFormatter
         "Label:",
         "Rule:",
         "Reduction:",
+        "Lookup:",
         "Migrates from:",
     };
 

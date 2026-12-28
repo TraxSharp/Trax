@@ -64,6 +64,12 @@ Then replace `Shopfront.csproj` with this:
 writes each run's input and output into that record, and `Trax.Mediator` finds our trains and
 hands them to whoever asks.
 
+With `<ImplicitUsings>` on, the Trax packages also import the namespaces of the methods a host is
+wired up with, such as `AddTrax` and `AddMediator`, so `Program.cs` has no `using` line for them.
+The types the code uses as values keep theirs. [Namespaces a package imports for
+you](/docs/reference/packages#namespaces-a-package-imports-for-you) lists them and says how to turn
+it off.
+
 By the end of the chapter the project looks like this:
 
 ```text
@@ -80,7 +86,6 @@ Shopfront/
     └── PlaceOrder/
         ├── PlaceOrderInput.cs
         ├── PlaceOrderOutput.cs
-        ├── IPlaceOrderTrain.cs
         ├── PlaceOrderTrain.cs
         ├── Junctions/
         │   ├── PriceCartJunction.cs
@@ -98,7 +103,7 @@ Shopfront/
 The tests go in `tests/`, which chapter 2 fills.
 
 Each train gets a folder under `Trains/`. Its top level is the train's contract: the input, the
-output, the interface and the train. Its junctions go in `Junctions/`, one file each, and every
+output and the train. Its junctions go in `Junctions/`, one file each, and every
 other type it uses goes in `Models/`. The shop itself, what it sells and how it is paid, lives outside
 `Trains/`, because more than one train will use it. [Organize trains in a
 project](/docs/core/organize-trains) has the layout on its own.

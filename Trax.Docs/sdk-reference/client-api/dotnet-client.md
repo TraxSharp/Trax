@@ -78,7 +78,10 @@ The typed documents it sends are generated: `trax client --operations --lang csh
 names. For a schema the app calls but does not host, `trax client --schema x.graphql --documents 'ops/*.graphql'
 --target dotnet` writes the same records and a typed client interface over this package, each subscription an
 `IAsyncEnumerable<TraxStreamEvent<TResult>>` read through `SubscribeAsync`; see
-[A schema the app does not host](/docs/reference/cli#a-schema-the-app-does-not-host).
+[A schema the app does not host](/docs/reference/cli#a-schema-the-app-does-not-host). For a Trax host,
+`trax client --target dotnet --manifest manifest.json --name Shop` writes a class per machine, whose methods answer
+the instance's typed snapshot, and a method per view and per document the app wrote, each sent by the id the host
+registered; see [A .NET client of the host](/docs/reference/cli#a-net-client-of-the-host).
 [`Trax.StateMachine.Client`](/docs/sdk-reference/statemachine-api/dotnet-client) posts and subscribes through
 this package too.
 
@@ -112,7 +115,10 @@ public sealed record TraxClientOptions
 
 public enum TraxStreamEndReason { Completed, Refused, Lost, Failed }
 
-public abstract record TraxDocument(string Name, TraxOperationKind Kind, string? Id, string Text);
+public abstract record TraxDocument(string Name, TraxOperationKind Kind, string? Id, string Text)
+{
+    public IReadOnlyList<string> ResultPath { get; init; } = [];
+}
 public sealed record TraxDocument<TVariables, TResult>(string Name, TraxOperationKind Kind, string? Id, string Text)
     : TraxDocument(Name, Kind, Id, Text);
 
@@ -162,7 +168,7 @@ public readonly record struct Optional<T>
 
 | Member | What it is |
 | --- | --- |
-| `TraxDocument` | One document: its operation's `Name`, sent as `operationName`; its `Kind`; the persisted `Id`, or null for a document a host runs as text and never registers; and its `Text`, exactly as the id was computed from it. |
+| `TraxDocument` | One document: its operation's `Name`, sent as `operationName`; its `Kind`; the persisted `Id`, or null for a document a host runs as text and never registers; and its `Text`, exactly as the id was computed from it. `ResultPath` is the keys from the answer's `data` down to what the result is read from: empty, the default, reads `data` itself, and `["machines", "checkout", "start"]` reads `data.machines.checkout.start`, for every frame of a subscription too. A null on the way is an answer with no data; anything else that is not an object is a `Failure`, and so is a subscription frame with a null there, which ends the stream. |
 | `TraxDocument<TVariables, TResult>` | A document whose variables are a `TVariables` and whose data is read into a `TResult`. Generated code declares one per document. |
 | `TraxOperationKind` | `Query`, `Mutation` or `Subscription`. |
 | `TraxNoVariables` | The variables of a document that declares none, sent as `{}`. `TraxNoVariables.Instance` is its one value. |

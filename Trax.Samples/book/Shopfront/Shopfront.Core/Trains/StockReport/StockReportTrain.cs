@@ -4,7 +4,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.StockReport;
 
-public class StockReportTrain : ServiceTrain<StockReportInput, StockReportOutput>, IStockReportTrain
+public partial class StockReportTrain : ServiceTrain<StockReportInput, StockReportOutput>
 {
     protected override Task<Either<Exception, StockReportOutput>> Junctions() =>
         Chain<CountStockJunction>().Resolve();

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { irFile } from "../fixtures";
-import { irFormatVersion, oldestIrFormatRead, requireReadableIrFormat } from "./irFormat";
+import { irFormatNeededBy, irFormatVersion, oldestIrFormatRead, requireReadableIrFormat } from "./irFormat";
 import { machineFromIr, type IrDocument } from "./irMachine";
 
 // A twin runs on whichever engine the consumer installed. What decides whether it can is the IR format it was
@@ -33,6 +33,32 @@ describe("requireReadableIrFormat", () => {
 
   it.each([["1"], [1.5], [null]])("refuses %j, which is not a format number", (format) => {
     expect(() => requireReadableIrFormat(format)).toThrow(/not a format number/);
+  });
+});
+
+// A twin records the oldest format that holds its IR, so a new tool's twin of a machine that uses nothing new runs on
+// an older engine.
+describe("irFormatNeededBy", () => {
+  const read = (machine: string): unknown => JSON.parse(fs.readFileSync(irFile(machine), "utf8"));
+
+  it("is 1 for a machine that uses nothing format 2 added", () => {
+    expect(irFormatNeededBy(read("turnstile"))).toBe(1);
+  });
+
+  it("is 2 for a machine whose moves carry checks", () => {
+    expect(irFormatNeededBy(read("gift"))).toBe(2);
+  });
+
+  it.each([
+    [{ transitions: [{ guard: { rule: "age", source: "context", field: "at", op: "gt", value: "P1D" } }] }],
+    [{ transitions: [{ guard: { rule: "nonEmpty", source: "lookup", field: "x" } }] }],
+  ])("is 2 for %j, which a format 1 engine cannot read", (ir) => {
+    expect(irFormatNeededBy(ir)).toBe(2);
+  });
+
+  it("never needs more than this engine writes", () => {
+    for (const machine of ["turnstile", "gift", "lookup", "window"])
+      expect(irFormatNeededBy(read(machine))).toBeLessThanOrEqual(irFormatVersion);
   });
 });
 

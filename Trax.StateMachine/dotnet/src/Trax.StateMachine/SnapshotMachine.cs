@@ -10,7 +10,7 @@ namespace Trax.StateMachine;
 /// the C# half of the cross-language contract; a TypeScript reducer is the other half, and the shared
 /// conformance fixtures prove they agree.
 ///
-/// <para><b>A plain reducer, like the TypeScript twin.</b> <see cref="Advance"/> matches the edges out
+/// <para><b>A plain reducer, like the TypeScript twin.</b> <see cref="Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> matches the edges out
 /// of the snapshot's state, picks the FIRST whose guard passes, and takes that edge's
 /// <see cref="TransitionDefinition{TState,TTrigger}.To"/> as the destination — so the destination and
 /// the reducer come from the SAME chosen edge and cannot disagree. Guards for one (state, trigger) must
@@ -18,7 +18,7 @@ namespace Trax.StateMachine;
 /// external state-machine library: the snapshot's token IS the current state, so rehydrating to any
 /// point is just reading it.</para>
 ///
-/// <para><b>Every public operation is total.</b> <see cref="Advance"/> returns
+/// <para><b>Every public operation is total.</b> <see cref="Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> returns
 /// <see cref="AdvanceResult"/> and <see cref="Rehydrate"/> returns <see cref="RehydrationResult"/>;
 /// neither ever throws — an unpermitted trigger, a failed guard, or malformed stored JSON all
 /// degrade to a typed value. That is the "no unhandled exception" guarantee the API and web layers
@@ -55,9 +55,17 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// state (<c>NO_TRANSITION</c>); an input that does not match the trigger's declared schema
     /// (<c>INVALID_INPUT</c>), checked before any guard reads it; a guard that declines (<c>GUARD_FAILED</c>);
     /// a target state whose timer reads a duration the successor context does not hold within its bounds
-    /// (<c>INVALID_INPUT</c>); and a successor context the target state refuses (<c>INVALID_CONTEXT</c>).
+    /// (<c>INVALID_INPUT</c>); and a successor context the target state refuses (<c>INVALID_CONTEXT</c>). A rule
+    /// that reads the time of the move counts as failed: pass <see cref="Facts"/> to give it one.
     /// </remarks>
-    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        Advance(snapshot, trigger, input, Facts.None);
+
+    /// <summary>
+    /// Applies <paramref name="trigger"/> as <see cref="Advance(Snapshot, string, JsonNode?)"/> does, with what its
+    /// rules may read besides the context and the input. Never throws.
+    /// </summary>
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input, Facts facts)
     {
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
             return tooDeep;
@@ -98,7 +106,7 @@ public sealed class SnapshotMachine<TState, TTrigger>
             // the totality backstop: a throwing guard degrades to internal-error rather than escaping
             // Advance (PD4). The chosen edge is the single source of BOTH the destination and the reducer —
             // no separate engine recomputes the target (which could disagree). Matches the TS engine.
-            return FireFirstPassing(matches, snapshot, trigger, context, input);
+            return FireFirstPassing(matches, snapshot, trigger, context, input, facts);
         }
         catch (Exception ex)
         {
@@ -139,17 +147,30 @@ public sealed class SnapshotMachine<TState, TTrigger>
         Snapshot snapshot,
         string trigger,
         JsonObject context,
-        JsonNode? input
+        JsonNode? input,
+        Facts facts
     )
     {
-        var chosen = matches.FirstOrDefault(t => GuardPasses(t, context, input));
-        if (chosen is null)
+        // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal says the
+        // first refused edge's message without asking a guard again.
+        TransitionDefinition<TState, TTrigger>? chosen = null;
+        string? message = null;
+        foreach (var t in matches)
         {
-            var message =
-                matches.Select(m => m.GuardMessage).FirstOrDefault(m => m is not null)
-                ?? $"A transition from '{snapshot.State}' on '{trigger}' exists but its guard rejected the input.";
-            return new AdvanceResult.Rejected(RefusalCode.GuardFailed, message);
+            var (failed, said) = Failure(t, context, input, facts);
+            if (!failed)
+            {
+                chosen = t;
+                break;
+            }
+            message ??= said;
         }
+        if (chosen is null)
+            return new AdvanceResult.Rejected(
+                RefusalCode.GuardFailed,
+                message
+                    ?? $"A transition from '{snapshot.State}' on '{trigger}' exists but its guard rejected the input."
+            );
 
         var toState = chosen.To;
 
@@ -160,7 +181,7 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// <summary>
     /// Fires the timer <paramref name="trigger"/> (<c>&lt;State&gt;.after</c>) of the state <paramref name="snapshot"/>
     /// is in, the way the server applies a due timer: the context is carried to the timer's target unchanged. The
-    /// separate entry point for timers; <see cref="Advance"/> refuses them. Never throws.
+    /// separate entry point for timers; <see cref="Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> refuses them. Never throws.
     /// </summary>
     /// <returns>
     /// The successor, or a rejection: <c>NO_TRANSITION</c> when <paramref name="trigger"/> is not the timer of the
@@ -271,21 +292,29 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// context the target refuses; <c>INTERNAL_ERROR</c> when a custom handler threw.
     /// </returns>
     internal AdvanceResult ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome) =>
+        ApplyOutcome(snapshot, outcome, Facts.None);
+
+    /// <summary>
+    /// Applies <paramref name="outcome"/> as <see cref="ApplyOutcome(Snapshot, InvokeOutcome)"/> does, with the
+    /// move's <paramref name="facts"/>: the time an <c>OnDone</c> guard that compares an age reads. Never throws.
+    /// </summary>
+    internal AdvanceResult ApplyOutcome(Snapshot snapshot, InvokeOutcome outcome, Facts facts) =>
         ApplyOutcomeCore(
             snapshot,
             outcome.Kind,
             outcome is InvokeOutcome.Done done ? done.Output : null,
-            triggerState: null
+            triggerState: null,
+            facts
         );
 
     /// <summary>
     /// Applies an outcome named by its trigger (<c>Fetching.done</c>) with <paramref name="input"/> as its input,
     /// as the TypeScript twin does on <c>applyOutcome</c>. The differential corpus replays outcome cases through this;
-    /// <see cref="Advance"/> refuses every outcome trigger. Never throws.
+    /// <see cref="Advance(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> refuses every outcome trigger. Never throws.
     /// </summary>
     internal AdvanceResult AdvanceOutcome(Snapshot snapshot, string trigger, JsonNode? input) =>
         OutcomeTriggers.TryParse(trigger, out var state, out var kind)
-            ? ApplyOutcomeCore(snapshot, kind, input, state)
+            ? ApplyOutcomeCore(snapshot, kind, input, state, Facts.None)
             : new AdvanceResult.Rejected(RefusalCode.NoTransition, $"Unknown trigger '{trigger}'.");
 
     /// <summary>Whether <paramref name="trigger"/> names one of this machine's outcome triggers.</summary>
@@ -298,7 +327,8 @@ public sealed class SnapshotMachine<TState, TTrigger>
         Snapshot snapshot,
         InvokeOutcomeKind kind,
         JsonNode? input,
-        string? triggerState
+        string? triggerState,
+        Facts facts
     )
     {
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
@@ -335,7 +365,9 @@ public sealed class SnapshotMachine<TState, TTrigger>
             var context = snapshot.Context;
             var chosen = invoke
                 .EdgesFor(kind)
-                .FirstOrDefault(e => e.CompiledGuard is null || e.CompiledGuard(context, input));
+                .FirstOrDefault(e =>
+                    e.CompiledGuard is null || e.CompiledGuard(context, input, facts)
+                );
             // An output no OnDone edge accepts has nowhere to go. It is not a guard the caller can satisfy by
             // sending something else, so it is a no-transition rather than a guard-failed.
             if (chosen is null)
@@ -525,7 +557,14 @@ public sealed class SnapshotMachine<TState, TTrigger>
     /// snapshot's state and its guard passes for the given input). Use it to decide whether to expose
     /// an action. Never throws.
     /// </summary>
-    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        CanFire(snapshot, trigger, input, Facts.None);
+
+    /// <summary>
+    /// Whether firing <paramref name="trigger"/> would succeed, with what its rules may read besides the context and
+    /// the input. Never throws.
+    /// </summary>
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts)
     {
         if (!TryParseState(snapshot.State, out var fromState))
             return false;
@@ -540,7 +579,7 @@ public sealed class SnapshotMachine<TState, TTrigger>
             return _def.Transitions.Any(t =>
                 t.From.Equals(fromState)
                 && t.Trigger.Equals(triggerValue)
-                && GuardPasses(t, snapshot.Context, input)
+                && GuardPasses(t, snapshot.Context, input, facts)
             );
         }
         catch (Exception)
@@ -559,7 +598,7 @@ public sealed class SnapshotMachine<TState, TTrigger>
 
     /// <summary>
     /// The distinct triggers that have any transition out of the snapshot's state — the actions worth
-    /// exposing. Combine with <see cref="CanFire"/> for enablement. Never throws.
+    /// exposing. Combine with <see cref="CanFire(Snapshot, string, System.Text.Json.Nodes.JsonNode?)"/> for enablement. Never throws.
     /// </summary>
     public IReadOnlyList<string> AvailableTriggers(Snapshot snapshot)
     {
@@ -664,8 +703,35 @@ public sealed class SnapshotMachine<TState, TTrigger>
     private static bool GuardPasses(
         TransitionDefinition<TState, TTrigger> t,
         JsonObject context,
-        JsonNode? input
-    ) => t.Guard is null || t.Guard(context, input);
+        JsonNode? input,
+        Facts facts
+    ) => !Failure(t, context, input, facts).Failed;
+
+    // Whether the edge's guard or a check fails, and what the refusal then says: the guard's message when the guard
+    // failed, else the failing check's. Stops at the first failure.
+    // A guard that reads the time of the move is asked with the facts; any other with the context and the input.
+    private static (bool Failed, string? Message) Failure(
+        TransitionDefinition<TState, TTrigger> t,
+        JsonObject context,
+        JsonNode? input,
+        Facts facts
+    )
+    {
+        var guardHolds = t.GuardWithFacts is { } timed
+            ? timed(context, input, facts)
+            : t.Guard is null || t.Guard(context, input);
+        if (!guardHolds)
+            return (true, t.GuardMessage);
+        foreach (var check in t.Checks)
+        {
+            var checkHolds = check.GuardWithFacts is { } timedCheck
+                ? timedCheck(context, input, facts)
+                : check.Guard(context, input);
+            if (!checkHolds)
+                return (true, check.Message);
+        }
+        return (false, null);
+    }
 
     // Exact-name lookups for the wire tokens. Enum.TryParse also accepts the numeric value ("1"), a padded
     // name (" Unlocked") and a flags list ("Locked, Unlocked"), none of which the TypeScript twin accepts, and

@@ -87,24 +87,25 @@ public class EngineContractTests
         var wire = IngestMachine.Machine.Serialize(((AdvanceResult.Transitioned)applied).Snapshot);
         var corpus = new JsonObject
         {
+            ["format"] = 2,
             ["machine"] = "ingest",
             ["version"] = 1,
+            ["givens"] = new JsonObject
+            {
+                ["fetching"] = new JsonObject
+                {
+                    ["state"] = nameof(IngestState.Fetching),
+                    ["context"] = new JsonObject { ["source"] = IngestMachine.InitialSource },
+                },
+            },
+            ["noTransition"] = new JsonObject(),
             ["cases"] = new JsonArray(
                 new JsonObject
                 {
-                    ["given"] = new JsonObject
-                    {
-                        ["machine"] = "ingest",
-                        ["version"] = 1,
-                        ["state"] = nameof(IngestState.Fetching),
-                        ["context"] = new JsonObject { ["source"] = IngestMachine.InitialSource },
-                    },
-                    ["when"] = new JsonObject
-                    {
-                        ["trigger"] = "Fetching.done",
-                        ["input"] = output?.DeepClone(),
-                    },
-                    ["expect"] = new JsonObject { ["outcome"] = "transitioned", ["wire"] = wire },
+                    ["given"] = "fetching",
+                    ["trigger"] = "Fetching.done",
+                    ["input"] = output?.DeepClone(),
+                    ["wire"] = wire,
                 }
             ),
         };

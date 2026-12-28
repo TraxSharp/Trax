@@ -1,9 +1,9 @@
 ---
-title: "19.6 Describe the deployment"
-description: "Chapter 19 of the Trax book, section 6: describe Shopfront's deployment in trax.deploy.json, and what the hub and the worker report they need."
+title: "20.6 Describe the deployment"
+description: "Chapter 20 of the Trax book, section 6: describe Shopfront's deployment in trax.deploy.json, and what the hub and the worker report they need."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 6
 snippet_context: none
@@ -12,7 +12,7 @@ redirect_from:
   - /docs/book/deploy/containers
 ---
 
-# 19.6 Describe the deployment
+# 20.6 Describe the deployment
 
 `trax deploy` builds Shopfront's deployment from two sources. Each process reports what its code
 needs: trax runs it once with `--trax-export-deploy`, in Production, and reads the report. A file
@@ -60,9 +60,9 @@ file and make it this:
     "Auth__Authority",
     "Auth__Audience",
     "Storefront__Origin",
-    "Broadcast__AllowInsecureTransport"
+    "RabbitMq__AllowInsecureTransport"
   ],
-  "secrets": ["Broadcast__SigningKey"],
+  "secrets": ["RabbitMq__SigningKey"],
   "environments": {
     "local": { "target": "compose", "drainTimeout": "00:05:00" },
     "cluster": {
@@ -76,7 +76,7 @@ file and make it this:
         "Auth__Authority": "https://login.example.com/",
         "Auth__Audience": "shopfront",
         "Storefront__Origin": "https://shop.example.com",
-        "Broadcast__AllowInsecureTransport": "true"
+        "RabbitMq__AllowInsecureTransport": "true"
       }
     }
   }
@@ -90,8 +90,8 @@ file and make it this:
 | `connectionStrings` | The names the hosts read: `ConnectionStrings:Shopfront` for Postgres, and the broker under `RabbitMq`. |
 | `settings` | Configuration every environment must supply, as environment names (`__` for `:`): the identity provider, the storefront's origin, and whether the broker may be reached over plain AMQP. |
 | `secrets` | The broadcast signing key. trax never writes a secret into a file it generates. |
-| `local` | A compose stack on this machine, run by rootless podman: 19.7. |
-| `cluster` | The same services on a Kubernetes cluster, with Postgres and RabbitMQ in it and two workers: 19.10. |
+| `local` | A compose stack on this machine, run by rootless podman: 20.7. |
+| `cluster` | The same services on a Kubernetes cluster, with Postgres and RabbitMQ in it and two workers: 20.10. |
 | `drainTimeout` | How long a release waits for the restock or the stock report to finish before it refuses. |
 
 What is not in the file comes from the processes. Asked, the hub reports that it serves the API and
@@ -103,8 +103,8 @@ nothing in the file says so. Change the code, and the next deploy asks again.
 The export runs each host in Production with a stand-in for every connection string, setting and
 secret, none of which reaches anything: the hub reads `Auth:Authority` as an `https://` address and
 the signing key as base64 of 37 bytes, and gets past its startup checks without a database. This
-is why 19.3 reads `Broadcast:AllowInsecureTransport` as the text `true`: given a URL, a boolean
-parse would stop the hub before it reported.
+is why `UseRabbitMq` reads `RabbitMq:AllowInsecureTransport` as the text `true` and nothing else:
+given a URL, a boolean parse would stop the hub before it reported.
 
 A worker held to its egress runs one copy under compose, since its copies would share the egress
 container's network and its ports; it runs two jobs at a time anyway (`WorkerCount = 2`). On a
@@ -129,4 +129,4 @@ compose.yaml
 
 ---
 
-Next: [19.7 Run it as deployed](/docs/book/deploy/run-it-as-deployed)
+Next: [20.7 Run it as deployed](/docs/book/deploy/run-it-as-deployed)

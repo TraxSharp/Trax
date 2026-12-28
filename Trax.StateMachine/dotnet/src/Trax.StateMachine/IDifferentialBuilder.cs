@@ -39,6 +39,16 @@ public interface IDifferentialBuilder<TState, TTrigger>
     IDifferentialBuilder<TState, TTrigger> Probe(JsonObject context);
 
     /// <summary>
+    /// Add the inputs each trigger's rules imply, derived when the machine is built: for every trigger with
+    /// <c>WithInput</c>, one input whose fields hold a plain value of their type, then that input with one field on
+    /// each side of each guard and check over the input (an empty string and a non-empty one, a length or a number
+    /// just below, at and above its bound, each listed value, each boolean, a null). An input already sampled is not
+    /// added twice, so hand-written samples and derived ones mix.
+    /// </summary>
+    IDifferentialBuilder<TState, TTrigger> SamplesFromRules() =>
+        throw new NotSupportedException($"{GetType().Name} does not support derived samples.");
+
+    /// <summary>
     /// A representative output of the train <paramref name="invokingState"/> invokes, fired as that state's
     /// <c>done</c> outcome trigger (<c>&lt;State&gt;.done</c>), from a typed record. The harness also fires every
     /// outcome trigger with no input.

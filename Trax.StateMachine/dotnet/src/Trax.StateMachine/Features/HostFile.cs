@@ -126,8 +126,11 @@ internal sealed record HostFile(
             "owner",
             "start",
             "read",
+            "readBy",
+            "movedBy",
             "triggers",
             "invokes",
+            "ends",
             "effects",
             "handlers",
             "migrations"
@@ -138,6 +141,7 @@ internal sealed record HostFile(
 
         var start = machine.ContainsKey("start") ? ReadRule(at["start"], machine["start"]) : null;
         var read = machine.ContainsKey("read") ? ReadRule(at["read"], machine["read"]) : null;
+        var (readBy, movedBy) = ReadGrants(at, machine);
 
         var triggers = ReadTriggers(at, machine);
         var invokes = ReadInvokes(at, machine);
@@ -150,7 +154,7 @@ internal sealed record HostFile(
                 effects[trigger] = Names.TrainAt(at["effects"][trigger], type);
             }
 
-        var (rules, reductions) = ReadHandlers(at, machine);
+        var (rules, reductions, lookups, parameters) = ReadHandlers(at, machine);
 
         var migrations = new SortedDictionary<int, string>();
         if (machine.ContainsKey("migrations"))
@@ -165,8 +169,13 @@ internal sealed record HostFile(
             Effects = effects,
             Rules = rules,
             Reductions = reductions,
+            Lookups = lookups,
+            LookupParameters = parameters,
+            Ends = ReadEnds(at, machine),
             Migrations = migrations,
             KeyedBy = keyedBy,
+            ReadBy = readBy,
+            MovedBy = movedBy,
         };
     }
 
@@ -230,6 +239,11 @@ internal sealed record HostFile(
                 var v = at["invokes"][state];
                 Names.MemberAt(v, JsonValue.Create(state));
                 var invoke = v.Object(node);
+                if (invoke.ContainsKey("spawns"))
+                {
+                    invokes[state] = ReadSpawn(v, state, invoke);
+                    continue;
+                }
                 v.Closed(invoke, "train", "input", "decision");
                 var input = new Dictionary<string, string>(StringComparer.Ordinal);
                 if (invoke.ContainsKey("input"))
@@ -250,6 +264,34 @@ internal sealed record HostFile(
                 invokes[state] = new HostInvoke(state, train, input) { Decision = decision };
             }
         return invokes;
+    }
+
+    // A state that spawns a machine: the child's id, and the context field its id goes into.
+    private static HostInvoke ReadSpawn(At at, string state, JsonObject invoke)
+    {
+        at.Closed(invoke, "spawns", "childId");
+        return new HostInvoke(
+            state,
+            Train: "",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+        )
+        {
+            Spawns = Names.MachineIdAt(at["spawns"], invoke["spawns"]),
+            ChildId = Names.FieldNameAt(at["childId"], at.Required(invoke, "childId")),
+        };
+    }
+
+    // The states a spawned machine ends in, each done or failed.
+    private static SortedDictionary<string, string> ReadEnds(At at, JsonObject machine)
+    {
+        var ends = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        if (machine.ContainsKey("ends"))
+            foreach (var (state, kind) in at["ends"].Object(machine["ends"]))
+            {
+                Names.MemberAt(at["ends"][state], JsonValue.Create(state));
+                ends[state] = at["ends"][state].OneOf(kind, "done", "failed");
+            }
+        return ends;
     }
 
     // The library train that asks a decision runs with one, given only the judged field; any other train has none.
@@ -284,25 +326,51 @@ internal sealed record HostFile(
 
     private static (
         SortedDictionary<string, string> Rules,
-        SortedDictionary<string, string> Reductions
+        SortedDictionary<string, string> Reductions,
+        SortedDictionary<string, string> Lookups,
+        SortedDictionary<string, IReadOnlyList<string>> Parameters
     ) ReadHandlers(At at, JsonObject machine)
     {
         var rules = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var reductions = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var lookups = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var parameters = new SortedDictionary<string, IReadOnlyList<string>>(
+            StringComparer.Ordinal
+        );
         if (machine.ContainsKey("handlers"))
         {
             var h = at["handlers"];
             var handlers = h.Object(machine["handlers"]);
-            h.Closed(handlers, "rules", "reductions");
-            foreach (var (kind, into) in new[] { ("rules", rules), ("reductions", reductions) })
+            h.Closed(handlers, "rules", "reductions", "lookups");
+            foreach (
+                var (kind, into) in new[]
+                {
+                    ("rules", rules),
+                    ("reductions", reductions),
+                    ("lookups", lookups),
+                }
+            )
                 if (handlers.ContainsKey(kind))
                     foreach (var (name, type) in h[kind].Object(handlers[kind]))
                     {
                         h[kind][name].Text(JsonValue.Create(name), 1, 200);
-                        into[name] = Names.TrainAt(h[kind][name], type);
+                        // A lookup run as a delegate names the context fields it is given instead of a class.
+                        if (into == lookups && type is JsonObject delegated)
+                            parameters[name] = LookupFieldsAt(h[kind][name], delegated);
+                        else
+                            into[name] = Names.TrainAt(h[kind][name], type);
                     }
         }
-        return (rules, reductions);
+        return (rules, reductions, lookups, parameters);
+    }
+
+    private static List<string> LookupFieldsAt(At at, JsonObject lookup)
+    {
+        at.Closed(lookup, "from");
+        var fields = at["from"].Distinct(at.Required(lookup, "from"), minItems: 1, Names.WordAt);
+        return fields.Count <= Glossary.MaxLookupFields
+            ? fields
+            : throw at["from"].Fail("names more fields than a lookup is given.");
     }
 
     /// <summary>The version a migration steps from, as a key: a whole number from 1, with no sign or leading zero.</summary>
@@ -315,6 +383,48 @@ internal sealed record HostFile(
             : throw at.Fail(
                 "is not a version a migration steps from: a whole number from 1, with no leading zero."
             );
+
+    // Who reads every owner's instances, and which triggers roles fire on them: each a reader, so a move across owners
+    // never answers with what its caller may not read.
+    private static (AccessRule? ReadBy, Dictionary<string, AccessRule> MovedBy) ReadGrants(
+        At at,
+        JsonObject machine
+    )
+    {
+        var readBy = machine.ContainsKey("readBy")
+            ? ReadReaders(at["readBy"], machine["readBy"])
+            : null;
+        var movedBy = new Dictionary<string, AccessRule>(StringComparer.Ordinal);
+        if (!machine.ContainsKey("movedBy"))
+            return (readBy, movedBy);
+        var readers = readBy?.RoleSets[0] ?? [];
+        foreach (var (trigger, node) in at["movedBy"].Object(machine["movedBy"]))
+        {
+            var t = at["movedBy"][trigger];
+            Names.MemberAt(t, JsonValue.Create(trigger));
+            var rule = ReadReaders(t, node);
+            foreach (var role in rule.RoleSets[0])
+                if (!readers.Contains(role, StringComparer.Ordinal))
+                    throw t.Fail(
+                        $"names the role '{role}', which 'readBy' does not: a mover reads too."
+                    );
+            movedBy[trigger] = rule;
+        }
+        return (readBy, movedBy);
+    }
+
+    // The roles whose callers read every owner's instances: one set, any of whose roles grants the read. Anyone signed
+    // in is refused, and two sets would each have to be met, which no derivation writes.
+    private static AccessRule ReadReaders(At at, JsonNode? node)
+    {
+        var readBy = ReadRule(at, node);
+        if (readBy.IsAnyAuthenticated)
+            throw at.Fail("names roles: anyone signed in would read every owner's instances.");
+        if (readBy.RoleSets.Count != 1)
+            throw at["roles"]
+                .Fail("is one list of roles, any of which reads every owner's instances.");
+        return readBy;
+    }
 
     /// <summary>A client rule: role sets, each to be met by one of its roles, or any signed-in caller.</summary>
     private static AccessRule ReadRule(At at, JsonNode? node)
@@ -391,6 +501,7 @@ internal sealed record HostFile(
         foreach (var machine in Machines.Values)
         {
             var m = at["machines"][machine.Id];
+            CheckMovedBy(m, machine);
             if (!machine.IsSystem)
                 continue;
             CheckSystemMachine(m, machine);
@@ -435,6 +546,25 @@ internal sealed record HostFile(
                 throw at["provenance"][machine].Fail($"'{machine}' is not a machine here.");
     }
 
+    // A trigger moved across owners is one a client fires, never the server's alone or an effect's: its own rule still
+    // has to admit the mover.
+    private static void CheckMovedBy(At m, HostMachine machine)
+    {
+        foreach (var trigger in machine.MovedBy.Keys)
+        {
+            if (!machine.Triggers.TryGetValue(trigger, out var access) || access.IsServer)
+                throw m["movedBy"]
+                    [trigger]
+                    .Fail(
+                        "is moved across owners, so it is a trigger a client fires: give it a client rule."
+                    );
+            if (machine.Effects.ContainsKey(trigger))
+                throw m["movedBy"]
+                    [trigger]
+                    .Fail("runs an effect, which its owner sends; it is not moved across owners.");
+        }
+    }
+
     private static void CheckSystemMachine(At m, HostMachine machine)
     {
         // A person sends an effect's trigger, and no person sends a system machine anything.
@@ -451,6 +581,10 @@ internal sealed record HostFile(
             throw m["start"].Fail("a system machine is started by the host, never by a client.");
         if (machine.Read is not null)
             throw m["read"].Fail("a system machine is read through a view, never directly.");
+        if (machine.ReadBy is not null)
+            throw m["readBy"].Fail("a system machine is read through a view, never directly.");
+        if (machine.MovedBy.Count > 0)
+            throw m["movedBy"].Fail("a system machine is moved by the server alone.");
         foreach (var (name, access) in machine.Triggers)
             if (!access.IsServer)
                 throw m["triggers"]

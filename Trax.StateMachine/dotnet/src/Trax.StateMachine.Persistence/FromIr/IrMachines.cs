@@ -268,7 +268,34 @@ internal static class IrMachines
                         )
                     )
             )
-        );
+        )
+        {
+            Lookups = host.Lookups.ToDictionary(
+                kv => kv.Key,
+                kv => LookupType(assemblies, refuse, kv.Key, kv.Value),
+                StringComparer.Ordinal
+            ),
+            LookupParameters = host.LookupParameters,
+        };
+    }
+
+    // A lookup's class: one implementing IMachineLookup, which the host resolves for each move that reads it.
+    private static Type LookupType(
+        IReadOnlyCollection<Assembly> assemblies,
+        Func<string, string> refuse,
+        string lookup,
+        string name
+    )
+    {
+        var type = FindHandler(assemblies, refuse, name, $"the lookup '{lookup}'");
+        return
+            typeof(IMachineLookup).IsAssignableFrom(type) && !type.IsAbstract && !type.IsInterface
+            ? type
+            : throw new InvalidOperationException(
+                refuse(
+                    $"the lookup '{lookup}' is {name}, which is not a class implementing IMachineLookup."
+                )
+            );
     }
 
     private static Type FindHandler(
@@ -346,6 +373,9 @@ internal static class IrMachines
                 throw new InvalidOperationException(
                     refuse($"{state} invokes a train, and the host file does not name which.")
                 );
+            // A state that spawns a machine runs no train: the child is a machine the host registers.
+            if (invoke.Spawns is not null)
+                continue;
             // A state that decides runs the library train that asks its decision, which no train assembly holds
             // (the host file reader pairs the decision with that train's name).
             if (invoke.Decision is not null)

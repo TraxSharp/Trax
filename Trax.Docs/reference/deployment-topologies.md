@@ -59,9 +59,8 @@ a fleet of workers.
 Sample: [Energy Hub](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/samples/DistributedWorkers). The book splits Shopfront this way in [11. A separate worker](/docs/book/a-separate-worker).
 
 The hub schedules and serves the API but executes nothing it queues.
-`OverrideSubmitter(s => s.AddScoped<IJobSubmitter, PostgresJobSubmitter>())` registers the
-submitter that writes jobs to `background_job` and no local workers; without the override, a
-scheduler on Postgres runs trains too. Separate worker processes call `AddTraxWorker()`, claim jobs
+`QueueForWorkers()` registers the submitter that writes jobs to `background_job` and no local
+workers; without it, a scheduler on Postgres runs trains too. Separate worker processes call `AddTraxWorker()`, claim jobs
 with `FOR UPDATE SKIP LOCKED`, and scale horizontally: start another and it shares the queue.
 Workers publish lifecycle events over RabbitMQ, so the hub's subscriptions see runs that finished
 elsewhere.

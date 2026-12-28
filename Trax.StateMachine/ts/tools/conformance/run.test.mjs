@@ -29,11 +29,14 @@ describe("the conformance kit", () => {
       "checkout",
       "deep",
       "gauge",
+      "gift",
       "ingest",
+      "lookup",
       "reminder",
       "turnstile",
       "vault",
       "wait",
+      "window",
       "strict",
       "wizard",
       "notebook",
@@ -48,10 +51,20 @@ describe("the conformance kit", () => {
     const names = cases.map((c) => c.name);
     expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
     // An expected failure names a case: inserting a case before it in the corpus must not rename it.
-    const corpus = JSON.parse(readFileSync(here("../../../conformance/machines/gauge/differential.json"), "utf8")).cases;
+    const corpus = JSON.parse(readFileSync(here("../../../conformance/machines/gauge/differential.json"), "utf8"));
     const ir = JSON.parse(readFileSync(here("../../../conformance/machines/gauge/gauge.ir.json"), "utf8"));
-    const byName = (list) => Object.fromEntries(differentialCases("gauge", ir, list).map((c) => [c.name, c.request]));
-    expect(byName([...corpus].reverse())).toEqual(byName(corpus));
+    const byName = (doc) => Object.fromEntries(differentialCases("gauge", ir, doc).map((c) => [c.name, c.request]));
+    expect(byName({ ...corpus, cases: [...corpus.cases].reverse() })).toEqual(byName(corpus));
+  });
+
+  it("refuses a differential corpus of any format but 2", () => {
+    const corpus = JSON.parse(readFileSync(here("../../../conformance/machines/gauge/differential.json"), "utf8"));
+    const ir = JSON.parse(readFileSync(here("../../../conformance/machines/gauge/gauge.ir.json"), "utf8"));
+    expect(() => differentialCases("gauge", ir, { ...corpus, format: 1 })).toThrow(/format 1/);
+    const unversioned = { ...corpus };
+    delete unversioned.format;
+    expect(() => differentialCases("gauge", ir, unversioned)).toThrow(/format null/);
+    expect(() => differentialCases("gauge", ir, { ...corpus, cases: [{ given: "nope", trigger: "X", reason: "NO_TRANSITION" }] })).toThrow(/does not hold/);
   });
 
   it("passes through the TypeScript engine", async () => {

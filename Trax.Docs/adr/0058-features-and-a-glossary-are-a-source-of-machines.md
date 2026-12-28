@@ -62,10 +62,17 @@ failure rather than a bug.
   The mapping is copied to `host.json`. A train acting for a person then takes who they are from the machine rather
   than from a field the client set.
 - **Trax serves the views, under a derived read rule.** A view is read by the actors whose scenarios read it, and by
-  no one else. It reads only the caller's own instances and system instances at their fixed keys, and shows only the
-  fields the glossary lists. Each user machine a view reads also holds the caller to its own read rule, as its `get`
+  no one else. It reads the caller's own instances and system instances at their fixed keys, and shows only the
+  fields the glossary lists. A machine may name roles it is read by (`Read by:`), whose holders read every owner's
+  instances as well, each such read audited; the owner keeps reading their own. A view is also pushed, as a
+  subscription, to the same readers: whenever a write changes what it shows the caller, it is read again and sent. Each user machine a view reads also holds the caller to its own read rule, as its `get`
   does, so a view never shows an instance its machine would refuse to; a machine that refuses the caller reads as no
   instances, and the rest of the view still reads. A view no scenario reads is not served.
+- **A move stays the owner's, unless a trigger grants it to a role.** A trigger may name the roles that move it on any
+  owner's instance (`Moved by:`). Each must be a role the machine is read by, since a mover reads what they move; the
+  trigger's own rule still applies, the move is audited, and a system machine or an effect trigger takes no grant.
+  The grant is per trigger rather than per machine, so staff who may accept a return cannot also fill it in for the
+  customer.
 - **Features are read by Cucumber's own parser,** in a derivation package of its own, so the engine takes no new
   dependency. A value in a step is quoted and read as its field's type (`When Ada checks in for her booking in seat "14C"`). The fixed steps
   (`Ada is told "..."`, `Ada is not allowed`, `5 minutes pass`, `still`) are English only in this version.
@@ -181,6 +188,8 @@ hand, so nothing checks that a page tells the same story as its features.
 
 ## Changelog
 
+- **2026-12-18**: A machine may be read across owners by named roles (`Read by:`), and a trigger moved across
+  owners by named roles (`Moved by:`), both audited; a view is also served as a push to its readers.
 - **2026-12-08**: Every lexicon in Trax.Samples has a test that checks all of its derived files, `access.txt` included; `LexiconsAreCheckedTests` named in Exemplars.
 - **2026-12-08**: Named the tests that hold the decision rules added on 2026-12-02.
 - **2026-12-02**: A decision a lexicon declares runs as the library train `IDecideTrain`, the one train name a host file

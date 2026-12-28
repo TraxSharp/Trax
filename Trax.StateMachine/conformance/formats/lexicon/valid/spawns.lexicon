@@ -1,0 +1,37 @@
+Version: 1
+
+Actor: customer "a customer"
+  Roles: customer
+Actor: staff "a staff member"
+  Roles: staff
+
+# The order starts its parcel when it ships, and moves when the parcel ends.
+Machine: order
+  Owned by: customer
+  Read by: staff
+  Started by: "places an order"
+  Context: parcelId is a uuid, may be empty
+
+  State: Placed    "is placed"
+  State: Shipping  "is shipping"
+  State: Delivered "is delivered"
+
+  Trigger: Ship "ships {subject}"
+    Keeps
+
+  Spawns: parcel in Shipping
+    Outcome: "the parcel arrives"       when it is done
+    Outcome: "the parcel is lost"       when it fails
+    Outcome: "the parcel is called off" when it is called off
+
+# The parcel belongs to the order's customer, and ends in Delivered or fails in Lost.
+Machine: parcel
+  Owned by: customer
+
+  State: Packed    "is packed"
+  State: InTransit "is in transit"
+  State: Arrived   "has arrived" ends
+  State: Lost      "is lost" fails
+
+  Trigger: Send "sends {subject}"
+    Keeps

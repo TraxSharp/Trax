@@ -253,11 +253,6 @@
         "resolved": "2.1.5",
         "contentHash": "1pNSpfXxNAgCQ9sacKKpEWO2DxTefoLEjw0v1nWMvyJScUWacoHvjXr4LfcUkhm0qYgNYripFFiUeEzW4tdXIQ=="
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.0.0",
-        "contentHash": "ptHVgcYmLejGuWXV7RMFoEqFKYMXnieOlWLPzEslfDtzZ9ngMhjYwykfqjBN2+fMEAEyobozkj07lKEpR4dssA=="
-      },
       "trax.cli": {
         "type": "Project",
         "dependencies": {
@@ -268,11 +263,11 @@
           "AWSSDK.ECR": "[4.0.101.7, )",
           "AWSSDK.ECS": "[4.0.106, )",
           "AWSSDK.EKS": "[4.0.106.1, )",
-          "AWSSDK.SSO": "[4.0.100.17, )",
-          "AWSSDK.SSOOIDC": "[4.0.100.16, )",
           "AWSSDK.SecretsManager": "[4.0.100.15, )",
           "AWSSDK.SecurityToken": "[4.0.101.1, )",
           "AWSSDK.SimpleSystemsManagement": "[4.0.104.1, )",
+          "AWSSDK.SSO": "[4.0.100.17, )",
+          "AWSSDK.SSOOIDC": "[4.0.100.16, )",
           "GraphQL-Parser": "[9.5.1, )",
           "KubernetesClient": "[21.0.8, )",
           "Microsoft.OpenApi.Readers": "[1.6.31, )",
@@ -280,7 +275,8 @@
           "System.CommandLine": "[2.0.12, )",
           "Trax.Effect.Decisions.SystemOne": "[1.99.99, )",
           "Trax.StateMachine.Gherkin": "[1.99.99, )",
-          "Trax.StateMachine.Persistence": "[1.99.99, )"
+          "Trax.StateMachine.Persistence": "[1.99.99, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "trax.client": {
@@ -594,6 +590,12 @@
         "requested": "[2.0.12, )",
         "resolved": "2.0.12",
         "contentHash": "FpW672e6qqrTd1EfKqsvUtFZaJWlTlszUR1o8tdakXhkzKbnEZVndtpfd4K3fUPCFcIs9UmcswMyYGJP1zp/rg=="
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }

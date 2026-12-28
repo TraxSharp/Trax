@@ -64,6 +64,10 @@ public interface ICreateUserTrain : IServiceTrain<CreateUserRequest, User>;
 `AddMediator` registers the train under this interface, callers inject it, and its full name
 (`YourApp.Trains.CreateUser.ICreateUserTrain`) is the name runs are recorded under.
 
+Declaring the train class `partial` and leaving this file out does the same: Trax.Effect writes
+`ICreateUserTrain` for it, in the same namespace, under the same full name. See
+[ServiceTrain](/docs/sdk-reference/trains-and-junctions/service-train#a-partial-trains-interface).
+
 ## 3. Put the junctions in a Junctions folder, internal
 
 ```csharp compile=createuser

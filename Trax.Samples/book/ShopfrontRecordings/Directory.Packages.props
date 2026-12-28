@@ -1,0 +1,149 @@
+<Project>
+  <!-- The shop's own pins, so the recorder builds on the packages the shop does. -->
+  <Import Project="../Shopfront/Directory.Packages.props" />
+
+  <!--
+    Every package Shopfront's tests resolve, at the version they resolve it, pinned for the
+    recorder's graph too (transitive pinning). Without them its graph, which starts from the hub and
+    the worker rather than from Trax's projects, would pass through older versions on the way, and
+    the trax-test runner serves only the versions a committed lockfile names. Copied from
+    Shopfront/tests/Shopfront.Tests/packages.lock.json; regenerate the list when that file moves.
+  -->
+  <ItemGroup>
+    <PackageVersion Include="ChilliCream.Nitro.App" Version="32.0.2" />
+    <PackageVersion Include="Cronos" Version="0.13.0" />
+    <PackageVersion Include="dbup-core" Version="6.1.1" />
+    <PackageVersion Include="dbup-postgresql" Version="7.0.1" />
+    <PackageVersion Include="EFCore.NamingConventions" Version="10.0.1" />
+    <PackageVersion Include="GreenDonut" Version="16.7.5" />
+    <PackageVersion Include="GreenDonut.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="GreenDonut.Data" Version="16.7.5" />
+    <PackageVersion Include="GreenDonut.Data.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="GreenDonut.Data.EntityFramework" Version="16.7.5" />
+    <PackageVersion Include="GreenDonut.Data.Primitives" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.AspNetCore.Authorization" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.AspNetCore.Pipeline" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Authorization" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Caching.Memory" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.CostAnalysis" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.CostAnalysis.Core" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Data" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Data.EntityFramework" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Execution.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Execution.Configuration.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Execution.Operation.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Execution.Pipeline" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Execution.Projections" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Features" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Fusion.Language" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Fusion.Utilities" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Language" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Language.SyntaxTree" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Language.Utf8" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Language.Utf8.SyntaxTree" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Language.Visitors" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Language.Web" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.PersistedOperations.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.PersistedOperations.Pipeline" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Primitives" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Subscriptions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Subscriptions.InMemory" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Text.Json" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Transport.Formatters" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Transport.Sockets" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.Abstractions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.CursorPagination" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.CursorPagination.Extensions" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.Errors" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.Mutations" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.OffsetPagination" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.Queries" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Types.Scalars.Upload" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Utilities" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Utilities.Base36" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Utilities.Buffers" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Utilities.DependencyInjection" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Utilities.Tasks" Version="16.7.5" />
+    <PackageVersion Include="HotChocolate.Validation" Version="16.7.5" />
+    <PackageVersion Include="Microsoft.ApplicationInsights" Version="2.23.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.9" />
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="9.0.6" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0-1.26328.17" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Common" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+    <PackageVersion Include="Microsoft.CodeCoverage" Version="18.10.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Analyzers" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.12" />
+    <PackageVersion
+      Include="Microsoft.Extensions.Configuration.EnvironmentVariables"
+      Version="10.0.12"
+    />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.FileExtensions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
+    <PackageVersion
+      Include="Microsoft.Extensions.DependencyInjection.Abstractions"
+      Version="10.0.13"
+    />
+    <PackageVersion Include="Microsoft.Extensions.DependencyModel" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.12" />
+    <PackageVersion
+      Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions"
+      Version="10.0.12"
+    />
+    <PackageVersion Include="Microsoft.Extensions.FileProviders.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.FileProviders.Physical" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Configuration" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.EventLog" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.EventSource" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.Extensions.ObjectPool" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.12" />
+    <PackageVersion
+      Include="Microsoft.Extensions.Options.ConfigurationExtensions"
+      Version="10.0.12"
+    />
+    <PackageVersion Include="Microsoft.Extensions.Primitives" Version="10.0.12" />
+    <PackageVersion Include="Microsoft.IdentityModel.Abstractions" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.IdentityModel.Logging" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.0.1" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.Telemetry" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.TestPlatform.ObjectModel" Version="18.10.2" />
+    <PackageVersion Include="Microsoft.TestPlatform.TestHost" Version="18.10.1" />
+    <PackageVersion Include="Npgsql" Version="10.0.3" />
+    <PackageVersion Include="RabbitMQ.Client" Version="7.2.2" />
+    <PackageVersion Include="System.Diagnostics.EventLog" Version="10.0.12" />
+    <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
+    <PackageVersion Include="System.IO.Hashing" Version="8.0.0" />
+    <PackageVersion Include="System.Threading.RateLimiting" Version="8.0.0" />
+    <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
+  </ItemGroup>
+</Project>

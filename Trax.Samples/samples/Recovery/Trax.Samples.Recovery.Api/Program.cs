@@ -205,9 +205,6 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
 
-// A topic map draft belongs to the caller who saved it: each demo key has drafts of its own.
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
-
 // ── GraphQL ─────────────────────────────────────────────────────────────────
 // The host runs only persisted documents, as it would in production: an ad-hoc document is refused on every
 // transport, and so is introspection. Trax generates and registers one document per machine operation and runProgress

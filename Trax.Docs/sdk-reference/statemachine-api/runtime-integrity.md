@@ -33,8 +33,8 @@ side: a client that sends nothing is not checked.
 
 | Member | Returns | Meaning |
 | --- | --- | --- |
-| `IMachine.Corpus` | `string?` | the machine's committed golden corpus, or null if it ships none |
-| `IMachine.SelfCheck()` | `IReadOnlyList<string>` | replays `Corpus` through the machine's own engine; one diff per case it fails to reproduce (empty == agreement, and empty when there is no corpus) |
+| `IMachine.Corpus` | `string?` | the machine's committed golden corpus, or null if it ships none; `Machine` reads it from the embedded resource `machines/{id}/differential.json` |
+| `IMachine.SelfCheck()` | `IReadOnlyList<string>` | replays `Corpus` through the machine's own engine; one diff per case it fails to reproduce (empty == agreement), or one naming the missing corpus of a machine that declares a differential |
 | `SnapshotSelfCheck.Run(machines)` | `IReadOnlyList<string>` | runs every machine's self-check and aggregates the diffs, machine-prefixed |
 | `IHealthChecksBuilder.AddTraxStateMachineSelfCheck(string name = "state-machines")` | `IHealthChecksBuilder` | registers `SnapshotSelfCheck.Run` over every discovered machine as an ASP.NET Core health check |
 
@@ -91,8 +91,12 @@ description otherwise. It replays each corpus in full on every call and does not
 cancellation token. Nothing runs it until it is registered, and registering it does not gate startup; a host that
 should refuse to start on a drifted engine calls `SnapshotSelfCheck.Run(machines)` from its own startup code.
 
-A machine ships its corpus by overriding `Corpus` (for example from an embedded resource); a machine that ships none
-is skipped, not failed.
+A machine ships its corpus as an embedded resource with the logical name `machines/{id}/differential.json`, which
+`Machine.Corpus` reads by default; override `Corpus` only to load it from somewhere else. A machine that declares a
+differential (`.Differential(...)`) and ships no corpus fails the self-check and the health check, naming the machine
+and the resource it expected, since otherwise a lost resource would pass with nothing checked. A machine that declares
+no differential and ships no corpus has nothing to replay. A corpus of a format the engine does not read is refused
+the same way.
 
 Both refusals surface on the mutation's `problem` field: `SCHEMA_MISMATCH` (save, advance, load, send) and
 `CLIENT_DIVERGENCE` (advance; nothing was written). See [Result codes](/docs/sdk-reference/statemachine-api/result-codes).

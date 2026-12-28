@@ -20,6 +20,10 @@ internal sealed class Walk
     private readonly Dictionary<InstanceKey, Instance> _instances = [];
     private Pending? _pending;
 
+    // Set by RefusedAct when a reader of every owner's instances acts on another's without the trigger's grant: the
+    // act stands only if its Thens say the person is not allowed, as the server refuses it.
+    private string? _ungranted;
+
     // A When that was refused: its Thens say nothing more, so they are not checked.
     private bool _refusedWhen;
 
@@ -59,6 +63,9 @@ internal sealed class Walk
         /// <summary>Whether a Given set the instance's state or context since it last moved.</summary>
         public bool Arranged { get; set; }
 
+        /// <summary>The value a Given gave each lookup for this instance's moves, in place of its example.</summary>
+        public Dictionary<string, JsonNode?> Lookups { get; } = new(StringComparer.Ordinal);
+
         /// <summary>When, on the scenario's clock, the instance entered its state: a timer counts from here.</summary>
         public TimeSpan Entered { get; private set; } = entered;
 
@@ -80,6 +87,15 @@ internal sealed class Walk
         bool Arranged = false
     )
     {
+        /// <summary>The facts the When was sent with.</summary>
+        public Facts Facts { get; init; } = Facts.None;
+
+        /// <summary>
+        /// Why the act may not stand, when a reader acted on another's instance without the trigger's grant; null
+        /// otherwise. Its Thens must say the person is not allowed.
+        /// </summary>
+        public string? Ungranted { get; init; }
+
         public List<Meaning> Thens { get; } = [];
 
         // Other instances the Thens say moved: what the When set off, which is a policy reacting to it.
@@ -191,14 +207,18 @@ internal sealed class Walk
     private void GivenGuard(FeatureStep step, Meaning.Guard g)
     {
         var instance = InstanceAt(new InstanceKey(g.Machine, g.Owner, g.Key));
+        var machine = _glossary.Machines[g.Machine];
+        var now = ScenarioClock.Start + _clock;
+        if (Satisfy.Lookup(machine, g.Name, g.Holds, now, out var looked) is { } lookup)
+        {
+            if (looked is not null)
+                Fail(step.Line, looked);
+            else
+                instance.Lookups[lookup.Name] = lookup.Value;
+            return;
+        }
         if (
-            Satisfy.Context(
-                _glossary.Machines[g.Machine],
-                g.Name,
-                g.Holds,
-                instance.Context,
-                out var why
-            ) is
+            Satisfy.Context(machine, g.Name, g.Holds, instance.Context, now, out var why) is
             { } context
         )
         {
@@ -288,12 +308,25 @@ internal sealed class Walk
             input,
             step.Line,
             instance.Arranged
-        );
+        )
+        {
+            Facts = FactsOf(key.Machine, instance),
+            Ungranted = meaning is Meaning.Act ? _ungranted : null,
+        };
     }
+
+    // The facts of a move of the instance now: the scenario's time and its lookups.
+    private Facts FactsOf(string machine, Instance instance) =>
+        ScenarioClock.At(
+            ScenarioClock.Start + _clock,
+            _glossary.Machines.GetValueOrDefault(machine),
+            instance.Lookups
+        );
 
     // True when the person may not fire on the instance: a system machine, or another person's.
     private bool RefusedAct(FeatureStep step, Meaning.Act act)
     {
+        _ungranted = null;
         var acted = _glossary.Machines[act.Machine];
         if (acted.IsSystem)
         {
@@ -303,12 +336,23 @@ internal sealed class Walk
             );
             return true;
         }
-        if (!string.Equals(act.Owner, act.Person, StringComparison.Ordinal))
+        // A trigger the person's actor moves across owners (Moved by:) fires on another's instance.
+        if (
+            !string.Equals(act.Owner, act.Person, StringComparison.Ordinal)
+            && !acted
+                .Triggers[act.Trigger]
+                .MovedBy.Contains(_people[act.Person], StringComparer.Ordinal)
+        )
         {
-            Fail(
-                step.Line,
-                $"'{step.Text}': {act.Person} acts on {act.Owner}'s {acted.Reference}. A person acts on their own; one acting on another's needs instances shared between people, which Trax does not have yet."
-            );
+            var message =
+                $"'{step.Text}': {act.Person} acts on {act.Owner}'s {acted.Reference}. A person acts on their own, unless the trigger is moved by their actor ('Moved by:' under it).";
+            // A reader of every owner's instances may be shown refused: the server tells them FORBIDDEN.
+            if (acted.ReadBy.Contains(_people[act.Person], StringComparer.Ordinal))
+            {
+                _ungranted = message;
+                return false;
+            }
+            Fail(step.Line, message);
             return true;
         }
         return false;
@@ -473,7 +517,8 @@ internal sealed class Walk
                 IrMachine.ReadRule(guard.Rule),
                 guarded.Context,
                 input: null,
-                _glossary.Machines[g.Machine].ExampleRules
+                _glossary.Machines[g.Machine].ExampleRules,
+                FactsOf(g.Machine, guarded)
             ) != g.Holds
         )
             Fail(
@@ -556,7 +601,8 @@ internal sealed class Walk
             _glossary.Views[v.View],
             v.Field,
             v.Person,
-            _instances.Select(i => (i.Key, i.Value.State, i.Value.Context))
+            _instances.Select(i => (i.Key, i.Value.State, i.Value.Context)),
+            ViewValues.ReadsAll(_glossary, _glossary.Views[v.View], v.Field, _people[v.Person])
         );
         if (!shown.Contains(v.Value, StringComparer.Ordinal))
             Fail(
@@ -584,6 +630,17 @@ internal sealed class Walk
             .Distinct(StringComparer.Ordinal)
             .ToList();
         var denied = pending.Thens.OfType<Meaning.Denied>().FirstOrDefault();
+        // A reader's act on another's instance without the grant changes nothing and says nothing about the trigger's
+        // own rule, so it is no observation: it only has to be shown refused.
+        if (pending.Ungranted is { } ungranted)
+        {
+            if (denied is null || moved.Count > 0 || told.Count > 0)
+                Fail(
+                    pending.Line,
+                    $"{ungranted} Without it, say the person is not allowed: 'Then ... is not allowed'."
+                );
+            return;
+        }
 
         if (still.Exists(s => !string.Equals(s.State, pending.From, StringComparison.Ordinal)))
             Fail(
@@ -701,6 +758,9 @@ internal sealed class Walk
                 pending.Line,
                 pending.Arranged
             )
+            {
+                Facts = pending.Facts,
+            }
         );
 
         if (result is Result.Moved m)

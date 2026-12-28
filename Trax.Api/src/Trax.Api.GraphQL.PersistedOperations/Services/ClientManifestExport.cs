@@ -132,14 +132,8 @@ internal static class ClientManifestExport
                     Document = d.Text,
                 })
                 .ToList(),
-            Views = viewDocuments
-                .Select(d => new ClientManifestDocument
-                {
-                    Id = d.Id,
-                    Operation = d.Field,
-                    Document = d.Text,
-                })
-                .ToList(),
+            Views = ViewsOf(viewDocuments, push: false),
+            ViewPushes = ViewsOf(viewDocuments, push: true),
             // Every type a train's or query model's arguments and answer reach, in full, so a client document may
             // select any of it.
             Types = types,
@@ -285,4 +279,19 @@ internal static class ClientManifestExport
                 .ToList(),
             Policies = train.RequiredPolicies.ToList(),
         };
+
+    // The views' query documents, or their pushes', as the manifest lists them.
+    private static List<ClientManifestDocument> ViewsOf(
+        IReadOnlyList<ViewDocument> documents,
+        bool push
+    ) =>
+        documents
+            .Where(d => d.Push == push)
+            .Select(d => new ClientManifestDocument
+            {
+                Id = d.Id,
+                Operation = d.Field,
+                Document = d.Text,
+            })
+            .ToList();
 }

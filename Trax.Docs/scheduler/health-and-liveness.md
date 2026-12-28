@@ -42,6 +42,8 @@ app.MapHealthChecks("/health");
 app.Run();
 ```
 
+`AddTraxHealthChecks()` and `MapTraxHealthChecks()` do the same with the paths and tags most hosts use: the liveness check above under `/health/live` (or, in a worker, a check that passes whenever the process answers), whatever you tag `ready` under `/health/ready`, both anonymous and answering with the status alone. See [AddTraxHealthChecks](/docs/sdk-reference/scheduler-api/add-trax-health-checks).
+
 ## 2. Point the probe at it
 
 Point your ECS, Kubernetes or ALB liveness probe at `/health`. When the dispatcher stops completing cycles, the endpoint returns 503 and the orchestrator replaces the task.
@@ -91,4 +93,4 @@ The check reports healthy when nothing on the host is meant to dispatch, since r
 
 ## SDK Reference
 
-> [AddTraxSchedulerLiveness](/docs/sdk-reference/scheduler-api/add-trax-scheduler-liveness) | [AddScheduler](/docs/sdk-reference/scheduler-api/add-scheduler)
+> [AddTraxSchedulerLiveness](/docs/sdk-reference/scheduler-api/add-trax-scheduler-liveness) | [AddTraxHealthChecks](/docs/sdk-reference/scheduler-api/add-trax-health-checks) | [AddScheduler](/docs/sdk-reference/scheduler-api/add-scheduler)

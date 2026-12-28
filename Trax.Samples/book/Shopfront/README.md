@@ -30,7 +30,7 @@ cd web && npm install && npm run dev
 
 ## Deploy it
 
-`trax.deploy.json` deploys it with `trax deploy`, as chapter 19 does: the `local` environment as a
+`trax.deploy.json` deploys it with `trax deploy`, as chapter 20 does: the `local` environment as a
 compose stack under rootless podman, `cluster` on a Kubernetes cluster.
 
 ```bash

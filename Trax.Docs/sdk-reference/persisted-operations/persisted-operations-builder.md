@@ -32,8 +32,13 @@ public sealed partial class PersistedOperationsBuilder
 {
     public PersistedOperationsBuilder RequirePersisted(bool require = true);
     public PersistedOperationsBuilder LogNonPersistedRequests(bool log = true);
+    public PersistedOperationsBuilder RequirePersistedOutsideDevelopment(
+        IHostEnvironment environment,
+        IConfiguration configuration
+    );
     public PersistedOperationsBuilder AllowOperations(params string[] operationNames);
     public PersistedOperationsBuilder AllowOperationsMatching(Func<string, bool> predicate);
+    public PersistedOperationsBuilder AllowIntrospection();
     public PersistedOperationsBuilder DisableIntrospection();
     public PersistedOperationsBuilder WithInMemoryCache(Action<CacheOptions>? configure = null);
     public PersistedOperationsBuilder WithCacheMaxAge(TimeSpan maxAge);
@@ -81,9 +86,11 @@ public sealed class RabbitMqInvalidationOptions
 |---|---|---|
 | `RequirePersisted(bool require = true)` | `true` | Refuse inline documents. `false` is shadow mode, which needs `LogNonPersistedRequests(true)`. |
 | `LogNonPersistedRequests(bool log = true)` | `false` | Log every inline-document request at Information. |
+| `RequirePersistedOutsideDevelopment(IHostEnvironment environment, IConfiguration configuration)` | none | The usual posture in one call. Outside Development it is `RequirePersisted(true)` and the setting below is not read; an unset environment is Production. In Development `PersistedOperations:Require` decides, defaulting to `true`. When enforcement ends up off it also calls `LogNonPersistedRequests(true)`, and the startup report warns. Throws `ArgumentNullException` for a null argument. |
 | `AllowOperations(params string[] names)` | empty | Operation names that bypass enforcement. Case-sensitive. Matched against the caller-supplied `operationName`, not the document: a convenience for developer tools, not a security control. With `RequirePersisted(true)` the host starts only in Development. |
 | `AllowOperationsMatching(Func<string, bool>)` | empty | Predicate form, such as `id => id.StartsWith("dev_")`. The predicate sees the caller-supplied `operationName` (or `documentId`), never the document. With `RequirePersisted(true)` the host starts only in Development. |
-| `DisableIntrospection()` | introspection allowed | Inline introspection requests are refused like any other inline document. |
+| `AllowIntrospection()` | follows enforcement | Let a document that selects only `__schema`, `__type` or `__typename` through enforcement. Without it introspection passes only while enforcement is off. Whether the caller may read the schema at all is still decided by [AllowIntrospection on the GraphQL builder](/docs/sdk-reference/graphql-api/add-trax-graphql), which refuses outside Development unless given a predicate. |
+| `DisableIntrospection()` | follows enforcement | Refuse inline introspection like any other inline document, also with enforcement off. Under enforcement this is already the default. |
 | `WithInMemoryCache(Action<CacheOptions>?)` | no cache | Cache the store's lookups in `IMemoryCache`, under the document and prepared-operation caches, which are always on. Without it the database is read when a node first serves an id, after a change empties those caches, and when an entry reaches its maximum age. |
 | `WithCacheMaxAge(TimeSpan maxAge)` | 5 minutes | The longest any cache on a node keeps a persisted operation, counted from when its document was read from the database. The backstop for a change that did not reach the node: it serves what it cached for at most this long, then reads the store again. Must be positive. |
 | `UseRabbitMqInvalidation(string connectionString, Action<RabbitMqInvalidationOptions> configure)` | none | Broadcast every change over a RabbitMQ fanout so every node empties its caches, each message signed with the key `configure` sets. Required when more than one node serves the endpoint. Works with or without `WithInMemoryCache()`. A publish the broker does not confirm is reported as `CHANGE_NOT_BROADCAST`. See [Signing and transport](#signing-and-transport). |
@@ -151,6 +158,19 @@ services.AddTraxGraphQL(graphql => graphql
 - What the allowlist does and does not protect: [Allowlist and dev carve-outs](/docs/api/persisted-operations#allowlist-and-dev-carve-outs).
 
 ## Example
+
+The posture most hosts want, with the setting read in Development only:
+
+```csharp compile
+builder.Services.AddTraxGraphQL(graphql => graphql
+    .UsePersistedOperations(opts => opts
+        .RequirePersistedOutsideDevelopment(builder.Environment, builder.Configuration)
+        .SingleNode()
+    )
+);
+```
+
+Every option spelled out:
 
 ```csharp compile
 services.AddTraxGraphQL(graphql => graphql

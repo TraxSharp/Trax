@@ -1,41 +1,14 @@
-using System.Net.Http.Headers;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shopfront.Auth;
 using Trax.Core.Extensions;
 
 namespace Shopfront.Tests.IntegrationTests;
 
-[TestFixture]
-public class ScheduleTests
+public class ScheduleTests : ShopHubTests
 {
-    private WebApplicationFactory<Program>? _app;
-
-    [SetUp]
-    public async Task StartTheApplication()
-    {
-        await TestDatabase.Reset();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString)
-        );
-    }
-
-    [TearDown]
-    public async ValueTask StopTheApplication()
-    {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
-    }
-
     [Test]
     public async Task Manifests_TheReportAndTheCheckAreScheduled()
     {
-        var client = _app.NotNull().CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            DevJwt.Mint("lin", Roles.Staff, TimeProvider.System)
-        );
+        var client = Hub.As("lin", Roles.Staff);
 
         var response = await client.Post(
             "{ operations { manifests(take: 10) { items { externalId cronExpression } } } }"

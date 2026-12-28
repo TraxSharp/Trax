@@ -24,9 +24,10 @@ public sealed record ClientManifest
     /// agree on its shape; it moves when a field is added, removed or changes meaning. Format 2 writes an output
     /// schema several outcomes share once, under <c>$defs</c>. Format 3 lists each train's arguments in place of a
     /// generated document, since a frontend writes the documents that reach a train, and lists the query models and
-    /// the filter and sort inputs. Format 4 lists the documents of the views a host serves from features.
+    /// the filter and sort inputs. Format 4 lists the documents of the views a host serves from features. Format 5
+    /// lists each view's push beside them.
     /// </summary>
-    public const int CurrentFormat = 4;
+    public const int CurrentFormat = 5;
 
     /// <summary>The format the file was written in.</summary>
     public int Format { get; init; } = CurrentFormat;
@@ -58,6 +59,13 @@ public sealed record ClientManifest
     /// the view's field under <c>views</c>, ordered by it. Empty when the host serves no view.
     /// </summary>
     public IReadOnlyList<ClientManifestDocument> Views { get; init; } = [];
+
+    /// <summary>
+    /// The document of each view's push, <c>subscription { &lt;view&gt;ViewChanged }</c>, its
+    /// <see cref="ClientManifestDocument.Operation"/> the view's field, ordered by it. Empty when the host serves no view
+    /// or no subscriptions.
+    /// </summary>
+    public IReadOnlyList<ClientManifestDocument> ViewPushes { get; init; } = [];
 
     /// <summary>
     /// The GraphQL type definitions the documents reach, and every type an exposed train's or query model's arguments

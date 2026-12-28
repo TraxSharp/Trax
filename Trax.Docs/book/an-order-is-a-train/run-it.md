@@ -19,10 +19,6 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.InMemory.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 

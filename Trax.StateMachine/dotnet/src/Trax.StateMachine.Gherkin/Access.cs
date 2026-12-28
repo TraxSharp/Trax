@@ -93,6 +93,7 @@ internal sealed class Access
         entries[machine.Id] = entry;
         var owners = machine.OwnedBy?.Select(o => glossary.Actors[o]).ToList();
         var triggers = new JsonObject();
+        var movedBy = new JsonObject();
 
         if (owners is not null)
         {
@@ -116,6 +117,15 @@ internal sealed class Access
             var read = Rule(owners);
             entry["read"] = read;
             lines.Add(Line(machine, "read", read, owners, glossary));
+            // Who reads every owner's instances: the glossary's readers, by their roles. No reader, no entry, and
+            // the host lets nobody read an instance they do not own.
+            if (machine.ReadBy.Count > 0)
+            {
+                var readers = machine.ReadBy.Select(r => glossary.Actors[r]).ToList();
+                var readBy = Rule(readers);
+                entry["readBy"] = readBy;
+                lines.Add(Line(machine, "read by", readBy, readers, glossary));
+            }
         }
 
         foreach (var trigger in machine.Triggers.Keys.Order(StringComparer.Ordinal))
@@ -126,12 +136,14 @@ internal sealed class Access
                 glossary,
                 irs,
                 observations,
-                triggers,
+                (triggers, movedBy),
                 lines,
                 problems
             );
         if (triggers.Count > 0)
             entry["triggers"] = triggers;
+        if (movedBy.Count > 0)
+            entry["movedBy"] = movedBy;
     }
 
     private static void DeriveTrigger(
@@ -141,11 +153,12 @@ internal sealed class Access
         Glossary glossary,
         IReadOnlyDictionary<string, JsonObject> irs,
         List<Observation> observations,
-        JsonObject triggers,
+        (JsonObject Triggers, JsonObject MovedBy) into,
         List<string> lines,
         List<Problem> problems
     )
     {
+        var triggers = into.Triggers;
         var fired = observations
             .Where(x =>
                 string.Equals(x.Machine, machine.Id, StringComparison.Ordinal)
@@ -171,14 +184,9 @@ internal sealed class Access
             return;
         }
 
-        // Each trigger is granted the owning actors shown firing it, and only them.
-        var granted =
-            owners
-                ?.Where(a =>
-                    allowed.Exists(x => string.Equals(x.Actor, a.Name, StringComparison.Ordinal))
-                )
-                .ToList()
-            ?? [];
+        // Each trigger is granted the owning actors shown firing it, and the actors it is moved by (Moved by:) shown
+        // firing it, and only them.
+        var granted = Granted(machine, trigger, owners, glossary, allowed, into.MovedBy, lines);
         if (ReportedClash(trigger, granted, allowed, denied, glossary, problems))
             return;
 
@@ -203,6 +211,51 @@ internal sealed class Access
         else if (denied.Count > 0)
             lines.Add($"{machine.Id} {trigger}: nobody");
     }
+
+    // The owning actors shown firing the trigger, and the actors it is moved by (Moved by:) shown firing it, whose
+    // roles are also written as the host file's movedBy.
+    private static List<GlossaryActor> Granted(
+        GlossaryMachine machine,
+        string trigger,
+        List<GlossaryActor>? owners,
+        Glossary glossary,
+        List<Observation> allowed,
+        JsonObject movedBy,
+        List<string> lines
+    )
+    {
+        var movers = Movers(machine, trigger, glossary, allowed);
+        if (movers.Count > 0)
+        {
+            var rule = Rule(movers);
+            movedBy[trigger] = rule;
+            lines.Add(Line(machine, $"{trigger} moved by", rule, movers, glossary));
+        }
+        return
+        [
+            .. owners?.Where(a =>
+                allowed.Exists(x => string.Equals(x.Actor, a.Name, StringComparison.Ordinal))
+            )
+                ?? [],
+            .. movers,
+        ];
+    }
+
+    // The actors a trigger is moved by (Moved by:) whose people a scenario shows firing it: only they move another
+    // owner's instance with it.
+    private static List<GlossaryActor> Movers(
+        GlossaryMachine machine,
+        string trigger,
+        Glossary glossary,
+        List<Observation> allowed
+    ) =>
+        machine
+            .Triggers[trigger]
+            .MovedBy.Where(a =>
+                allowed.Exists(x => string.Equals(x.Actor, a, StringComparison.Ordinal))
+            )
+            .Select(a => glossary.Actors[a])
+            .ToList();
 
     // True when an actor a scenario denies the trigger is also granted it by another scenario: a problem.
     private static bool ReportedClash(

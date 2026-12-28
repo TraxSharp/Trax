@@ -151,8 +151,7 @@ environment it fails at startup and names the environment. With enforcement off 
 keeps those names out of the shadow log, and it starts anywhere.
 
 To let a fixed document run outside Development, persist it and have the client send its id: that
-is the control. A health probe that selects only `__typename` needs neither, since it passes as
-introspection unless `DisableIntrospection()` is called. Per-type `[TraxAuthorize]` still applies to allowlisted requests, as to every
+is the control. A health probe belongs on the health endpoints, not on the GraphQL one. Per-type `[TraxAuthorize]` still applies to allowlisted requests, as to every
 request, because enforcement shapes which documents run and is not the authorization boundary.
 
 A contract schema can opt out as a whole with `AllowInlineOperations()` on its builder, in any
@@ -162,9 +161,10 @@ the rule, the contract keeps its depth, cost and authorization checks, and the s
 each contract that opted out. See
 [Serve a schema someone else owns](/docs/api/serve-a-schema-someone-else-owns).
 
-Introspection is let through by default. A request counts as introspection when its document
-parses and every top-level selection is `__schema`, `__type` or `__typename`.
-`DisableIntrospection()` refuses it too.
+Introspection is a document sent as text too, so under enforcement it is refused unless the host
+calls `AllowIntrospection()`; with enforcement off it runs unless the host calls
+`DisableIntrospection()`. A request counts as introspection when its document parses and every
+top-level selection is `__schema`, `__type` or `__typename`.
 
 ## The management surface
 

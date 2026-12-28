@@ -5,7 +5,8 @@ import { useState } from "react";
 const PROMPT = `Use Trax .NET (traxsharp.net) and React to build Battleship in the browser: one
 player against the computer.
 
-Write the game as features, not code: a glossary and a features/ folder in Gherkin
+Write the game as features, not code: a features/ folder of Gherkin scenarios and a
+features/<name>.lexicon, the short glossary of what their words mean
 (traxsharp.net/docs/statemachine/write-machines-as-features). Trax derives the state
 machine, its access rules and its API from them, so write no machine class and no access
 rule by hand. Read that page and the CheckIn sample it links before you start: the game
@@ -25,8 +26,8 @@ page, so the computer's fleet stays on the server, out of the context.
 
 How to build it:
 - Backend: \`dotnet new trax-hub\` (traxsharp.net/docs/reference/templates), switched to
-  SQLite. Derive the machine with \`trax machine from-gherkin\`, commit machines/ with
-  its access.txt, and serve it with ServeFeatures.
+  SQLite. Derive the machine with \`trax machine from-gherkin\`, commit what it writes
+  to machines/ (access.txt, glossary.json), and serve it with ServeFeatures.
 - Frontend: \`npm create vite@latest -- --template react-ts\`. Generate its client with
   \`trax client\` from the manifest the host exports (traxsharp.net/docs/reference/cli)
   and use the generated hooks, with no hand-written fetch or GraphQL. Show both boards

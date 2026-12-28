@@ -150,8 +150,7 @@ uses `UseRemoteWorkers` and `UseRemoteRun` locally and the Lambda calls in produ
 A separate, always-on process runs `AddTraxWorker` and takes jobs from the same `background_job`
 table the local workers use, with the same `FOR UPDATE SKIP LOCKED` claim, so any number of them
 can run side by side. The scheduler host either keeps its own local workers alongside them or
-registers `PostgresJobSubmitter` through `OverrideSubmitter`, which writes the table without
-starting any. Setup is on [AddTraxWorker](/docs/sdk-reference/scheduler-api/add-trax-worker).
+calls `QueueForWorkers()`, which writes the table without starting any. Setup is on [AddTraxWorker](/docs/sdk-reference/scheduler-api/add-trax-worker).
 
 ```
 ┌──── Scheduler ────────────┐         ┌──── Standalone Worker ─────────┐

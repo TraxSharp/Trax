@@ -1,0 +1,22 @@
+# expect 18: 'orderId', which is not a context field of the machine
+Version: 1
+
+Actor: customer "a customer"
+  Any signed-in
+
+Machine: return
+  Owned by: customer
+  Started by: "has a return"
+  Context: openedAt is a string
+
+  State: Draft "is a draft"
+  State: Sent  "is sent"
+
+  Trigger: Send "sends {subject}"
+    Keeps
+    Guarded by: inWindow
+  Lookup: orderedAt from orderId, example "2026-11-20T12:00:00Z"
+
+  Guard: inWindow when lookup orderedAt was less than 30 days ago
+    Holds: "was ordered less than 30 days ago"
+    Fails: "was ordered 30 days ago or more"

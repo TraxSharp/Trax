@@ -41,7 +41,9 @@ public sealed partial class PersistedOperationsBuilder
             LogNonPersistedRequests = _logNonPersistedRequests,
             AllowedOperationNames = _allowedOperationNames,
             AllowOperationPredicates = _allowOperationPredicates,
-            AllowIntrospection = _allowIntrospection,
+            // Introspection is a document sent as text too: refused while enforcing unless the
+            // host asked for it.
+            AllowIntrospection = _allowIntrospection ?? !_requirePersisted,
             CacheEnabled = _cacheEnabled,
             CacheTtl = _cacheTtl ?? _cacheMaxAge,
             CacheMaxAge = _cacheMaxAge,

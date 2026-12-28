@@ -1,16 +1,16 @@
 ---
-title: "19.10 Before it takes real orders"
-description: "Chapter 19 of the Trax book, section 10: the same trax.deploy.json on a Kubernetes cluster, a release that drains, one that is rolled back, and what is left."
+title: "20.10 Before it takes real orders"
+description: "Chapter 20 of the Trax book, section 10: the same trax.deploy.json on a Kubernetes cluster, a release that drains, one that is rolled back, and what is left."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 10
 snippet_context: none
 follows: book/deploy/the-console
 ---
 
-# 19.10 Before it takes real orders
+# 20.10 Before it takes real orders
 
 The compose stack is one machine, and its hub is down for the seconds a release replaces it. The
 `cluster` environment in `trax.deploy.json` takes the same services to Kubernetes, where a release
@@ -35,7 +35,7 @@ kubectl create namespace shopfront-cluster
 cat > shopfront-cluster.env <<EOF
 POSTGRES_PASSWORD=$(openssl rand -base64 24)
 RABBITMQ_PASSWORD=$(openssl rand -base64 24)
-Broadcast__SigningKey=$(openssl rand -base64 32)
+RabbitMq__SigningKey=$(openssl rand -base64 32)
 EOF
 kubectl create secret generic shopfront-cluster -n shopfront-cluster --from-env-file=shopfront-cluster.env
 rm shopfront-cluster.env
@@ -66,7 +66,7 @@ Wrote /home/you/Shopfront/.trax/deploy/kubernetes/shopfront-cluster:
   Deployment                       hub
   Deployment                       worker
   Job                              shopfront-resume-20261125-164255
-They read POSTGRES_PASSWORD, RABBITMQ_PASSWORD, Broadcast__SigningKey from the Secret shopfront-cluster in namespace shopfront-cluster, which trax does not write.
+They read POSTGRES_PASSWORD, RABBITMQ_PASSWORD, RabbitMq__SigningKey from the Secret shopfront-cluster in namespace shopfront-cluster, which trax does not write.
 ```
 
 The admission policy keeps the capability the egress rules need to the one container that applies
@@ -111,7 +111,7 @@ worker-7df66688f6-l698d                   2/2     Running     0          16s
 Two workers, as `counts` says, each with an egress container of its own beside it (`2/2`). Each pod
 runs with a user namespace of its own, a read-only root, its service's memory and CPU, and no token
 for the cluster's API. Nothing outside the cluster reaches the hub; reach it through a port-forward,
-with `$CAT` from 19.7:
+with `$CAT` from 20.7:
 
 ```bash
 kubectl -n shopfront-cluster port-forward service/hub 8080 &
@@ -188,7 +188,7 @@ that makes no progress without crashing after five minutes. Take the endpoint ou
 `"exposure": "tailnet"` on an environment puts the hub on your tailnet through the
 [Tailscale Kubernetes operator](https://tailscale.com/kb/1236/kubernetes-operator), at
 `https://shopfront-<env>.<tailnet>.ts.net`, and nowhere else. It suits a deployment only staff use,
-and closes 19.9's question for the console, since only your tailnet's devices reach it. Shopfront's
+and closes 20.9's question for the console, since only your tailnet's devices reach it. Shopfront's
 storefront calls the hub from customers' browsers, and a public exposure is not offered yet, so for
 the shop itself the hub needs an ingress or a load balancer in front of it, which decides who
 reaches it.
@@ -215,8 +215,7 @@ reaches it.
 
 Shopfront, deployed with `trax deploy`: a hub that serves the storefront and the console, workers
 that run the jobs, the two sharing one Postgres and one RabbitMQ, every process held to what it may
-reach, and a release that drains first. The same file runs it on one machine and on a cluster. That
-is the end of the book.
+reach, and a release that drains first. The same file runs it on one machine and on a cluster.
 
 ## SDK Reference
 
@@ -224,4 +223,4 @@ is the end of the book.
 
 ---
 
-That is the end of the book. [Back to the contents](/docs/book).
+Next: [21. Staff decide returns](/docs/book/staff-decide-returns)

@@ -16,4 +16,20 @@ internal sealed record SpawnDefinition(
     Type ChildMachine,
     string ChildIdField,
     Func<JsonObject, JsonObject>? CreateChildContext
-);
+)
+{
+    /// <summary>
+    /// The child machine's id, for a machine replayed from its IR, whose class is the same for every machine; null
+    /// when <see cref="ChildMachine"/> names it.
+    /// </summary>
+    internal string? ChildMachineId { get; init; }
+
+    /// <summary>The child as a message names it: its id, or its class's name.</summary>
+    internal string ChildName => ChildMachineId ?? ChildMachine.Name;
+
+    /// <summary>Whether a machine of <paramref name="type"/> with the id <paramref name="id"/> is this child.</summary>
+    internal bool Is(Type type, string id) =>
+        ChildMachineId is { } childId
+            ? string.Equals(childId, id, StringComparison.Ordinal)
+            : type == ChildMachine;
+}

@@ -37,7 +37,7 @@ namespace Trax.Api.Auth.Jwt;
 /// </para>
 /// </remarks>
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/api-auth/add-trax-jwt-auth">SDK reference</seealso>
-public static class JwtAuthServiceCollectionExtensions
+public static partial class JwtAuthServiceCollectionExtensions
 {
     /// <summary>
     /// Registers the Trax JWT scheme against an OIDC authority under

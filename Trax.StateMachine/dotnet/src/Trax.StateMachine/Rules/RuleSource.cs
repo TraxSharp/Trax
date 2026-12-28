@@ -8,4 +8,10 @@ public enum RuleSource
 
     /// <summary>The trigger's input; absent when the trigger was fired without input.</summary>
     Input,
+
+    /// <summary>
+    /// A value the server's named lookup gave for the move, read by its name from <see cref="Facts.Lookups"/>. A rule
+    /// that reads a lookup the move was not given is false.
+    /// </summary>
+    Lookup,
 }

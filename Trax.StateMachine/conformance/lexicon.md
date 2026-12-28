@@ -69,6 +69,7 @@ itself, directly or through another type, is a problem at the `Has:` line: it ha
 | Keyword | Form | Glossary |
 | --- | --- | --- |
 | `Owned by:` | `Owned by: member, clerk` | `ownedBy`, a string for one actor and a list for several |
+| `Read by:` | `Read by: staff, support` | `readBy`, the actors whose people read every owner's instances (get, the push, views), each read recorded. Each names roles, is no owner and holds no owner's role. A move stays the owner's, except by a trigger's `Moved by:` |
 | `System` | alone | `system: "<id>/main"` |
 | `System at:` | `System at: flight/tx101` | `system: "flight/tx101"` |
 | `System keyed by:` | `System keyed by: shopId, tillId` | `system: { "keyedBy": [...] }` |
@@ -80,13 +81,17 @@ itself, directly or through another type, is a problem at the `Has:` line: it ha
 | `Starts with:` | `Starts with: items is [], receipt is nothing` | `initialContext`, each value typed by its field |
 | `Context:` | a field (see *Fields*), or `Context: target may be empty` | `context` (see *Context*) |
 | `State:` | `State: Paid "is paid"`, or `State: Paid "is paid" committed` | `states.Paid` |
+| `State:` | `State: Arrived "has arrived" ends`, or `State: Lost "is lost" fails` | `states.Arrived` with `ends: "done"`, `states.Lost` with `ends: "failed"`: where a spawned machine ends, giving its parent the done or failed outcome. A state it ends in runs no train and spawns nothing |
 | `Trigger:` | `Trigger: Fire "fires at {square} in {subject}"` | `triggers.Fire` |
 | `Guard:` | `Guard: hasLoaves when loaves is more than 0` | `guards.hasLoaves.rule` |
 | `Runs:` | `Runs: FireShot in Firing`, or `Runs: Bakery.Trains.ITakePayment in Paying` | `invokes.Firing`, train `<Trains in>.IFireShotTrain` or the dotted name as written |
+| `Spawns:` | `Spawns: parcel in Shipping` | `invokes.Shipping` with `spawns: "parcel"`: entering Shipping starts a parcel in its initial state, owned by the order's owner, and writes its id into `parcelId`, a context field of Shipping that is a uuid and may be empty. Its only lines are `Outcome:` lines, `when it is done`, `when it fails` and `when it is called off`. The parcel is another machine of the lexicon, owned the way the order is, with a state it ends in, and read by no actor the order is not read by |
 | `Decides:` | `Decides: ticket-route in Triaging` | `invokes.Triaging.decides`; a state runs a train or makes a decision, not both |
 | `Link:` | `Link: "the receipt for {subject}" to order by orderId` | `links` |
 | `Rule:` | `Rule: checkout:priced with Shop.Rules.TotalIsPriced, example true` | `rules` |
 | `Reduction:` | `Reduction: checkout:add-item with Shop.Rules.AddItem, example items is ["bread"]` | `reductions` |
+| `Lookup:` | `Lookup: deliveredAt with Shop.Lookups.DeliveredAt, example "2026-11-20T12:00:00Z"` | `lookups`; the example is what an in-memory run reads in its place |
+| `Lookup:` | `Lookup: orderedAt from orderId, example "2026-11-20T12:00:00Z"` | `lookups`, with `from`: the context fields the delegate the host registers under the name is given, in order; each must be a context field of the machine |
 
 A machine has `Owned by:` or one of the three `System` lines, and is refused with both or neither.
 
@@ -107,10 +112,17 @@ A machine has `Owned by:` or one of the three `System` lines, and is refused wit
 | `Clears` | alone | `reduce: clear` |
 | `Resets` | alone | `reduce: reset` |
 | `Reduces with:` | `Reduces with: checkout:add-item` | `reduce: custom` |
-| `Guarded by:` | `Guarded by: hasLoaves` | `guard` |
+| `Guarded by:` | `Guarded by: hasLoaves`, or `Guarded by: hasLoaves, underTenLoaves` | `guard`, the first named; each after it is one of `checks`, in order |
+| `Also guarded by:` | `Also guarded by: underTenLoaves`, one per line | `checks`, after those `Guarded by:` names |
+| `Moved by:` | `Moved by: staff`, under a `Trigger:` | `movedBy`, the actors whose people fire the trigger on every owner's instances, each move recorded. Each is also under `Read by:`; not on an effect's trigger |
 | `Effect:` | `Effect: Shop.Effects.ICharge, key prefix "checkout:charge", example "rcpt-1"`; the key prefix may be left out | `effect` |
 
 A trigger reduces once: one of `Sets:`, `Keeps`, `Clears`, `Resets` and `Reduces with:`.
+
+A trigger with more than one guard needs every guard it names to hold, tried in the order written: `Guarded by: a, b`
+is the same as `Guarded by: a` with `Also guarded by: b`. Each needs a scenario refused because it is the first of them
+to fail, with what the person is told: that message is the one the refusal carries when it fails, so the order decides
+which message comes first.
 
 ### Under `Guard:`
 
@@ -212,6 +224,7 @@ line.
 | Comparison | IR rule |
 | --- | --- |
 | `receipt is present`, `receipt is absent` | `present`, `absent` |
+| `lookup orderedAt is absent or was less than 30 days ago` | `any` of `absent` and the comparison after `or`, on the same field |
 | `receipt is not empty` | `nonEmpty` |
 | `receipt is a string` | `ofType` (string, number, integer, boolean, list, object) |
 | `tags is a list of strings` | `arrayOf` |
@@ -222,6 +235,16 @@ line.
 | `tags has 3 items`, `has at least 3 items`, `has fewer than 3 items`, … | `count` |
 | `code is 3 characters long`, `is at least 3 characters long`, … | `length` |
 | `checkout:priced holds` | `custom` |
+| `openedAt was less than 2 hours ago`, `was at most 30 days ago`, `was more than …`, `was at least …` | `age`, `lt` `lte` `gt` `gte`, the time as `P30D` or `PT2H` |
+
+An age is the time from the date a field holds (a string with a zone, `2026-11-20T12:00:00Z`) to the time of the move,
+in days, hours, minutes or seconds: a month or a year has no fixed length, and an age is never exactly equal. The
+server reads the time from its clock and a client from the device's; a scenario's clock starts at
+`2026-01-01T00:00:00Z` and moves with `When … pass`. `lookup deliveredAt` reads a value the server looks up for the move
+(a `Lookup:` line binds its class, or names the fields its delegate is given) rather than a field: the delivery of the
+order a return names, which the return does not hold. A delegate lookup runs for the instance's owner, never the
+caller; a field it is given that is null or does not parse fails the guard, `is absent or` included. A `Requires:` line reads neither, since a state's requirement holds at any time, and an outcome's `when`
+reads no lookup.
 
 A field is read from the context in `Requires:`, `Guard:` and `where`, and from what the train returns in an
 outcome's `when`. `input item` and `context item` say which, where it is not the default (a guard on the trigger's

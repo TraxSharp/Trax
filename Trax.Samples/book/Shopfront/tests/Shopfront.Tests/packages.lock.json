@@ -1221,6 +1221,7 @@
           "Trax.Effect": "[1.99.99, )",
           "Trax.Effect.Data.Postgres": "[1.99.99, )",
           "Trax.Mediator": "[1.99.99, )",
+          "Trax.Scheduler": "[1.99.99, )",
           "Trax.StateMachine.Persistence": "[1.99.99, )"
         }
       },
@@ -1289,6 +1290,20 @@
           "RabbitMQ.Client": "[7.2.2, )",
           "Trax.Api.GraphQL": "[1.99.99, )"
         }
+      },
+      "trax.api.graphql.testing": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.12, )",
+          "Microsoft.CodeAnalysis.CSharp": "[5.9.0, )",
+          "NUnit": "[5.0.0, )",
+          "Trax.Api.GraphQL": "[1.99.99, )",
+          "Trax.Core.Testing": "[1.99.99, )",
+          "Trax.Mediator.Testing": "[1.99.99, )"
+        }
+      },
+      "trax.client": {
+        "type": "Project"
       },
       "trax.core": {
         "type": "Project",
@@ -1367,7 +1382,9 @@
         "type": "Project",
         "dependencies": {
           "Trax.Effect": "[1.99.99, )",
-          "Trax.Effect.Data": "[1.99.99, )"
+          "Trax.Effect.Data": "[1.99.99, )",
+          "Trax.Effect.JunctionProvider.Logging": "[1.99.99, )",
+          "Trax.Effect.Provider.Parameter": "[1.99.99, )"
         }
       },
       "trax.effect.provider.parameter": {
@@ -1389,7 +1406,10 @@
         "type": "Project",
         "dependencies": {
           "NUnit": "[5.0.0, )",
-          "Trax.Core.Testing": "[1.99.99, )"
+          "Trax.Core.Testing": "[1.99.99, )",
+          "Trax.Effect.Data.InMemory": "[1.99.99, )",
+          "Trax.Effect.Provider.Parameter": "[1.99.99, )",
+          "Trax.Mediator": "[1.99.99, )"
         }
       },
       "trax.scheduler": {
@@ -1438,6 +1458,7 @@
         "type": "Project",
         "dependencies": {
           "Trax.StateMachine": "[1.99.99, )",
+          "Trax.StateMachine.Gherkin": "[1.99.99, )",
           "Trax.StateMachine.Persistence": "[1.99.99, )"
         }
       },

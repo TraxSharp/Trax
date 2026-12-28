@@ -17,79 +17,40 @@ customer may read orders, but only their own. That rule belongs to the data, so 
 on the context, as a query filter every query of `Orders` gets, rather than as a `Where` every
 query has to remember.
 
-The filter needs to know who is reading. The context depends on an interface for that, in `Data/`,
-so the data layer does not depend on how callers sign in.
-
-`Data/IShopfrontCaller.cs`:
-
-```csharp compile=app file=Data/IShopfrontCaller.cs
-namespace Shopfront.Data;
-
-// Who is reading, as the shop's query filters see it.
-public interface IShopfrontCaller
-{
-    string? CustomerId { get; }
-    bool IsStaff { get; }
-}
-```
-
-`Data/NoShopfrontCaller.cs`:
-
-```csharp compile=app file=Data/NoShopfrontCaller.cs
-namespace Shopfront.Data;
-
-// Nobody: a context built with no caller, by a tool or at startup, sees no orders.
-public sealed class NoShopfrontCaller : IShopfrontCaller
-{
-    public static readonly NoShopfrontCaller Instance = new();
-
-    public string? CustomerId => null;
-    public bool IsStaff => false;
-}
-```
-
-The implementation reads Trax's view of the caller. `TraxCaller` never throws: with nobody signed
-in, its `Principal` is null.
-
-`Auth/TraxShopfrontCaller.cs`:
-
-```csharp compile=app file=Auth/TraxShopfrontCaller.cs
-using Shopfront.Data;
-using Trax.Api.Auth;
-
-namespace Shopfront.Auth;
-
-public sealed class TraxShopfrontCaller(TraxCaller caller) : IShopfrontCaller
-{
-    public string? CustomerId => caller.Principal?.Id;
-    public bool IsStaff => caller.Principal?.Roles.Contains(Roles.Staff) == true;
-}
-```
+The filter needs to know who is reading, so the context takes `TraxCaller`, the same view of the
+caller the train's first step reads.
 
 `Data/ShopfrontDbContext.cs`:
 
 ```csharp compile=app file=Data/ShopfrontDbContext.cs
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Shopfront.Auth;
 using Shopfront.Data.Models;
-using Trax.Effect.Data.Services.DomainContext;
+using Trax.Mediator.Services.TrustedExecution;
 
 namespace Shopfront.Data;
 
 public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfrontDbContext
 {
-    private readonly IShopfrontCaller caller;
+    // Who reads the orders: the signed-in customer. Staff read them all.
+    private readonly TraxCaller caller;
 
     [ActivatorUtilitiesConstructor]
-    public ShopfrontDbContext(DbContextOptions<ShopfrontDbContext> options, IShopfrontCaller caller)
+    public ShopfrontDbContext(DbContextOptions<ShopfrontDbContext> options, TraxCaller caller)
         : base(options) => this.caller = caller;
 
+    // Built with no caller, by the EF tools or a test: nobody is signed in, so it sees no orders.
     public ShopfrontDbContext(DbContextOptions<ShopfrontDbContext> options)
-        : this(options, NoShopfrontCaller.Instance) { }
+        : this(options, new TraxCaller(new HttpContextAccessor(), new TrustedExecutionScope())) { }
 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Order> Orders => Set<Order>();
 
     protected override string Schema => "shop";
+
+    // The migrations' history goes in the shop's own schema, beside its tables.
+    protected override bool MigrationsHistoryInSchema => true;
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
     {
@@ -129,7 +90,8 @@ public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfr
             order.HasMany(o => o.Items).WithOne().HasForeignKey(i => i.OrderId);
             // A customer reads their own orders; staff read them all; nobody else reads any.
             order.HasQueryFilter(o =>
-                caller.IsStaff || (caller.CustomerId != null && o.CustomerId == caller.CustomerId)
+                caller.IsInRole(Roles.Staff)
+                || (caller.UserKey != null && o.CustomerId == caller.UserKey)
             );
         });
 
@@ -138,12 +100,12 @@ public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfr
             item.Property(i => i.UnitPrice).HasPrecision(10, 2);
             // An item is readable exactly when its order is.
             item.HasQueryFilter(i =>
-                caller.IsStaff
+                caller.IsInRole(Roles.Staff)
                 || Set<Order>()
                     .Any(o =>
                         o.Id == i.OrderId
-                        && caller.CustomerId != null
-                        && o.CustomerId == caller.CustomerId
+                        && caller.UserKey != null
+                        && o.CustomerId == caller.UserKey
                     )
             );
         });
@@ -152,58 +114,23 @@ public class ShopfrontDbContext : DomainDataContext<ShopfrontDbContext>, IShopfr
 ```
 
 The filter is written against the field `caller`, and Entity Framework reads that field again for
-each context, so every context filters for its own caller. A context with no caller sees no orders
-at all: the filter fails closed.
+each context, so every context filters for its own caller. A context with nobody signed in sees no
+orders at all: the filter fails closed.
+
+`MigrationsHistoryInSchema` does nothing yet. Chapter 20 moves the schema to EF migrations, and
+then EF's history table goes in `shop` beside the tables it describes.
 
 `[ActivatorUtilitiesConstructor]` tells the container which constructor to use. The other one is
-for code that builds a context by hand, such as the tests and the guard that reads the model.
+for code that builds a context by hand with no caller, such as the EF tools and the guard that reads
+the model.
 
 A context that holds its caller cannot come from a pool, which builds contexts from their options
-alone and reuses them across callers. It is registered as a factory per scope instead.
-
-`Extensions/ShopfrontServiceCollectionExtensions.cs`:
-
-```csharp compile=app file=Extensions/ShopfrontServiceCollectionExtensions.cs
-using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
-using Shopfront.Data;
-using Shopfront.Failures;
-using Shopfront.Fraud;
-using Shopfront.Inventory;
-using Shopfront.Payments;
-using Trax.Core.Decisions;
-using Trax.Effect.Services.FailureClassifier;
-
-namespace Shopfront.Extensions;
-
-public static class ShopfrontServiceCollectionExtensions
-{
-    // Everything Shopfront's trains need, apart from Trax itself.
-    public static IServiceCollection AddShopfront(
-        this IServiceCollection services,
-        string connectionString
-    ) =>
-        services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString),
-                ServiceLifetime.Scoped
-            )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
-            .AddScoped<Catalogue>()
-            .AddSingleton<IPaymentProvider, FakePaymentProvider>()
-            .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()
-            .AddSingleton<IDecider>(FraudRules.Live())
-            .AddSingleton<ICandidateFraudDecider, StricterFraudRules>();
-}
-```
+alone and reuses them across callers. `AddDomainDataContext` sees the constructor that takes more
+than options and registers a factory per scope instead, so `AddShopfront` does not change.
 
 ## SDK Reference
 
-> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxPrincipal](/docs/security/inject-the-current-principal) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing)
+> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxCaller](/docs/sdk-reference/api-auth/trax-caller) | [Chain](/docs/sdk-reference/train-methods/chain) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing) | [TraxHubTests](/docs/sdk-reference/testing/graphql-testing) | [TrainTestHost](/docs/sdk-reference/testing/mediator-testing)
 
 ---
 

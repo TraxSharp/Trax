@@ -46,7 +46,7 @@ export interface OrderReturnDescribeInput {
 }
 
 /** The states of 'order-return', named as the machine declares them. */
-export type OrderReturnMachineState = "Accepted" | "Checking" | "Draft" | "Refused" | "Unchecked";
+export type OrderReturnMachineState = "Accepted" | "Checking" | "Declined" | "Draft" | "Refunding" | "Refused" | "Unchecked";
 
 export interface PaymentInput {
   paymentToken: string;

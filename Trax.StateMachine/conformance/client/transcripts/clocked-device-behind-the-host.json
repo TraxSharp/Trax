@@ -1,0 +1,90 @@
+{
+  "about": "A device whose clock says the return window has closed refuses the event in can and shows no move while it is pending, but still sends it, with no prediction: the host's clock decides, and here it confirms.",
+  "machine": "window",
+  "instance": "i-1",
+  "open": {
+    "now": "2026-12-21T12:00:01Z"
+  },
+  "documents": {
+    "start": "$requestId: String!",
+    "sendReturn": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "steps": [
+    {
+      "client": "start"
+    },
+    {
+      "subscribe": {
+        "id": "i-1"
+      }
+    },
+    {
+      "request": "get",
+      "answer": {
+        "id": "i-1",
+        "revision": 1,
+        "state": "Delivered",
+        "context": {
+          "deliveredAt": "2026-11-20T12:00:00Z"
+        }
+      }
+    },
+    {
+      "view": {
+        "status": "ready",
+        "state": "Delivered"
+      }
+    },
+    {
+      "client": "can",
+      "trigger": "SendReturn",
+      "expect": {
+        "can": false
+      }
+    },
+    {
+      "client": "send",
+      "trigger": "SendReturn",
+      "as": "send"
+    },
+    {
+      "view": {
+        "pending": true,
+        "state": "Delivered"
+      }
+    },
+    {
+      "request": "sendReturn",
+      "variables": {
+        "id": "i-1",
+        "requestId": "r1"
+      },
+      "answer": {
+        "id": "i-1",
+        "revision": 2,
+        "state": "Returning",
+        "context": {
+          "deliveredAt": "2026-11-20T12:00:00Z"
+        }
+      }
+    },
+    {
+      "await": "send",
+      "expect": {
+        "outcome": "confirmed",
+        "state": "Returning",
+        "revision": 2
+      }
+    },
+    {
+      "view": {
+        "state": "Returning",
+        "revision": 2,
+        "pending": false
+      }
+    }
+  ]
+}

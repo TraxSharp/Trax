@@ -17,4 +17,10 @@ internal sealed class LxRuns(string train, string state, int line)
     internal List<LxSet> Sets { get; } = [];
     internal List<LxAssign> Example { get; } = [];
     internal List<LxOutcome> Outcomes { get; } = [];
+
+    /// <summary>
+    /// Whether this is a <c>Spawns:</c> block: <see cref="Train"/> is then the machine it starts, and its only lines
+    /// are its outcomes.
+    /// </summary>
+    internal bool Spawns { get; init; }
 }

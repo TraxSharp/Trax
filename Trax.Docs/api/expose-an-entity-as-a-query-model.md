@@ -54,7 +54,7 @@ builder.Services.AddTraxGraphQL(graphql =>
 For an application's own data, the base to use is a
 [`DomainDataContext`](/docs/effect/effect-providers/domain-data-contexts) registered with
 `AddDomainDataContext`, and it works here unchanged: `AddDbContext<T>()` names the concrete context
-type, and the pooled factory `AddDomainDataContext` registers serves it.
+type, and the factory `AddDomainDataContext` registers serves it.
 
 ```csharp compile=domain
 using Microsoft.EntityFrameworkCore;

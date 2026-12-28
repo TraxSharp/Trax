@@ -33,6 +33,7 @@ internal static class LexiconSyntax
         new("Has:", "Has: <field> is a <type>, <clause>", [Block.Type]),
         new("Machine:", "Machine: <id> \"<noun>\"", Root, Block.Machine),
         new("Owned by:", "Owned by: <actor>, <actor>", Machine),
+        new("Read by:", "Read by: <actor>, <actor>", Machine),
         new("System", "System", Machine),
         new("System at:", "System at: <id>/<name>", Machine),
         new("System keyed by:", "System keyed by: <part>, <part>", Machine),
@@ -48,7 +49,7 @@ internal static class LexiconSyntax
         ),
         new(
             "State:",
-            "State: <State> \"<phrase>\"  or  State: <State> \"<phrase>\" committed",
+            "State: <State> \"<phrase>\"  or  State: <State> \"<phrase>\" committed  or  … ends  or  … fails",
             Machine,
             Block.State
         ),
@@ -68,7 +69,9 @@ internal static class LexiconSyntax
         new("Clears", "Clears", [Block.Trigger]),
         new("Resets", "Resets", [Block.Trigger]),
         new("Reduces with:", "Reduces with: <reduction>", [Block.Trigger]),
-        new("Guarded by:", "Guarded by: <guard>", [Block.Trigger]),
+        new("Guarded by:", "Guarded by: <guard>, <guard>", [Block.Trigger]),
+        new("Also guarded by:", "Also guarded by: <guard>", [Block.Trigger]),
+        new("Moved by:", "Moved by: <actor>, <actor>", [Block.Trigger]),
         new(
             "Effect:",
             "Effect: <Type>, key prefix \"<prefix>\", example \"<receipt>\"",
@@ -78,6 +81,7 @@ internal static class LexiconSyntax
         new("Holds:", "Holds: \"<phrase>\"", [Block.Guard]),
         new("Fails:", "Fails: \"<phrase>\"", [Block.Guard]),
         new("Runs:", "Runs: <Train> in <State>", Machine, Block.Runs),
+        new("Spawns:", "Spawns: <machine> in <State>", Machine, Block.Spawns),
         new("Takes:", "Takes: <field>, <field>", [Block.Runs]),
         new("Returns:", "Returns: <field> is a <type>, <field> is a <type>", [Block.Runs]),
         new("Stores:", "Stores: <field>, <field> as <context field>", [Block.Runs]),
@@ -86,12 +90,17 @@ internal static class LexiconSyntax
             "Outcome:",
             "Outcome: \"<phrase>\" when <rule>  or  when it is done  or  when it fails  or  when it is called off  "
                 + "(under Decides: when <Option>, when <Option> and <rule>, when <Option> or <Option>, when unsure)",
-            [Block.Runs, Block.Decides]
+            [Block.Runs, Block.Spawns, Block.Decides]
         ),
         new("Decides:", "Decides: <decision> in <State>", Machine, Block.Decides),
         new("Link:", "Link: \"<phrase>\" to <machine> by <context field>", Machine),
         new("Rule:", "Rule: <name> with <Type>, example true", Machine),
         new("Reduction:", "Reduction: <name> with <Type>, example <field> is <value>", Machine),
+        new(
+            "Lookup:",
+            "Lookup: <name> with <Type>, example <value>  or  Lookup: <name> from <field>, <field>, example <value>",
+            Machine
+        ),
         new("View:", "View: \"<name>\"", Root, Block.View),
         new("Reads:", "Reads: <machine>, <machine>", [Block.View]),
         new("Field:", "Field: <name> from <machine>'s <field or state>", [Block.View], Block.Field),

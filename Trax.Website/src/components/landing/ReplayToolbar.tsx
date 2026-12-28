@@ -1,5 +1,5 @@
-// The strip of controls across the top of every "See it running" demo, with the line saying what just happened under
-// them, inside the same box. Each demo puts its run below, so the five tabs share one shape.
+// The strip of controls under every "See it running" demo, with the line saying what just happened above them, inside
+// the same box. Each demo puts it directly under its run and above any folded code, so the tabs share one shape.
 export default function ReplayToolbar({
   children,
   caption,
@@ -10,15 +10,15 @@ export default function ReplayToolbar({
   caption: React.ReactNode;
   // What to do, shown quietly while the demo has nothing to say, so the strip is never an empty bar.
   hint?: React.ReactNode;
-  // The caption's height before anything is in it, as tall as its longest line wraps, so the run below never moves.
+  // The caption's height before anything is in it, as tall as its longest line wraps, so the buttons under it never move.
   reserve?: string;
 }) {
   return (
     <div className="rounded-lg border border-border bg-bg-secondary text-sm">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 p-3">{children}</div>
-      <div className={`flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5 leading-normal ${caption ? "text-signal" : "text-text-muted"} ${reserve}`}>
+      <div className={`flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5 leading-normal ${caption ? "text-signal" : "text-text-muted"} ${reserve}`}>
         {caption || hint}
       </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 p-3">{children}</div>
     </div>
   );
 }

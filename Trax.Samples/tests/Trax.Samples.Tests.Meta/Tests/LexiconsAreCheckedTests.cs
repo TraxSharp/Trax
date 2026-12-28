@@ -3,10 +3,10 @@ namespace Trax.Samples.Tests.Meta.Tests;
 /// <summary>
 /// Every <c>.lexicon</c> in this folder has a test that holds the machines its features derive to the files committed in
 /// <c>machines/</c>, all of them: each <c>.ir.json</c>, <c>host.json</c>, <c>access.txt</c> and <c>glossary.json</c>. A
-/// sample's test calls <c>CommittedMachines.AssertCurrentAsync</c> (Trax.Samples.Shared.Testing) from a test project
-/// that copies the sample's <c>features/</c>. The book's Shopfront is its own solution and cannot take that helper, so
-/// one of its test files must read every one of the files itself. <c>access.txt</c> is the file a reviewer reads for
-/// who may do what, and its check is the one that fails when it is stale.
+/// sample's test calls <c>CommittedMachines.AssertCurrentAsync</c> (Trax.StateMachine.Testing) from a test project
+/// that copies the sample's <c>features/</c>. The book's Shopfront, its own solution, either calls it too or has a test
+/// file that reads every one of the files itself. <c>access.txt</c> is the file a reviewer reads for who may do what,
+/// and its check is the one that fails when it is stale.
 ///
 /// <para>Enforces <c>Trax.Docs/adr/0058-features-and-a-glossary-are-a-source-of-machines.md</c>.</para>
 /// </summary>
@@ -49,8 +49,8 @@ public class LexiconsAreCheckedTests
             {
                 if (!await BookChecksEveryFileAsync(project).ConfigureAwait(false))
                     offenders.Add(
-                        $"{rel}: no test file under book/{project}/tests reads every one of its "
-                            + "IRs, host.json, access.txt and glossary.json."
+                        $"{rel}: no test file under book/{project}/tests calls {Helper}...) or reads "
+                            + "every one of its IRs, host.json, access.txt and glossary.json."
                     );
             }
             else
@@ -107,7 +107,7 @@ public class LexiconsAreCheckedTests
         return false;
     }
 
-    // One test file of the book's project that reads every derived file, outside a comment.
+    // One test file of the book's project that calls the helper or reads every derived file, outside a comment.
     private static async Task<bool> BookChecksEveryFileAsync(string project)
     {
         foreach (var source in SourceFiles.CSharp(Path.Combine("book", project, "tests")))
@@ -118,7 +118,10 @@ public class LexiconsAreCheckedTests
                     !l.TrimStart().StartsWith("//", StringComparison.Ordinal)
                 )
             );
-            if (DerivedFiles.All(f => code.Contains(f, StringComparison.Ordinal)))
+            if (
+                code.Contains(Helper, StringComparison.Ordinal)
+                || DerivedFiles.All(f => code.Contains(f, StringComparison.Ordinal))
+            )
                 return true;
         }
         return false;

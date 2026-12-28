@@ -111,9 +111,6 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
 
-// An assignment belongs to the worker who started it.
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
-
 // ── GraphQL ─────────────────────────────────────────────────────────────────
 // Only persisted documents run, as in production. Trax registers the machine's documents itself; the trains the
 // agents and the page call are reached through the documents they wrote, which trax client --documents writes into

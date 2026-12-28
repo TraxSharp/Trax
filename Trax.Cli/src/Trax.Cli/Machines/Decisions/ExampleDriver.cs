@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Trax.StateMachine;
 using Trax.StateMachine.Gherkin;
 using RunAnswer = Trax.StateMachine.Gherkin.Answer;
 
@@ -53,6 +54,13 @@ internal sealed class ExampleDriver(IScenarioDriver inner) : IScenarioDriver
     }
 
     public ValueTask Pass(TimeSpan time) => inner.Pass(time);
+
+    public DateTimeOffset Now => inner.Now;
+
+    public Facts FactsOf(InstanceKey key) => inner.FactsOf(key);
+
+    public ValueTask Look(InstanceKey key, string name, JsonNode? value) =>
+        inner.Look(key, name, value);
 
     public ValueTask<(IReadOnlyList<string>? Values, RunAnswer? Refused)> View(
         Person person,

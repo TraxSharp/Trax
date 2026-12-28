@@ -1,0 +1,9 @@
+# Files a Trax command writes. GitHub collapses them in diffs and leaves them out of language stats, so a
+# review shows what a person wrote. Regenerate them; never edit them by hand.
+*.g.ts linguist-generated=true
+*.g.cs linguist-generated=true
+**/differential.json linguist-generated=true
+**/trax/manifest.json linguist-generated=true
+**/trax/schema.graphql linguist-generated=true
+**/trax/documents/** linguist-generated=true
+**/machines/from-features/** linguist-generated=true

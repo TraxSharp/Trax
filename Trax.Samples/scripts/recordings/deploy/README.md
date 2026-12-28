@@ -1,6 +1,6 @@
 # Deploy recordings
 
-The home page's deploy replay (Trax.Website's `DeployReplay.tsx`) plays real `trax deploy` runs: one per shape an app
+The home page's deploy replay (Trax.Website's `ReleaseStory.tsx` and `ReachMap.tsx`) plays real `trax deploy` runs: one per shape an app
 can take, on a Kubernetes cluster (k3s) and on one machine with the podman runtime. `../deploy.sh` makes them and
 `../deploy.mjs` writes the website's copy, `Trax.Website/src/data/deploy-recordings.json`.
 

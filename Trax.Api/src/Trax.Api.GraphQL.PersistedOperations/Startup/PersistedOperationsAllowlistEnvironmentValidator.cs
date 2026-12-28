@@ -12,9 +12,8 @@ namespace Trax.Api.GraphQL.PersistedOperations.Startup;
 /// <remarks>
 /// The allowlist keys on the name the request carries, so under enforcement it is a carve-out for
 /// developer tools and starts only in Development. Outside it, a document that must run inline is
-/// persisted and sent by its id; a probe that selects only <c>__typename</c> passes as
-/// introspection. With enforcement off the allowlist only quiets the shadow log, and it starts
-/// anywhere. See <c>docs/adr/0005</c>.
+/// persisted and sent by its id. With enforcement off the allowlist only quiets the shadow log,
+/// and it starts anywhere. See <c>docs/adr/0005</c>.
 /// </remarks>
 internal sealed class PersistedOperationsAllowlistEnvironmentValidator(
     PersistedOperationsOptions options,

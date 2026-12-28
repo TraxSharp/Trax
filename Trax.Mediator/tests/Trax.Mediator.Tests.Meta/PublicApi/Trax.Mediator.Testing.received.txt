@@ -12,4 +12,18 @@ namespace Trax.Mediator.Testing
     {
         public static Trax.Core.Testing.GuardResult EveryTrainHasInterface(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies) { }
     }
+    public sealed class TrainTestHost : System.IAsyncDisposable
+    {
+        public Trax.Mediator.Services.TrainBus.ITrainBus Bus { get; }
+        public System.IServiceProvider Services { get; }
+        public System.Threading.Tasks.ValueTask DisposeAsync() { }
+        public static Trax.Mediator.Testing.TrainTestHostBuilder For<TTrain>(System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? services = null)
+            where TTrain :  class { }
+    }
+    public sealed class TrainTestHostBuilder
+    {
+        public Trax.Mediator.Testing.TrainTestHost Build() { }
+        public Trax.Mediator.Testing.TrainTestHostBuilder Configure(System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection> services) { }
+        public Trax.Mediator.Testing.TrainTestHostBuilder Effects(System.Func<Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder, Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilder> effects) { }
+    }
 }

@@ -26,4 +26,15 @@
          mediator implements it, so the enqueue goes through train authorization like any caller's. -->
     <ProjectReference Include="../../../Trax.StateMachine/dotnet/src/Trax.StateMachine.Persistence/Trax.StateMachine.Persistence.csproj" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Mediator.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None Update="build/Trax.Mediator.props" Pack="true" PackagePath="build/Trax.Mediator.props" />
+    <None
+      Update="buildTransitive/Trax.Mediator.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Mediator.props"
+    />
+  </ItemGroup>
 </Project>

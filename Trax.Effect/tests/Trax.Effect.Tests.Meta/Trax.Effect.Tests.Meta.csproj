@@ -37,6 +37,7 @@
     <ProjectReference Include="../../src/Trax.Effect.Provider.Parameter/Trax.Effect.Provider.Parameter.csproj" />
     <ProjectReference Include="../../src/Trax.Effect.Data.Testing/Trax.Effect.Data.Testing.csproj" />
     <ProjectReference Include="../../src/Trax.Effect.Decisions.SystemOne/Trax.Effect.Decisions.SystemOne.csproj" />
+    <ProjectReference Include="../../src/Trax.Effect.Generators/Trax.Effect.Generators.csproj" />
   </ItemGroup>
 
   <ItemGroup>

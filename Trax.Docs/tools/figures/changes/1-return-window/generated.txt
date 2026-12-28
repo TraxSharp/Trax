@@ -1,0 +1,7 @@
+Trax.Samples/book/Shopfront/machines/from-features/glossary.json
+Trax.Samples/book/Shopfront/machines/from-features/host.json
+Trax.Samples/book/Shopfront/machines/from-features/order-return.ir.json
+Trax.Samples/book/Shopfront/tests/Shopfront.Tests/Generated/Machines/OrderReturn.g.cs
+Trax.Samples/book/Shopfront/web/src/trax/manifest.json
+Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.client.g.ts
+Trax.Samples/book/Shopfront/web/src/trax/order-return/order-return.machine.g.ts

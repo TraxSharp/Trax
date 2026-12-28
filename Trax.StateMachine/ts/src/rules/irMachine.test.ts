@@ -2,20 +2,13 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SnapshotMachine } from "../machine";
 import { differentialFile, irFile } from "../fixtures";
+import { expandCorpus, readCorpus } from "../differential";
 import type { Snapshot } from "../types";
 import { machineFromIr, type IrDocument } from "./irMachine";
 
 // The end-to-end cross-language, cross-representation proof: a TS machine built entirely from the IR (the
 // artifact the C# source exports) reproduces the committed differential corpus, which was produced from the
 // hand-written TS twin (and which the C# engine also matches). So IR-driven TS == hand-written TS == C#.
-
-interface DifferentialCase {
-  given: Snapshot;
-  when: { trigger: string; input?: unknown };
-  expect:
-    | { outcome: "transitioned"; wire: string }
-    | { outcome: "rejected"; reason: string };
-}
 
 describe("turnstile machine built from the IR", () => {
   const ir = JSON.parse(
@@ -30,13 +23,11 @@ describe("turnstile machine built from the IR", () => {
   });
 
   it("reproduces the differential corpus (IR-driven == hand-written == C#)", () => {
-    const corpus = JSON.parse(
-      fs.readFileSync(differentialFile("turnstile"), "utf8"),
-    ) as {
-      cases: DifferentialCase[];
-    };
+    const corpus = expandCorpus(
+      readCorpus(fs.readFileSync(differentialFile("turnstile"), "utf8")),
+    );
 
-    for (const c of corpus.cases) {
+    for (const c of corpus) {
       const label = JSON.stringify(c.when);
       const result = machine.advance(c.given, c.when.trigger, c.when.input);
 
@@ -249,5 +240,76 @@ describe("an IR that names a field no engine holds", () => {
     const ir = turnstile();
     coin(ir).reduce!.steps![0].field = "my__proto__";
     expect(load(ir)).not.toThrow();
+  });
+});
+
+describe("a move with a guard and a check after it, built from the IR", () => {
+  const ir = JSON.parse(fs.readFileSync(irFile("gift"), "utf8")) as IrDocument;
+  const machine = new SnapshotMachine(machineFromIr(ir));
+  const cart = machine.createInitialSnapshot();
+
+  it("takes the move when the guard and the check both hold", () => {
+    const result = machine.advance(cart, "SetAddress", { address: "1 Main St", giftMessage: "Hi Ada" });
+    expect(result).toMatchObject({ outcome: "transitioned", snapshot: { state: "Address" } });
+  });
+
+  it("says the guard's message when the guard fails", () => {
+    const result = machine.advance(cart, "SetAddress", { address: "", giftMessage: "Happy birthday, Ada" });
+    expect(result).toEqual({ outcome: "rejected", reason: "GUARD_FAILED", detail: "Give an address." });
+  });
+
+  it("says the check's own message when only the check fails", () => {
+    const result = machine.advance(cart, "SetAddress", { address: "1 Main St", giftMessage: "Happy birthday, Ada" });
+    expect(result).toEqual({
+      outcome: "rejected",
+      reason: "GUARD_FAILED",
+      detail: "A gift message is at most 10 characters.",
+    });
+  });
+});
+
+describe("a guard that reads the time of the move, built from the IR", () => {
+  const ir = JSON.parse(fs.readFileSync(irFile("window"), "utf8")) as IrDocument;
+  const machine = new SnapshotMachine(machineFromIr(ir));
+  const delivered = machine.createInitialSnapshot();
+
+  it("reads a Date as the device's clock gives it", () => {
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now: new Date("2026-12-17T12:00:00Z") })).toBe(true);
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now: new Date("2026-12-21T12:00:00Z") })).toBe(false);
+  });
+
+  it("counts the rule as failed with no time, or a time without a zone, and says why", () => {
+    expect(machine.advance(delivered, "SendReturn")).toEqual({
+      outcome: "rejected",
+      reason: "GUARD_FAILED",
+      detail: "The return window has closed.",
+    });
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now: "2026-12-17T12:00:00" })).toBe(false);
+  });
+
+  it("leaves a plan through the rule to the server", () => {
+    expect(machineFromIr(ir).unpredictable?.Delivered).toEqual(["SendReturn"]);
+  });
+});
+
+describe("a guard that reads a lookup, built from the IR", () => {
+  const ir = JSON.parse(fs.readFileSync(irFile("lookup"), "utf8")) as IrDocument;
+  const machine = new SnapshotMachine(machineFromIr(ir));
+  const delivered = machine.createInitialSnapshot();
+  const now = new Date("2026-12-17T12:00:00Z");
+
+  it("reads the value the server's lookup gave for the move", () => {
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now, lookups: { deliveredAt: "2026-11-20T12:00:00Z" } })).toBe(true);
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now, lookups: { deliveredAt: "2026-11-01T12:00:00Z" } })).toBe(false);
+  });
+
+  it("counts the rule as failed when the twin has no value for the lookup, and leaves a plan to the server", () => {
+    expect(machine.canFire(delivered, "SendReturn", undefined, { now })).toBe(false);
+    expect(machineFromIr(ir).unpredictable?.Delivered).toEqual(["SendReturn"]);
+  });
+
+  it("refuses an IR whose state requirement reads a lookup", () => {
+    const requiring = { ...ir, invariants: { Returning: { rule: "present", source: "lookup", field: "deliveredAt" } } } as IrDocument;
+    expect(() => machineFromIr(requiring)).toThrow(/reads a lookup/);
   });
 });

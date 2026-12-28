@@ -207,4 +207,19 @@
       Text="Packing Trax.Api.Dashboard needs its React app built into it, and the embedded index.html names files the last build did not embed: @(_TraxDashboardAppMissing, ', '). Run `npm run build` in $(TraxDashboardAppDir), then build and pack again."
     />
   </Target>
+
+  <!-- The global usings a host gets from this package (build/Trax.Api.Dashboard.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Api.Dashboard.props"
+      Pack="true"
+      PackagePath="build/Trax.Api.Dashboard.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Api.Dashboard.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Api.Dashboard.props"
+    />
+  </ItemGroup>
 </Project>

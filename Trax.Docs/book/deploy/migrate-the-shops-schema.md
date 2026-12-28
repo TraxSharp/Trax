@@ -1,16 +1,16 @@
 ---
-title: "19.2 Migrate the shop's schema"
-description: "Chapter 19 of the Trax book, section 2: Migrate the shop's schema."
+title: "20.2 Migrate the shop's schema"
+description: "Chapter 20 of the Trax book, section 2: Migrate the shop's schema."
 type: tutorial
 area: general
-parent: "19. Deploy"
+parent: "20. Deploy"
 grand_parent: The Trax book
 nav_order: 2
 snippet_context: none
 follows: book/deploy/the-shape
 ---
 
-# 19.2 Migrate the shop's schema
+# 20.2 Migrate the shop's schema
 
 Since chapter 4, `EnsureSchemaCreatedAsync` has created the shop's tables. It creates what is
 missing and changes nothing that exists, which suits a schema that is still being written. A
@@ -39,6 +39,8 @@ dotnet tool install dotnet-ef --version 10.0.12
     <PackageVersion Include="Trax.Api.Dashboard" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL.PersistedOperations" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
+    <PackageVersion Include="Trax.Client" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -116,6 +118,7 @@ keeps it out of everything that references the library: only the tools use it.
     <PackageReference Include="Trax.Effect.Data.Postgres" />
     <PackageReference Include="Trax.StateMachine.Persistence" />
     <PackageReference Include="Trax.Mediator" />
+    <PackageReference Include="Trax.Scheduler" />
   </ItemGroup>
 
   <ItemGroup>
@@ -129,97 +132,22 @@ keeps it out of everything that references the library: only the tools use it.
 </Project>
 ```
 
-The provider options the hub, the tests and the tools use are written once. They put the
-migrations' history in the `shop` schema, beside the shop's tables.
-
-`Shopfront.Core/Data/ShopfrontDatabase.cs`:
-
-```csharp compile=app file=Shopfront.Core/Data/ShopfrontDatabase.cs
-using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
-
-namespace Shopfront.Data;
-
-// The provider options the hub, the tests and the EF tools share.
-public static class ShopfrontDatabase
-{
-    // The migrations' history goes in the shop's own schema, beside its tables.
-    public static void Npgsql(NpgsqlDbContextOptionsBuilder npgsql) =>
-        npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "shop");
-}
-```
-
 `dotnet ef` builds the context from a design-time factory rather than starting the hub, which
-would migrate Trax's tables and run the rest of `Program.cs`.
+would migrate Trax's tables and run the rest of `Program.cs`. Trax's factory builds it through
+the constructor that takes only options, the one that sees no orders, and connects to nothing.
+`ShopfrontDbContext` already sets `MigrationsHistoryInSchema`, so the history table goes in the
+`shop` schema, beside the shop's tables, here and in the hub alike.
 
 `Shopfront.Core/Data/ShopfrontDbContextFactory.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Data/ShopfrontDbContextFactory.cs
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
+using Trax.Effect.Data.Postgres.Services.DomainContext;
 
 namespace Shopfront.Data;
 
 // What dotnet ef builds the context from, instead of starting the hub. It reads the model and
 // connects to nothing.
-public class ShopfrontDbContextFactory : IDesignTimeDbContextFactory<ShopfrontDbContext>
-{
-    public ShopfrontDbContext CreateDbContext(string[] args) =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>()
-                .UseNpgsql("Host=localhost;Database=shopfront", ShopfrontDatabase.Npgsql)
-                .Options
-        );
-}
-```
-
-`Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs`:
-
-```csharp compile=app file=Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs
-using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
-using Shopfront.Couriers;
-using Shopfront.Data;
-using Shopfront.Failures;
-using Shopfront.Fraud;
-using Shopfront.Inventory;
-using Shopfront.Payments;
-using Shopfront.Staff;
-using Shopfront.Suppliers;
-using Shopfront.Warehouse;
-using Trax.Core.Decisions;
-using Trax.Effect.Services.FailureClassifier;
-
-namespace Shopfront.Extensions;
-
-public static class ShopfrontServiceCollectionExtensions
-{
-    // Everything Shopfront's trains need, apart from Trax itself. Every process that runs the
-    // trains calls it, because Trax checks every train's chain when a process starts.
-    public static IServiceCollection AddShopfront(
-        this IServiceCollection services,
-        string connectionString
-    ) =>
-        services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString, ShopfrontDatabase.Npgsql),
-                ServiceLifetime.Scoped
-            )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
-            .AddScoped<Catalogue>()
-            .AddSingleton<IPaymentProvider, FakePaymentProvider>()
-            .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()
-            .AddSingleton<IDecider>(FraudRules.Live())
-            .AddSingleton<ICandidateFraudDecider, StricterFraudRules>()
-            .AddSingleton<IStaffNotifier, LoggingStaffNotifier>()
-            .AddSingleton<FakeSupplier>()
-            .AddSingleton<ISupplier>(sp => sp.GetRequiredService<FakeSupplier>())
-            .AddSingleton<IWarehouse, FakeWarehouse>()
-            .AddSingleton<ICourier, FakeCourier>();
-}
+public class ShopfrontDbContextFactory : DomainDataContextDesignTimeFactory<ShopfrontDbContext>;
 ```
 
 Generate the first migration:
@@ -244,8 +172,8 @@ create it again, or [record the first migration as applied](/docs/effect/move-a-
 
 ## SDK Reference
 
-> [Deployment topologies](/docs/reference/deployment-topologies) | [Move a domain data context to EF migrations](/docs/effect/move-a-domain-data-context-to-ef-migrations) | [UseRabbitMq](/docs/sdk-reference/configuration/use-rabbit-mq) | [AddTraxHealthCheck](/docs/sdk-reference/graphql-api/add-trax-health-check) | [Health and liveness](/docs/scheduler/health-and-liveness) | [Startup refusals](/docs/security/startup-refusals) | [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard)
+> [Deployment topologies](/docs/reference/deployment-topologies) | [Move a domain data context to EF migrations](/docs/effect/move-a-domain-data-context-to-ef-migrations) | [UseRabbitMq](/docs/sdk-reference/configuration/use-rabbit-mq) | [AddTraxHealthChecks](/docs/sdk-reference/scheduler-api/add-trax-health-checks) | [AddTraxHealthCheck](/docs/sdk-reference/graphql-api/add-trax-health-check) | [Health and liveness](/docs/scheduler/health-and-liveness) | [Startup refusals](/docs/security/startup-refusals) | [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard)
 
 ---
 
-Next: [19.3 The hub](/docs/book/deploy/the-hub)
+Next: [20.3 The hub](/docs/book/deploy/the-hub)

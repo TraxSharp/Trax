@@ -13,7 +13,9 @@ follows: book/checks-in-parallel-and-resuming/kill-the-worker-mid-pack-and-resum
 # 15.6 Test it
 
 The junction tests move to the new signatures, and the train is tested whole, branches and
-checkpoint included, with fakes that answer at once.
+checkpoint included, with fakes that answer at once. `Effects` leaves the train test in-memory
+data alone, without the saved parameters `TrainTestHost` adds by default: nothing here reads the
+run back.
 
 `tests/Shopfront.Tests/UnitTests/PackOrderJunctionTests.cs`:
 
@@ -52,10 +54,9 @@ public class PackOrderJunctionTests
         );
 
         var parcel = await junction.Run(
-            (
-                new FulfilOrderInput { OrderId = orderId, Items = 2 },
-                new ShippingLabel("TRK-1", 5.50m)
-            )
+            new FulfilOrderInput { OrderId = orderId, Items = 2 },
+            new ShippingLabel("TRK-1", 5.50m),
+            CancellationToken.None
         );
 
         parcel.Should().Be(new FulfilOrderOutput(orderId, "TRK-1"));
@@ -105,7 +106,10 @@ public class BuyLabelJunctionTests
         );
 
         var label = await junction.Run(
-            (Order, new Box("Small", 1m), new CourierRates(4.00m, 1.50m))
+            Order,
+            new Box("Small", 1m),
+            new CourierRates(4.00m, 1.50m),
+            CancellationToken.None
         );
 
         label.Price.Should().Be(5.50m);
@@ -119,8 +123,8 @@ public class BuyLabelJunctionTests
         var junction = new BuyLabelJunction(courier, NullLogger<BuyLabelJunction>.Instance);
         var rates = new CourierRates(4.00m, 1.50m);
 
-        var first = await junction.Run((Order, new Box("Small", 1m), rates));
-        var again = await junction.Run((Order, new Box("Large", 3m), rates));
+        var first = await junction.Run(Order, new Box("Small", 1m), rates, CancellationToken.None);
+        var again = await junction.Run(Order, new Box("Large", 3m), rates, CancellationToken.None);
 
         again
             .TrackingNumber.Should()
@@ -138,41 +142,39 @@ using Shopfront.Extensions;
 using Shopfront.Trains.FulfilOrder;
 using Shopfront.Warehouse;
 using Trax.Core.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
 [TestFixture]
 public class FulfilOrderTrainTests
 {
-    private ServiceProvider? _provider;
+    private TrainTestHost? _host;
 
     [SetUp]
-    public void BuildTheContainer()
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddShopfront(TestDatabase.ConnectionString);
-        // Fakes that answer at once, registered after AddShopfront's, so they win.
-        services.AddSingleton<IWarehouse>(
-            new FakeWarehouse { ChoosingTime = TimeSpan.Zero, PackingTime = TimeSpan.Zero }
-        );
-        services.AddSingleton<ICourier>(new FakeCourier { QuoteTime = TimeSpan.Zero });
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory())
-                .AddMediator(typeof(IFulfilOrderTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
-    }
+    public void BuildTheContainer() =>
+        _host = TrainTestHost
+            .For<IFulfilOrderTrain>(services =>
+                services
+                    .AddShopfront(TestDatabase.ConnectionString)
+                    // Fakes that answer at once, registered after AddShopfront's, so they win.
+                    .AddSingleton<IWarehouse>(
+                        new FakeWarehouse
+                        {
+                            ChoosingTime = TimeSpan.Zero,
+                            PackingTime = TimeSpan.Zero,
+                        }
+                    )
+                    .AddSingleton<ICourier>(new FakeCourier { QuoteTime = TimeSpan.Zero })
+            )
+            .Effects(effects => effects.UseInMemory())
+            .Build();
 
     [TearDown]
     public async ValueTask DisposeTheContainer()
     {
-        if (_provider is not null)
-            await _provider.DisposeAsync().ConfigureAwait(false);
+        if (_host is not null)
+            await _host.DisposeAsync().ConfigureAwait(false);
     }
 
     [Test]
@@ -192,7 +194,7 @@ public class FulfilOrderTrainTests
             0xcc,
             0x89
         );
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var parcel = await bus.RunAsync<FulfilOrderOutput>(
             new FulfilOrderInput { OrderId = orderId, Items = 3 }
@@ -226,4 +228,4 @@ React, from a client Trax generates.
 
 ---
 
-Next: [16. A generated client](/docs/book/a-generated-client)
+Next: [16. Refunding a return](/docs/book/refunding-a-return)

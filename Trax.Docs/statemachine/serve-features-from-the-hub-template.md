@@ -82,29 +82,14 @@ Without it the host refuses to start, since the directory it serves is not there
 ## 4. Say whose instances a request reaches
 
 Every machine operation and view reads the caller's user key from `ISnapshotPrincipal`, and each user's instances are
-stored under that key. Trax registers no implementation. Without one, every `get` answers null, every view is refused
-with `UNAUTHENTICATED`, and no start or move reaches an instance. The CheckIn sample maps the signed-in caller
-to their principal's id:
-
-```csharp from=Trax.Samples/samples/CheckIn/Trax.Samples.CheckIn.Api/TraxCallerSnapshotPrincipal.cs
-public sealed class TraxCallerSnapshotPrincipal(TraxCaller caller) : ISnapshotPrincipal
-{
-    public string? CurrentUserKey => caller.IsAuthenticated ? caller.Principal.NotNull().Id : null;
-}
-```
-
-Copy it into the project and register it beside the template's `AddAuthorization()`:
-
-```csharp fragment
-builder.Services.AddTraxPrincipalAccessor();
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
-```
+stored under that key. `AddTraxGraphQL` registers one when the host has none: the request's authenticated principal id,
+or null for an anonymous request, which every `get` answers with null, every view refuses with `UNAUTHENTICATED`, and
+no start or move gets past. The template needs nothing more.
 
 With the template's API keys, the user key is the key's `id` qualified by its scheme: `keys.Add(key, id: "ada",
-"passenger")` stores Ada's instances under `TraxApiKey:ada`.
-The template registers its keys in Development only, and `AddTraxApiKeyAuth` is what registers `TraxCaller`, so
-[`AddTraxPrincipalAccessor()`](/docs/sdk-reference/api-auth/add-trax-principal-accessor) keeps it resolvable in every
-environment. See [ISnapshotPrincipal](/docs/sdk-reference/statemachine-api/persistence-ports#isnapshotprincipal).
+"passenger")` stores Ada's instances under `TraxApiKey:ada`. A host that keys instances some other way (a tenant, a
+claim) registers its own `ISnapshotPrincipal`, before or after `AddTraxGraphQL`, and it replaces the default. See
+[ISnapshotPrincipal](/docs/sdk-reference/statemachine-api/persistence-ports#isnapshotprincipal).
 
 ## 5. Turn on persisted operations
 

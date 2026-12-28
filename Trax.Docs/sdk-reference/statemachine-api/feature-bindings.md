@@ -18,6 +18,7 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureStepFailedException.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/HostFeatureRun.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureScenario.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureLookup.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/IFeatureAnswers.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureAsking.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine.Gherkin.Reqnroll/FeatureDecider.cs
@@ -44,6 +45,8 @@ a feature about what the machines do not cover, registers the few steps the lexi
 | `IFeatureAnswers` | A source of answers: `Answer(FeatureAsking asking, CancellationToken)` returns the Trax.Core `Answer` the decider gives, or null for none, which fails the run as a decider that skipped the question would. |
 | `FeatureAsking` | One asking of a decision in a scenario: `Decision`, `Feature` and `Scenario` (titles), `Occurrence` (the instance's how-manyth asking of it in the scenario, from 1), `About` (the judged value, as the decider is given it), `Outcome` (the phrase the When names), `Failed` (whether that is the failed outcome) and `Choice` (the answer the outcome takes, null for the unsure and the failed one). |
 | `TraxFeatureDriverOptions.Given/When/Then(string pattern, Func<FeatureScenario, Match, Task> step)` | Registers a step of the test project's own. `pattern` is a regular expression matched against the whole step text, its groups in the `Match`. Returns the options, so calls chain. A malformed pattern, or one registered twice for the same keyword, throws an `ArgumentException`. |
+| `TraxFeatureDriverOptions.Arrange(string lookup, Func<FeatureScenario, FeatureLookup, Task> arrange)` | Arranges what the host's lookup reads, by the lookup's name in the lexicon, for a Given that says what the lookup gives (`Given Ada's return was delivered 30 days ago or more`). The host's own lookup still answers the move: `arrange` seeds the data it reads, through `FeatureScenario.Services`. Returns the options. An empty name, or a lookup given a second arranger, throws an `ArgumentException`. |
+| `FeatureLookup` | What a Given asked of a lookup: `Name`, `Machine` (its glossary id), `Person` (the instance's owner, null for a system instance), `Instance` (its id on the host), `Context` (a copy of its context now) and `Value`, what the lookup must give for its next moves. |
 | `FeatureScenario` | The scenario a registered step runs in. `Services`, the host's services; `Credential(person)`, the credential the glossary's steps send for that person; `SendAsync(person, request)`, a request sent on `Client` with it; `InstanceOf(person, machine)`, the id of the person's instance of a machine (its glossary id), or null when the scenario has not started one for them; `Items`, a bag the scenario's steps share. A person the scenario has not introduced throws an `ArgumentException` from `Credential`, `SendAsync` and `InstanceOf` alike. |
 | `FeatureActor` | The actor a credential is made for: its `Name`, its `Roles`, and `AnyAuthenticated` for an actor any signed-in caller is. |
 | `FeatureCredential` | A person's `Headers`, sent with each of their requests. The host's principal reads the user their instances are stored under from them. |
@@ -77,6 +80,11 @@ a feature about what the machines do not cover, registers the few steps the lexi
   spec: put a sample's in `specs/`, beside `features/`. A feature whose path has both a `features` and a `specs` folder
   fails its first step, since derivation would read it as a machine feature. In a machine feature a Then nothing reads
   is about the UI and is pending; in a spec it fails, so a mistyped check never passes.
+- **A lookup is the host's.** A guard that reads a lookup reads what the host's lookup gives, never a value the
+  scenario passes in. A Given that says what a lookup gives calls the arranger registered for it with the value, and the
+  arranger writes it where the host's lookup reads it, such as the order's delivery in the host's database. A Given on
+  a lookup with no arranger fails the step; run that scenario in memory, where the lookup gives its example or the
+  Given's value.
 - **Time is waited for exactly.** `5 seconds pass` waits five seconds, then the host gets `Slack` to fire what fell due
   and run the policies it owes. One step waits at most ten minutes; a step that says more is refused, so run a
   scenario with longer waits in memory (`trax machine run`). A Then after an invoked train reads the instance's transition history for where the
@@ -114,6 +122,16 @@ public sealed class Hooks
             o.Manifest = ClientManifest.Read(File.ReadAllText("client/manifest.json"));
             o.Credential = (actor, person, scenario) =>
                 new(new Dictionary<string, string> { ["Authorization"] = "Bearer " + Tokens.Mint($"{scenario}-{person}", actor.Roles) });
+            // The return window reads when the order was delivered, from the shop's own table.
+            o.Arrange("deliveredAt", async (scenario, lookup) =>
+            {
+                await using var scope = scenario.Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
+                var orderId = lookup.Context["orderId"]?.GetValue<string>();
+                var order = await db.Orders.SingleAsync(o => o.Id == orderId);
+                order.DeliveredAt = lookup.Value?.GetValue<DateTimeOffset>();
+                await db.SaveChangesAsync();
+            });
             // A spec's own step: Ada's charges, read as Ada.
             o.Then(@"(?<person>[A-Z][a-z]+)'s charges list (?<n>\d+) charges?", async (scenario, match) =>
             {

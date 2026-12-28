@@ -26,6 +26,7 @@ namespace reads through. Nothing is scheduled yet; that starts in the next part.
     <PackageVersion Include="Trax.Api.Auth.Jwt" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.Dashboard" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -33,6 +34,7 @@ namespace reads through. Nothing is scheduled yet; that starts in the next part.
     <PackageVersion Include="Trax.Effect.Data.Postgres" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Data.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.JunctionProvider.Logging" Version="1.69.0" />
+    <PackageVersion Include="Trax.Effect.JunctionProvider.Progress" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect.Provider.Parameter" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator" Version="1.69.0" />
     <PackageVersion Include="Trax.Mediator.Testing" Version="1.69.0" />
@@ -81,6 +83,7 @@ namespace reads through. Nothing is scheduled yet; that starts in the next part.
     <PackageReference Include="Trax.Effect" />
     <PackageReference Include="Trax.Effect.Data.Postgres" />
     <PackageReference Include="Trax.Effect.JunctionProvider.Logging" />
+    <PackageReference Include="Trax.Effect.JunctionProvider.Progress" />
     <PackageReference Include="Trax.Effect.Provider.Parameter" />
     <PackageReference Include="Trax.Mediator" />
     <PackageReference Include="Trax.Scheduler" />

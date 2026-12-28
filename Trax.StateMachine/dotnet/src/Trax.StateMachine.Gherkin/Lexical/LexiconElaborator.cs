@@ -293,13 +293,8 @@ internal sealed class LexiconElaborator
             json["differential"] = true;
             Map(P(at, "differential"), m.DifferentialLine);
         }
-        AddRules(json, m, at);
-        AddReductions(json, m, at, shapes);
+        AddHandlers(json, m, at, shapes);
         AddMigrations(json, m, at);
-        if (m.Rules.Count == 0)
-            Map(P(at, "rules"), m.Line);
-        if (m.Reductions.Count == 0)
-            Map(P(at, "reductions"), m.Line);
         if (m.Migrations.Count == 0)
             Map(P(at, "migrations"), m.VersionLine == 0 ? m.Line : m.VersionLine);
         return json;
@@ -321,6 +316,11 @@ internal sealed class LexiconElaborator
         {
             json["ownedBy"] = m.OwnedBy.NotNull().Count == 1 ? m.OwnedBy[0] : Strings(m.OwnedBy);
             Map(P(at, "ownedBy"), m.OwnedLine);
+        }
+        if (m.ReadBy is { } readBy)
+        {
+            json["readBy"] = Strings(readBy);
+            Map(P(at, "readBy"), m.ReadByLine);
         }
         else if (system)
         {
@@ -440,14 +440,15 @@ internal sealed class LexiconElaborator
         Dictionary<string, JsonObject> shapes
     )
     {
-        if (m.Runs.Count == 0 && m.Decides.Count == 0)
+        if (m.Runs.Count == 0 && m.Spawns.Count == 0 && m.Decides.Count == 0)
             return;
         var invokes = new JsonObject();
         // The line of the Runs: or Decides: that each state's invoke came from, and whether it ran a train.
         var seen = new Dictionary<string, (int Line, bool Runs)>(StringComparer.Ordinal);
         var phrases = new Dictionary<string, int>(StringComparer.Ordinal);
         var blocks = m
-            .Runs.Select(r => (r.State, r.Line, Runs: (LxRuns?)r, Decides: (LxDecides?)null))
+            .Runs.Concat(m.Spawns)
+            .Select(r => (r.State, r.Line, Runs: (LxRuns?)r, Decides: (LxDecides?)null))
             .Concat(
                 m.Decides.Select(d =>
                     (d.State, d.Line, Runs: (LxRuns?)null, Decides: (LxDecides?)d)
@@ -474,8 +475,9 @@ internal sealed class LexiconElaborator
             }
             seen[state] = (line, runs is not null);
             var p = P(P(at, "invokes"), state);
-            invokes[state] = runs is not null
-                ? Invoke(p, m, runs, outputs[runs], shapes, phrases)
+            invokes[state] =
+                runs is { Spawns: true } ? Spawn(p, runs, shapes, phrases)
+                : runs is not null ? Invoke(p, m, runs, outputs[runs], shapes, phrases)
                 : Decides(p, decides.NotNull(), shapes, phrases);
         }
         json["invokes"] = invokes;
@@ -561,6 +563,47 @@ internal sealed class LexiconElaborator
             json["reductions"] = reductions;
             Map(P(at, "reductions"), m.Reductions[0].Line);
         }
+    }
+
+    // The C# classes the machine binds names to: custom rules, custom reductions and lookups. A problem with one the
+    // machine has none of is reported at the machine's line.
+    private void AddHandlers(
+        JsonObject json,
+        LxMachine m,
+        string at,
+        Dictionary<string, JsonObject> shapes
+    )
+    {
+        AddRules(json, m, at);
+        AddReductions(json, m, at, shapes);
+        AddLookups(json, m, at);
+        if (m.Rules.Count == 0)
+            Map(P(at, "rules"), m.Line);
+        if (m.Reductions.Count == 0)
+            Map(P(at, "reductions"), m.Line);
+        if (m.Lookups.Count == 0)
+            Map(P(at, "lookups"), m.Line);
+    }
+
+    private void AddLookups(JsonObject json, LxMachine m, string at)
+    {
+        if (m.Lookups.Count == 0)
+            return;
+        var lookups = new JsonObject();
+        var seen = new Dictionary<string, LxLookup>(StringComparer.Ordinal);
+        foreach (var lookup in m.Lookups)
+            if (Once(seen, lookup.Name, lookup, lookup.Line, l => l.Line, "the lookup"))
+            {
+                Map(P(P(at, "lookups"), lookup.Name), lookup.Line);
+                var entry = lookup.From is { } from
+                    ? new JsonObject { ["from"] = Strings(from) }
+                    : new JsonObject { ["type"] = lookup.Type };
+                // A lookup's example has no field to type it: it is whatever the lookup returns.
+                entry["example"] = Untyped(lookup.Example);
+                lookups[lookup.Name] = entry;
+            }
+        json["lookups"] = lookups;
+        Map(P(at, "lookups"), m.Lookups[0].Line);
     }
 
     private void AddMigrations(JsonObject json, LxMachine m, string at)
@@ -854,9 +897,19 @@ internal sealed class LexiconElaborator
     {
         Map(at, state.Line);
         Map(P(at, "phrase"), state.Line);
-        if (!state.Committed && state.Requires is null && state.Context is null)
+        if (
+            !state.Committed
+            && state.Requires is null
+            && state.Context is null
+            && state.Ends is null
+        )
             return JsonValue.Create(state.Phrase).NotNull();
         var json = new JsonObject { ["phrase"] = state.Phrase };
+        if (state.Ends is { } ends)
+        {
+            json["ends"] = ends;
+            Map(P(at, "ends"), state.Line);
+        }
         if (state.Committed)
         {
             json["committed"] = true;
@@ -941,7 +994,30 @@ internal sealed class LexiconElaborator
             json["guard"] = guard;
             Map(P(at, "guard"), trigger.GuardLine);
         }
+        AddWho(at, trigger, json);
         return json;
+    }
+
+    // The guards a trigger also needs after its guard, and the actors who move another owner's instance with it.
+    private void AddWho(string at, LxTrigger trigger, JsonObject json)
+    {
+        if (trigger.Checks.Count > 0)
+        {
+            json["checks"] = new JsonArray(
+                trigger.Checks.Select(c => (JsonNode)JsonValue.Create(c.Name)).ToArray()
+            );
+            Map(P(at, "checks"), trigger.Checks[0].Line);
+            for (var i = 0; i < trigger.Checks.Count; i++)
+                Map(
+                    P(P(at, "checks"), i.ToString(CultureInfo.InvariantCulture)),
+                    trigger.Checks[i].Line
+                );
+        }
+        if (trigger.MovedBy is { } movedBy)
+        {
+            json["movedBy"] = Strings(movedBy);
+            Map(P(at, "movedBy"), trigger.MovedByLine);
+        }
     }
 
     // A reduction: set steps from a field of the source (the trigger's input, the train's output), a constant or a
@@ -1173,6 +1249,41 @@ internal sealed class LexiconElaborator
             Map(P(P(at, "examples"), outcome.Phrase), outcome.Line);
         }
         AddOutcomes(json, at, runs, outcomes, examples);
+        return json;
+    }
+
+    // A state that spawns a machine: the child, and where each way it ends takes the parent. The child holds no output
+    // the parent reads, so an outcome's when has nothing to compare.
+    private JsonObject Spawn(
+        string at,
+        LxRuns spawn,
+        Dictionary<string, JsonObject> context,
+        Dictionary<string, int> phrases
+    )
+    {
+        Map(at, spawn.Line);
+        Map(P(at, "spawns"), spawn.Line);
+        var json = new JsonObject { ["spawns"] = spawn.Train };
+        var outcomes = new JsonObject();
+        var own = new Dictionary<string, LxOutcome>(StringComparer.Ordinal);
+        foreach (var outcome in spawn.Outcomes)
+        {
+            if (!Once(own, outcome.Phrase, outcome, outcome.Line, o => o.Line, "the outcome"))
+                continue;
+            if (!NewPhrase(phrases, outcome.Phrase, outcome.Line))
+                continue;
+            var o = P(P(at, "outcomes"), outcome.Phrase);
+            Map(o, outcome.Line);
+            outcomes[outcome.Phrase] = OutcomeJson(
+                o,
+                outcome,
+                spawn,
+                new Dictionary<string, JsonObject>(StringComparer.Ordinal),
+                reduce: null,
+                StateShapes(spawn.State, context)
+            );
+        }
+        AddOutcomes(json, at, spawn, outcomes, new JsonObject());
         return json;
     }
 
@@ -1876,6 +1987,21 @@ internal sealed class LexiconElaborator
         };
     }
 
+    private static JsonObject AbsentOr(string source, string field, JsonObject rule) =>
+        new()
+        {
+            ["rule"] = "any",
+            ["rules"] = new JsonArray(
+                new JsonObject
+                {
+                    ["rule"] = "absent",
+                    ["source"] = source,
+                    ["field"] = field,
+                },
+                rule
+            ),
+        };
+
     private JsonObject Atom(
         LxAtom atom,
         string source,
@@ -1887,6 +2013,9 @@ internal sealed class LexiconElaborator
         if (string.Equals(atom.Kind, "custom", StringComparison.Ordinal))
             return new JsonObject { ["rule"] = "custom", ["name"] = atom.Name };
         var from = atom.Source ?? source;
+        // "is absent or ...": the field missing, or the comparison after it.
+        if (atom.Inner is { } inner)
+            return AbsentOr(from, atom.Field, Atom(inner, source, fields, what, context));
         var shape = AtomShape(atom, from, source, fields, what, context);
         var json = new JsonObject { ["source"] = from, ["field"] = atom.Field };
         switch (atom.Kind)
@@ -1927,6 +2056,8 @@ internal sealed class LexiconElaborator
                 return Leaf(atom.Kind, json, ("type", JsonValue.Create(atom.Type)));
             case "compare" or "count" or "length":
                 return Compared(atom, shape, json);
+            case "age":
+                return Aged(atom, shape, json);
             default:
                 return Leaf(atom.Kind, json);
         }
@@ -1956,6 +2087,25 @@ internal sealed class LexiconElaborator
         if (shape is null)
             Problem(atom.Line, $"'{atom.Field}' is not a context field ({Names(context.Keys)}).");
         return shape;
+    }
+
+    // An age is measured from a date, which a string field holds.
+    private JsonObject Aged(LxAtom atom, JsonObject? shape, JsonObject json)
+    {
+        if (
+            shape is not null
+            && !string.Equals(shape["type"]?.GetValue<string>(), "string", StringComparison.Ordinal)
+        )
+            Problem(
+                atom.Line,
+                $"'{atom.Field}' is {Describe(shape)}, so it holds no date to measure an age from."
+            );
+        return Leaf(
+            "age",
+            json,
+            ("op", JsonValue.Create(atom.Op)),
+            ("value", JsonValue.Create(((LxText)atom.Value.NotNull()).Text))
+        );
     }
 
     private JsonObject Compared(LxAtom atom, JsonObject? shape, JsonObject json)

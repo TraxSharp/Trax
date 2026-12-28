@@ -74,6 +74,18 @@
     <ProjectReference Include="../../../Trax.Scheduler/src/Trax.Scheduler/Trax.Scheduler.csproj" />
   </ItemGroup>
 
+  <!--
+    Trax.Effect's source generator, which a reader's project gets from the Trax.Effect package and
+    runs on every build: the snippet compiler runs it too, so a page can show a partial train and
+    the interface it is asked for by. Not a reference the snippets compile against.
+  -->
+  <ItemGroup>
+    <ProjectReference
+      Include="../../../Trax.Effect/src/Trax.Effect.Generators/Trax.Effect.Generators.csproj"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- Supporting declarations for a page's snippets. Compiled with the snippets, not into this assembly. -->
     <Compile Remove="Context/**" />

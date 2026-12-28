@@ -14,9 +14,9 @@ redirect_from:
 
 # 14.2 The lexicon
 
-The lexicon names the words the feature uses: who acts, the machine, its states, its triggers, its
-guard, the train a state runs, and the view. It sits beside the feature, one line per fact, each
-line starting with a keyword. Indentation is for reading only.
+The lexicon is the short glossary of what the scenarios' words mean. It names who acts, the
+machine, its states, its triggers, its guard, the train a state runs, and the view. It sits beside
+the feature file, one line per fact, each line starting with a keyword. Indentation is for reading only.
 
 `features/returns.lexicon`:
 
@@ -49,7 +49,7 @@ Machine: order-return "return"
     Fails: "has no reason"
 
   Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking
-    Takes: orderId
+    Takes: orderId, reason
     Input: customerId from the owner
     Returns: accepted is a boolean
     Outcome: "the return is accepted"       when accepted is true
@@ -84,8 +84,8 @@ View: "returns"
   served machine's guards use ([Rules](/docs/sdk-reference/statemachine-api/rules)). Its `Holds:`
   and `Fails:` phrases set a return up either way in a Given.
 - **`Runs:`.** `Checking` runs `IReturnOrderTrain`, found in the library by its full name.
-  `Takes:` gives it the order id from the context, and `Input: customerId from the owner` gives it
-  the return's owner: the server fills that in, so no client can name someone else. `Returns:` is
+  `Takes:` gives it the order id and the reason from the context, and `Input: customerId from the
+  owner` gives it the return's owner: the server fills that in, so no client can name someone else. `Returns:` is
   what the train answers with. Each `Outcome:` has a phrase; the two `when accepted is ...` lines
   split a finished run on that answer, and the other two are a run that failed or was called off.
 - **`View:`.** `returns` shows a customer their own returns: the state under a label, and the

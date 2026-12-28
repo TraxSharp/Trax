@@ -97,7 +97,7 @@
     "fields": {
       "type": "array",
       "items": {
-        "$ref": "urn:trax:state-machine:ir-format:1#/$defs/field"
+        "$ref": "urn:trax:state-machine:ir-format:2#/$defs/field"
       }
     },
     "actor": {
@@ -161,6 +161,15 @@
               "uniqueItems": true
             }
           ]
+        },
+        "readBy": {
+          "description": "The actors whose people read every owner's instances (`Read by:`): get, the push and views, each read recorded. Each is named by roles, and none is an owner or holds an owner's role. Absent: nobody reads an instance they do not own. Reading only; a move stays the owner's.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "system": {
           "description": "A system machine: the fixed key of its one instance, which the host starts, or { \"keyedBy\": [...] }, one instance per key, which host code starts and moves and a step names by its name and key (ticket \"T-12\"). No view reads and no policy moves a keyed one.",
@@ -261,6 +270,9 @@
               },
               {
                 "$ref": "#/$defs/decidingInvoke"
+              },
+              {
+                "$ref": "#/$defs/spawn"
               }
             ]
           }
@@ -302,6 +314,16 @@
             "$ref": "#/$defs/customReduction"
           }
         },
+        "lookups": {
+          "description": "Each lookup the machine's guards read, by its name in the IR (`\"source\": \"lookup\"`).",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/word"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/lookup"
+          }
+        },
         "migrations": {
           "description": "The IMachineMigration class of each version step below the machine's version, by the version it steps from.",
           "type": "object",
@@ -333,7 +355,8 @@
           ],
           "properties": {
             "ownedBy": false,
-            "noun": false
+            "noun": false,
+            "readBy": false
           }
         }
       ]
@@ -351,8 +374,15 @@
         "committed": {
           "const": true
         },
+        "ends": {
+          "description": "How the machine ends when it enters this state, if another machine's state spawned it: done gives the parent its done outcome, failed its failed outcome.",
+          "enum": [
+            "done",
+            "failed"
+          ]
+        },
         "requires": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
         },
         "context": {
           "$ref": "#/$defs/fields"
@@ -374,7 +404,7 @@
           "$ref": "#/$defs/fields"
         },
         "reduce": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/reduction"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/reduction"
         },
         "effect": {
           "$ref": "#/$defs/effect"
@@ -382,9 +412,42 @@
         "guard": {
           "description": "The guard that decides the trigger when more than one guard tells its moves from its refusals: it must hold on every move and fail on every refusal.",
           "$ref": "#/$defs/word"
+        },
+        "checks": {
+          "description": "The guards the trigger also needs after `guard`, in order. Each becomes a check on its edges, with the message of the scenarios refused because it is the first to fail; every one needs such a scenario.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/word"
+          }
+        },
+        "movedBy": {
+          "description": "The actors whose people fire the trigger on every owner's instances, each also under the machine's `readBy`; every such move is recorded. Not on a trigger that runs an effect.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/word"
+          }
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "checks": [
+          "guard"
+        ]
+      },
+      "if": {
+        "required": [
+          "effect"
+        ]
+      },
+      "then": {
+        "properties": {
+          "movedBy": false
+        }
+      }
     },
     "typeName": {
       "description": "A C# type's full name.",
@@ -450,6 +513,65 @@
       },
       "additionalProperties": false
     },
+    "lookup": {
+      "description": "A lookup's IMachineLookup class (written to the host file), or the context fields the delegate the host registers under its name is given, in order; one of the two. And the value an in-memory run gives in its place. A scenario that needs the real lookup is tagged @host.",
+      "type": "object",
+      "required": [
+        "example"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "required": [
+            "from"
+          ]
+        }
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/typeName"
+        },
+        "from": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/word"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "example": {}
+      },
+      "additionalProperties": false
+    },
+    "spawn": {
+      "description": "A state that spawns another machine of the glossary instead of running a train. The child starts in its initial state with its declared context, owned by the parent's owner, and its id goes into the spawning state's context field named after it (parcel gives parcelId, a uuid that may be empty). The outcomes say where the parent goes when the child ends (done), fails (failed) or disappears (cancelled). The child is owned the way the parent is, ends in at least one state, and is read by no actor the parent is not read by.",
+      "type": "object",
+      "required": [
+        "spawns",
+        "outcomes"
+      ],
+      "properties": {
+        "spawns": {
+          "$ref": "#/$defs/machineId"
+        },
+        "outcomes": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/phrase"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/outcome"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "guard": {
       "description": "A condition, with the words a Given or a Then says it holds or fails in. A guard whose rule reads only the trigger's input is shown by a When's value and may leave `holds` and `fails` out; the C# reader refuses one that reads the context without both.",
       "type": "object",
@@ -464,7 +586,7 @@
           "$ref": "#/$defs/phrase"
         },
         "rule": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
         }
       },
       "additionalProperties": false
@@ -487,10 +609,10 @@
           "description": "Each field of the train's input, by name, from the context field named, or from \"$owner\": the instance owner's qualified principal id, which the server sets and no client can write. A system machine has no owner, and no context field may be named \"$owner\".",
           "type": "object",
           "propertyNames": {
-            "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+            "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
           },
           "additionalProperties": {
-            "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+            "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
           }
         },
         "output": {
@@ -533,10 +655,10 @@
           ]
         },
         "when": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
         },
         "reduce": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/reduction"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/reduction"
         }
       },
       "additionalProperties": false
@@ -571,7 +693,7 @@
           ]
         },
         "about": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
         },
         "options": {
           "type": "array",
@@ -727,7 +849,7 @@
               }
             },
             "when": {
-              "$ref": "urn:trax:state-machine:ir-format:1#/$defs/rule"
+              "$ref": "urn:trax:state-machine:ir-format:2#/$defs/rule"
             }
           },
           "additionalProperties": false
@@ -762,13 +884,13 @@
           "$ref": "#/$defs/machineId"
         },
         "field": {
-          "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+          "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
         }
       },
       "additionalProperties": false
     },
     "view": {
-      "description": "A view: what it reads (the caller's own instances of a user machine, a system instance at its key) and the fields it shows.",
+      "description": "A view: what it reads (the instances of a user machine the caller may read, a system instance at its key) and the fields it shows.",
       "type": "object",
       "required": [
         "reads",
@@ -798,7 +920,7 @@
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
-            "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName"
+            "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName"
           },
           "additionalProperties": {
             "$ref": "#/$defs/viewField"

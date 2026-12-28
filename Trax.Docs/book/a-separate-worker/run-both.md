@@ -27,7 +27,8 @@ dotnet run --project Shopfront.Worker --urls http://localhost:5081
 Place an order as `ada`, as in chapter 7:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | jq -r .token)
 curl -s http://localhost:5080/trax/graphql -H "Authorization: Bearer $ADA" \
   -H 'Content-Type: application/json' -d '{
   "query": "mutation Place($input: PlaceOrderInput!) { dispatch { placeOrder(input: $input) { externalId output { orderId total } } } }",
@@ -56,9 +57,16 @@ process id, with how many runs each has run. **Runs** > **All runs** records the
 ran on; on one machine that
 is the same name for both, and on separate machines it tells them apart.
 
-The supplier switch from chapter 10 is still on the hub, and the restock now runs on the worker,
-whose fake supplier never hears about it. A fake's state lives in one process; the supplier a real
-shop uses does not.
+The supplier switch from chapter 10 is on the worker now, at its own address, because that is
+where the restock runs:
+
+```bash
+curl -X POST http://localhost:5081/dev/supplier/down
+```
+
+The next restock the worker runs fails, as in chapter 10. Bring the supplier back with
+`/dev/supplier/up` on the same port. A fake keeps its state in one process; the supplier a real shop
+uses does not, and needs no switch.
 
 One thing stops working live. A run's events start in the process that runs it, and fulfilment now
 runs on the worker, so nothing on the hub hears them: `runProgress` for a fulfilment run, and the
@@ -66,7 +74,7 @@ console's live views of the worker's runs, stay quiet until you read them again.
 recorded; only the push is missing. Both processes need the same
 [broadcaster](/docs/sdk-reference/configuration/use-broadcaster) for it, a RabbitMQ exchange each
 registers with `UseBroadcaster(b => b.UseRabbitMq(...))`, and
-[chapter 19](/docs/book/deploy/the-worker) adds one when Shopfront is deployed.
+[chapter 20](/docs/book/deploy/the-worker) adds one when Shopfront is deployed.
 
 ## SDK Reference
 

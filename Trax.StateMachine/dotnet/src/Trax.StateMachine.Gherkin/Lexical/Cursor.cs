@@ -376,14 +376,24 @@ internal sealed class Cursor(LexLine line)
         }
         string? source = null;
         if (
-            (Peek.Is("input") || Peek.Is("context"))
+            (Peek.Is("input") || Peek.Is("context") || Peek.Is("lookup"))
             && PeekAt(1).Kind == TokenKind.Word
             && !PeekAt(1).Is("is")
             && !PeekAt(1).Is("has")
+            && !PeekAt(1).Is("was")
         )
             source = Next("input").Value;
         var field = Word("a field");
-        var verb = Next("'is' or 'has'");
+        return Comparison(source, field);
+    }
+
+    // What a rule says of a field, from its verb on: "is at least 1", "was less than 30 days ago". "is absent or"
+    // before another comparison of the same field lets a missing value through as well.
+    private LxAtom Comparison(string? source, string field)
+    {
+        var verb = Next("'is', 'has' or 'was'");
+        if (verb.Is("was"))
+            return AgeAtom(source, field);
         if (verb.Is("has"))
         {
             var (op, count) = Compare(Peek.Is("fewer") ? "fewer" : null);
@@ -398,6 +408,21 @@ internal sealed class Cursor(LexLine line)
         if (next.Is("present") || next.Is("absent"))
         {
             _at++;
+            if (
+                next.Is("absent")
+                && Peek.Is("or")
+                && (PeekAt(1).Is("is") || PeekAt(1).Is("was") || PeekAt(1).Is("has"))
+            )
+            {
+                Expect("or");
+                return new LxAtom(
+                    "absentOr",
+                    source,
+                    field,
+                    Line,
+                    Inner: Comparison(source, field)
+                );
+            }
             return new LxAtom(next.Value, source, field, Line);
         }
         if (next.Is("not"))
@@ -420,6 +445,39 @@ internal sealed class Cursor(LexLine line)
             return new LxAtom("length", source, field, Line, comparison, new LxNumber(bound, Line));
         }
         return new LxAtom("compare", source, field, Line, comparison, new LxNumber(bound, Line));
+    }
+
+    // "was less than 30 days ago": the time since the date the field holds, compared with a duration of days, hours,
+    // minutes or seconds. A month or a year has no fixed length, and an age is never exactly equal.
+    private LxAtom AgeAtom(string? source, string field)
+    {
+        var (op, bound) = Compare(fewer: null);
+        if (string.Equals(op, "eq", StringComparison.Ordinal))
+            throw Form(
+                "an age is at most, at least, more than or less than a time: 'was less than 30 days ago'"
+            );
+        if (!double.IsInteger(bound) || bound < 0 || bound > 100_000)
+            throw Form(
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"'{bound}' is not a whole number of days, hours, minutes or seconds"
+                )
+            );
+        var unit = Word("days, hours, minutes or seconds");
+        var designator = unit switch
+        {
+            "day" or "days" => "D",
+            "hour" or "hours" => "H",
+            "minute" or "minutes" => "M",
+            "second" or "seconds" => "S",
+            _ => throw Form($"'{unit}' is not days, hours, minutes or seconds"),
+        };
+        Expect("ago");
+        var count = ((long)bound).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var duration = string.Equals(designator, "D", StringComparison.Ordinal)
+            ? $"P{count}D"
+            : $"PT{count}{designator}";
+        return new LxAtom("age", source, field, Line, op, new LxText(duration, Line));
     }
 
     // "is a <type>": a field of a JSON type, or a list of one.

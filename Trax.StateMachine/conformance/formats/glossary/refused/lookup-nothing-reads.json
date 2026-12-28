@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "anyAuthenticated": true
+    }
+  },
+  "machines": {
+    "return": {
+      "ownedBy": "customer",
+      "noun": "return",
+      "start": "has a return",
+      "initial": "Draft",
+      "context": [
+        {
+          "name": "openedAt",
+          "type": "string",
+          "nullable": false,
+          "constraints": []
+        }
+      ],
+      "states": {
+        "Draft": "is a draft",
+        "Sent": "is sent"
+      },
+      "triggers": {
+        "Send": {
+          "phrase": "sends {subject}",
+          "reduce": {
+            "reduce": "keep"
+          },
+          "guard": "inWindow"
+        },
+        "Nudge": {
+          "phrase": "nudges {subject}",
+          "reduce": {
+            "reduce": "keep"
+          },
+          "guard": "fresh"
+        }
+      },
+      "guards": {
+        "inWindow": {
+          "holds": "was delivered less than 30 days ago",
+          "fails": "was delivered 30 days ago or more",
+          "rule": {
+            "rule": "age",
+            "source": "lookup",
+            "field": "deliveredAt",
+            "op": "lt",
+            "value": "P30D"
+          }
+        },
+        "fresh": {
+          "holds": "was opened in the last 2 hours",
+          "fails": "was opened more than 2 hours ago",
+          "rule": {
+            "rule": "age",
+            "source": "context",
+            "field": "openedAt",
+            "op": "lte",
+            "value": "PT2H"
+          }
+        }
+      },
+      "lookups": {
+        "deliveredAt": {
+          "type": "Shop.Lookups.DeliveredAt",
+          "example": "2026-11-20T12:00:00Z"
+        },
+        "orderTotal": {
+          "type": "Shop.Lookups.OrderTotal",
+          "example": 12
+        }
+      }
+    }
+  }
+}

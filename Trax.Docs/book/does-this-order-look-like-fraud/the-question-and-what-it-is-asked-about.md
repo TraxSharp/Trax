@@ -62,7 +62,8 @@ namespace Shopfront.Fraud;
 public record OrderRisk(string CustomerId, decimal Total, bool FirstOrder);
 ```
 
-A junction gathers it.
+A junction gathers it. It reads two values from Memory, the input and the priced cart, so its
+`Run` takes both.
 
 `Trains/PlaceOrder/Junctions/AssessRiskJunction.cs`:
 
@@ -71,27 +72,24 @@ using Microsoft.EntityFrameworkCore;
 using Shopfront.Data;
 using Shopfront.Fraud;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class AssessRiskJunction(IShopfrontDbContext db)
-    : EffectJunction<(PlaceOrderInput Order, PricedCart Cart), OrderRisk>
+internal sealed class AssessRiskJunction(IShopfrontDbContext db)
 {
-    public override async Task<OrderRisk> Run((PlaceOrderInput Order, PricedCart Cart) input)
+    public async Task<OrderRisk> Run(PlaceOrderInput order, PricedCart cart, CancellationToken ct)
     {
-        var ordered = await db.Orders.AnyAsync(
-            o => o.CustomerId == input.Order.CustomerId,
-            CancellationToken
-        );
-        return new OrderRisk(input.Order.CustomerId, input.Cart.Total, FirstOrder: !ordered);
+        var ordered = await db
+            .Orders.AnyAsync(o => o.CustomerId == order.CustomerId, ct)
+            .ConfigureAwait(false);
+        return new OrderRisk(order.CustomerId, cart.Total, FirstOrder: !ordered);
     }
 }
 ```
 
 ## SDK Reference
 
-> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [AddDecisionRecording](/docs/sdk-reference/configuration/add-decision-recording) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
+> [Gate](/docs/sdk-reference/train-methods/gate) | [Decide](/docs/sdk-reference/train-methods/decide) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [Write a decider](/docs/core/write-a-decider) | [Try a decider in shadow](/docs/core/try-a-decider-in-shadow) | [Test a train's decisions](/docs/core/test-train-decisions)
 
 ---
 

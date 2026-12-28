@@ -24,7 +24,7 @@ services:
 
   rabbitmq:
     container_name: trax_rabbitmq
-    image: rabbitmq:4-management@sha256:dbaf95088210b885b305e338e846d8d2ce7a2659d4b4005da8da02b885a71671
+    image: rabbitmq:4-management@sha256:55a4d0c7057da93a9888eaba861745a673c863b6fd161e2bb01f0de4802c1df5
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: trax

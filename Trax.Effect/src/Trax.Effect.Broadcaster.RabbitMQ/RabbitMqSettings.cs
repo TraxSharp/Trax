@@ -53,4 +53,52 @@ internal static class RabbitMqSettings
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    /// <summary>
+    /// Sets the signing keys and the transport opt-out from <c>{name}:SigningKey</c>,
+    /// <c>{name}:PreviousSigningKeys</c> and <c>{name}:AllowInsecureTransport</c>, where they are
+    /// set. A key is base64; the transport opt-out counts only as the word <see langword="true"/>.
+    /// </summary>
+    public static void ReadSigning(
+        IConfiguration configuration,
+        string name,
+        RabbitMqBroadcasterOptions options
+    )
+    {
+        var section = configuration.GetSection(name);
+        if (section["SigningKey"] is { Length: > 0 } key)
+            options.SigningKey = Decode(key, $"{name}:SigningKey", nameof(configuration));
+
+        var previous = section.GetSection("PreviousSigningKeys");
+        var texts = previous.GetChildren().Select(c => (c.Path, c.Value)).ToList();
+        if (texts.Count == 0 && previous.Value is { Length: > 0 } single)
+            texts.Add((previous.Path, single));
+        foreach (var (path, text) in texts)
+            if (!string.IsNullOrEmpty(text))
+                options.PreviousSigningKeys.Add(Decode(text, path, nameof(configuration)));
+
+        options.AllowInsecureTransport = string.Equals(
+            section["AllowInsecureTransport"],
+            "true",
+            StringComparison.OrdinalIgnoreCase
+        );
+    }
+
+    // The key itself never goes into the message.
+    private static byte[] Decode(string text, string path, string parameterName)
+    {
+        try
+        {
+            return Convert.FromBase64String(text.Trim());
+        }
+        catch (FormatException notBase64)
+        {
+            throw new ArgumentException(
+                $"{path} is not base64. Set it to the base64 of 32 or more random bytes "
+                    + "(openssl rand -base64 32).",
+                parameterName,
+                notBase64
+            );
+        }
+    }
 }

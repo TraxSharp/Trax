@@ -1,6 +1,6 @@
 ---
 title: TraxMigrate
-description: Reference for --trax-migrate, TRAX_MIGRATIONS, MigrateOnDeploy and RunTraxAsync, which let one image both migrate in a deploy step and serve.
+description: Reference for --trax-migrate, TRAX_MIGRATIONS, MigrateOnDeploy, Migrate and RunTraxAsync, which let one image both migrate in a deploy step and serve.
 type: reference
 area: data
 parent: Configuration
@@ -12,6 +12,7 @@ source:
   - Trax.Effect/src/Trax.Effect/Configuration/Deploy/TraxMigrate.cs
   - Trax.Effect/src/Trax.Effect/Configuration/Deploy/MigrateServeGate.cs
   - Trax.Effect/src/Trax.Effect.Data/Extensions/TraxDeployExtensions.cs
+  - Trax.Effect/src/Trax.Effect.Data/Services/DeployMigration/DevelopmentMigration.cs
 ---
 
 # TraxMigrate
@@ -24,6 +25,11 @@ same image once with `--trax-migrate` to migrate and exit before the new version
 ```csharp fragment
 public static TraxEffectBuilderWithData MigrateOnDeploy<TContext>(
     this TraxEffectBuilderWithData builder
+) where TContext : DbContext;
+
+public static TraxEffectBuilderWithData Migrate<TContext>(
+    this TraxEffectBuilderWithData builder,
+    bool atStartInDevelopment
 ) where TContext : DbContext;
 
 public static Task RunTraxAsync(
@@ -45,6 +51,7 @@ public static Task RunTraxAsync(
 | `Requested` | Whether this process's command line contains `--trax-migrate`. |
 | `RequestedIn(args)` | Whether `args` contain `--trax-migrate`. |
 | `MigrateOnDeploy<TContext>()` | Names one of the application's own contexts for a migrate process to bring up to date. |
+| `Migrate<TContext>(atStartInDevelopment)` | `MigrateOnDeploy<TContext>()`, and with `atStartInDevelopment: true` the same migration as a Development host starts. |
 | `RunTraxAsync(host, args)` | Runs the host as `host.RunAsync()` does, or, for a migrate process, migrates the named contexts and returns without starting it. A flag counts when it is in `args` or in the process's own command line, which is where registration reads it. |
 
 ## Behavior
@@ -68,6 +75,12 @@ registered, before configuration can be resolved. A process exporting its client
 instead, as [DomainDataContext](/docs/sdk-reference/configuration/domain-data-context)'s `EnsureSchemaCreatedAsync`
 does. It logs what each did and returns without starting the host, so no hosted service runs and nothing listens.
 A context named without an `IDbContextFactory<TContext>` registered throws, naming the registration to add.
+
+`Migrate<TContext>(atStartInDevelopment: true)` also brings the context up to date as a host starts, before any hosted
+service starts and before it serves, when the host's environment is Development. Outside Development, and in a host
+with no `IHostEnvironment`, it does nothing at start, and the deployment's migrate step does it. A process started to
+export its client manifest (`--trax-export-client`) or its deploy manifest (`--trax-export-deploy`) opens no database,
+and does not migrate at start either. `atStartInDevelopment: false` is `MigrateOnDeploy`.
 
 A host started with `--trax-migrate` that calls `app.Run()` rather than `RunTraxAsync` refuses to start, naming
 `RunTraxAsync`, so a migrate process never also starts the host's workers and listeners. On a `WebApplication`,

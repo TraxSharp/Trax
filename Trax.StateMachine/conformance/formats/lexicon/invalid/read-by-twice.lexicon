@@ -1,0 +1,11 @@
+# expect 10: 'Read by:' is already given at line 9
+Version: 1
+Actor: customer "a customer"
+  Roles: customer
+Actor: staff "a staff member"
+  Roles: staff
+Machine: return
+  Owned by: customer
+  Read by: staff
+  Read by: staff
+  State: Draft "is a draft"

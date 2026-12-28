@@ -57,6 +57,10 @@ public class InvokesStartupRefusalTests(StoreProvider provider)
             .And.Contain("plain junction PlainStep at step 1");
 
     [Test]
+    public void An_inline_step_and_a_class_with_a_Run_of_its_own_are_not_refused() =>
+        _host.NotNull().Problems<BoundStepMachine>().Should().BeEmpty();
+
+    [Test]
     public void An_IChain_over_a_non_effect_interface_is_refused() =>
         _host
             .NotNull()

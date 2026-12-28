@@ -15,7 +15,7 @@ public sealed record ClientManifestDocument
 
     /// <summary>
     /// The operation: a machine's field (<c>start</c>, an event, <c>get</c>, <c>changed</c>), runProgress's, or a
-    /// view's field.
+    /// view's field (for its query and its push alike).
     /// </summary>
     public required string Operation { get; init; }
 

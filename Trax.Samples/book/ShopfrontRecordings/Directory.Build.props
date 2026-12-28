@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Not part of the book. The recorder of the shop's demos on traxsharp.net: tests that start the
+    shop's hub and worker in the trax-test runner, drive them as the storefront does, and print
+    what came back. Like Shopfront it keeps Trax.Samples/Directory.Build.props out, and adds only
+    what every project in this repository does: a committed lockfile, restored in locked mode, and
+    the Trax.Analyzers profile (Trax.Docs/adr/0061).
+  -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <_RecordingsTraxAnalyzers>$(MSBuildThisFileDirectory)../../../Trax.Analyzers/Trax.Analyzers.InRepo.props</_RecordingsTraxAnalyzers>
+  </PropertyGroup>
+
+  <Import Project="$(_RecordingsTraxAnalyzers)" Condition="Exists('$(_RecordingsTraxAnalyzers)')" />
+
+  <ItemGroup Condition="Exists('$(_RecordingsTraxAnalyzers)')">
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
+  </ItemGroup>
+</Project>

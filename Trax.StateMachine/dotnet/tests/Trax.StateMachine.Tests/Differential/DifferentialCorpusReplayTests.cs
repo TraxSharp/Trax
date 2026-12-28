@@ -16,56 +16,60 @@ namespace Trax.StateMachine.Tests.Differential;
 public class DifferentialCorpusReplayTests
 {
     // A minimal turnstile corpus the C# engine reproduces exactly: a guarded transition (with input), a
-    // no-transition rejection (no input), and a guard-failed rejection.
+    // guard-failed rejection, and Locked + Push folded into noTransition.
     private const string MatchingCorpus = """
         {
+          "format": 2,
           "machine": "turnstile",
           "version": 1,
+          "givens": {
+            "locked": {"state":"Locked","context":{}}
+          },
+          "noTransition": {
+            "Locked": ["Push"]
+          },
           "cases": [
-            {
-              "given": { "machine": "turnstile", "version": 1, "state": "Locked", "context": {} },
-              "when": { "trigger": "Coin", "input": { "coin": "quarter" } },
-              "expect": { "outcome": "transitioned", "wire": "{\"machine\":\"turnstile\",\"version\":1,\"state\":\"Unlocked\",\"context\":{\"paidWith\":\"quarter\"}}" }
-            },
-            {
-              "given": { "machine": "turnstile", "version": 1, "state": "Locked", "context": {} },
-              "when": { "trigger": "Push" },
-              "expect": { "outcome": "rejected", "reason": "NO_TRANSITION" }
-            },
-            {
-              "given": { "machine": "turnstile", "version": 1, "state": "Locked", "context": {} },
-              "when": { "trigger": "Coin", "input": { "coin": "penny" } },
-              "expect": { "outcome": "rejected", "reason": "GUARD_FAILED" }
-            }
+            {"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"{\"machine\":\"turnstile\",\"version\":1,\"state\":\"Unlocked\",\"context\":{\"paidWith\":\"quarter\"}}"},
+            {"given":"locked","trigger":"Coin","input":{"coin":"penny"},"reason":"GUARD_FAILED"}
           ]
         }
         """;
 
     private const string WrongWireCorpus = """
         {
+          "format": 2,
           "machine": "turnstile",
           "version": 1,
+          "givens": { "locked": {"state":"Locked","context":{}} },
+          "noTransition": {},
           "cases": [
-            {
-              "given": { "machine": "turnstile", "version": 1, "state": "Locked", "context": {} },
-              "when": { "trigger": "Coin", "input": { "coin": "quarter" } },
-              "expect": { "outcome": "transitioned", "wire": "WRONG" }
-            }
+            {"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"WRONG"}
           ]
         }
         """;
 
     private const string WrongReasonCorpus = """
         {
+          "format": 2,
           "machine": "turnstile",
           "version": 1,
+          "givens": { "locked": {"state":"Locked","context":{}} },
+          "noTransition": {},
           "cases": [
-            {
-              "given": { "machine": "turnstile", "version": 1, "state": "Locked", "context": {} },
-              "when": { "trigger": "Push" },
-              "expect": { "outcome": "rejected", "reason": "WRONG" }
-            }
+            {"given":"locked","trigger":"Push","reason":"WRONG"}
           ]
+        }
+        """;
+
+    // A pair folded into noTransition that the engine does have an edge for: the replay must report it.
+    private const string WrongFoldCorpus = """
+        {
+          "format": 2,
+          "machine": "turnstile",
+          "version": 1,
+          "givens": { "locked": {"state":"Locked","context":{}} },
+          "noTransition": { "Locked": ["Coin"] },
+          "cases": []
         }
         """;
 
@@ -74,6 +78,56 @@ public class DifferentialCorpusReplayTests
     {
         var diffs = DifferentialCorpus.Replay(TestTurnstile.Machine, MatchingCorpus);
         diffs.Should().BeEmpty(string.Join('\n', diffs));
+    }
+
+    [Test]
+    public void Replay_flags_a_folded_pair_the_engine_does_not_answer_with_no_transition()
+    {
+        var diffs = DifferentialCorpus.Replay(TestTurnstile.Machine, WrongFoldCorpus);
+        diffs
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("Locked + Coin")
+            .And.Contain("oracle rejected NO_TRANSITION");
+    }
+
+    [Test]
+    public void Replay_refuses_a_corpus_of_any_other_format()
+    {
+        var unversioned = """{"machine":"turnstile","version":1,"cases":[]}""";
+        var future = MatchingCorpus.Replace(
+            "\"format\": 2",
+            "\"format\": 3",
+            StringComparison.Ordinal
+        );
+
+        DifferentialCorpus
+            .Replay(TestTurnstile.Machine, unversioned)
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("format null");
+        DifferentialCorpus
+            .Replay(TestTurnstile.Machine, future)
+            .Should()
+            .ContainSingle()
+            .Which.Should()
+            .Contain("format 3");
+    }
+
+    [Test]
+    public void Replay_refuses_a_case_naming_a_given_the_corpus_does_not_hold()
+    {
+        var corpus = WrongReasonCorpus.Replace(
+            "\"given\":\"locked\"",
+            "\"given\":\"elsewhere\"",
+            StringComparison.Ordinal
+        );
+
+        var replay = () => DifferentialCorpus.Replay(TestTurnstile.Machine, corpus);
+
+        replay.Should().Throw<InvalidDataException>().WithMessage("*elsewhere*");
     }
 
     [Test]
@@ -106,8 +160,7 @@ public class DifferentialCorpusReplayTests
             .NotNull()
             .AsArray()
             .Where(c =>
-                c.NotNull()["when"]
-                    .NotNull()["trigger"]
+                c.NotNull()["trigger"]
                     .NotNull()
                     .GetValue<string>()
                     .StartsWith("Fetching.", StringComparison.Ordinal)
@@ -116,9 +169,7 @@ public class DifferentialCorpusReplayTests
         outcomeCases
             .Should()
             .Contain(
-                c =>
-                    c.NotNull()["expect"].NotNull()["outcome"].NotNull().GetValue<string>()
-                    == "transitioned",
+                c => c.NotNull()["wire"] != null,
                 "the corpus must exercise the outcome reductions, not only their rejections"
             );
 
@@ -139,22 +190,21 @@ public class DifferentialCorpusReplayTests
             .And.Contain(RefusalCode.NoTransition.ToWire());
     }
 
-    // A reminder corpus with a timer case: Review fires its timer into Expired; Idle has no timer.
+    // A reminder corpus with a timer case: Review fires its timer into Expired; Idle has no timer, folded.
     private const string TimerCorpus = """
         {
+          "format": 2,
           "machine": "reminder",
           "version": 1,
+          "givens": {
+            "idle": {"state":"Idle","context":{}},
+            "review": {"state":"Review","context":{}}
+          },
+          "noTransition": {
+            "Idle": ["Review.after"]
+          },
           "cases": [
-            {
-              "given": { "machine": "reminder", "version": 1, "state": "Review", "context": {} },
-              "when": { "trigger": "Review.after" },
-              "expect": { "outcome": "transitioned", "wire": "{\"machine\":\"reminder\",\"version\":1,\"state\":\"Expired\",\"context\":{}}" }
-            },
-            {
-              "given": { "machine": "reminder", "version": 1, "state": "Idle", "context": {} },
-              "when": { "trigger": "Review.after" },
-              "expect": { "outcome": "rejected", "reason": "NO_TRANSITION" }
-            }
+            {"given":"review","trigger":"Review.after","wire":"{\"machine\":\"reminder\",\"version\":1,\"state\":\"Expired\",\"context\":{}}"}
           ]
         }
         """;

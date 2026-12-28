@@ -7,7 +7,7 @@ namespace Trax.Samples.EnergyHub.E2E.HubTests;
 
 /// <summary>
 /// The hub schedules and queues, and leaves execution to the Worker process: it registers
-/// <c>PostgresJobSubmitter</c> through <c>OverrideSubmitter</c>, so no local worker starts, and
+/// <c>PostgresJobSubmitter</c> through <c>QueueForWorkers()</c>, so no local worker starts, and
 /// the worker is where <c>LocalWorkerService</c> runs.
 /// </summary>
 [TestFixture]

@@ -30,7 +30,8 @@ public sealed record BuiltMachine<TState, TTrigger>(
     /// <summary>
     /// Finds the events that take <paramref name="snapshot"/> to the state <paramref name="target"/> with the page's
     /// fields applied, as <see cref="IrMachine.Plan"/> does for the machine built from this one's IR. Every custom rule
-    /// of a compiled machine has its handler, so it never answers <see cref="PlanResult.Undetermined"/>. Never throws.
+    /// of a compiled machine has its handler, so it answers <see cref="PlanResult.Undetermined"/> only on an edge whose
+    /// rule reads the time of the move, which a plan has none of. Never throws.
     /// </summary>
     /// <param name="snapshot">Where the server is.</param>
     /// <param name="target">The state the page is in.</param>
@@ -54,12 +55,19 @@ public sealed record BuiltMachine<TState, TTrigger>(
             .Where(t => t.Kind == TriggerKind.Client && fired.Contains(t.Name))
             .Select(t => t.Name)
             .ToHashSet(StringComparer.Ordinal);
+        // A plan has no time of the move, so an edge whose rule reads it is left to the server.
+        var timed = Definition
+            .Transitions.Where(t =>
+                t.GuardWithFacts is not null || t.Checks.Any(c => c.GuardWithFacts is not null)
+            )
+            .Select(t => (t.From.ToString().NotNull(), t.Trigger.ToString().NotNull()))
+            .ToHashSet();
         return EventPlanner.Plan(
             new PlanGraph(
                 states.Count,
                 states.Contains,
                 clientTriggers.Contains,
-                static (_, _) => true,
+                (state, trigger) => !timed.Contains((state, trigger)),
                 Engine.Advance,
                 Engine.Serialize
             ),
@@ -185,6 +193,54 @@ public sealed record BuiltMachine<TState, TTrigger>(
     /// entry declared no rule.
     /// </summary>
     internal MachineRules Rules { get; init; } = MachineRules.None;
+
+    /// <summary>The <see cref="IMachineLookup"/> type bound to each lookup the machine's rules read, by name.</summary>
+    internal IReadOnlyDictionary<string, Type> Lookups { get; init; } =
+        new Dictionary<string, Type>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The context fields each lookup bound with <c>LookupFrom</c> is given, in order, by name: the host runs the
+    /// delegate registered under that name with their values.
+    /// </summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> LookupParameters { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether a move out of <paramref name="state"/> on <paramref name="trigger"/> reads what a client lacks: the time
+    /// of the move, or a lookup; with <paramref name="clock"/>, a lookup only.
+    /// </summary>
+    internal bool ReadsFacts(string state, string trigger, bool clock) =>
+        Declarative is not null
+        && Declarative
+            .Transitions.Where(t =>
+                string.Equals(t.From.ToString(), state, StringComparison.Ordinal)
+                && string.Equals(t.Trigger.ToString(), trigger, StringComparison.Ordinal)
+            )
+            .SelectMany(t => t.Checks.Select(c => c.Rule).Prepend(t.Guard))
+            .Any(r =>
+                clock
+                    ? Trax.StateMachine.Rules.LookupNames(r).Any()
+                    : Trax.StateMachine.Rules.ReadsFacts(r)
+            );
+
+    /// <summary>
+    /// The lookups the moves out of <paramref name="state"/> on <paramref name="trigger"/> read, in their guards and
+    /// checks: what the host fetches before such a move.
+    /// </summary>
+    internal IReadOnlyList<string> LookupsFor(string state, string trigger) =>
+        Declarative is null
+            ? []
+            :
+            [
+                .. Declarative
+                    .Transitions.Where(t =>
+                        string.Equals(t.From.ToString(), state, StringComparison.Ordinal)
+                        && string.Equals(t.Trigger.ToString(), trigger, StringComparison.Ordinal)
+                    )
+                    .SelectMany(t => t.Checks.Select(c => c.Rule).Prepend(t.Guard))
+                    .SelectMany(Trax.StateMachine.Rules.LookupNames)
+                    .Distinct(StringComparer.Ordinal),
+            ];
 
     /// <summary>
     /// The triggers with an edge whose guard or reducer is a delegate rather than a declarative rule or reduction,

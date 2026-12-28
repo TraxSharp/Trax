@@ -17,8 +17,8 @@ namespace Trax.Effect.Data.Services.DomainContext;
 public static class DomainDataContextServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers a domain data context behind its companion interface, using a pooled context factory
-    /// plus a scoped resolver bound to <typeparamref name="TInterface"/>.
+    /// Registers a domain data context behind its companion interface: a context factory, and
+    /// <typeparamref name="TInterface"/> as a scoped service created from it.
     /// </summary>
     /// <typeparam name="TInterface">The companion interface, e.g. <c>ICatalogDbContext</c>.</typeparam>
     /// <typeparam name="TContext">The concrete context, e.g. <c>CatalogDbContext</c>.</typeparam>
@@ -27,10 +27,20 @@ public static class DomainDataContextServiceCollectionExtensions
     /// Configures the EF provider, e.g. <c>options =&gt; options.UseNpgsql(connectionString)</c>.
     /// </param>
     /// <remarks>
-    /// Pooling keeps per-request allocation low; the scoped resolver hands application code a
-    /// short-lived instance through the interface. This shape (factory + scoped resolver) avoids the
-    /// duplicate-options registration error from combining <c>AddPooledDbContextFactory</c> with
-    /// <c>AddDbContext</c> for the same type.
+    /// <para>
+    /// A context whose public constructors take only its options is pooled. A context with a
+    /// constructor that takes anything else (the caller an owner-scope query filter reads, for one)
+    /// is never pooled: a pooled context is built once from its options alone and handed to one
+    /// scope after another, so a filter reading per-scope state would see the wrong caller, or
+    /// none. Such a context gets a scoped factory instead, which builds each context in the scope
+    /// that resolves it, with that scope's services. With two constructors, mark the one the
+    /// container uses <c>[ActivatorUtilitiesConstructor]</c>.
+    /// </para>
+    /// <para>
+    /// On PostgreSQL, a <see cref="DomainDataContext{TSelf}"/> whose provider options name no
+    /// migrations history table keeps its EF migrations history in its own schema, beside its
+    /// tables, rather than in the database's default schema.
+    /// </para>
     /// </remarks>
     public static IServiceCollection AddDomainDataContext<TInterface, TContext>(
         this IServiceCollection services,
@@ -42,7 +52,17 @@ public static class DomainDataContextServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configureProvider);
 
-        services.AddPooledDbContextFactory<TContext>(configureProvider);
+        if (DomainContextConstruction.TakesServices(typeof(TContext)))
+            services.AddDbContextFactory<TContext>(configureProvider, ServiceLifetime.Scoped);
+        else
+            services.AddPooledDbContextFactory<TContext>(options =>
+            {
+                configureProvider(options);
+                // A pooled context's options are frozen before OnConfiguring could place the
+                // history table, so it is placed here.
+                DomainContextConstruction.PlaceMigrationsHistory<TContext>(options);
+            });
+
         services.AddScoped<TInterface>(sp =>
             sp.GetRequiredService<IDbContextFactory<TContext>>().CreateDbContext()
         );

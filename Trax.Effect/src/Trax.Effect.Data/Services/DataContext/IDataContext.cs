@@ -235,6 +235,13 @@ public interface IDataContext : IEffectProvider, IAsyncDisposable
     DbSet<Effect.Models.MachinePolicyFire.MachinePolicyFire> MachinePolicyFires =>
         ((DbContext)this).Set<Effect.Models.MachinePolicyFire.MachinePolicyFire>();
 
+    /// <summary>
+    /// Every read of a state-machine instance by someone other than its owner (<c>trax.machine_read</c>): who read whose
+    /// instance, how and when. Written by the read itself; nothing deletes a row.
+    /// </summary>
+    DbSet<Effect.Models.MachineRead.MachineRead> MachineReads =>
+        ((DbContext)this).Set<Effect.Models.MachineRead.MachineRead>();
+
     #endregion
 
     /// <summary>

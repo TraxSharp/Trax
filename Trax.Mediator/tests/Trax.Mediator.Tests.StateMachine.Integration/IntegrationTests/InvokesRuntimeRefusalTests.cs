@@ -83,7 +83,8 @@ public class InvokesRuntimeRefusalTests(StoreProvider provider)
 
         var applied = machine.ApplyOutcome(
             running,
-            new InvokeOutcome.Done(new JsonObject { ["artifact"] = "a", ["apiKey"] = "secret" })
+            new InvokeOutcome.Done(new JsonObject { ["artifact"] = "a", ["apiKey"] = "secret" }),
+            Facts.None
         );
 
         applied
@@ -96,7 +97,7 @@ public class InvokesRuntimeRefusalTests(StoreProvider provider)
             .Contain("[TraxSensitive]");
 
         machine
-            .ApplyOutcome(running, new InvokeOutcome.Failed())
+            .ApplyOutcome(running, new InvokeOutcome.Failed(), Facts.None)
             .Should()
             .BeOfType<AdvanceResult.Transitioned>(
                 "a failure carries no output, so it still applies"

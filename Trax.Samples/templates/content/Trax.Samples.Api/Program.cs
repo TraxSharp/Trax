@@ -26,15 +26,6 @@
 
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
-using Trax.Api.Auth.ApiKey;
-using Trax.Api.Extensions;
-using Trax.Api.GraphQL.Extensions;
-using Trax.Effect.Data.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
 using Trax.Samples.Api.Auth;
 using Trax.Samples.Api.Data;
 

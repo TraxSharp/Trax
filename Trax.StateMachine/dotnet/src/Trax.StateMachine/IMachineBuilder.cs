@@ -43,6 +43,16 @@ public interface IMachineBuilder<TState, TTrigger>
         Action<IDifferentialBuilder<TState, TTrigger>> configure
     );
 
+    /// <summary>
+    /// The context of every state that declares none: a state without its own <c>Context</c> or <c>Holds</c> is
+    /// built as if it called <see cref="IStateBuilder{TState,TTrigger}.Context{TContext}"/> with
+    /// <typeparamref name="TContext"/>. A state that declares one keeps its own, and <c>Context()</c> declares an
+    /// empty one.
+    /// </summary>
+    /// <typeparam name="TContext">The context record most states share.</typeparam>
+    IMachineBuilder<TState, TTrigger> Context<TContext>() =>
+        throw new NotSupportedException($"{GetType().Name} does not support a default context.");
+
     /// <summary>Begin configuring transitions and rules for a state.</summary>
     IStateBuilder<TState, TTrigger> In(TState state);
 
@@ -83,6 +93,33 @@ public interface IMachineBuilder<TState, TTrigger>
         throw new NotSupportedException(
             $"{GetType().Name} does not support custom guard handlers."
         );
+
+    /// <summary>
+    /// Bind the <see cref="IMachineLookup"/> type the host runs for the lookup <paramref name="name"/>, which a guard
+    /// reads with <see cref="Rules.Lookup(string)"/>. The host resolves it from the request's services before each move
+    /// whose rules read it. Build refuses a machine that reads a lookup with no type bound.
+    /// </summary>
+    IMachineBuilder<TState, TTrigger> Lookup(string name, Type lookupType) =>
+        throw new NotSupportedException($"{GetType().Name} does not support lookups.");
+
+    /// <summary>
+    /// Declare the lookup <paramref name="name"/>, which a guard reads with <see cref="Rules.Lookup(string)"/>, as the
+    /// typed delegate the host registers under that name (<c>AddStateMachines(o =&gt; o.Lookup(name, ...))</c>), given
+    /// the values of the context fields <paramref name="from"/> names, in order. The host parses each into the
+    /// delegate's parameter type and runs it as the instance's owner; a field that is null or does not parse fails
+    /// every rule that reads the lookup. Build refuses a field the context of a state whose moves read it lacks.
+    /// </summary>
+    /// <typeparam name="TContext">The context record the fields are read from.</typeparam>
+    /// <param name="name">The lookup's name.</param>
+    /// <param name="from">The context fields the delegate is given, at least one.</param>
+    IMachineBuilder<TState, TTrigger> LookupFrom<TContext>(
+        string name,
+        params Expression<Func<TContext, object?>>[] from
+    ) => throw new NotSupportedException($"{GetType().Name} does not support lookups.");
+
+    /// <summary>Bind <typeparamref name="TLookup"/> as the lookup <paramref name="name"/>.</summary>
+    IMachineBuilder<TState, TTrigger> Lookup<TLookup>(string name)
+        where TLookup : IMachineLookup => Lookup(name, typeof(TLookup));
 
     /// <summary>
     /// Bind the C# handler for a <see cref="Reduction.Custom"/> named <paramref name="name"/>: it receives
@@ -204,4 +241,27 @@ public interface IMachineBuilder<TState, TTrigger>
     /// <param name="rule">Declares the discard's rule.</param>
     IMachineBuilder<TState, TTrigger> Discard(Action<IReadRuleBuilder> rule) =>
         throw new NotSupportedException($"{GetType().Name} does not support Discard.");
+
+    /// <summary>
+    /// Let a caller in any of <paramref name="roles"/> read every owner's instances: open one through <c>get</c>,
+    /// follow it through the push (<c>&lt;machine&gt;Changed</c>), and list them in a view. Owners keep reading their
+    /// own under <see cref="Get"/> and <see cref="Watch"/>. It grants reading only: a move stays the owner's. Every such
+    /// read is recorded (<c>trax.machine_read</c>: who read whose instance, how and when), and a store that cannot
+    /// record one serves none. A machine that does not call it lets nobody read an instance they do not own.
+    /// </summary>
+    /// <param name="roles">The roles, at least one; a caller holding any of them reads every instance.</param>
+    IMachineBuilder<TState, TTrigger> ReadBy(params string[] roles) =>
+        throw new NotSupportedException($"{GetType().Name} does not support ReadBy.");
+
+    /// <summary>
+    /// Let a caller in any of <paramref name="roles"/> fire <paramref name="trigger"/> on every owner's instances, as
+    /// staff accept a customer's return. Each role must also be granted <see cref="ReadBy"/>, and the trigger's own rule
+    /// must admit the caller as it does for an owner. Every such move is recorded (<c>trax.machine_read</c>, via
+    /// <c>move:&lt;trigger&gt;</c>) before it is made, and a store that cannot record one makes none. Every other
+    /// trigger moves only the caller's own instance.
+    /// </summary>
+    /// <param name="trigger">The trigger the roles fire on any owner's instance.</param>
+    /// <param name="roles">The roles, at least one, each also granted <see cref="ReadBy"/>.</param>
+    IMachineBuilder<TState, TTrigger> MovedBy(TTrigger trigger, params string[] roles) =>
+        throw new NotSupportedException($"{GetType().Name} does not support MovedBy.");
 }

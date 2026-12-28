@@ -20,6 +20,8 @@ namespace Trax.Api.Auth
         public bool IsAuthenticated { get; }
         public bool IsTrusted { get; }
         public Trax.Api.Auth.TraxPrincipal? Principal { get; }
+        public string? UserKey { get; }
+        public bool IsInRole(string role) { }
     }
     public class TraxPrincipal : System.IEquatable<Trax.Api.Auth.TraxPrincipal>
     {

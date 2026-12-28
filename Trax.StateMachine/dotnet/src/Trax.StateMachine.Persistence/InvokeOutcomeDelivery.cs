@@ -777,7 +777,7 @@ internal sealed class InvokeOutcomeDelivery(
     )
     {
         problem = null;
-        switch (machine.ApplyOutcome(current, outcome))
+        switch (machine.ApplyOutcome(current, outcome, new Facts(clock.GetUtcNow())))
         {
             case AdvanceResult.Transitioned transitioned:
                 var next = transitioned.Snapshot;

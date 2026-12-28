@@ -16,6 +16,9 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="KubernetesClient" />
+    <!-- Overrides the vulnerable YamlDotNet KubernetesClient pulls transitively
+         (GHSA-r5w3-c3gf-w53h). Direct so Dependabot keeps it current. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>

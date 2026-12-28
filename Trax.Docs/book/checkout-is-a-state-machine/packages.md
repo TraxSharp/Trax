@@ -13,8 +13,8 @@ follows: book/checkout-is-a-state-machine/where-it-lives
 # 12.3 Packages
 
 The library takes `Trax.StateMachine.Persistence`, which holds machines and stores their
-instances. The hub serves them, which needs persisted operations, and reports a run's progress
-while a machine waits on it. The tests check the machine against its exported definition.
+instances. The hub serves them, which needs persisted operations. The tests check the machine
+against its exported definition.
 
 ```xml file=Directory.Packages.props
 <Project>
@@ -29,6 +29,7 @@ while a machine waits on it. The tests check the machine against its exported de
     <PackageVersion Include="Trax.Api.Dashboard" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL.PersistedOperations" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -162,6 +163,7 @@ while a machine waits on it. The tests check the machine against its exported de
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="Trax.Api.GraphQL.Testing" />
     <PackageReference Include="Trax.Core.Testing" />
     <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />

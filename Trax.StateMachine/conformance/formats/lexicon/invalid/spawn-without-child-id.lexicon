@@ -1,0 +1,20 @@
+# expect 13: writes the child's id into 'parcelId', which must be a context field of Shipping
+Version: 1
+Actor: customer "a customer"
+  Roles: customer
+Machine: order
+  Owned by: customer
+  Context: note is a string
+  State: Placed    "is placed"
+  State: Shipping  "is shipping"
+  State: Delivered "is delivered"
+  Trigger: Ship "ships {subject}"
+    Keeps
+  Spawns: parcel in Shipping
+    Outcome: "the parcel arrives" when it is done
+    Outcome: "the parcel is lost" when it fails
+    Outcome: "the parcel is called off" when it is called off
+Machine: parcel
+  Owned by: customer
+  State: Packed  "is packed"
+  State: Arrived "has arrived" ends

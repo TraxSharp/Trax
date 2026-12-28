@@ -1,30 +1,25 @@
 using Shopfront.Trains.FulfilOrder.Models;
 using Shopfront.Warehouse;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.FulfilOrder.Junctions;
 
 internal sealed class PackOrderJunction(IWarehouse warehouse, ILogger<PackOrderJunction> logger)
-    : EffectJunction<(FulfilOrderInput Order, ShippingLabel Label), FulfilOrderOutput>
 {
-    public override async Task<FulfilOrderOutput> Run(
-        (FulfilOrderInput Order, ShippingLabel Label) input
+    public async Task<FulfilOrderOutput> Run(
+        FulfilOrderInput order,
+        ShippingLabel label,
+        CancellationToken ct
     )
     {
-        logger.LogInformation("Packing order {OrderId}", input.Order.OrderId);
+        logger.LogInformation("Packing order {OrderId}", order.OrderId);
         await warehouse
-            .Pack(
-                input.Order.OrderId,
-                input.Order.Items,
-                input.Label.TrackingNumber,
-                CancellationToken
-            )
+            .Pack(order.OrderId, order.Items, label.TrackingNumber, ct)
             .ConfigureAwait(false);
         logger.LogInformation(
             "Packed order {OrderId} as {TrackingNumber}",
-            input.Order.OrderId,
-            input.Label.TrackingNumber
+            order.OrderId,
+            label.TrackingNumber
         );
-        return new FulfilOrderOutput(input.Order.OrderId, input.Label.TrackingNumber);
+        return new FulfilOrderOutput(order.OrderId, label.TrackingNumber);
     }
 }

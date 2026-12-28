@@ -525,6 +525,7 @@ namespace Trax.Core.Monad
         public System.Type? In { get; init; }
         public System.Type? Junction { get; init; }
         public Trax.Core.Monad.ChainStepKind Kind { get; init; }
+        public string? Name { get; init; }
         public System.Type? Out { get; init; }
     }
     public enum ChainStepKind
@@ -568,6 +569,7 @@ namespace Trax.Core.Monad
         public Trax.Core.Monad.Monad<TInput, TReturn> AddServices<T1, T2, T3, T4, T5>(T1 service1, T2 service2, T3 service3, T4 service4, T5 service5) { }
         public Trax.Core.Monad.Monad<TInput, TReturn> AddServices<T1, T2, T3, T4, T5, T6>(T1 service1, T2 service2, T3 service3, T4 service4, T5 service5, T6 service6) { }
         public Trax.Core.Monad.Monad<TInput, TReturn> AddServices<T1, T2, T3, T4, T5, T6, T7>(T1 service1, T2 service2, T3 service3, T4 service4, T5 service5, T6 service6, T7 service7) { }
+        public Trax.Core.Train.MonadTask<TInput, TReturn> Chain(string name, System.Delegate step) { }
         public Trax.Core.Train.MonadTask<TInput, TReturn> Chain<TJunction>()
             where TJunction :  class { }
         public Trax.Core.Train.MonadTask<TInput, TReturn> Chain<TJunction>(TJunction junctionInstance)
@@ -624,6 +626,7 @@ namespace Trax.Core.Train
         public Trax.Core.Train.MonadTask<TInput, TReturn> AddServices<T1, T2, T3, T4, T5, T6>(T1 s1, T2 s2, T3 s3, T4 s4, T5 s5, T6 s6) { }
         public Trax.Core.Train.MonadTask<TInput, TReturn> AddServices<T1, T2, T3, T4, T5, T6, T7>(T1 s1, T2 s2, T3 s3, T4 s4, T5 s5, T6 s6, T7 s7) { }
         public System.Threading.Tasks.Task<Trax.Core.Monad.Monad<TInput, TReturn>> AsTask() { }
+        public Trax.Core.Train.MonadTask<TInput, TReturn> Chain(string name, System.Delegate step) { }
         public Trax.Core.Train.MonadTask<TInput, TReturn> Chain<TJunction>()
             where TJunction :  class { }
         public Trax.Core.Train.MonadTask<TInput, TReturn> Chain<TJunction>(TJunction instance)
@@ -677,6 +680,7 @@ namespace Trax.Core.Train
         protected Trax.Core.Monad.Monad<TInput, TReturn> AddServices<T1, T2, T3, T4, T5>(T1 s1, T2 s2, T3 s3, T4 s4, T5 s5) { }
         protected Trax.Core.Monad.Monad<TInput, TReturn> AddServices<T1, T2, T3, T4, T5, T6>(T1 s1, T2 s2, T3 s3, T4 s4, T5 s5, T6 s6) { }
         protected Trax.Core.Monad.Monad<TInput, TReturn> AddServices<T1, T2, T3, T4, T5, T6, T7>(T1 s1, T2 s2, T3 s3, T4 s4, T5 s5, T6 s6, T7 s7) { }
+        protected Trax.Core.Train.MonadTask<TInput, TReturn> Chain(string name, System.Delegate step) { }
         protected Trax.Core.Train.MonadTask<TInput, TReturn> Chain<TJunction>()
             where TJunction :  class { }
         protected Trax.Core.Train.MonadTask<TInput, TReturn> Chain<TJunction>(TJunction instance)

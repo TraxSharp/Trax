@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Records real `trax deploy` runs for the home page's deploy replay (Trax.Website's DeployReplay): what the CLI
+# Records real `trax deploy` runs for the home page's deploy replay (Trax.Website's ReleaseStory and ReachMap): what the CLI
 # printed and when, every pod or container of the app as it started, became ready and went away, a health probe of
 # the app five times a second, the state of a run the deploy has to wait for, and for "who can reach what" the network
 # checks and their answers. Nothing is shaped for the page here; deploy.mjs turns what this writes into the website's

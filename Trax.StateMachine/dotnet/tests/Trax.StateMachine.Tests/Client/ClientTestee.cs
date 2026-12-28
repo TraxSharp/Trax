@@ -49,6 +49,14 @@ public sealed class ClientTestee : IAsyncDisposable
 
     // A view holds a context as deep as a stored snapshot may nest (64 levels) inside the answer around it, past
     // System.Text.Json's default writing depth of 64.
+    // The device's clock a transcript fixes with `now`, or the system's.
+    private static FixedNow? Clock(JsonNode? now) =>
+        now is JsonValue at
+            ? new FixedNow(
+                DateTimeOffset.Parse(at.GetValue<string>(), CultureInfo.InvariantCulture)
+            )
+            : null;
+
     private static readonly System.Text.Json.JsonSerializerOptions Writing = new()
     {
         RespectNullableAnnotations = false,
@@ -285,6 +293,7 @@ public sealed class ClientTestee : IAsyncDisposable
                     StartInput = request["startInput"]?.DeepClone(),
                     NewRequestId = newRequestId,
                     RetryDelays = Delays(request["retryDelays"]),
+                    Time = Clock(request["now"]),
                 }
             );
             return new Built(socket, server, controller, newRequestId, Code: null);

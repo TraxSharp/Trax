@@ -34,7 +34,8 @@ everything before it. The full behaviour, every outcome and every refusal, is in
 The train is a `ServiceTrain` behind an interface, and the interface is the name the machine invokes it by.
 
 - Make every junction an `EffectJunction`, inside a `Parallel` branch or a routing step's tracks too. Only an
-  `EffectJunction` reads the run's cancel flag, so leaving the state can stop the run on another host.
+  `EffectJunction` reads the run's cancel flag, so leaving the state can stop the run on another host. An inline
+  step, or a class with a `Run` of its own and no junction base, already runs as one.
 - Make every junction safe to repeat. Queueing a run is exactly once, but a run can execute more than once. An
   irreversible step inside the train takes its own claim; nothing checks this for you.
 - Give it an output record with properties, not a tuple. Its fields are what the outcome's guards and reductions

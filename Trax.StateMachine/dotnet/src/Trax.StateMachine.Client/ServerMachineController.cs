@@ -368,6 +368,8 @@ public sealed class ServerMachineController : IDisposable
         var view = View;
         if (view.Snapshot is not { } shown || view.Status == MachineStatus.Stopped)
             return false;
+        if (Clocked(shown.State, trigger) is { } clocked)
+            return clocked.CanFire(shown, trigger, input, Now());
         if (!Predicts(shown.State, trigger))
             return Available(shown).Contains(trigger, StringComparer.Ordinal);
         return _predictor.CanFire(shown, trigger, input);
@@ -1620,8 +1622,20 @@ public sealed class ServerMachineController : IDisposable
         && !_shape.EffectTriggers.Contains(trigger)
         && (_predictor is not IPartialPredictor partial || partial.Predicts(state, trigger));
 
+    // The predictor that predicts `trigger` from `state` with the device's clock, when the event rests on the time of
+    // the move and nothing else it lacks; null for any other.
+    private IPartialPredictor? Clocked(string state, string trigger) =>
+        _predictor is IPartialPredictor partial
+        && !_shape.EffectTriggers.Contains(trigger)
+        && partial.Clocked(state, trigger)
+            ? partial
+            : null;
+
+    private Facts Now() => new(_time.GetUtcNow());
+
     // The confirmed snapshot with every pending event the predictor allows applied in order, up to the first one bound to
-    // the effect or resting on a custom rule it cannot evaluate: what the page will show if the server agrees.
+    // the effect or resting on a custom rule it cannot evaluate: what the page will show if the server agrees. An event
+    // that reads the time is shown as the device's clock has it.
     private Snapshot? Predicted()
     {
         if (_confirmed is null || _status == MachineStatus.Stopped || _predictor is null)
@@ -1629,12 +1643,14 @@ public sealed class ServerMachineController : IDisposable
         var shown = _confirmed;
         foreach (var queued in _queue)
         {
-            if (!Predicts(shown.State, queued.Trigger))
+            AdvanceResult result;
+            if (Clocked(shown.State, queued.Trigger) is { } clocked)
+                result = clocked.Advance(shown, queued.Trigger, queued.Input?.DeepClone(), Now());
+            else if (Predicts(shown.State, queued.Trigger))
+                result = _predictor.Advance(shown, queued.Trigger, queued.Input?.DeepClone());
+            else
                 break;
-            if (
-                _predictor.Advance(shown, queued.Trigger, queued.Input?.DeepClone())
-                is AdvanceResult.Transitioned next
-            )
+            if (result is AdvanceResult.Transitioned next)
                 shown = next.Snapshot;
         }
         return shown;

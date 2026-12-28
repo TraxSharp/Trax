@@ -66,16 +66,6 @@ namespace Shopfront.Trains.LowStockCheck;
 public record LowStockCheckOutput(IReadOnlyList<string> LowSkus);
 ```
 
-`Trains/LowStockCheck/ILowStockCheckTrain.cs`:
-
-```csharp compile=app file=Trains/LowStockCheck/ILowStockCheckTrain.cs
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.LowStockCheck;
-
-public interface ILowStockCheckTrain : IServiceTrain<LowStockCheckInput, LowStockCheckOutput>;
-```
-
 `Trains/LowStockCheck/Junctions/FindLowStockJunction.cs`:
 
 ```csharp compile=app file=Trains/LowStockCheck/Junctions/FindLowStockJunction.cs
@@ -132,9 +122,7 @@ using Trax.Effect.Services.ServiceTrain;
 
 namespace Shopfront.Trains.LowStockCheck;
 
-public class LowStockCheckTrain
-    : ServiceTrain<LowStockCheckInput, LowStockCheckOutput>,
-        ILowStockCheckTrain
+public partial class LowStockCheckTrain : ServiceTrain<LowStockCheckInput, LowStockCheckOutput>
 {
     protected override Task<Either<Exception, LowStockCheckOutput>> Junctions() =>
         Chain<FindLowStockJunction>().Chain<NotifyStaffJunction>().Resolve();
@@ -150,7 +138,6 @@ The notifier is registered with the rest of the shop.
 
 ```csharp compile=app file=Extensions/ShopfrontServiceCollectionExtensions.cs
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Data;
 using Shopfront.Failures;
 using Shopfront.Fraud;
@@ -170,15 +157,10 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
             .AddSingleton<IPaymentProvider, FakePaymentProvider>()
             .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()

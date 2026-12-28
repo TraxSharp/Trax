@@ -19,13 +19,27 @@ public partial class Monad<TInput, TReturn>
     /// Used internally by ShortCircuitChain and other dispatch points that need both
     /// the updated monad and the raw junction result.
     /// </summary>
-    internal async Task<(
-        Monad<TInput, TReturn> Monad,
-        Either<Exception, TOut> Result
-    )> ChainJunction<TJunction, TIn, TOut>(
-        TJunction junction,
-        Either<Exception, TIn> previousJunction
-    )
+    internal Task<(Monad<TInput, TReturn> Monad, Either<Exception, TOut> Result)> ChainJunction<
+        TJunction,
+        TIn,
+        TOut
+    >(TJunction junction, Either<Exception, TIn> previousJunction)
+        where TJunction : IJunction<TIn, TOut> =>
+        RunJunction<TJunction, TIn, TOut>(
+            junction,
+            previousJunction,
+            ChainNodeScope.JunctionKey(typeof(TJunction))
+        );
+
+    /// <summary>
+    /// Runs a junction whose step is numbered under <paramref name="key"/>: its type's name, or a
+    /// bound step's name.
+    /// </summary>
+    internal async Task<(Monad<TInput, TReturn> Monad, Either<Exception, TOut> Result)> RunJunction<
+        TJunction,
+        TIn,
+        TOut
+    >(TJunction junction, Either<Exception, TIn> previousJunction, string key)
         where TJunction : IJunction<TIn, TOut>
     {
         if (Exception is not null)
@@ -37,7 +51,7 @@ public partial class Monad<TInput, TReturn>
             return (this, shared);
         }
 
-        var node = Nodes.Next(ChainNodeScope.JunctionKey(typeof(TJunction)));
+        var node = Nodes.Next(key);
         ChainGraph.Enter(node, BranchPath);
 
         if (BranchPath is not null)
@@ -71,7 +85,7 @@ public partial class Monad<TInput, TReturn>
             // default(Either) holds no value. Only Junction's own check may put a null on the
             // right, so an empty result is a failure, not a null answer.
             var empty = new TrainException(
-                $"Junction '{typeof(TJunction).ReadableName()}' returned an empty Either, on "
+                $"Junction '{key}' returned an empty Either, on "
                     + "neither track. Return a value or an exception."
             );
             Exception ??= empty;
@@ -202,6 +216,9 @@ public partial class Monad<TInput, TReturn>
     private Task<Monad<TInput, TReturn>> ChainAsync<TJunction>()
         where TJunction : class
     {
+        if (BoundRun.OfClass(typeof(TJunction)) is { } bound)
+            return ChainBoundClassAsync<TJunction>(bound);
+
         if (Exception is not null)
             return Task.FromResult(this);
 
@@ -343,6 +360,12 @@ public partial class Monad<TInput, TReturn>
         try
         {
             (tIn, tOut) = ReflectionHelpers.ExtractJunctionTypeArguments<TJunction>();
+        }
+        catch (InvalidOperationException)
+            when (built && kind == ChainStepKind.Chain && BoundRun.OfClass(junction) is { } bound)
+        {
+            // A class with a Run method of its own, whose parameters are bound one by one.
+            return RecordBound(kind, bound, junction);
         }
         catch (InvalidOperationException)
         {

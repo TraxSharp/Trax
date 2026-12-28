@@ -69,14 +69,16 @@ public interface IMachine
     /// <summary>
     /// The machine's committed differential corpus (the TypeScript oracle's golden JSON), or null if it ships
     /// none. A host replays it at startup via <see cref="SelfCheck"/> to prove the running C# engine still
-    /// reproduces the frontend twin's behaviour. A machine that carries a corpus loads it (e.g. from an
-    /// embedded resource).
+    /// reproduces the frontend twin's behaviour. <see cref="Machine{TState,TTrigger}"/> reads it from the embedded
+    /// resource <c>machines/{id}/differential.json</c> in the machine's assembly.
     /// </summary>
     string? Corpus { get; }
 
     /// <summary>
     /// Replay this machine's <see cref="Corpus"/> through its own engine and return one human-readable diff per
-    /// case it fails to reproduce — empty means exact agreement (and empty when the machine ships no corpus).
+    /// case it fails to reproduce; empty means exact agreement. A machine that declares a differential and ships no
+    /// corpus reports that, rather than passing with nothing checked; one that declares none and ships none is
+    /// empty.
     /// This is the same proof the differential test runs, callable at startup as a self-check.
     /// </summary>
     IReadOnlyList<string> SelfCheck();

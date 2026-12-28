@@ -90,5 +90,8 @@ authorization, the trains, models and `OlloContextContract.cs`. A change to eith
 Trax.Samples.ContractSchema.E2E.Ollo.Client --out Client`, and `trax generate --contract --path /ollo/graphql` into a
 scratch directory with `--name Trax.Samples.ContractSchema.E2E.Ollo`, copying its files across and formatting them
 with CSharpier.
+`ManifestCSharpClientTests` fails when the .NET client `Trax.Samples.Recovery.E2E` commits under `Generated/` is not
+what `trax client --target dotnet --manifest` writes today; regenerate it from
+`Trax.Samples/samples/Recovery/Trax.Samples.Recovery.Client` with the command in that test's doc comment.
 Packing (`dotnet pack`, and CI's pack step) needs both, and fails saying so. `NodeRunnerTests` does
 spawn a real process, using `dotnet` as a stand-in executable.

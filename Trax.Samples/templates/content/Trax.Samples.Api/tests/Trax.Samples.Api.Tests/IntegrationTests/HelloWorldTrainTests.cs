@@ -1,12 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Trax.Core.Extensions;
 using Trax.Core.Functional;
-using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
-using Trax.Effect.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
 using Trax.Mediator.Services.TrainBus;
 using Trax.Samples.Api.Trains.HelloWorld;
 

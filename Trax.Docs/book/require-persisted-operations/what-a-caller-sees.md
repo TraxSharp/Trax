@@ -1,16 +1,16 @@
 ---
-title: "18.3 What a caller sees"
-description: "Chapter 18 of the Trax book, section 3: What a caller sees."
+title: "19.3 What a caller sees"
+description: "Chapter 19 of the Trax book, section 3: What a caller sees."
 type: tutorial
 area: general
-parent: "18. Require persisted operations"
+parent: "19. Require persisted operations"
 grand_parent: The Trax book
 nav_order: 3
 snippet_context: none
 follows: book/require-persisted-operations/make-the-hub-refuse
 ---
 
-# 18.3 What a caller sees
+# 19.3 What a caller sees
 
 Start the hub, and send the catalogue's document as text, as chapter 7 did:
 
@@ -34,16 +34,15 @@ curl -s http://localhost:5080/trax/graphql -H 'Content-Type: application/json' -
 {"data":{"discover":{"products":{"nodes":[{"sku":"CAP","name":"Cap","price":18.50,"stock":0},{"sku":"MUG","name":"Mug","price":12.00,"stock":10},{"sku":"TEE","name":"T-shirt","price":25.00,"stock":3}]}}}}
 ```
 
-Introspection is refused the same way, with `PERSISTED_OPERATION_REQUIRED`, because the hub calls
-`DisableIntrospection()`. The hub says at start which mode it is in, and names the one kind of text
-it still lets through:
+Introspection is refused the same way, with `PERSISTED_OPERATION_REQUIRED`. The hub says at start
+which mode it is in, and names the one kind of text it still lets through:
 
 ```text
 info: Trax.Api.GraphQL.PersistedOperations[0]
       Persisted-operation enforcement is ON. An inline query is refused unless it selects only the persisted-operations management surface. Enforcement shapes requests and is not an authorization boundary: per-type [TraxAuthorize] still decides who may run what.
 ```
 
-Without `DisableIntrospection()` the line would say "unless it is introspection or selects only the
+With `AllowIntrospection()` the line would say "unless it is introspection or selects only the
 persisted-operations management surface", and with an allowlist it would name that too.
 
 The storefront works as it did: open it, check out and buy now. So does the console: sign in as
@@ -60,4 +59,4 @@ entry page names the ids:
 
 ---
 
-Next: [18.4 What stops working](/docs/book/require-persisted-operations/what-stops-working)
+Next: [19.4 What stops working](/docs/book/require-persisted-operations/what-stops-working)

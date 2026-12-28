@@ -104,25 +104,33 @@ public partial class ClientGeneratorTests
     {
         var text = Text(await RenderAsync().ConfigureAwait(false), "checkout/checkout.client.g.ts");
 
-        text.Should().Contain("export const checkoutDocuments: readonly MachineDocument[]");
+        text.Should().Contain("export const checkoutDocuments: MachineDocuments = {");
         text.Should().Contain("operation: \"changed\"").And.Contain("operation: \"get\"");
         text.Should()
-            .Contain("export function useCheckout(")
-            .And.Contain("export function useRememberedCheckout(");
-        text.Should()
             .Contain(
-                "const { user } = traxConnection();",
-                "the user is the connection's, so it cannot disagree with the headers for a render"
+                "export const checkoutServer = trax.machineServer(checkout, checkoutDocuments);"
             )
-            .And.Contain("give configureTrax the signed-in user's id as `user`")
-            .And.NotContain("user: string")
-            .And.Contain(
-                "\"trax-start:checkout\" + (user === undefined ? \"\" : \".\" + encodeURIComponent(user))"
-            )
-            .And.Contain(
-                "const key = (rememberKey ?? \"trax.checkout\") + \".\" + encodeURIComponent(user);",
-                "each user's instance is kept under a key of its own"
+            .And.Contain("const hooks = createMachineHooks(trax, checkout, checkoutServer);")
+            .And.Contain("export const useCheckout = hooks.use;")
+            .And.Contain("export const useRememberedCheckout = hooks.useRemembered;")
+            .And.Contain("import { trax } from \"../client.g\";");
+        var machine = ClientManifests
+            .Sample()
+            .Machines.Single(m => string.Equals(m.Id, "checkout", StringComparison.Ordinal));
+        text.Split(machine.IrHash)
+            .Length.Should()
+            .Be(
+                machine.Documents.Count + 2,
+                "the hash is written once for the file, and stays inside each document's id"
             );
+        text.Should()
+            .Contain("variables: [\"id\"]")
+            .And.NotContain(
+                "document:",
+                "a machine document is sent by its id; only its variables are listed"
+            );
+        foreach (var document in machine.Documents)
+            text.Should().NotContain(document.Document);
     }
 
     [Test]
@@ -322,98 +330,48 @@ public partial class ClientGeneratorTests
     }
 
     [Test]
-    public async Task A_machine_server_is_made_again_after_the_connection_changes()
-    {
-        var files = await RenderAsync().ConfigureAwait(false);
-
-        Text(files, "client.g.ts")
-            .Should()
-            .Contain("generation += 1;")
-            .And.Contain("export function traxGeneration(): number");
-        Text(files, "checkout/checkout.client.g.ts")
-            .Should()
-            .Contain(
-                "if (server === null || serverGeneration !== generation)",
-                "a server made before configureTrax was called again holds the socket it closed"
-            )
-            .And.Contain(
-                "if (generation !== traxGeneration()) throw changed();",
-                "a server made before configureTrax was called again sends nothing"
-            )
-            .And.Contain("return connection.headers?.() ?? {};")
-            .And.NotContain("traxConnection().headers")
-            .And.Contain("useSyncExternalStore(subscribeTrax, traxGeneration, traxGeneration);")
-            .And.NotContain("server ??=");
-    }
-
-    [Test]
-    public async Task A_machine_server_takes_the_connections_consent_to_cleartext()
-    {
-        var files = await RenderAsync().ConfigureAwait(false);
-
-        Text(files, "client.g.ts")
-            .Should()
-            .Contain("allowInsecureTransport?: boolean;")
-            .And.Contain(
-                "requireSecureEndpoint(url, allowInsecureTransport);",
-                "a train function refuses a cleartext url to another host as a machine's server does"
-            );
-        Text(files, "checkout/checkout.client.g.ts")
-            .Should()
-            .Contain(
-                "allowInsecureTransport: connection.allowInsecureTransport,",
-                "a machine's server refuses a cleartext url to another host unless the app said the network is trusted"
-            )
-            .And.Contain(
-                "maxResponseSize: connection.maxResponseBytes,",
-                "a machine's server reads no more of an answer than the connection allows"
-            );
-    }
-
-    [Test]
-    public async Task The_socket_is_held_to_TLS_and_an_answer_is_capped()
+    public async Task The_client_module_binds_the_packages_runtime_and_carries_none_of_its_own()
     {
         var files = await RenderAsync().ConfigureAwait(false);
         var client = Text(files, "client.g.ts");
 
         client
             .Should()
-            .Contain(
-                "requireSecureSocket(socketUrl, allowInsecureTransport);",
-                "the socket carries the credential in connection_init, so a ws: socket to another host is refused"
-            )
-            .And.Contain("export function requireSecureSocket(")
+            .Contain("import { createClient } from \"graphql-ws\";")
+            .And.Contain("import { createTraxClient } from \"@traxsharp/state-machine/client\";")
+            .And.Contain("export const trax = createTraxClient(createClient);")
             .And.Contain(
-                "shouldRetry: retryClosedSocket,",
-                "graphql-ws retries a 4403 by default, so the stream would never see the host turn the caller away"
+                "export { requireSecureSocket, TraxOperationError, type TraxConnection } from "
+                    + "\"@traxsharp/state-machine/client\";"
             )
-            .And.Contain("return typeof code === \"number\" && code !== 4401 && code !== 4403;")
-            .And.Contain("redirect: \"error\",")
-            .And.Contain(
-                "requireNoRedirect(response);",
-                "a fetch that ignores redirect: \"error\" must not have the answer it followed to read"
-            )
-            .And.Contain(
-                "if (!response.ok)\n    throw new TraxOperationError(undefined,",
-                "an answer that is not 2xx and names no GraphQL error is a failed request, not undefined data"
-            )
-            .And.Contain(
-                "if (typeof data !== \"object\" || data === null)\n    throw new TraxOperationError(undefined, `The host answered ${response.status} with no GraphQL answer.`);",
-                "a 2xx answer with no data to read ({}, null, a number, data: null) is refused, not undefined data"
-            )
-            .And.Contain("maxResponseBytes?: number;")
-            .And.Contain("await readJson(response, maxResponseBytes)")
-            .And.NotContain("response.json()");
-        client
-            .IndexOf("requireSecureSocket(socketUrl", StringComparison.Ordinal)
-            .Should()
-            .BeLessThan(
-                client.IndexOf("createClient({", StringComparison.Ordinal),
-                "the socket is checked before it is made"
-            );
+            .And.NotContain("function ", "the transport is the package's, never a copy in the app")
+            .And.NotContain("fetch(");
+        client.Split('\n').Length.Should().BeLessThan(15);
         Text(files, "index.g.ts")
             .Should()
             .Contain("export { configureTrax, requireSecureSocket, TraxOperationError");
+    }
+
+    [Test]
+    public async Task A_custom_specifier_names_the_runtime_every_module_binds()
+    {
+        var files = await new ClientGenerator(new FakeNodeRunner())
+            .RenderAsync(
+                new ClientGenerateOptions(
+                    ClientManifests.Sample(),
+                    ToolsDir: _tools,
+                    Specifier: "@acme/machines"
+                )
+            )
+            .ConfigureAwait(false);
+
+        foreach (
+            var path in new[] { "client.g.ts", "progress.g.ts", "checkout/checkout.client.g.ts" }
+        )
+            Text(files, path)
+                .Should()
+                .NotContain("@traxsharp/state-machine", path)
+                .And.Contain("from \"@acme/machines/", path);
     }
 
     [Test]
@@ -427,10 +385,14 @@ public partial class ClientGeneratorTests
             .Should()
             .Contain("export const runProgressDocumentId = \"trax_progress_query_")
             .And.Contain("export const runProgressEventsDocumentId = \"trax_progress_subscription_")
-            .And.Contain("export function readRunProgress(runId: string): Promise<RunProgress>")
-            .And.Contain("export function followRunProgress(")
-            .And.Contain("export function useRunProgress(")
-            .And.Contain("if (event.retriedAs) return retry(event.retriedAs);")
+            .And.Contain(
+                "const progress = createRunProgress<RunProgress, RunProgressEvent>(trax, runProgressDocumentId, "
+                    + "runProgressEventsDocumentId);"
+            )
+            .And.Contain("export const readRunProgress = progress.readRunProgress;")
+            .And.Contain("export const followRunProgress = progress.followRunProgress;")
+            .And.Contain("export const useRunProgress = createRunProgressHook(trax, progress);")
+            .And.Contain("export type RunProgressView = RunProgressViewOf<RunProgress>;")
             .And.Contain("Runs of these trains can be followed: startRun.")
             .And.NotContain(
                 ClientManifests.ProgressQuery,
@@ -489,6 +451,80 @@ public partial class ClientGeneratorTests
             .Should()
             .Contain(
                 "export { readOrdersView, type OrdersViewResult, ordersViewDocumentId } from \"./views.g\";"
+            );
+    }
+
+    private const string OrdersViewPush =
+        "subscription OrdersViewChanged { ordersViewChanged { vOrder { id status } } }";
+
+    // The sample manifest with the orders view and its push.
+    private static ClientManifest WithOrdersViewPush() =>
+        ClientManifests.Sample() with
+        {
+            Views =
+            [
+                new ClientManifestDocument
+                {
+                    Id = "trax_view_orders_" + new string('a', 64) + new string('b', 16),
+                    Operation = "orders",
+                    Document = "query OrdersView { views { orders { vOrder { id status } } } }",
+                },
+            ],
+            ViewPushes =
+            [
+                new ClientManifestDocument
+                {
+                    Id = "trax_view_ordersViewChanged_" + new string('c', 64) + new string('d', 16),
+                    Operation = "orders",
+                    Document = OrdersViewPush,
+                },
+            ],
+            Types =
+                ClientManifests.Sample().Types
+                + """
+
+                    type OrdersView {
+                      vOrder: [OrdersVOrderRow!]!
+                    }
+
+                    type OrdersVOrderRow {
+                      id: UUID!
+                      status: String
+                    }
+
+                    scalar UUID
+                    """,
+        };
+
+    [Test]
+    public async Task A_view_with_a_push_gets_a_watch_function_that_subscribes_by_its_id()
+    {
+        const string push = OrdersViewPush;
+        var manifest = WithOrdersViewPush();
+        var files = await RenderAsync(manifest).ConfigureAwait(false);
+        var views = Text(files, "views.g.ts");
+
+        views
+            .Should()
+            .Contain("export const ordersViewPushDocumentId = \"trax_view_ordersViewChanged_")
+            .And.Contain("export function watchOrdersView(")
+            .And.Contain("onView: (view: OrdersViewResult) => void,")
+            .And.Contain(
+                "return trax.followDocument(ordersViewPushDocumentId, {}, \"ordersViewChanged\", onView, onEnd, "
+            )
+            .And.Contain("import { sendDocument, trax } from \"./client.g\";")
+            .And.Contain(
+                "export const useOrdersView: () => ViewState<OrdersViewResult> = createViewHook(trax, watchOrdersView);"
+            )
+            .And.Contain(
+                "import { createViewHook, type ViewState } from \"@traxsharp/state-machine/react\";"
+            )
+            .And.NotContain(push, "a document is sent by its id, never its text");
+        Text(files, "index.g.ts")
+            .Should()
+            .Contain(
+                "export { readOrdersView, type OrdersViewResult, ordersViewDocumentId, watchOrdersView, "
+                    + "ordersViewPushDocumentId, useOrdersView } from \"./views.g\";"
             );
     }
 

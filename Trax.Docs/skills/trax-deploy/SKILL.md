@@ -203,7 +203,7 @@ Keys every process must share are secrets: list them under `secrets` so each ser
 
 ## Known mistakes
 
-- **Writing compose files, Dockerfiles or Kubernetes YAML by hand,** or copying the book's chapter 19 stack. The
+- **Writing compose files, Dockerfiles or Kubernetes YAML by hand,** or copying the book's chapter 20 stack. The
   generated stack drops capabilities, binds loopback only and keeps passwords out of connection strings; a
   hand-written one usually does none of it, and `trax deploy` refuses to overwrite a `compose.yaml` it did not
   write.

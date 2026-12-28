@@ -139,8 +139,9 @@ public static class ServiceExtensions
         await SqliteDatabaseFile.CreateOwnerOnlyAsync(connectionString).ConfigureAwait(false);
 
         // Run migrations unless SkipMigrations() or TRAX_MIGRATIONS=skip says not to; a process
-        // started with --trax-migrate always does (TraxMigrate).
-        if (TraxMigrate.ShouldMigrate(configurationBuilder))
+        // started with --trax-migrate always does (TraxMigrate). A host the EF tools build, to read
+        // a context's model, does not.
+        if (!EF.IsDesignTime && TraxMigrate.ShouldMigrate(configurationBuilder))
             await DatabaseMigrator.Migrate(connectionString).ConfigureAwait(false);
 
         // Enable WAL mode for better concurrent read/write performance

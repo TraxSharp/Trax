@@ -38,15 +38,15 @@ warn: Shopfront.Staff.LoggingStaffNotifier[0]
       For staff: Shopfront.Trains.FulfilOrder.IFulfilOrderTrain failed: Job was stuck InProgress beyond the configured stale in-progress timeout
 ```
 
-Two settings decide when, and both are shortened in Development. `DefaultJobTimeout`, 20 minutes by
+Two settings decide when, and `FastInDevelopment` shortens both. `DefaultJobTimeout`, 20 minutes by
 default, is how long a job may run before the hub cancels it. `StaleInProgressTimeout`, an hour by
 default, is how long a run may stay in progress before the hub fails it. A run is failed at the
 later of the stale timeout and its own timeout plus the gap the defaults leave between the two
 (`StaleInProgressTimeout` minus `DefaultJobTimeout`, never less than zero), counted from when it
-started, so a run still inside its own timeout is never failed while it runs. With the defaults
-that is an hour. Development sets 30 seconds and a minute, so the fulfilment is failed a minute
-after it started. Shortening only the stale timeout to a minute would fail it after 20 minutes,
-when its own timeout runs out, rather than after an hour.
+started, so a run still inside its own timeout is never failed while it runs. With the defaults that
+is an hour. In Development they are 30 seconds and a minute, so the fulfilment is failed a minute
+after it started. Shortening only the stale timeout to a minute would fail it after 20 minutes, when
+its own timeout runs out, rather than after an hour.
 
 The run is `Failed` now, and its reason says why. A fulfilment has no manifest, so nothing retries
 it. A member of staff decides: open the run in the console and choose

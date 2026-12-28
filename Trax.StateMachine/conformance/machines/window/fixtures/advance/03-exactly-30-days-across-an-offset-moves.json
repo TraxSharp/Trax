@@ -1,0 +1,26 @@
+{
+  "name": "Delivered + SendReturn delivered exactly 30 days before, written at +01:00, moves",
+  "given": {
+    "machine": "window",
+    "version": 1,
+    "state": "Delivered",
+    "context": {
+      "deliveredAt": "2026-11-17T13:00:00+01:00"
+    }
+  },
+  "when": {
+    "trigger": "SendReturn",
+    "now": "2026-12-17T12:00:00Z"
+  },
+  "expect": {
+    "outcome": "transitioned",
+    "snapshot": {
+      "machine": "window",
+      "version": 1,
+      "state": "Returning",
+      "context": {
+        "deliveredAt": "2026-11-17T13:00:00+01:00"
+      }
+    }
+  }
+}

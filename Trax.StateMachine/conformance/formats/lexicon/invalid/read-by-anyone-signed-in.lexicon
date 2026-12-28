@@ -1,0 +1,10 @@
+# expect 9: 'member' is anyone signed in, so every caller would read every owner's instances
+Version: 1
+Actor: customer "a customer"
+  Roles: customer
+Actor: member "a member"
+  Any signed-in
+Machine: return
+  Owned by: customer
+  Read by: member
+  State: Draft "is a draft"

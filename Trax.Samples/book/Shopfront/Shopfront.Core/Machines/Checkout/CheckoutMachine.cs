@@ -4,8 +4,6 @@ using Shopfront.Machines.Checkout.Models;
 using Shopfront.Machines.Parcel;
 using Shopfront.Machines.Parcel.Models;
 using Shopfront.Trains.PlaceOrder;
-using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Core.Extensions;
 using Trax.Effect.Attributes;
 using Trax.StateMachine;
 using Trax.StateMachine.Persistence;
@@ -18,31 +16,12 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
 {
     private static readonly Rule HasLines = Field((CheckoutContext c) => c.Lines).CountAtLeast(1);
 
-    private static readonly Lazy<Task<string?>> EmbeddedCorpus = new(ReadCorpusAsync);
-
-    // The committed corpus, embedded in the library, so the machine can replay it and check itself.
-    // Corpus is a property, so the first read waits for the resource, which is already in memory.
-    public override string? Corpus => EmbeddedCorpus.Value.GetAwaiter().GetResult();
-
-    private static async Task<string?> ReadCorpusAsync()
-    {
-        var stream = typeof(CheckoutMachine).Assembly.GetManifestResourceStream(
-            "machines/checkout/differential.json"
-        );
-        if (stream is null)
-            return null;
-        await using (stream.ConfigureAwait(false))
-        {
-            using var reader = new StreamReader(stream);
-            return await reader.ReadToEndAsync().ConfigureAwait(false);
-        }
-    }
-
     protected override void Configure(IMachineBuilder<CheckoutState, CheckoutTrigger> m)
     {
         m.Id("checkout")
             .Version(1)
             .StartsAt(CheckoutState.Cart, () => new JsonObject())
+            .Context<CheckoutContext>()
             .Start<CheckoutStart>(start => start.Reduce(Keep()).Requires(Roles.Customer))
             .Get(read => read.OwnerOnly())
             .Watch(read => read.OwnerOnly())
@@ -57,24 +36,22 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
     private static void ShoppingStates(IMachineBuilder<CheckoutState, CheckoutTrigger> m)
     {
         m.In(CheckoutState.Cart)
-            .Context<CheckoutContext>()
             .After(TimeSpan.FromHours(2))
             .GoTo(CheckoutState.Abandoned)
             .On(CheckoutTrigger.SetLines)
             .AnyAuthenticated()
             .WithInput<LinesInput>()
-            .Reduce(Set((CheckoutContext c) => c.Lines).FromInput((LinesInput i) => i.Lines))
+            .Reduce(SetFromInput((CheckoutContext c) => c.Lines))
             .To(CheckoutState.Cart)
             .On(CheckoutTrigger.SetAddress)
             .AnyAuthenticated()
             .WithInput<AddressInput>()
             .When(All(HasLines, Input((AddressInput i) => i.Address).NonEmpty()))
             .Because("Put something in the cart and give an address to send it to.")
-            .Reduce(Set((CheckoutContext c) => c.Address).FromInput((AddressInput i) => i.Address))
+            .Reduce(SetFromInput((CheckoutContext c) => c.Address))
             .To(CheckoutState.Address);
 
         m.In(CheckoutState.Address)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.Back)
             .AnyAuthenticated()
             .To(CheckoutState.Cart)
@@ -83,14 +60,10 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
             .WithInput<PaymentInput>()
             .When(Input((PaymentInput i) => i.PaymentToken).NonEmpty())
             .Because("Choose how to pay.")
-            .Reduce(
-                Set((CheckoutContext c) => c.PaymentToken)
-                    .FromInput((PaymentInput i) => i.PaymentToken)
-            )
+            .Reduce(SetFromInput((CheckoutContext c) => c.PaymentToken))
             .To(CheckoutState.Payment);
 
         m.In(CheckoutState.Payment)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.Back)
             .AnyAuthenticated()
             .To(CheckoutState.Address)
@@ -104,18 +77,14 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
     {
         // Entering Placing runs PlaceOrder with what the checkout gathered, and its end moves the checkout.
         m.In(CheckoutState.Placing)
-            .Context<CheckoutContext>()
-            .Invokes<IPlaceOrderTrain, PlaceOrderInput, PlaceOrderOutput>(OrderFor)
-            .OnDone(
-                CheckoutState.Placed,
-                reduce: Set((PlacedContext c) => c.OrderId)
-                    .FromInput((PlaceOrderOutput o) => o.OrderId)
-            )
+            .Context<PlacingContext>()
+            .Invokes<IPlaceOrderTrain>()
+            .Takes((PlacingContext c) => c.Lines, c => c.PaymentToken)
+            .OnDone(CheckoutState.Placed, reduce: SetFromInput((PlacedContext c) => c.OrderId))
             .OnFailed(CheckoutState.Failed)
             .OnCancelled(CheckoutState.Failed);
 
         m.In(CheckoutState.Failed)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.Retry)
             .Requires(Roles.Customer)
             .To(CheckoutState.Placing);
@@ -137,7 +106,6 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
         m.In(CheckoutState.Delivered).Context<ShippingContext>();
 
         m.In(CheckoutState.Abandoned)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.StartOver)
             .AnyAuthenticated()
             .Reduce(Reset())
@@ -148,17 +116,14 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
     private static void DifferentialSamples(IMachineBuilder<CheckoutState, CheckoutTrigger> m)
     {
         m.Differential(d =>
+            // A cart with something in it, which the derived samples do not give, and a
+            // payment with no token at all; SamplesFromRules adds the rest.
             d.Sample(
                     CheckoutTrigger.SetLines,
                     new LinesInput { Lines = [new CartLine { Sku = "MUG", Quantity = 2 }] }
                 )
-                .Sample(CheckoutTrigger.SetAddress, new AddressInput { Address = "1 Main St" })
-                .Sample(CheckoutTrigger.SetAddress, new AddressInput())
-                .Sample(
-                    CheckoutTrigger.ChoosePayment,
-                    new PaymentInput { PaymentToken = "tok_visa" }
-                )
                 .EmptySample(CheckoutTrigger.ChoosePayment)
+                .SamplesFromRules()
                 .OutcomeSample(
                     CheckoutState.Placing,
                     new PlaceOrderOutput(
@@ -182,21 +147,4 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
                 )
         );
     }
-
-    // The order the checkout places: its lines and its payment token. The train prices it.
-    private static PlaceOrderInput OrderFor(JsonObject checkout) =>
-        new()
-        {
-            Lines =
-            [
-                .. checkout["lines"]
-                    .NotNull()
-                    .AsArray()
-                    .Select(line => new OrderLine(
-                        line.NotNull()["sku"].NotNull().GetValue<string>(),
-                        line["quantity"].NotNull().GetValue<int>()
-                    )),
-            ],
-            PaymentToken = checkout["paymentToken"].NotNull().GetValue<string>(),
-        };
 }

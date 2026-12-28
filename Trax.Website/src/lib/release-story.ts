@@ -1,12 +1,18 @@
-// The moving picture at the front of the home page's deploy section (ReleaseStory.tsx): one release of the
-// DistributedWorkers sample's hub on Kubernetes, told in about twenty seconds. Everything in it is read off the
-// recorded run in src/data/deploy-recordings.json: the order things happened in, when each copy of the hub started,
-// got ready and stopped, the job the release waited for, and every health request with its answer. Only the clock
+// The moving picture at the front of the home page's deploy section (ReleaseStory.tsx): one release told in about
+// twenty seconds. Everything in it is read off a recorded run: the order things happened in, when each copy of the hub
+// started, got ready and stopped, the job the release waited for, and every request with its answer. Only the clock
 // is compressed: long quiet stretches are shortened more than short busy ones, and nothing changes order.
 //
-// AWS has not been recorded (there is no account yet). Its picture is simulated: the same story, timed like the
-// Kubernetes recording, with the steps the ECS deploy takes in the code (see `simulated` in the recordings). It has no
-// requests and no counts, so nothing it shows can be mistaken for, or added to, a measured number.
+// The normal release is the shop's, recorded in the trax-test runner by Trax.Samples/book/ShopfrontRecordings
+// (ReleaseTake.cs) into src/data/release-recordings.json. The runner has no cluster, so it is not a recorded
+// trax deploy: the shop's hub and worker run as processes, and the recorder takes trax deploy's Kubernetes steps in
+// its order. The job it waits for is a real order being packed by the old worker.
+//
+// The broken release is the recorded Kubernetes run of the DistributedWorkers sample's hub, in
+// src/data/deploy-recordings.json. AWS has not been recorded (there is no account yet). Its picture of the broken
+// release is simulated: the same story, timed like the Kubernetes recording, with the steps the ECS deploy takes in
+// the code (see `simulated` in the recordings). It has no requests and no counts, so nothing it shows can be mistaken
+// for, or added to, a measured number.
 import { lanesOf, type DeployRecordings, type DeployScenario, type RecordedProcess } from "./deploy-replay.ts";
 
 export const STORY_MS = 24000;
@@ -14,7 +20,7 @@ export const STORY_MS = 24000;
 /** About how many recorded requests are drawn per second of the picture: few enough to follow each one. */
 export const DOTS_PER_SECOND = 1.2;
 
-/** The shape and target the story is recorded from. */
+/** The shape and target the broken release is recorded from. */
 export const STORY_SOURCE = { shape: "hub-workers", target: "kubernetes" } as const;
 
 /** What the page says whenever the AWS picture is showing. */
@@ -22,6 +28,8 @@ export const SIMULATED_CAPTION = "Simulated from what the deploy does on ECS; no
 
 export type StoryKind = "normal" | "broken";
 export type StoryTarget = "kubernetes" | "aws";
+/** Where a story's picture comes from: a recorded trax deploy on k3s, the shop in the test runner, or simulated. */
+export type StorySource = "kubernetes" | "runner" | "aws";
 
 export interface SimulatedTarget {
   simulated: true;
@@ -29,6 +37,57 @@ export interface SimulatedTarget {
   modelledOn: { shape: string; target: string };
   /** What the ECS deploy does, with where in the code it does it. */
   basis: { step: string; source: string }[];
+}
+
+/** One fulfilment of an order in the shop's release, as trax.metadata had it, on the recording's clock. */
+export interface ShopRun {
+  id: number;
+  name: string;
+  started: number;
+  ended: number | null;
+  state: string;
+  /** The process that ran it, found by its host_instance_id: "worker v1" or "worker v2". */
+  by: string | null;
+}
+
+/** A line of the shop's release: a command the recorder ran, or what a step printed. */
+export interface ShopLine {
+  t: number;
+  /** recorder: a command it ran. migrate, drain, resume: that step's own report. */
+  from: "recorder" | "migrate" | "drain" | "resume";
+  text: string;
+}
+
+/** The shop's release, as ReleaseTake.cs wrote it. */
+export interface ShopRelease {
+  duration: number;
+  probe: string;
+  drainTimeout: string;
+  preStopSeconds: number;
+  orders: number;
+  cli: ShopLine[];
+  processes: RecordedProcess[];
+  probes: [number, number][];
+  runs: ShopRun[];
+}
+
+export interface ShopRecordings {
+  recorder: string;
+  release: ShopRelease;
+}
+
+/** What a story reads off its recording, whichever one it is. */
+interface Recorded {
+  duration: number;
+  probe: string;
+  processes: RecordedProcess[];
+  probes: [number, number][];
+  /** The lines the terminal shows. */
+  lines: { t: number; text: string }[];
+  /** The job the release waited for, if any. */
+  job: { from: number; to: number } | null;
+  /** When each step started, as its own line or the recorder's command shows it. */
+  marks: { built: number | null; migrated: number | null; drained: number | null; rolledBack: number | null; resumed: number | null };
 }
 
 export interface StoryDot {
@@ -52,7 +111,7 @@ export interface StoryStep {
 
 export interface Story {
   kind: StoryKind;
-  target: StoryTarget;
+  source: StorySource;
   simulated: boolean;
   /** The busy job: story times it ran from and to, or null when this release had none. */
   job: { from: number; to: number } | null;
@@ -68,8 +127,12 @@ export interface Story {
   steps: StoryStep[];
   /** Maps story time back to recorded time, for the counter. */
   recordedAt: (storyMs: number) => number;
-  /** The recorded scenario this story reads its counts from, or null when simulated. */
-  scenario: DeployScenario | null;
+  /** How long the recorded run took, in milliseconds. */
+  duration: number;
+  /** The recorded requests, [t, 1 answered | 0 failed]; empty when simulated. */
+  probes: [number, number][];
+  /** What the terminal shows: its title, and each line at its recorded time. Empty when simulated. */
+  terminal: { title: string; lines: { t: number; text: string }[] };
 }
 
 /** A piecewise-linear clock from recorded time to story time through the moments given, kept in order. */
@@ -93,8 +156,8 @@ function compress(keys: number[], duration: number): { to: (t: number) => number
 const firstAt = (p: RecordedProcess | undefined, states: string[]) => p?.events.find((e) => states.includes(e.state))?.t ?? null;
 
 /** The hub copies of a recorded run: the one serving when it began, and the new one. */
-function hubsOf(s: DeployScenario) {
-  const lane = lanesOf(s).find((l) => l.key === s.probe);
+function hubsOf(s: { processes: RecordedProcess[]; probe: string }) {
+  const lane = lanesOf(s as DeployScenario).find((l) => l.key === s.probe);
   const bars = lane?.rows.flat() ?? [];
   const old = bars.find((b) => b.version === "old")?.process ?? bars[0]?.process;
   const fresh = bars.find((b) => b.version === "new")?.process;
@@ -106,39 +169,96 @@ function recordedScenario(rec: DeployRecordings, kind: StoryKind): DeployScenari
   return t?.scenarios[kind === "normal" ? "release-while-busy" : "broken-release"] ?? null;
 }
 
+/** A recorded trax deploy on Kubernetes, read for the story. */
+function fromDeploy(s: DeployScenario): Recorded {
+  const line = (re: RegExp) => s.cli.find((l) => l.from === "trax" && re.test(l.text))?.t ?? null;
+  return {
+    duration: s.duration,
+    probe: s.probe,
+    processes: s.processes,
+    probes: s.probes,
+    lines: s.cli.filter((l) => l.from === "trax"),
+    job: s.run ? { from: 0, to: s.run.ended } : null,
+    marks: {
+      built: line(/^(Asking|Building|Pushing)/),
+      migrated: line(/^Migrating the database/),
+      drained: line(/^Draining:/),
+      rolledBack: line(/^Rolling the services back/),
+      resumed: line(/^Ending the drain/),
+    },
+  };
+}
+
+/** When the shop's drain said it had stopped new work: the moment the release starts waiting. */
+export function drainedAt(r: ShopRelease): number | null {
+  return r.cli.find((l) => l.from === "drain" && l.text.startsWith("Drained:"))?.t ?? null;
+}
+
 /**
- * The story of one release. On Kubernetes it is the recording itself, compressed; on AWS (simulated) it takes the
- * same recording's timing and nothing else: no requests, no counts.
+ * The fulfilments the shop's drain found busy: started before it stopped new work and not yet finished. The one that
+ * finished last is the job the release waited for.
  */
-export function storyOf(rec: DeployRecordings, kind: StoryKind, target: StoryTarget): Story | null {
+export function waitedFor(r: ShopRelease): ShopRun[] {
+  const drained = drainedAt(r);
+  if (drained == null) return [];
+  return r.runs.filter((run) => run.started < drained && (run.ended ?? Infinity) > drained);
+}
+
+/** The shop's release in the test runner, read for the story. */
+function fromShop(r: ShopRelease): Recorded {
+  const command = (re: RegExp) => r.cli.find((l) => l.from === "recorder" && re.test(l.text))?.t ?? null;
+  const waited = waitedFor(r);
+  const last = waited.reduce<ShopRun | null>((a, b) => (a == null || (b.ended ?? Infinity) > (a.ended ?? Infinity) ? b : a), null);
+  return {
+    duration: r.duration,
+    probe: r.probe,
+    processes: r.processes,
+    probes: r.probes,
+    lines: r.cli.map((l) => ({ t: l.t, text: l.text })),
+    job: last && last.ended != null ? { from: last.started, to: last.ended } : null,
+    marks: {
+      built: null,
+      migrated: command(/--trax-migrate/),
+      drained: command(/--trax-drain/),
+      rolledBack: null,
+      resumed: command(/--trax-resume/),
+    },
+  };
+}
+
+/**
+ * The story of one release. The normal release is the shop's, recorded in the test runner, and has no AWS picture;
+ * the broken one is the Kubernetes recording, compressed, or on AWS (simulated) that recording's timing and nothing
+ * else: no requests, no counts.
+ */
+export function storyOf(rec: DeployRecordings, shop: ShopRecordings | null, kind: StoryKind, target: StoryTarget): Story | null {
+  if (kind === "normal") return shop ? build(fromShop(shop.release), kind, "runner") : null;
   const s = recordedScenario(rec, kind);
   if (!s) return null;
-  const simulated = target === "aws";
-  if (simulated && rec.simulated?.aws?.simulated !== true) return null;
+  if (target === "aws" && rec.simulated?.aws?.simulated !== true) return null;
+  return build(fromDeploy(s), kind, target);
+}
+
+function build(s: Recorded, kind: StoryKind, source: StorySource): Story | null {
+  const simulated = source === "aws";
+  const runner = source === "runner";
   const { old, fresh } = hubsOf(s);
   if (!old || !fresh) return null;
 
   const drainJob = s.processes.find((p) => p.service === "drain");
   const drainFrom = firstAt(drainJob, ["starting", "running"]);
   const drainTo = firstAt(drainJob, ["done", "failed"]);
-  const jobFrom = s.run ? 0 : null;
-  const jobTo = s.run ? s.run.ended : null;
+  const jobFrom = s.job?.from ?? null;
+  const jobTo = s.job?.to ?? null;
   const v2From = fresh.events[0].t;
   const v2Ready = firstAt(fresh, ["ready"]);
   const v2Gone = firstAt(fresh, ["stopping", "gone"]);
   const crashes = fresh.events.filter((e) => e.state === "crashing").map((e) => e.t);
   const v1Stop = firstAt(old, ["stopping"]);
   const v1Gone = firstAt(old, ["gone"]);
+  const { built, migrated, drained, rolledBack, resumed } = s.marks;
 
-  // The CLI's own lines mark the steps it takes; the hub's pods mark the ones the cluster takes.
-  const line = (re: RegExp) => s.cli.find((l) => l.from === "trax" && re.test(l.text))?.t ?? null;
-  const built = line(/^(Asking|Building|Pushing)/);
-  const migrated = line(/^Migrating the database/);
-  const drained = line(/^Draining:/);
-  const rolledBack = line(/^Rolling the services back/);
-  const resumed = line(/^Ending the drain/);
-
-  const keys = [drainFrom, drainTo, jobTo, v2From, v2Ready, v1Stop, v1Gone, v2Gone, crashes[0], migrated, drained, rolledBack, resumed].filter(
+  const keys = [jobFrom, drainFrom, drainTo, jobTo, v2From, v2Ready, v1Stop, v1Gone, v2Gone, crashes[0], migrated, drained, rolledBack, resumed].filter(
     (t): t is number => t != null,
   );
   const clock = compress(keys, s.duration);
@@ -157,16 +277,25 @@ export function storyOf(rec: DeployRecordings, kind: StoryKind, target: StoryTar
       dots.push({ at: clock.to(t), to, ok: ok === 1 });
     });
 
-  // The closing claims (nobody waited, it kept answering) only stand when no recorded request failed. A simulated
-  // picture measured nothing, so it makes neither.
+  // The closing claims only stand when no recorded request failed. A simulated picture measured nothing, so it makes
+  // none.
   const failed = s.probes.filter(([, ok]) => ok !== 1).length;
-  const outcome = simulated ? "" : failed === 0 ? (kind === "normal" ? " Nobody had to wait." : " It never stopped answering.") : ` ${failed} requests failed.`;
-  const captions: { at: number; text: string }[] =
-    kind === "normal"
+  const clean = runner ? " No request failed." : kind === "normal" ? " Nobody had to wait." : " It never stopped answering.";
+  const outcome = simulated ? "" : failed === 0 ? clean : ` ${failed} requests failed.`;
+  const captions: { at: number; text: string }[] = runner
+    ? [
+        { at: 0, text: "People are using the shop: browsing, ordering, and the worker packing orders." },
+        ...(drainFrom != null ? [{ at: clock.to(drainFrom), text: "A new version is ready to go. No new work starts, and the release waits for the packing under way." }] : []),
+        ...(jobTo != null ? [{ at: clock.to(jobTo), text: "The old worker finishes packing the order." }] : []),
+        ...(drainTo != null ? [{ at: clock.to(drainTo), text: "Nothing is busy any more, so the release goes ahead." }] : []),
+        { at: clock.to(v2From), text: "The new version starts beside the old one. Requests still go to the old one." },
+        ...(v2Ready != null ? [{ at: clock.to(v2Ready), text: "The new version is ready, so requests move over to it." }] : []),
+        ...(resumed != null ? [{ at: clock.to(resumed), text: "The drain ends, and the new worker packs the orders that waited." }] : []),
+        ...(v1Gone != null ? [{ at: clock.to(v1Gone), text: `The old version is gone.${outcome}` }] : []),
+      ].sort((a, b) => a.at - b.at)
+    : kind === "normal"
       ? [
-          { at: 0, text: "People are using the app, and a job is running on it." },
-          ...(drainFrom != null ? [{ at: clock.to(drainFrom), text: "A new version is ready to go. It waits for the running job to finish first." }] : []),
-          ...(jobTo != null ? [{ at: clock.to(jobTo), text: "The job is done, so the release goes ahead." }] : []),
+          { at: 0, text: "People are using the app." },
           { at: clock.to(v2From), text: "The new version starts beside the old one. Requests still go to the old one." },
           ...(v2Ready != null ? [{ at: clock.to(v2Ready), text: "The new version is ready, so requests move over to it." }] : []),
           ...(v1Gone != null ? [{ at: clock.to(v1Gone), text: `The old version is gone.${outcome}` }] : []),
@@ -178,29 +307,39 @@ export function storyOf(rec: DeployRecordings, kind: StoryKind, target: StoryTar
           ...(v2Gone != null ? [{ at: clock.to(v2Gone), text: `The deploy puts the old version back on its own.${outcome}` }] : []),
         ];
 
-  const aws = target === "aws";
+  const aws = source === "aws";
   const step = (key: string, label: string, line: string, t: number | null): StoryStep[] =>
     t == null ? [] : [{ key, label, line, at: clock.to(t), recorded: t }];
   const steps: StoryStep[] = [
-    ...step("build", "Build", aws ? "Builds the images and pushes them to ECR." : "Builds the images and pushes them to the registry.", built ?? 0),
-    ...step("migrate", "Migrate", aws ? "Runs the migration as an ECS task." : "Runs the migration as a Kubernetes Job.", migrated),
-    ...step("drain", "Drain", aws ? "A drain task waits for the work still running." : "A drain Job waits for the work still running.", drained),
-    ...step("start", "Start v2", aws ? "The rolling update starts a new task beside the old one." : "The new pod starts beside the old one.", v2From),
+    ...(runner ? [] : step("build", "Build", aws ? "Builds the images and pushes them to ECR." : "Builds the images and pushes them to the registry.", built ?? 0)),
+    ...step(
+      "migrate",
+      "Migrate",
+      aws ? "Runs the migration as an ECS task." : runner ? "Runs the new hub once with --trax-migrate." : "Runs the migration as a Kubernetes Job.",
+      migrated,
+    ),
+    ...step(
+      "drain",
+      "Drain",
+      aws ? "A drain task waits for the work still running." : runner ? "The new hub, run with --trax-drain, waits for the work still running." : "A drain Job waits for the work still running.",
+      drained,
+    ),
+    ...step("start", "Start v2", aws ? "The rolling update starts a new task beside the old one." : runner ? "The new hub and worker start beside the old ones." : "The new pod starts beside the old one.", v2From),
     ...(kind === "normal"
       ? [
-          ...step("move", "Move requests", aws ? "The load balancer sends requests to the healthy new task." : "The Service sends requests to the ready new pod.", v2Ready),
-          ...step("stop", "Stop v1", aws ? "The old task stops." : "The old pod stops.", v1Stop),
+          ...step("move", "Move requests", runner ? "Requests go to the new hub once it is live." : "The Service sends requests to the ready new pod.", v2Ready),
+          ...step("stop", "Stop v1", runner ? "The old hub is taken out, then sent SIGTERM." : "The old pod stops.", v1Stop),
         ]
       : [
           ...step("never", "Never ready", aws ? "The new task never passes its health check." : "The new pod never passes its readiness check.", crashes[0] ?? null),
           ...step("back", "Put v1 back", aws ? "The circuit breaker rolls the service back." : "The deploy puts every service back as it was.", rolledBack ?? v2Gone),
         ]),
-    ...step("resume", "Resume", aws ? "A task ends the drain." : "A Job ends the drain.", resumed),
+    ...step("resume", "Resume", aws ? "A task ends the drain." : runner ? "The new hub, run with --trax-resume, ends the drain." : "A Job ends the drain.", resumed),
   ];
 
   return {
     kind,
-    target,
+    source,
     simulated,
     steps,
     job: jobFrom != null && jobTo != null ? { from: clock.to(jobFrom), to: clock.to(jobTo) } : null,
@@ -211,7 +350,13 @@ export function storyOf(rec: DeployRecordings, kind: StoryKind, target: StoryTar
     perDot,
     captions,
     recordedAt: clock.from,
-    scenario: simulated ? null : s,
+    duration: s.duration,
+    probes: simulated ? [] : s.probes,
+    terminal: simulated
+      ? { title: "$ trax deploy --env cluster", lines: [] }
+      : runner
+        ? { title: "what the recorder ran, and what each step printed", lines: s.lines }
+        : { title: "$ trax deploy --env cluster", lines: s.lines },
   };
 }
 
@@ -227,11 +372,11 @@ export function captionAt(story: Story, at: number): string {
  * for a simulated story, which measured nothing.
  */
 export function counterAt(story: Story, at: number): { answered: number; failed: number } | null {
-  if (story.simulated || !story.scenario) return null;
+  if (story.simulated) return null;
   const until = story.recordedAt(at);
   let answered = 0;
   let failed = 0;
-  for (const [t, ok] of story.scenario.probes) {
+  for (const [t, ok] of story.probes) {
     if (t > until) break;
     if (ok) answered++;
     else failed++;
@@ -240,8 +385,9 @@ export function counterAt(story: Story, at: number): { answered: number; failed:
 }
 
 /** What each box is called on each target. */
-export const LABELS: Record<StoryTarget, { copy: string; router: string; job: string; wait: string }> = {
+export const LABELS: Record<StorySource, { copy: string; router: string; job: string; wait: string }> = {
   kubernetes: { copy: "a pod", router: "the Service", job: "a running job", wait: "the drain Job waits" },
+  runner: { copy: "a process", router: "the recorder", job: "packing an order", wait: "the drain waits" },
   aws: { copy: "an ECS task", router: "the load balancer", job: "a running job", wait: "the drain task waits" },
 };
 
@@ -256,5 +402,36 @@ export function stepAt(story: Story, at: number): number {
 
 /** What the picture is of, named for the target. */
 export function sourceLabel(story: Story): string {
+  if (story.source === "runner") return "the shop's hub and worker, two versions, recorded in the test runner";
   return story.simulated ? "trax deploy on AWS (ECS), simulated" : "trax deploy on Kubernetes (k3s), recorded";
+}
+
+/** The story time of a recorded moment: the clock run backwards, found by halving, since it only ever moves forward. */
+export function storyTimeOf(story: Story, recorded: number): number {
+  let lo = 0;
+  let hi = STORY_MS;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (story.recordedAt(mid) < recorded) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/**
+ * The requests as stretches of story time, each marked by whether any recorded request in it failed. Empty for a
+ * simulated story, which measured nothing.
+ */
+export function healthOf(story: Story, stretches = 120): { from: number; to: number; failed: boolean }[] {
+  if (story.simulated) return [];
+  const out: { from: number; to: number; failed: boolean }[] = [];
+  let before = counterAt(story, 0)?.failed ?? 0;
+  for (let i = 0; i < stretches; i++) {
+    const from = (i / stretches) * STORY_MS;
+    const to = ((i + 1) / stretches) * STORY_MS;
+    const now = counterAt(story, to)?.failed ?? 0;
+    out.push({ from, to, failed: now > before });
+    before = now;
+  }
+  return out;
 }

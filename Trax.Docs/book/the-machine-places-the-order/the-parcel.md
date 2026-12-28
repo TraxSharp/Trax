@@ -84,17 +84,14 @@ public sealed class ParcelMachine : Machine<ParcelState, ParcelTrigger>
 {
     protected override void Configure(IMachineBuilder<ParcelState, ParcelTrigger> m)
     {
-        m.Id("parcel").Version(1).StartsAt(ParcelState.Packed, () => new JsonObject());
+        m.Id("parcel")
+            .Version(1)
+            .StartsAt(ParcelState.Packed, () => new JsonObject())
+            .Context<ParcelContext>();
 
-        m.In(ParcelState.Packed)
-            .Context<ParcelContext>()
-            .After(TimeSpan.FromMinutes(1))
-            .GoTo(ParcelState.InTransit);
-        m.In(ParcelState.InTransit)
-            .Context<ParcelContext>()
-            .After(TimeSpan.FromMinutes(1))
-            .GoTo(ParcelState.Delivered);
-        m.In(ParcelState.Delivered).Context<ParcelContext>().Ends();
+        m.In(ParcelState.Packed).After(TimeSpan.FromMinutes(1)).GoTo(ParcelState.InTransit);
+        m.In(ParcelState.InTransit).After(TimeSpan.FromMinutes(1)).GoTo(ParcelState.Delivered);
+        m.In(ParcelState.Delivered).Ends();
     }
 }
 ```

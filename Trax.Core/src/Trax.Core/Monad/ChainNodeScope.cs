@@ -56,8 +56,8 @@ internal sealed class ChainNodeScope(string prefix)
     public static string KeyOf(ChainStep step) =>
         step.Kind switch
         {
-            ChainStepKind.Chain or ChainStepKind.IChain or ChainStepKind.ShortCircuit =>
-                JunctionKey(step.Junction),
+            ChainStepKind.Chain or ChainStepKind.IChain or ChainStepKind.ShortCircuit => step.Name
+                ?? JunctionKey(step.Junction),
             ChainStepKind.Decide => DecideKey(step.Out ?? step.In),
             ChainStepKind.Switch or ChainStepKind.Gate or ChainStepKind.Scale => RoutingKey(
                 step.Kind,

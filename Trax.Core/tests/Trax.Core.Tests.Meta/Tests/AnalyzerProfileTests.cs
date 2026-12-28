@@ -470,7 +470,8 @@ public partial class AnalyzerProfileTests
     /// <summary>
     /// Where a generator writes code, each with the generator: the operations client
     /// <c>trax client</c> writes (Types.g.cs and Documents/), EF Core's migrations and model
-    /// snapshot, a test fixture's checked-in generator output under <c>Generated/</c>, the C# view
+    /// snapshot, a test fixture's checked-in generator output under <c>Generated/</c> (the book's
+    /// shop's tests among them), the C# view
     /// of a machine the state-machine generator writes beside its tests, and the Ollo client the
     /// contract-schema sample generates.
     /// </summary>
@@ -617,8 +618,9 @@ public partial class AnalyzerProfileTests
     )]
     private static partial Regex MigrationsOutput { get; }
 
+    // A folder's tests, or the tests of the book's shop, a solution of its own inside Trax.Samples.
     [GeneratedRegex(
-        @"^[^/]+/tests/.+/Generated/",
+        @"^[^/]+/(book/[^/]+/)?tests/.+/Generated/",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 5_000
     )]

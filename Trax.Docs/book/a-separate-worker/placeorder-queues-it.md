@@ -23,8 +23,6 @@ using System.Text.Json;
 using Shopfront.Trains.FulfilOrder;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Extensions;
-using Trax.Core.Functional;
-using Trax.Effect.Services.EffectJunction;
 using Trax.Mediator.Services.TrainExecution;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
@@ -32,9 +30,9 @@ namespace Shopfront.Trains.PlaceOrder.Junctions;
 internal sealed class QueueFulfilmentJunction(
     ITrainExecutionService trains,
     ILogger<QueueFulfilmentJunction> logger
-) : EffectJunction<(PlaceOrderOutput Order, PricedCart Cart), Unit>
+)
 {
-    public override async Task<Unit> Run((PlaceOrderOutput Order, PricedCart Cart) input)
+    public async Task Run(PlaceOrderOutput order, PricedCart cart, CancellationToken ct)
     {
         var queued = await trains
             .QueueAsync(
@@ -42,25 +40,24 @@ internal sealed class QueueFulfilmentJunction(
                 JsonSerializer.Serialize(
                     new FulfilOrderInput
                     {
-                        OrderId = input.Order.OrderId,
-                        Items = input.Cart.Lines.Sum(l => l.Quantity),
+                        OrderId = order.OrderId,
+                        Items = cart.Lines.Sum(l => l.Quantity),
                     }
                 ),
-                ct: CancellationToken
+                ct: ct
             )
             .ConfigureAwait(false);
         logger.LogInformation(
             "Queued fulfilment of {OrderId} as work queue entry {Entry}",
-            input.Order.OrderId,
+            order.OrderId,
             queued.WorkQueueId
         );
-        return Unit.Default;
     }
 }
 ```
 
 It comes last, after the order is stored, because a queued entry is written at once and is not
-undone if the run fails later. It returns `Unit`, so the train's output is still the
+undone if the run fails later. Its `Run` returns nothing, so the train's output is still the
 `PlaceOrderOutput` the confirm made.
 
 `Shopfront.Core/Trains/PlaceOrder/PlaceOrderTrain.cs`:
@@ -69,6 +66,8 @@ undone if the run fails later. It returns `Unit`, so the train's output is still
 using Shopfront.Auth;
 using Shopfront.Fraud;
 using Shopfront.Trains.PlaceOrder.Junctions;
+using Shopfront.Trains.PlaceOrder.Models;
+using Trax.Core.Exceptions;
 using Trax.Core.Functional;
 using Trax.Effect.Attributes;
 using Trax.Effect.Services.ServiceTrain;
@@ -78,10 +77,17 @@ namespace Shopfront.Trains.PlaceOrder;
 [TraxMutation(GraphQLOperation.Run)]
 [TraxAuthorize(Roles = Roles.Customer)]
 [TraxRunProgress]
-public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, IPlaceOrderTrain
+public partial class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>
 {
     protected override Task<Either<Exception, PlaceOrderOutput>> Junctions() =>
-        Chain<IdentifyCustomerJunction>()
+        // The customer the order is for: the caller, or the owner of the checkout that placed it.
+        Chain(
+                "IdentifyCustomerJunction",
+                (PlaceOrderInput _, TraxCaller caller) =>
+                    new Customer(
+                        caller.UserKey ?? throw new TrainException("Sign in to place an order.")
+                    )
+            )
             .Chain<PriceCartJunction>()
             .Chain<AssessRiskJunction>()
             .Gate<OrderRisk, LooksFraudulent>(gate =>
@@ -104,7 +110,6 @@ The warehouse joins the shop's services.
 
 ```csharp compile=app file=Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Data;
 using Shopfront.Failures;
 using Shopfront.Fraud;
@@ -127,15 +132,10 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
             .AddSingleton<IPaymentProvider, FakePaymentProvider>()
             .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()

@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "actors": {
+    "customer": {
+      "noun": "a customer",
+      "roles": [
+        "customer"
+      ]
+    },
+    "staff": {
+      "noun": "a staff member",
+      "roles": [
+        "staff"
+      ]
+    }
+  },
+  "machines": {
+    "order": {
+      "ownedBy": "customer",
+      "readBy": [
+        "staff"
+      ],
+      "noun": "order",
+      "start": "places an order",
+      "initial": "Placed",
+      "context": [
+        {
+          "name": "parcelId",
+          "type": "string",
+          "nullable": true,
+          "constraints": [],
+          "format": "uuid"
+        }
+      ],
+      "states": {
+        "Placed": "is placed",
+        "Shipping": "is shipping",
+        "Delivered": "is delivered"
+      },
+      "triggers": {
+        "Ship": {
+          "phrase": "ships {subject}",
+          "reduce": {
+            "reduce": "keep"
+          }
+        }
+      },
+      "invokes": {
+        "Shipping": {
+          "spawns": "parcel",
+          "outcomes": {
+            "the parcel arrives": {
+              "outcome": "done"
+            },
+            "the parcel is lost": {
+              "outcome": "failed"
+            },
+            "the parcel is called off": {
+              "outcome": "cancelled"
+            }
+          }
+        }
+      }
+    },
+    "parcel": {
+      "ownedBy": "customer",
+      "noun": "parcel",
+      "initial": "Packed",
+      "states": {
+        "Packed": "is packed",
+        "InTransit": "is in transit",
+        "Arrived": {
+          "phrase": "has arrived",
+          "ends": "finished"
+        },
+        "Lost": {
+          "phrase": "is lost",
+          "ends": "failed"
+        }
+      },
+      "triggers": {
+        "Send": {
+          "phrase": "sends {subject}",
+          "reduce": {
+            "reduce": "keep"
+          }
+        }
+      }
+    }
+  }
+}

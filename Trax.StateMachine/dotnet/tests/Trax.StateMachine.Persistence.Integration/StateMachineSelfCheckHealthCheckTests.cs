@@ -8,8 +8,8 @@ namespace Trax.StateMachine.Persistence.Integration;
 /// <summary>
 /// The self-check exposed as a health check: a deployed build proves it still reproduces every machine's
 /// committed corpus, which is the drift a build-time test cannot see. Covers the check itself (healthy when
-/// every machine agrees, unhealthy naming each machine that does not, corpus-less machines skipped rather
-/// than failed) and the <see cref="StateMachineHealthCheckExtensions.AddTraxStateMachineSelfCheck"/>
+/// every machine agrees, unhealthy naming each machine that does not or that declares a differential and
+/// ships no corpus) and the <see cref="StateMachineHealthCheckExtensions.AddTraxStateMachineSelfCheck"/>
 /// registration end to end through <see cref="HealthCheckService"/>, since the whole point of the extension
 /// is that a host adds it in one line and machines registered later are picked up with no edit.
 /// </summary>
@@ -18,16 +18,16 @@ public class StateMachineSelfCheckHealthCheckTests
     // A corpus the declarative turnstile reproduces exactly: a transition (Locked + Coin(quarter) ->
     // Unlocked) and a rejection (Locked + Push has no transition), so replay exercises both outcomes.
     private const string PassCorpus = """
-        {"cases":[{"given":{"machine":"health-pass","version":1,"state":"Locked","context":{}},"when":{"trigger":"Coin","input":{"coin":"quarter"}},"expect":{"outcome":"transitioned","wire":"{\"machine\":\"health-pass\",\"version\":1,\"state\":\"Unlocked\",\"context\":{\"paidWith\":\"quarter\"}}"}},{"given":{"machine":"health-pass","version":1,"state":"Locked","context":{}},"when":{"trigger":"Push"},"expect":{"outcome":"rejected","reason":"NO_TRANSITION"}}]}
+        {"format":2,"machine":"health-pass","version":1,"givens":{"locked":{"state":"Locked","context":{}}},"noTransition":{"Locked":["Push"]},"cases":[{"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"{\"machine\":\"health-pass\",\"version\":1,\"state\":\"Unlocked\",\"context\":{\"paidWith\":\"quarter\"}}"}]}
         """;
 
     // Same case under two other ids, but the golden expects wire the engine never produces.
     private const string FailCorpusA = """
-        {"cases":[{"given":{"machine":"health-fail-a","version":1,"state":"Locked","context":{}},"when":{"trigger":"Coin","input":{"coin":"quarter"}},"expect":{"outcome":"transitioned","wire":"WRONG"}}]}
+        {"format":2,"machine":"health-fail-a","version":1,"givens":{"locked":{"state":"Locked","context":{}}},"noTransition":{},"cases":[{"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"WRONG"}]}
         """;
 
     private const string FailCorpusB = """
-        {"cases":[{"given":{"machine":"health-fail-b","version":1,"state":"Locked","context":{}},"when":{"trigger":"Coin","input":{"coin":"quarter"}},"expect":{"outcome":"transitioned","wire":"WRONG"}}]}
+        {"format":2,"machine":"health-fail-b","version":1,"givens":{"locked":{"state":"Locked","context":{}}},"noTransition":{},"cases":[{"given":"locked","trigger":"Coin","input":{"coin":"quarter"},"wire":"WRONG"}]}
         """;
 
     private sealed class HealthPassMachine : Machine<TurnstileState, TurnstileTrigger>
@@ -92,6 +92,30 @@ public class StateMachineSelfCheckHealthCheckTests
         var result = await Check(new DeclarativeTurnstileMachine());
 
         result.Status.Should().Be(HealthStatus.Healthy);
+    }
+
+    // Declares a differential and ships no corpus.
+    private sealed class HealthMissingMachine : Machine<TurnstileState, TurnstileTrigger>
+    {
+        protected override void Configure(IMachineBuilder<TurnstileState, TurnstileTrigger> m)
+        {
+            DeclarativeTurnstileMachine.ConfigureTurnstile(m, "health-missing");
+            m.Differential(d =>
+                d.Sample(
+                    TurnstileTrigger.Coin,
+                    new DeclarativeTurnstileMachine.CoinInput { Coin = "quarter" }
+                )
+            );
+        }
+    }
+
+    [Test]
+    public async Task CheckHealthAsync_is_unhealthy_for_a_machine_that_declares_a_differential_and_ships_no_corpus()
+    {
+        var result = await Check(new HealthPassMachine(), new HealthMissingMachine());
+
+        result.Status.Should().Be(HealthStatus.Unhealthy);
+        result.Description.Should().Contain("health-missing: declares a differential");
     }
 
     [Test]

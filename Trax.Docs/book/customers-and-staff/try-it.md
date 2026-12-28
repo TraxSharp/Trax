@@ -27,10 +27,19 @@ curl -i -X POST http://localhost:5080/orders -H 'Content-Type: application/json'
 HTTP/1.1 401 Unauthorized
 ```
 
+`POST /dev/token` mints a token for a name and its roles. A shell function saves typing it:
+
+```bash
+token() {
+  curl -s -X POST http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+    -d "{\"name\":\"$1\",\"roles\":[\"$2\"]}" | sed 's/.*"token":"\([^"]*\)".*/\1/'
+}
+```
+
 Sign in as `ada` and order a mug:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(token ada Customer)
 curl -X POST http://localhost:5080/orders -H "Authorization: Bearer $ADA" \
   -H 'Content-Type: application/json' \
   -d '{"paymentToken":"tok_visa","lines":[{"sku":"MUG","quantity":1}]}'
@@ -39,7 +48,7 @@ curl -X POST http://localhost:5080/orders -H "Authorization: Bearer $ADA" \
 Sign in as `grace` and do the same. Then list the orders as each:
 
 ```bash
-GRACE=$(curl -s http://localhost:5080/dev/token/grace)
+GRACE=$(token grace Customer)
 curl -s http://localhost:5080/orders -H "Authorization: Bearer $ADA"
 curl -s http://localhost:5080/orders -H "Authorization: Bearer $GRACE"
 ```
@@ -53,7 +62,7 @@ Each sees their own. A member of staff sees both, and every order from the chapt
 one, but cannot place an order:
 
 ```bash
-LIN=$(curl -s 'http://localhost:5080/dev/token/lin?staff=true')
+LIN=$(token lin Staff)
 curl -s http://localhost:5080/orders -H "Authorization: Bearer $LIN"
 curl -i -X POST http://localhost:5080/orders -H "Authorization: Bearer $LIN" \
   -H 'Content-Type: application/json' \
@@ -69,7 +78,7 @@ so no customer who signs in now sees them. They are staff's to read.
 
 ## SDK Reference
 
-> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxPrincipal](/docs/security/inject-the-current-principal) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing)
+> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxCaller](/docs/sdk-reference/api-auth/trax-caller) | [Chain](/docs/sdk-reference/train-methods/chain) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing) | [TraxHubTests](/docs/sdk-reference/testing/graphql-testing) | [TrainTestHost](/docs/sdk-reference/testing/mediator-testing)
 
 ---
 

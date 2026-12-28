@@ -7,7 +7,7 @@
 // that `MachineSpec` (Record<string, ...>) requires.
 
 import { checkTwinNames, camel, escapeBidi, machineModel, pascal, type FieldModel, type TypeRef, type ValueRef } from "../codegen/model";
-import { irFormatVersion } from "./irFormat";
+import { irFormatNeededBy } from "./irFormat";
 import type { IrDocument } from "./irMachine";
 
 export function generateContextTypes(ir: IrDocument): string {
@@ -124,8 +124,12 @@ export function generateMachineFactory(
         "// checkout by relative path with --import-style relative --engine-src <engine/src>.",
       ]
     : [];
-  // The IR format rides in the IR rather than in a call, so an engine older than the check ignores it.
-  const twinIr = specifierStyle ? { irFormat: irFormatVersion, ...runtimeIr } : runtimeIr;
+  // The IR format rides in the IR rather than in a call, so an engine older than the check ignores it. It is the
+  // oldest format the IR needs, so the twin runs on every engine that can read it.
+  const twinIr = specifierStyle ? { irFormat: irFormatNeededBy(runtimeIr), ...runtimeIr } : runtimeIr;
+  // The IR is written on one line, as the manifest and ir.json are: a reviewer reads the contexts file, not the IR,
+  // and a changed field is one changed line rather than a screen of them. irHash is of the host's ir.json bytes,
+  // never of this text, so how the IR is written here changes nothing the handshake compares.
   const { text: irText, shared } = shareOutputSchemas(twinIr);
   const source = [
     `// AUTO-GENERATED from ${ir.id}.ir.json by generateMachineFactory. Do not edit by hand.`,
@@ -169,31 +173,26 @@ function shareOutputSchemas(ir: object): { text: string; shared: string[] } {
     if (keys.length < 2) continue;
     const name = `sharedOutput${shared.length}`;
     const marker = {};
-    shared.push(`const ${name} = ${JSON.stringify(JSON.parse(text), null, 2)};`, "");
+    shared.push(`const ${name} = ${text};`);
     markers.set(marker, name);
     for (const key of keys) replaced[key] = { ...outcomes[key], output: marker };
   }
-  if (shared.length === 0) return { text: JSON.stringify(ir, null, 2), shared };
-  return { text: writeJson({ ...ir, outcomes: { ...outcomes, ...replaced } }, markers, "")!, shared };
+  if (shared.length === 0) return { text: JSON.stringify(ir), shared };
+  shared.push("");
+  return { text: writeJson({ ...ir, outcomes: { ...outcomes, ...replaced } }, markers)!, shared };
 }
 
-// `value` as JSON.stringify(value, null, 2) writes it, with each marker object written as the name it maps to.
-function writeJson(value: unknown, markers: ReadonlyMap<object, string>, indent: string): string | undefined {
+// `value` as JSON.stringify(value) writes it, on one line, with each marker object written as the name it maps to.
+function writeJson(value: unknown, markers: ReadonlyMap<object, string>): string | undefined {
   if (typeof value === "object" && value !== null && markers.has(value)) return markers.get(value)!;
   if (typeof value !== "object" || value === null) return JSON.stringify(value);
-  const inner = `${indent}  `;
-  if (Array.isArray(value)) {
-    if (value.length === 0) return "[]";
-    // JSON.stringify writes null for a value it cannot write in an array.
-    const items = value.map((v) => writeJson(v, markers, inner) ?? "null");
-    return `[\n${items.map((i) => inner + i).join(",\n")}\n${indent}]`;
-  }
+  // JSON.stringify writes null for a value it cannot write in an array.
+  if (Array.isArray(value)) return `[${value.map((v) => writeJson(v, markers) ?? "null").join(",")}]`;
   const members = Object.entries(value)
-    .map(([key, v]) => [key, writeJson(v, markers, inner)] as const)
+    .map(([key, v]) => [key, writeJson(v, markers)] as const)
     // ...and leaves out a member it cannot write (undefined, a function).
     .filter((m): m is readonly [string, string] => m[1] !== undefined);
-  if (members.length === 0) return "{}";
-  return `{\n${members.map(([key, v]) => `${inner}${JSON.stringify(key)}: ${v}`).join(",\n")}\n${indent}}`;
+  return `{${members.map(([key, v]) => `${JSON.stringify(key)}:${v}`).join(",")}}`;
 }
 
 // Object shapes are `type` aliases rather than interfaces, so they carry the implicit index signature `MachineSpec`

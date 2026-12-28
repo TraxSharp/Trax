@@ -271,6 +271,7 @@ internal sealed class LexiconParser
                 new LxGuard("x", new LxRule([], Connective: null, 0), 0)
             ),
             Block.Runs => ReadRuns(line, c, new LxRuns("X", "X", 0)),
+            Block.Spawns => ReadRuns(line, c, new LxRuns("x", "X", 0) { Spawns = true }),
             Block.Decision => ReadDecision(
                 line,
                 c,
@@ -286,11 +287,8 @@ internal sealed class LexiconParser
         switch (line.Keyword.Text)
         {
             case "Owned by:":
-                if (m.OwnedBy is not null)
-                    throw Again("Owned by:", m.OwnedLine);
-                m.OwnedBy = c.Words("an actor");
-                m.OwnedLine = n;
-                return null;
+            case "Read by:":
+                return ReadActors(line, c, m, n);
             case "System":
             case "System at:":
             case "System keyed by:":
@@ -331,14 +329,16 @@ internal sealed class LexiconParser
                 return NewGuard(c, m, n);
             case "Runs:":
                 return NewRuns(c, m, n);
+            case "Spawns:":
+                return NewSpawns(c, m, n);
             case "Decides:":
                 return NewDecides(c, m, n);
             case "Link:":
                 return AddLink(c, m, n);
             case "Rule:":
-                return AddRule(c, m, n);
             case "Reduction:":
-                return AddReduction(c, m, n);
+            case "Lookup:":
+                return AddHandler(line, c, m, n);
         }
         throw new InvalidOperationException($"{line.Keyword.Text} has no reader under Machine:.");
     }
@@ -368,12 +368,15 @@ internal sealed class LexiconParser
         var name = c.Word("the state's name");
         var phrase = c.Text("the state's phrase");
         var committed = false;
-        if (!c.AtEnd)
+        string? ends = null;
+        if (c.Peek.Is("ends") || c.Peek.Is("fails"))
+            ends = c.Next("'ends' or 'fails'").Is("ends") ? "done" : "failed";
+        else if (!c.AtEnd)
         {
             c.Expect("committed");
             committed = true;
         }
-        var state = new LxState(name, phrase, committed, n);
+        var state = new LxState(name, phrase, committed, n) { Ends = ends };
         m.States.Add(state);
         return state;
     }
@@ -405,6 +408,16 @@ internal sealed class LexiconParser
         var runs = new LxRuns(train, c.Word("the state it runs in"), n);
         m.Runs.Add(runs);
         return runs;
+    }
+
+    // A Spawns: block reads as a Runs: block whose train is the machine it starts.
+    private static LxRuns NewSpawns(Cursor c, LxMachine m, int n)
+    {
+        var child = c.Word("the machine it spawns");
+        c.Expect("in");
+        var spawns = new LxRuns(child, c.Word("the state it spawns in"), n) { Spawns = true };
+        m.Spawns.Add(spawns);
+        return spawns;
     }
 
     private static LxDecides NewDecides(Cursor c, LxMachine m, int n)
@@ -451,6 +464,55 @@ internal sealed class LexiconParser
         return null;
     }
 
+    // Who owns the machine's instances, or who reads every owner's: a list of actors, said once.
+    private static object? ReadActors(LexLine line, Cursor c, LxMachine m, int n)
+    {
+        if (string.Equals(line.Keyword.Text, "Owned by:", StringComparison.Ordinal))
+        {
+            if (m.OwnedBy is not null)
+                throw Again("Owned by:", m.OwnedLine);
+            m.OwnedBy = c.Words("an actor");
+            m.OwnedLine = n;
+            return null;
+        }
+        if (m.ReadBy is not null)
+            throw Again("Read by:", m.ReadByLine);
+        m.ReadBy = c.Words("an actor");
+        m.ReadByLine = n;
+        return null;
+    }
+
+    // A line that binds a name the machine uses to a C# class: a custom rule, a custom reduction or a lookup.
+    private static object? AddHandler(LexLine line, Cursor c, LxMachine m, int n) =>
+        line.Keyword.Text switch
+        {
+            "Rule:" => AddRule(c, m, n),
+            "Reduction:" => AddReduction(c, m, n),
+            _ => AddLookup(c, m, n),
+        };
+
+    private static object? AddLookup(Cursor c, LxMachine m, int n)
+    {
+        var name = c.Word("the lookup's name");
+        if (c.Peek.Is("from"))
+        {
+            // The context fields the host's delegate is given, up to the example.
+            c.Expect("from");
+            var from = new List<string> { c.Word("a context field") };
+            while (c.TryComma() && !c.Peek.Is("example"))
+                from.Add(c.Word("a context field"));
+            c.Expect("example");
+            m.Lookups.Add(new LxLookup(name, Type: null, c.Value(), n) { From = from });
+            return null;
+        }
+        c.Expect("with");
+        var type = c.Word("the lookup's type");
+        c.Comma();
+        c.Expect("example");
+        m.Lookups.Add(new LxLookup(name, type, c.Value(), n));
+        return null;
+    }
+
     private static object? ReadState(LexLine line, Cursor c, LxState state)
     {
         switch (line.Keyword.Text)
@@ -465,6 +527,37 @@ internal sealed class LexiconParser
                 return null;
         }
         throw new InvalidOperationException($"{line.Keyword.Text} has no reader under State:.");
+    }
+
+    // The first guard a line names is the trigger's guard; any after it are checks, in order and before those of any
+    // Also guarded by: line, so the order written is the order they are tried in.
+    private static void GuardedBy(LxTrigger trigger, List<string> guards, int line)
+    {
+        if (trigger.Guard is not null)
+            throw Again("Guarded by:", trigger.GuardLine);
+        trigger.Guard = guards[0];
+        trigger.GuardLine = line;
+        trigger.Checks.InsertRange(0, guards.Skip(1).Select(g => (g, line)));
+    }
+
+    // What a trigger needs to move and who fires it: its guard, the guards it also needs, the actors who move another
+    // owner's instance with it.
+    private static object? Who(LexLine line, Cursor c, LxTrigger trigger, int n)
+    {
+        switch (line.Keyword.Text)
+        {
+            case "Guarded by:":
+                GuardedBy(trigger, c.Words("a guard"), n);
+                return null;
+            case "Also guarded by:":
+                trigger.Checks.Add((c.Word("a guard"), n));
+                return null;
+        }
+        if (trigger.MovedBy is not null)
+            throw Again("Moved by:", trigger.MovedByLine);
+        trigger.MovedBy = c.Words("an actor");
+        trigger.MovedByLine = n;
+        return null;
     }
 
     private static object? ReadTrigger(LexLine line, Cursor c, LxTrigger trigger)
@@ -502,11 +595,9 @@ internal sealed class LexiconParser
                 Reduce(new LxReduce("custom", Steps: null, c.Word("a reduction"), n));
                 return null;
             case "Guarded by:":
-                if (trigger.Guard is not null)
-                    throw Again("Guarded by:", trigger.GuardLine);
-                trigger.Guard = c.Word("a guard");
-                trigger.GuardLine = n;
-                return null;
+            case "Also guarded by:":
+            case "Moved by:":
+                return Who(line, c, trigger, n);
             case "Effect:":
             {
                 if (trigger.Effect is { } earlier)

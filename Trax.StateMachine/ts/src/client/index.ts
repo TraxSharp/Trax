@@ -13,6 +13,9 @@
  *   machineServer.ts createMachineServer: the typed operations and the push stream of one exposed
  *                   machine, as the MachineServer a ServerMachineController (or useServerMachine, at
  *                   `@traxsharp/state-machine/react`) drives an instance through: the server owns it, the twin predicts
+ *   traxClient.ts   createTraxClient: the connection, socket and persisted-document transport a generated client
+ *                   (`trax client`) binds to, so its files carry only ids, types and re-exports
+ *   runProgress.ts  createRunProgress: reading and following a run over such a client
  *
  * Typical wiring:
  *
@@ -87,3 +90,24 @@ export {
   type SyncOptions,
   type SyncOutcome,
 } from '../server/serverController';
+
+export {
+  createTraxClient,
+  requireSecureSocket,
+  TraxOperationError,
+  type MachineDocuments,
+  type ResolvedTraxConnection,
+  type TraxClient,
+  type TraxConnection,
+  type TraxSocket,
+  type TraxSocketFactory,
+  type TraxSocketOptions,
+} from './traxClient';
+
+export {
+  createRunProgress,
+  type RunProgressEventLike,
+  type RunProgressLike,
+  type RunProgressReader,
+  type RunStepLike,
+} from './runProgress';

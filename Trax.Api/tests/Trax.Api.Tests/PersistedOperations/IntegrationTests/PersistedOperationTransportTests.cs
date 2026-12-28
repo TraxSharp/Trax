@@ -55,7 +55,7 @@ public class PersistedOperationTransportTests
         if (!PostgresFixture.IsPostgresReachable())
             Assert.Ignore("Postgres not reachable; skipping integration tests.");
 
-        _app = await StartAsync(po => po.AllowOperations("Allowed"));
+        _app = await StartAsync(po => po.AllowOperations("Allowed").AllowIntrospection());
     }
 
     [OneTimeTearDown]
@@ -221,6 +221,27 @@ public class PersistedOperationTransportTests
     }
 
     [Test]
+    public async Task Introspection_UnderEnforcement_IsRefusedUnlessTheHostAllowsIt()
+    {
+        // A production host that lets its callers read the schema: the persisted-operation rule
+        // still refuses introspection sent as text unless the host opted in.
+        await using var app = await StartAsync(
+            po => po.RequirePersisted(require: true),
+            Environments.Production
+        );
+
+        (await PostJsonAsync(app, new { query = IntrospectionQuery })).Should().Be(Required);
+        (await SubscribeAsync(app, new { query = IntrospectionQuery })).Should().Be(Required);
+
+        await using var allowed = await StartAsync(
+            po => po.RequirePersisted(require: true).AllowIntrospection(),
+            Environments.Production
+        );
+
+        (await PostJsonAsync(allowed, new { query = IntrospectionQuery })).Should().Be("data");
+    }
+
+    [Test]
     public async Task DocumentNamedIntrospectionQuery_SelectingData_IsRefusedOverGet()
     {
         (
@@ -276,11 +297,12 @@ public class PersistedOperationTransportTests
     #endregion
 
     private static async Task<WebApplication> StartAsync(
-        Action<PersistedOperationsBuilder> configure
+        Action<PersistedOperationsBuilder> configure,
+        string environment = "Development"
     )
     {
         var builder = WebApplication.CreateBuilder(
-            new WebApplicationOptions { EnvironmentName = Environments.Development }
+            new WebApplicationOptions { EnvironmentName = environment }
         );
         builder.WebHost.UseTestServer();
         builder.Host.UseDefaultServiceProvider(o => o.ValidateOnBuild = false);
@@ -306,6 +328,9 @@ public class PersistedOperationTransportTests
                 .AllowAnonymousOperations()
                 // GET is off unless the host opts in; these tests judge enforcement on it.
                 .AllowGetRequests()
+                // Outside Development the schema is readable only through a predicate; these
+                // tests judge the persisted-operation rule, which applies after it.
+                .AllowIntrospection(_ => true)
                 .AddTypeExtension<GraphQLFixture.HelloQuery>()
                 .UsePersistedOperations(po =>
                 {

@@ -1,16 +1,16 @@
 ---
-title: "17.2 The checkout"
-description: "Chapter 17 of the Trax book, section 2: The checkout."
+title: "18.2 The checkout"
+description: "Chapter 18 of the Trax book, section 2: The checkout."
 type: tutorial
 area: general
-parent: "17. Checkout in the browser"
+parent: "18. Checkout in the browser"
 grand_parent: The Trax book
 nav_order: 2
 snippet_context: none
 follows: book/checkout-in-the-browser/the-twin-and-the-hook
 ---
 
-# 17.2 The checkout
+# 18.2 The checkout
 
 `web/src/Checkout.tsx`:
 
@@ -136,10 +136,10 @@ take a line.
 
 ```tsx file=web/src/Catalogue.tsx
 import { useEffect, useState } from "react";
-import { catalogue, placeOrder, TraxOperationError, type CatalogueResult } from "./trax/index.g";
+import { catalogue, placeOrder, TraxOperationError, type CatalogueNode } from "./trax/index.g";
 
-// GraphQL lets every level be null, and the generated type says so.
-type Product = NonNullable<NonNullable<NonNullable<CatalogueResult>["nodes"]>[number]>;
+// GraphQL lets every node be null, and the generated type says so.
+type Product = NonNullable<CatalogueNode>;
 
 export function Catalogue({
   onPlaced,
@@ -224,4 +224,4 @@ export function App() {
 
 ---
 
-Next: [17.3 Run it](/docs/book/checkout-in-the-browser/run-it)
+Next: [18.3 Run it](/docs/book/checkout-in-the-browser/run-it)

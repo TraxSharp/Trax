@@ -21,7 +21,7 @@ test("Next and Back walk the stops and stay inside them", () => {
   assert.equal(stepIndex(stops, 991), 2);
 });
 
-test("every food order scenario has several steps", () => {
+test("every checkout scenario has several steps", () => {
   for (const s of (orderData as unknown as OrderRecordings).scenarios) {
     const stops = stopsOf(eventsOf(s).map((e) => e.t));
     assert.ok(stops.length >= 3, `${s.key} has ${stops.length} stops`);

@@ -72,6 +72,10 @@ internal sealed class IrReplay(
             m.CustomGuard(name, rule.Holds);
         foreach (var (name, reduction) in Handlers.Reductions)
             m.CustomReducer(name, reduction.Reduce);
+        foreach (var (name, lookup) in Handlers.Lookups)
+            m.Lookup(name, lookup);
+        foreach (var (name, from) in Handlers.LookupParameters)
+            ((IIrMachineBuilder<TState, TTrigger>)m).LookupFrom(name, from);
         // A trigger only the server fires (a policy's) is never served to a client.
         foreach (var (trigger, access) in host.Triggers)
             if (access.IsServer && Enum.TryParse<TTrigger>(trigger, out var serverOnly))
@@ -115,6 +119,9 @@ internal sealed class IrReplay(
                 t.When(IrMachine.ReadRule(guard));
             if (edge["guardMessage"] is { } message)
                 t.Because(message.GetValue<string>());
+            foreach (var check in edge["checks"] as JsonArray ?? [])
+                t.When(IrMachine.ReadRule(check.NotNull()["rule"].NotNull().AsObject()))
+                    .Because(check.NotNull()["message"].NotNull().GetValue<string>());
             if (edge["reduce"] is JsonObject reduce)
                 t.Reduce(IrMachine.ReadReduction(reduce));
             if (host.Triggers.TryGetValue(trigger, out var access) && access.Client is { } rule)
@@ -141,51 +148,83 @@ internal sealed class IrReplay(
         foreach (var outcomes in byState)
         {
             var invoke = host.Invokes[outcomes.Key];
-            var train = trains[outcomes.Key];
-            var (input, output) = IrMachines.TrainTypes(train);
-            var mapper = invoke.Decision is { } decision
-                ? (object)AskingOf(host.Id, outcomes.Key, decision)
-                : typeof(IrReplay)
-                    .GetMethod(nameof(InputOf), BindingFlags.NonPublic | BindingFlags.Static)
-                    .NotNull()
-                    .MakeGenericMethod(input)
-                    .Invoke(null, [invoke.Input])
-                    .NotNull();
-            var invokes = typeof(IIrStateBuilder<TState, TTrigger>)
-                .GetMethod(nameof(IIrStateBuilder<TState, TTrigger>.InvokesAsOwner))
-                .NotNull()
-                .MakeGenericMethod(train, input, output);
-            var builder =
-                (IInvokeBuilder<TState, TTrigger>)
-                    invokes
-                        .Invoke(
-                            (IIrStateBuilder<TState, TTrigger>)m.In(State<TState>(outcomes.Key)),
-                            [mapper]
-                        )
-                        .NotNull();
-
+            var state = (IIrStateBuilder<TState, TTrigger>)m.In(State<TState>(outcomes.Key));
+            var builder = invoke.Spawns is { } child
+                ? state.SpawnsMachine(child, invoke.ChildId.NotNull(), OutputOf(outcomes))
+                : InvokeBuilder(m, outcomes.Key, invoke);
             foreach (var outcome in outcomes)
-            foreach (var node in outcome["edges"].NotNull().AsArray())
+                Route(builder, outcome);
+        }
+        foreach (var (state, kind) in host.Ends)
+            if (string.Equals(kind, "done", StringComparison.Ordinal))
+                m.In(State<TState>(state)).Ends();
+            else
+                m.In(State<TState>(state)).Fails();
+    }
+
+    // The fields of a spawned child's context its parent reads when it ends: the done outcome's output.
+    private static ContextSchema OutputOf(IEnumerable<JsonObject> outcomes) =>
+        outcomes.FirstOrDefault(o => o["output"] is JsonObject)?["output"] is JsonObject output
+            ? IrMachine.ReadSchema(output)
+            : ContextSchema.Empty;
+
+    // The state's train, with its input mapped from the context (or the decision it asks), as the host file gives it.
+    private IInvokeBuilder<TState, TTrigger> InvokeBuilder<TState, TTrigger>(
+        IMachineBuilder<TState, TTrigger> m,
+        string state,
+        HostInvoke invoke
+    )
+        where TState : struct, Enum
+        where TTrigger : struct, Enum
+    {
+        var train = trains[state];
+        var (input, output) = IrMachines.TrainTypes(train);
+        var mapper = invoke.Decision is { } decision
+            ? (object)AskingOf(host.Id, state, decision)
+            : typeof(IrReplay)
+                .GetMethod(nameof(InputOf), BindingFlags.NonPublic | BindingFlags.Static)
+                .NotNull()
+                .MakeGenericMethod(input)
+                .Invoke(null, [invoke.Input])
+                .NotNull();
+        var invokes = typeof(IIrStateBuilder<TState, TTrigger>)
+            .GetMethod(nameof(IIrStateBuilder<TState, TTrigger>.InvokesAsOwner))
+            .NotNull()
+            .MakeGenericMethod(train, input, output);
+        return (IInvokeBuilder<TState, TTrigger>)
+            invokes
+                .Invoke((IIrStateBuilder<TState, TTrigger>)m.In(State<TState>(state)), [mapper])
+                .NotNull();
+    }
+
+    // Each edge of one outcome of the state's invoke or spawn.
+    private static void Route<TState, TTrigger>(
+        IInvokeBuilder<TState, TTrigger> builder,
+        JsonObject outcome
+    )
+        where TState : struct, Enum
+        where TTrigger : struct, Enum
+    {
+        foreach (var node in outcome["edges"].NotNull().AsArray())
+        {
+            var edge = node.NotNull().AsObject();
+            var to = State<TState>(edge["to"]);
+            var reduce = edge["reduce"] is JsonObject r ? IrMachine.ReadReduction(r) : null;
+            switch (outcome["outcome"].NotNull().GetValue<string>())
             {
-                var edge = node.NotNull().AsObject();
-                var to = State<TState>(edge["to"]);
-                var reduce = edge["reduce"] is JsonObject r ? IrMachine.ReadReduction(r) : null;
-                switch (outcome["outcome"].NotNull().GetValue<string>())
-                {
-                    case "done":
-                        builder.OnDone(
-                            to,
-                            edge["guard"] is JsonObject g ? IrMachine.ReadRule(g) : null,
-                            reduce
-                        );
-                        break;
-                    case "failed":
-                        builder.OnFailed(to, reduce);
-                        break;
-                    default:
-                        builder.OnCancelled(to, reduce);
-                        break;
-                }
+                case "done":
+                    builder.OnDone(
+                        to,
+                        edge["guard"] is JsonObject g ? IrMachine.ReadRule(g) : null,
+                        reduce
+                    );
+                    break;
+                case "failed":
+                    builder.OnFailed(to, reduce);
+                    break;
+                default:
+                    builder.OnCancelled(to, reduce);
+                    break;
             }
         }
     }
@@ -292,6 +331,11 @@ internal sealed class IrReplay(
             m.Watch(r => OwnerOnly(r, read));
             m.Discard(r => OwnerOnly(r, read));
         }
+        // Roles that read every owner's instances: one set, each role an alternative, as the derivation writes it.
+        if (host.ReadBy is { } readBy)
+            m.ReadBy(readBy.RoleSets[0].ToArray());
+        foreach (var (trigger, rule) in host.MovedBy)
+            m.MovedBy(Enum.Parse<TTrigger>(trigger), rule.RoleSets[0].ToArray());
     }
 
     private static void StartWith<TState, TTrigger, TStart>(

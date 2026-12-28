@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    The book's shop written without Trax, in plain ASP.NET Core, to count against Shopfront. Like
+    Shopfront it keeps Trax.Samples/Directory.Build.props out, and adds only what every project in
+    this repository does: a committed lockfile, restored in locked mode, and the Trax.Analyzers
+    profile (Trax.Docs/adr/0061).
+  -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <_PlainTraxAnalyzers>$(MSBuildThisFileDirectory)../../../Trax.Analyzers/Trax.Analyzers.InRepo.props</_PlainTraxAnalyzers>
+  </PropertyGroup>
+
+  <Import Project="$(_PlainTraxAnalyzers)" Condition="Exists('$(_PlainTraxAnalyzers)')" />
+
+  <ItemGroup Condition="Exists('$(_PlainTraxAnalyzers)')">
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
+  </ItemGroup>
+</Project>

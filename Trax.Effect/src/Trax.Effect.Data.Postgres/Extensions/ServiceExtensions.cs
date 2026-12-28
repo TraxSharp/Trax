@@ -280,7 +280,9 @@ public static class ServiceExtensions
             DeployFact.MigratesOnStart,
             configurationBuilder.MigrationsDisabled ? "false" : "true"
         );
-        return !export && TraxMigrate.ShouldMigrate(configurationBuilder);
+        // The EF tools build the host to read a context's model, and migrate nothing: a host they
+        // build skips the migration and nothing else.
+        return !export && !EF.IsDesignTime && TraxMigrate.ShouldMigrate(configurationBuilder);
     }
 
     private static void AddPostgresContext(IServiceCollection services)

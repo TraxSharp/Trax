@@ -138,6 +138,7 @@ namespace Trax.StateMachine.Persistence
         public System.Threading.Tasks.Task Delete(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, System.Guid id, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default) { }
+        public System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> GetAcross(string readerKey, string machine, System.Guid id, string via, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<bool> Insert(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<bool> Update(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, string? requestId = null, System.Threading.CancellationToken cancellationToken = default) { }
         public System.Threading.Tasks.Task<bool> UpdateWithRequest(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, Trax.StateMachine.Persistence.AppliedRequest? request, System.Threading.CancellationToken cancellationToken = default) { }
@@ -258,6 +259,7 @@ namespace Trax.StateMachine.Persistence
         System.Threading.Tasks.Task Delete(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, System.Guid id, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> Get(string userKey, string machine, System.Guid id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Trax.StateMachine.Persistence.StoredSnapshot?> GetAcross(string readerKey, string machine, System.Guid id, string via, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<bool> Insert(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<bool> Update(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, string? requestId = null, System.Threading.CancellationToken cancellationToken = default);
         System.Threading.Tasks.Task<bool> UpdateWithRequest(string userKey, System.Guid id, Trax.StateMachine.Snapshot snapshot, System.Guid expectedToken, Trax.StateMachine.Persistence.AppliedRequest? request, System.Threading.CancellationToken cancellationToken = default);
@@ -335,6 +337,14 @@ namespace Trax.StateMachine.Persistence
         public override string ToString() { }
         public static Trax.StateMachine.Persistence.MachineKey Of(params string[] parts) { }
         public static Trax.StateMachine.Persistence.MachineKey op_Implicit(string part) { }
+    }
+    public sealed class MachineLookupOwner : System.IEquatable<Trax.StateMachine.Persistence.MachineLookupOwner>
+    {
+        public MachineLookupOwner(string Machine, System.Guid InstanceId, Trax.Effect.Enums.SnapshotOwnerKind OwnerKind, string? UserKey) { }
+        public System.Guid InstanceId { get; init; }
+        public string Machine { get; init; }
+        public Trax.Effect.Enums.SnapshotOwnerKind OwnerKind { get; init; }
+        public string? UserKey { get; init; }
     }
     public abstract class Machine<TState, TTrigger> : Trax.StateMachine.Persistence.IMachine
         where TState :  struct, System.Enum
@@ -451,6 +461,7 @@ namespace Trax.StateMachine.Persistence
         public int ViewRowLimit { get; set; }
         public Trax.StateMachine.Persistence.StateMachineOptions DecisionBudget(System.Action<Trax.StateMachine.Persistence.DecisionBudgetOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions ExposeGenericStateMachineMutations(System.Action<Trax.StateMachine.Persistence.GenericStateMachineMutationOptions> configure) { }
+        public Trax.StateMachine.Persistence.StateMachineOptions Lookup(string name, System.Delegate look) { }
         public Trax.StateMachine.Persistence.StateMachineOptions PolicyRunner(System.Action<Trax.StateMachine.Persistence.PolicyRunnerOptions> configure) { }
         public Trax.StateMachine.Persistence.StateMachineOptions ServeFeatures(string directory, params System.Reflection.Assembly[] trainAssemblies) { }
     }
@@ -469,6 +480,7 @@ namespace Trax.StateMachine.Persistence
         public string? LastRequestFromState { get; init; }
         public string? LastRequestId { get; init; }
         public string? LastRequestTrigger { get; init; }
+        public string? OwnerKey { get; init; }
         public System.Collections.Generic.IReadOnlyList<Trax.StateMachine.Persistence.RecordedRequest>? RecentRequests { get; init; }
         public long? Revision { get; init; }
         public long? RowId { get; init; }

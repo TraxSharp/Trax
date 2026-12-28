@@ -48,6 +48,9 @@
          server does (ServerFire). -->
     <InternalsVisibleTo Include="Trax.StateMachine.Gherkin.Reqnroll" />
     <InternalsVisibleTo Include="Trax.Api" />
+    <!-- TraxCaller.UserKey reads the invoked run's owner without the throw InvokedRun's resolution makes
+         outside one. -->
+    <InternalsVisibleTo Include="Trax.Api.Auth" />
     <InternalsVisibleTo Include="Trax.Api.GraphQL" />
     <InternalsVisibleTo Include="Trax.Api.Tests" />
     <InternalsVisibleTo Include="Trax.Api.Tests.StateMachine.E2E" />

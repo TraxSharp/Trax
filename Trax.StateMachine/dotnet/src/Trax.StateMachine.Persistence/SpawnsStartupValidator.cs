@@ -129,9 +129,9 @@ internal sealed class SpawnsStartupValidator(
         IReadOnlyCollection<IMachine> registered
     )
     {
-        var at = $"The machine '{name}' state {spawn.State} spawns {spawn.ChildMachine.Name}";
+        var at = $"The machine '{name}' state {spawn.State} spawns {spawn.Child.ChildName}";
         if (
-            registered.FirstOrDefault(m => m.GetType() == spawn.ChildMachine)
+            registered.FirstOrDefault(m => spawn.Child.Is(m.GetType(), m.Name))
             is not IMachineInternals child
         )
         {

@@ -13,8 +13,11 @@ export type CatalogueResult = {
     name: string;
     price: number;
     stock: number;
-  } | null> | null;
+  }> | null;
 } | null;
+
+/** One node of the page 'Catalogue' answers. */
+export type CatalogueNode = NonNullable<NonNullable<CatalogueResult>["nodes"]>[number];
 
 /** Anyone may run it, signed in or not. */
 export function catalogue(): Promise<CatalogueResult> {

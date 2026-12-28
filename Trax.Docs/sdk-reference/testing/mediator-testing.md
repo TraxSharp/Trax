@@ -1,6 +1,6 @@
 ---
 title: Trax.Mediator.Testing
-description: "Reference for Trax.Mediator.Testing: the train guard that requires every train to have its own train interface, as a checker and as an NUnit fixture."
+description: "Reference for Trax.Mediator.Testing: TrainTestHost, a train test's container in one statement, and the guard that every train has its own interface."
 type: reference
 area: testing
 package: Trax.Mediator.Testing
@@ -8,6 +8,8 @@ namespace: Trax.Mediator.Testing
 source:
   - Trax.Mediator/src/Trax.Mediator.Testing/TrainGuards.cs
   - Trax.Mediator/src/Trax.Mediator.Testing/TrainGuardFixture.cs
+  - Trax.Mediator/src/Trax.Mediator.Testing/TrainTestHost.cs
+  - Trax.Mediator/src/Trax.Mediator.Testing/TrainTestHostBuilder.cs
 parent: Testing
 grand_parent: SDK Reference
 nav_order: 3
@@ -15,12 +17,27 @@ nav_order: 3
 
 # Trax.Mediator.Testing
 
-The train guard package: one check, that every train has its own train interface, as a checker returning a [GuardResult](/docs/sdk-reference/testing/core-testing#guardresult) and as an NUnit fixture. It depends on Trax.Core.Testing.
+Test support for trains: `TrainTestHost`, which builds the container a train test runs in, and one guard, that every train has its own train interface, as a checker returning a [GuardResult](/docs/sdk-reference/testing/core-testing#guardresult) and as an NUnit fixture. It depends on Trax.Core.Testing, Trax.Mediator, Trax.Effect.Data.InMemory and Trax.Effect.Provider.Parameter.
 
 ## Signatures
 
 ```csharp fragment
 namespace Trax.Mediator.Testing;
+
+public sealed class TrainTestHost : IAsyncDisposable
+{
+    public static TrainTestHostBuilder For<TTrain>(Action<IServiceCollection>? services = null) where TTrain : class;
+    public IServiceProvider Services { get; }
+    public ITrainBus Bus { get; }
+    public ValueTask DisposeAsync();
+}
+
+public sealed class TrainTestHostBuilder
+{
+    public TrainTestHostBuilder Effects(Func<TraxEffectBuilder, TraxEffectBuilder> effects);
+    public TrainTestHostBuilder Configure(Action<IServiceCollection> services);
+    public TrainTestHost Build();
+}
 
 public static class TrainGuards
 {
@@ -38,6 +55,22 @@ public abstract class TrainGuardFixture
 
 ## Members
 
+### TrainTestHost
+
+| Member | Description |
+|--------|-------------|
+| `TrainTestHost.For<TTrain>(services)` | Starts a host for the train whose interface is `TTrain`. The mediator scans `TTrain`'s assembly for trains. `services` registers what the trains need (the app's own extension, fakes) before Trax is added. |
+| `Effects(effects)` | Replaces the effects, which are `UseInMemory().SaveTrainParameters()` by default: in-memory data, with each run's input and output saved, so a test can read the run back. |
+| `Configure(services)` | Registers more after Trax, so these registrations win over Trax's. Each call adds one, and they run in the order they were added. |
+| `Build()` | Builds the container: logging, `services`, `AddTrax(trax => trax.AddEffects(effects).AddMediator(assembly))`, then each `Configure`. A second `Build()` throws `InvalidOperationException`. |
+| `Bus` | The container's `ITrainBus`. |
+| `Services` | The container. |
+| `DisposeAsync()` | Disposes the container. |
+
+A caller for the run, the signed-in user a train reads through `TraxPrincipal` or `TraxCaller`, comes from `As(user, roles)` in [Trax.Api.GraphQL.Testing](/docs/sdk-reference/testing/graphql-testing#a-trains-caller), which registers it once, as an authenticated request would carry it.
+
+### TrainGuards
+
 | Member | Description |
 |--------|-------------|
 | `EveryTrainHasInterface(assemblies)` | Checks every train in the assemblies: a concrete class that derives from `ServiceTrain<,>` or implements `IServiceTrain<,>` directly. Each needs exactly one most-derived, non-generic interface deriving `IServiceTrain<TIn, TOut>`; its `FullName` is the train's canonical name. Flags a train with no such interface, and a train with two of which neither extends the other, which the train registry refuses. `Inspected` is the number of trains found. |
@@ -47,6 +80,23 @@ public abstract class TrainGuardFixture
 The rule is the one the train registry applies when it scans; the interface is conventionally named `I{Name}`, but any name passes.
 
 ## Examples
+
+A train test's container, built in one statement, and a run through the bus:
+
+```csharp fragment
+[Test]
+public async Task PlaceOrder_InStock_StoresTheOrder()
+{
+    await using var host = TrainTestHost
+        .For<IPlaceOrderTrain>(services => services.AddShopfront(TestDatabase.ConnectionString))
+        .As("ada", Roles.Customer)
+        .Build();
+
+    var output = await host.Bus.RunAsync<PlaceOrderOutput>(new PlaceOrderInput { /* ... */ });
+}
+```
+
+The guard as a checker:
 
 ```csharp compile
 using Trax.Mediator.Testing;

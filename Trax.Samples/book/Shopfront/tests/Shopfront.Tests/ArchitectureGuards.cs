@@ -43,7 +43,7 @@ public static class ArchitectureGuards
                 var options = new DbContextOptionsBuilder<ShopfrontDbContext>()
                     .UseNpgsql("Host=localhost;Database=model_only")
                     .Options;
-                using var context = new ShopfrontDbContext(options, NoShopfrontCaller.Instance);
+                using var context = new ShopfrontDbContext(options);
                 return [context.Model];
             }
         }
@@ -52,7 +52,7 @@ public static class ArchitectureGuards
             new()
             {
                 OwnerType = typeof(Order),
-                PrincipalAccessorType = typeof(IShopfrontCaller),
+                PrincipalAccessorType = typeof(TraxCaller),
                 OwnerIdProperties = new HashSet<string>(StringComparer.Ordinal)
                 {
                     nameof(Order.CustomerId),

@@ -47,6 +47,12 @@ public sealed record StoredSnapshot(
     public long? RowId { get; init; }
 
     /// <summary>
+    /// The owning user's key, set only by <see cref="ISnapshotStore.GetAcross"/>, which reads an instance for someone
+    /// other than its owner; <see langword="null"/> from every other read, whose caller is the owner.
+    /// </summary>
+    public string? OwnerKey { get; init; }
+
+    /// <summary>
     /// When the timer of the state the instance is in fires, or <see langword="null"/> when that state has no timer or it is
     /// not recorded yet.
     /// </summary>

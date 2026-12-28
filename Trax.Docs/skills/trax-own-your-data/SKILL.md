@@ -88,8 +88,11 @@ follow; this skill adds the order of decisions and the traps.
    }
    ```
 
-2. **Register it.** `AddDomainDataContext` registers a pooled `IDbContextFactory<TContext>` and a scoped
-   `TInterface`. Application code injects the interface; the concrete type is not registered as a scoped service.
+2. **Register it.** `AddDomainDataContext` registers an `IDbContextFactory<TContext>` and a scoped
+   `TInterface`. Application code injects the interface. The factory is pooled only when the context's constructors
+   take nothing but options; a context that takes the caller gets a scoped factory, so its filters read each
+   request's caller. The EF migrations history stays where EF puts it unless the context overrides
+   `MigrationsHistoryInSchema` (only for a database with no history yet).
    A PostgreSQL enum column is mapped in the `UseNpgsql` callback (`npgsql.MapEnum<T>("name", "schema")`), or a
    write fails with `column "x" is of type ... but expression is of type integer`.
 

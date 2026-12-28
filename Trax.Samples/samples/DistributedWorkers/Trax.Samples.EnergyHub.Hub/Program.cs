@@ -2,7 +2,7 @@
 // Somerset Energy Hub: the hub (GraphQL API + scheduler + operations console)
 //
 // The hub schedules work and serves the API; it does not run scheduled or queued
-// jobs. OverrideSubmitter registers PostgresJobSubmitter on its own, so every job
+// jobs. QueueForWorkers registers the database submitter on its own, so every job
 // the scheduler dispatches is written to trax.background_job and no local worker
 // starts. A separate Worker process (Trax.Samples.EnergyHub.Worker) claims those
 // rows and runs the trains. Both processes publish and receive lifecycle events
@@ -70,7 +70,6 @@ using Trax.Samples.EnergyHub.Trains.SolarProduction.MonitorSolarProduction;
 using Trax.Samples.EnergyHub.Trains.Sustainability.GenerateSustainabilityReport;
 using Trax.Scheduler.Configuration;
 using Trax.Scheduler.Extensions;
-using Trax.Scheduler.Services.JobSubmitter;
 using Trax.Scheduler.Services.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -127,13 +126,10 @@ builder.Services.AddTrax(trax =>
         .AddScheduler(scheduler =>
             scheduler
                 // ── Schedule here, execute on the workers ─────────────────────
-                // Without this line a scheduler on Postgres registers PostgresJobSubmitter
-                // AND starts LocalWorkerService, so the hub would run jobs itself. Naming
-                // the submitter registers it alone: jobs are written to background_job and
-                // wait there until a Worker process claims them.
-                .OverrideSubmitter(services =>
-                    services.AddScoped<IJobSubmitter, PostgresJobSubmitter>()
-                )
+                // Without this line a scheduler on Postgres also starts local workers, so the
+                // hub would run jobs itself. Jobs are written to the work queue and wait there
+                // until a Worker process claims them.
+                .QueueForWorkers()
                 .AddMetadataCleanup(cleanup =>
                 {
                     cleanup.AddTrainType<IMonitorSolarProductionTrain>();

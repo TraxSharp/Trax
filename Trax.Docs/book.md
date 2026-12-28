@@ -1,6 +1,6 @@
 ---
 title: The Trax book
-description: "A tutorial series in chapters that builds one shop with Trax, from its first train to a React storefront over a typed generated client."
+description: "A tutorial series that builds one shop with Trax, from its first train to scenarios, a React storefront, a drained release, staff and a support agent."
 type: landing
 area: general
 section: Tutorials
@@ -36,12 +36,15 @@ quick start, and each chapter compiles as the whole project so far.
 | | [11. A separate worker](/docs/book/a-separate-worker) | fulfilment on its own process | queued work, workers, recovery |
 | Machines | [12. Checkout is a state machine](/docs/book/checkout-is-a-state-machine) | checkout | machines, guards, timers |
 | | [13. The machine places the order](/docs/book/the-machine-places-the-order) | checkout runs the order | invoking a train, child machines |
-| | [14. Returns are written as features](/docs/book/returns-are-written-as-features) | returns | machines derived from Gherkin features |
+| | [14. Returns are written as features](/docs/book/returns-are-written-as-features) | returns | machines derived from scenarios and a lexicon |
 | Composition | [15. Checks in parallel, and resuming](/docs/book/checks-in-parallel-and-resuming) | courier rates side by side | `Parallel`, checkpoints |
-| The storefront | [16. A generated client](/docs/book/a-generated-client) | a React storefront | generated clients |
-| | [17. Checkout in the browser](/docs/book/checkout-in-the-browser) | checkout in React | the TypeScript twin |
-| | [18. Require persisted operations](/docs/book/require-persisted-operations) | only known documents run | persisted operations |
-| Shipping it | [19. Deploy](/docs/book/deploy) | a hub and its workers, deployed | `trax deploy`, migrations, drains, health checks |
+| | [16. Refunding a return](/docs/book/refunding-a-return) | refunds for accepted returns | one-off jobs, decisions replayed on retry |
+| The storefront | [17. A generated client](/docs/book/a-generated-client) | a React storefront | generated clients |
+| | [18. Checkout in the browser](/docs/book/checkout-in-the-browser) | checkout in React | the TypeScript twin |
+| | [19. Require persisted operations](/docs/book/require-persisted-operations) | only known documents run | persisted operations |
+| Shipping it | [20. Deploy](/docs/book/deploy) | a hub and its workers, deployed | `trax deploy`, migrations, drains, health checks |
+| People in the loop | [21. Staff decide returns](/docs/book/staff-decide-returns) | a staff page | reading and moving across owners, pushed views |
+| | [22. A support agent](/docs/book/a-support-agent) | an agent that files returns from emails | an agent held to the features' grants |
 
 [What Trax does](/docs/what-trax-does) has the same features grouped by capability, with the page
 that explains each.
@@ -57,9 +60,22 @@ manage stock and see every order. Behind that:
   console;
 - a nightly job writes a stock report, and a supplier sync is retried when the supplier is down;
 - fulfilment runs on a separate worker process;
-- checkout is a state machine the browser and the server share;
-- returns are written as Gherkin features, and their machine is derived from them;
-- the storefront is a React app over a client generated from the API.
+- checkout is a state machine the browser and the server share, followed live from a second
+  device and hidden from everyone but its owner;
+- returns are written as scenarios, and their machine is derived from them;
+- an accepted return is refunded in a run of its own, retried when it fails without paying twice;
+- the storefront is a React app over a client generated from the API;
+- a release stops the running version taking new work and waits for what it is busy with
+  before it replaces it;
+- staff accept or refuse returns on a page that updates as they change;
+- a support agent files returns from customers' emails, held to the same rules as a customer.
+
+The book starts from the bottom: a train, then the API around it, then machines written in C#,
+and only then machines written as scenarios. If you came for the scenarios, [chapter
+14](/docs/book/returns-are-written-as-features) is where they start. It builds on a train
+(chapter 1), sign-in (chapter 6), the worker (chapter 11) and a served machine (chapters 12 and
+13), so skim those first. [Write machines as features](/docs/statemachine/write-machines-as-features)
+is the same ground without the shop.
 
 ## Part 1: Trains
 
@@ -163,7 +179,8 @@ server applies it, and an abandoned cart is cleared on its own. Serving a machin
 persisted operations, logging what they would refuse rather than refusing it.
 
 You learn: authoring a machine, guards, timers, an authorization rule on every event, serving a
-machine as its own API, and persisted operations in shadow mode.
+machine as its own API, following it from a second device, and persisted operations in shadow
+mode.
 
 ### [13. The machine places the order](/docs/book/the-machine-places-the-order)
 
@@ -176,11 +193,12 @@ charges, and spawning a child machine.
 
 ### [14. Returns are written as features](/docs/book/returns-are-written-as-features)
 
-Write returns as a Gherkin feature and a lexicon instead of a class. `trax machine from-gherkin`
-derives the machine: its states, its guard and message, who may do what, the train it runs and a
-view of a customer's returns. The hub serves it beside checkout, and the feature runs as its tests.
+Write returns as scenarios in a feature file, with a lexicon that says what their words mean,
+instead of a class. `trax machine from-gherkin` derives the machine: its states, its guard and message, who may do what, the train it runs and a
+view of a customer's returns. The hub serves it beside checkout, and the scenarios run as its
+tests. The trains stay C#, and so does checkout.
 
-You learn: features and a lexicon as a source of machines, reviewing access as a file, the
+You learn: scenarios and a lexicon as a source of machines, reviewing access as a file, the
 console's event-storming board, and running features in memory and against the hub.
 
 ## Part 5: Composition
@@ -193,9 +211,19 @@ checkpoint after the label is bought, so a fulfilment that fails later resumes t
 You learn: `Parallel` and its branches, checkpoints, and resuming a run from the console and from
 GraphQL.
 
+### [16. Refunding a return](/docs/book/refunding-a-return)
+
+Refund a return once the shop accepts it, in a run of its own on the worker. The refund asks
+whether the order went wrong or the customer changed their mind, and whether it can be paid
+without a person checking it. A refund that fails is retried with the same answers, and a
+checkpoint keeps the retry from refunding twice.
+
+You learn: scheduling a one-off job with retries, `Decide` with two questions, a decider, answers
+replayed on a retry, and what a step after a checkpoint may take.
+
 ## Part 6: The storefront
 
-### [16. A generated client](/docs/book/a-generated-client)
+### [17. A generated client](/docs/book/a-generated-client)
 
 Write the storefront's GraphQL documents, export the client manifest from the host and generate a
 typed React client with `trax client`. Build the catalogue page and the order page.
@@ -203,14 +231,14 @@ typed React client with `trax client`. Build the catalogue page and the order pa
 You learn: client documents, the client manifest, `trax client`, typed functions, following a run
 from the browser, and `--check` in CI.
 
-### [17. Checkout in the browser](/docs/book/checkout-in-the-browser)
+### [18. Checkout in the browser](/docs/book/checkout-in-the-browser)
 
 Drive checkout from React with the generated hooks. The browser predicts each move with the
 machine's twin and the server confirms it.
 
 You learn: the TypeScript twin and the generated machine hooks.
 
-### [18. Require persisted operations](/docs/book/require-persisted-operations)
+### [19. Require persisted operations](/docs/book/require-persisted-operations)
 
 Turn persisted operations from logging to refusing. Shopfront then runs only the documents its
 storefront wrote, the ones it generates for its machines, and the console's.
@@ -220,7 +248,7 @@ working when text is refused.
 
 ## Part 7: Shipping it
 
-### [19. Deploy](/docs/book/deploy)
+### [20. Deploy](/docs/book/deploy)
 
 Deploy the hub and its workers with `trax deploy`, against one Postgres and RabbitMQ, in
 Production: as a compose stack on your machine, then on a Kubernetes cluster from the same file.
@@ -230,6 +258,25 @@ new version over a running one, and decide what guards the console.
 You learn: the [deployment topologies](/docs/reference/deployment-topologies), EF migrations
 beside Trax's own, broadcasting runs between processes, health checks, what each process reports it
 needs, `trax.deploy.json`, the drain before a release, egress, and a rollback on a cluster.
+
+## Part 8: People in the loop
+
+### [21. Staff decide returns](/docs/book/staff-decide-returns)
+
+Give staff a page that lists every order and every return as it changes, where they accept or
+refuse the returns the check could not decide. The features grant staff the read and the two
+moves; another customer still sees nothing of Ada's.
+
+You learn: `Read by:` and `Moved by:`, a role granted a move on someone else's instance, and a
+view pushed to the page as it changes.
+
+### [22. A support agent](/docs/book/a-support-agent)
+
+Add a support agent that fills in and sends customers' returns from their emails. It is granted
+those two moves and no others: a return with no reason is refused it as it is refused a customer,
+and accepting one is staff's.
+
+You learn: an agent as an actor with its own role, held to the same rules as people.
 
 ## Where to go next
 

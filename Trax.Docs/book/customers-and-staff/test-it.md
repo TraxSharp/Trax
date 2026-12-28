@@ -13,23 +13,42 @@ follows: book/customers-and-staff/what-it-refuses
 # 6.9 Test it
 
 The tests run `PlaceOrder` through the train bus, which is trusted and checks no attribute, so the
-train tests give the run a caller themselves. The host tests sign in for real, with the development
-key, and check what each caller can do.
+train tests give the run a caller themselves. The host tests sign in for real, with the
+application's own development issuer, and check what each caller can do.
 
 Tests read the database as a member of staff unless they say otherwise, so they see every order.
+`TestCaller` builds the `TraxCaller` a signed-in request would carry.
 
 `tests/Shopfront.Tests/TestCaller.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/TestCaller.cs
-using Shopfront.Data;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
+using Shopfront.Auth;
+using Trax.Mediator.Services.TrustedExecution;
 
 namespace Shopfront.Tests;
 
-internal sealed record TestCaller(string? CustomerId, bool IsStaff) : IShopfrontCaller
+// The caller a context is built for, signed in as a bearer token's caller is: TraxJwt:<user>.
+internal static class TestCaller
 {
-    public static readonly TestCaller Staff = new(CustomerId: null, IsStaff: true);
+    public static TraxCaller Staff { get; } = As("lin", Roles.Staff);
 
-    public static TestCaller Customer(string id) => new(id, IsStaff: false);
+    public static TraxCaller Customer(string user) => As(user, Roles.Customer);
+
+    private static TraxCaller As(string user, string role) =>
+        new(
+            new SignedIn(
+                new TraxPrincipal(user, user, [role]).ToClaimsPrincipal(JwtDefaults.SchemeName)
+            ),
+            new TrustedExecutionScope()
+        );
+
+    // A request that is always there, unlike HttpContextAccessor's, which follows the async flow.
+    private sealed class SignedIn(ClaimsPrincipal user) : IHttpContextAccessor
+    {
+        public HttpContext? HttpContext { get; set; } = new DefaultHttpContext { User = user };
+    }
 }
 ```
 
@@ -48,24 +67,37 @@ internal static class TestDatabase
         "Host=localhost;Database=shopfront_tests;Username=postgres;Password=shopfront";
 
     // A context for a caller; staff, who read every order, unless the test says otherwise.
-    public static ShopfrontDbContext NewContext(IShopfrontCaller? caller = null) =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>().UseNpgsql(ConnectionString).Options,
-            caller ?? TestCaller.Staff
-        );
+    public static ShopfrontDbContext NewContext(TraxCaller? caller = null) =>
+        new(Options(ConnectionString), caller ?? TestCaller.Staff);
+
+    // A context built with no caller, as the EF tools build it: it sees no orders.
+    public static ShopfrontDbContext NobodysContext() => new(Options(ConnectionString));
+
+    public static DbContextOptions<ShopfrontDbContext> Options(string connectionString) =>
+        new DbContextOptionsBuilder<ShopfrontDbContext>().UseNpgsql(connectionString).Options;
 
     // Drops and creates the database: the seeded catalogue, and no orders or runs.
-    public static async Task Reset()
+    public static async Task Reset(string connectionString = ConnectionString)
     {
-        await using var db = NewContext();
-        await db.Database.EnsureDeletedAsync();
-        await db.Database.EnsureCreatedAsync();
+        var db = new ShopfrontDbContext(Options(connectionString), TestCaller.Staff);
+        await using (db.ConfigureAwait(false))
+        {
+            await db.Database.EnsureDeletedAsync().ConfigureAwait(false);
+            await db.Database.EnsureCreatedAsync().ConfigureAwait(false);
+        }
     }
 
     public static async Task<int> StockOf(string sku)
     {
-        await using var db = NewContext();
-        return await db.Products.Where(p => p.Sku == sku).Select(p => p.Stock).SingleAsync();
+        var db = NewContext();
+        await using (db.ConfigureAwait(false))
+        {
+            return await db
+                .Products.Where(p => p.Sku == sku)
+                .Select(p => p.Stock)
+                .SingleAsync()
+                .ConfigureAwait(false);
+        }
     }
 }
 ```
@@ -171,7 +203,11 @@ public class AssessRiskJunctionTests
     {
         await using var db = TestDatabase.NewContext();
 
-        var risk = await new AssessRiskJunction(db).Run((new Customer("TraxJwt:ada"), Cart));
+        var risk = await new AssessRiskJunction(db).Run(
+            new Customer("TraxJwt:ada"),
+            Cart,
+            CancellationToken.None
+        );
 
         risk.Should().Be(new OrderRisk("TraxJwt:ada", 12.00m, FirstOrder: true));
     }
@@ -192,9 +228,13 @@ public class AssessRiskJunctionTests
             await seed.SaveChangesAsync();
         }
         // Read as ada herself, through the filter, as a run of her order does.
-        await using var db = TestDatabase.NewContext(TestCaller.Customer("TraxJwt:ada"));
+        await using var db = TestDatabase.NewContext(TestCaller.Customer("ada"));
 
-        var risk = await new AssessRiskJunction(db).Run((new Customer("TraxJwt:ada"), Cart));
+        var risk = await new AssessRiskJunction(db).Run(
+            new Customer("TraxJwt:ada"),
+            Cart,
+            CancellationToken.None
+        );
 
         risk.FirstOrder.Should().BeFalse();
     }
@@ -264,7 +304,13 @@ public class TakePaymentJunctionTests
             new Catalogue(db),
             NullLogger<TakePaymentJunction>.Instance
         );
-        return await junction.Run((Ada, Order, Cart, new StockReservation(Guid.NewGuid())));
+        return await junction.Run(
+            Ada,
+            Order,
+            Cart,
+            new StockReservation(Guid.NewGuid()),
+            CancellationToken.None
+        );
     }
 
     [Test]
@@ -329,7 +375,7 @@ public class ConfirmOrderJunctionTests
             var output = await new ConfirmOrderJunction(
                 db,
                 NullLogger<ConfirmOrderJunction>.Instance
-            ).Run((new Customer("TraxJwt:ada"), cart, payment));
+            ).Run(new Customer("TraxJwt:ada"), cart, payment, CancellationToken.None);
 
             output.ReceiptUrl.Should().Be(payment.ReceiptUrl);
         }
@@ -384,9 +430,8 @@ public class OrderFilterTests
         await db.SaveChangesAsync();
     }
 
-    private static async Task<List<string>> OwnersSeenBy(IShopfrontCaller caller)
+    private static async Task<List<string>> OwnersSeenBy(ShopfrontDbContext db)
     {
-        var db = TestDatabase.NewContext(caller);
         await using (db.ConfigureAwait(false))
         {
             return await db
@@ -399,28 +444,33 @@ public class OrderFilterTests
 
     [Test]
     public async Task Orders_ACustomer_SeesOnlyTheirOwn() =>
-        (await OwnersSeenBy(TestCaller.Customer("TraxJwt:ada"))).Should().Equal("TraxJwt:ada");
+        (await OwnersSeenBy(TestDatabase.NewContext(TestCaller.Customer("ada"))))
+            .Should()
+            .Equal("TraxJwt:ada");
 
     [Test]
     public async Task Orders_Staff_SeeEveryOrder() =>
-        (await OwnersSeenBy(TestCaller.Staff)).Should().Equal("TraxJwt:ada", "TraxJwt:grace");
+        (await OwnersSeenBy(TestDatabase.NewContext(TestCaller.Staff)))
+            .Should()
+            .Equal("TraxJwt:ada", "TraxJwt:grace");
 
     [Test]
     public async Task Orders_Nobody_SeesNothing() =>
-        (await OwnersSeenBy(NoShopfrontCaller.Instance)).Should().BeEmpty();
+        (await OwnersSeenBy(TestDatabase.NobodysContext())).Should().BeEmpty();
 
     [Test]
     public async Task Items_ACustomer_SeesOnlyTheirOrdersItems()
     {
-        await using var db = TestDatabase.NewContext(TestCaller.Customer("TraxJwt:ada"));
+        await using var db = TestDatabase.NewContext(TestCaller.Customer("ada"));
 
         (await db.Set<OrderItem>().CountAsync()).Should().Be(1);
     }
 }
 ```
 
-The train tests give each run a signed-in customer, and find its record by a payment token no
-other test uses, now that the input has no customer in it.
+The train tests run as a signed-in customer: `As` on the test host gives every run the caller a
+bearer token for `ada` would, and each run is found by a payment token no other test uses, now that
+the input has no customer in it.
 
 `tests/Shopfront.Tests/IntegrationTests/PlaceOrderTrainTests.cs`:
 
@@ -428,23 +478,19 @@ other test uses, now that the input has no customer in it.
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shopfront.Auth;
-using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Fraud;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Api.Auth;
+using Trax.Api.GraphQL.Testing;
 using Trax.Core.Decisions;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.InMemory.Extensions;
+using Trax.Core.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
-using Trax.Effect.Extensions;
 using Trax.Effect.Models.Metadata;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
@@ -453,28 +499,28 @@ public class PlaceOrderTrainTests
 {
     private const string Ada = "TraxJwt:ada";
 
-    private ServiceProvider _provider = null!;
+    private TrainTestHost? _host;
 
     private async Task Build(Action<IServiceCollection>? replace = null)
     {
-        await TestDatabase.Reset();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddShopfront(TestDatabase.ConnectionString);
+        await TestDatabase.Reset().ConfigureAwait(false);
         // The caller a signed-in request would have given the run.
-        services.AddScoped(_ => new TraxPrincipal(Ada, "ada", [Roles.Customer]));
-        services.AddScoped<IShopfrontCaller>(_ => TestCaller.Customer(Ada));
-        replace?.Invoke(services);
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory().SaveTrainParameters())
-                .AddMediator(typeof(IPlaceOrderTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
+        _host = TrainTestHost
+            .For<IPlaceOrderTrain>(services =>
+            {
+                services.AddShopfront(TestDatabase.ConnectionString);
+                replace?.Invoke(services);
+            })
+            .As("ada", Roles.Customer)
+            .Build();
     }
 
     [TearDown]
-    public ValueTask DisposeTheContainer() => _provider.DisposeAsync();
+    public async ValueTask DisposeTheContainer()
+    {
+        if (_host is not null)
+            await _host.DisposeAsync().ConfigureAwait(false);
+    }
 
     // A payment token no other test uses, to find this run's record among any others.
     private static string NewToken() => $"tok_{Guid.NewGuid():N}";
@@ -487,11 +533,11 @@ public class PlaceOrderTrainTests
     {
         await Build();
         var token = NewToken();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var output = await bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
-        var run = RunFor(token);
+        var run = await RunForAsync(token);
         run.TrainState.Should().Be(TrainState.Completed);
         run.Output.Should().Contain(output.TransactionId).And.NotContain(output.ReceiptUrl);
         await using var db = TestDatabase.NewContext();
@@ -504,12 +550,12 @@ public class PlaceOrderTrainTests
     {
         await Build();
         var token = NewToken();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG", 9));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("*You have not been charged.");
-        RunFor(token).FailureJunction.Should().Be("RefuseOrderJunction");
+        (await RunForAsync(token)).FailureJunction.Should().Be("RefuseOrderJunction");
         (await TestDatabase.StockOf("MUG")).Should().Be(10);
     }
 
@@ -518,7 +564,7 @@ public class PlaceOrderTrainTests
     {
         var decider = new ScriptedDecider().YesNo<LooksFraudulent>(0.9);
         await Build(services => services.AddSingleton<IDecider>(decider));
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"));
 
@@ -535,12 +581,12 @@ public class PlaceOrderTrainTests
     {
         await Build();
         var token = NewToken();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "CAP"));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("CAP is out of stock.");
-        var run = RunFor(token);
+        var run = await RunForAsync(token);
         run.TrainState.Should().Be(TrainState.Failed);
         run.FailureJunction.Should().Be("ReserveStockJunction");
         run.FailureClass.Should().Be(FailureClass.Permanent);
@@ -550,13 +596,13 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_Declined_FailsAtTakePaymentAndStoresNoOrder()
     {
         await Build();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () =>
             bus.RunAsync<PlaceOrderOutput>(Order(FakePaymentProvider.DeclinedToken, "MUG"));
 
         await act.Should().ThrowAsync<TrainException>().WithMessage("The card was declined.");
-        var run = RunFor(FakePaymentProvider.DeclinedToken);
+        var run = await RunForAsync(FakePaymentProvider.DeclinedToken);
         run.FailureJunction.Should().Be("TakePaymentJunction");
         run.FailureClass.Should().Be(FailureClass.Permanent);
         await using var db = TestDatabase.NewContext();
@@ -568,7 +614,7 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_FifthCharge_TimesOutAsTransient()
     {
         await Build();
-        var bus = _provider.GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
         for (var i = 0; i < 4; i++)
             await bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"));
         var token = NewToken();
@@ -576,68 +622,72 @@ public class PlaceOrderTrainTests
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
         await act.Should().ThrowExactlyAsync<TimeoutException>();
-        var run = RunFor(token);
+        var run = await RunForAsync(token);
         run.FailureJunction.Should().Be("TakePaymentJunction");
         run.FailureClass.Should().Be(FailureClass.Transient);
     }
 
-    private Metadata RunFor(string paymentToken)
+    private async Task<Metadata> RunForAsync(string paymentToken)
     {
-        using var scope = _provider.CreateScope();
-        var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
-        return data
-            .Metadatas.Where(m => m.Name == typeof(IPlaceOrderTrain).FullName)
-            .AsEnumerable()
-            .Single(m => m.Input?.Contains(paymentToken) == true);
+        var scope = _host.NotNull().Services.CreateAsyncScope();
+        await using (scope.ConfigureAwait(false))
+        {
+            var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
+            var runs = await data
+                .Metadatas.Where(m => m.Name == typeof(IPlaceOrderTrain).FullName)
+                .ToListAsync()
+                .ConfigureAwait(false);
+            return runs.Single(m =>
+                m.Input?.Contains(paymentToken, StringComparison.Ordinal) == true
+            );
+        }
     }
 }
 ```
 
 The host tests are where `[TraxAuthorize]` and the endpoints are checked, because that is where a
-real caller signs in. They mint tokens with the development key, which the host accepts in
-Development, the environment `WebApplicationFactory` starts it in here.
+real caller signs in. `TraxHubTests` starts the application for each test and hands out clients:
+`Hub.As(user, role)` signed in with a token the fixture asks for, `Hub.Anonymous()` signed in as
+nobody. The shop's fixture says where the tokens come from, the application's own development
+issuer, and how the application starts: in Development, on the tests' database.
+
+`tests/Shopfront.Tests/IntegrationTests/ShopHubTests.cs`:
+
+```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/ShopHubTests.cs
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Trax.Api.GraphQL.Testing;
+
+namespace Shopfront.Tests.IntegrationTests;
+
+// The application for each test: its own Program, in Development, on the tests' database, which
+// is created anew first. Its callers sign in with tokens from its own Development issuer.
+public abstract class ShopHubTests : TraxHubTests<Program>
+{
+    [SetUp]
+    public Task ResetTheDatabase() => TestDatabase.Reset();
+
+    protected override string IssueToken(string user, IReadOnlyList<string> roles) =>
+        Hub.Services.GetRequiredService<TraxDevTokenIssuer>().Mint(user, [.. roles]);
+
+    protected override void ConfigureHost(IWebHostBuilder host) =>
+        host.UseEnvironment("Development")
+            .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString);
+}
+```
 
 `tests/Shopfront.Tests/IntegrationTests/HostTests.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/HostTests.cs
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shopfront.Auth;
 using Shopfront.Trains.PlaceOrder;
 
 namespace Shopfront.Tests.IntegrationTests;
 
-[TestFixture]
-public class HostTests
+public class HostTests : ShopHubTests
 {
-    private WebApplicationFactory<Program> _app = null!;
-
-    [SetUp]
-    public async Task StartTheApplication()
-    {
-        await TestDatabase.Reset();
-        _app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
-            host.UseEnvironment("Development")
-                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString)
-        );
-    }
-
-    [TearDown]
-    public ValueTask StopTheApplication() => _app.DisposeAsync();
-
-    private HttpClient SignedIn(string user, string role)
-    {
-        var client = _app.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
-            "Bearer",
-            DevJwt.Mint(user, role, TimeProvider.System)
-        );
-        return client;
-    }
-
     private static object Order(string sku, string paymentToken = "tok_visa") =>
         new { paymentToken, lines = new[] { new { sku, quantity = 1 } } };
 
@@ -646,7 +696,7 @@ public class HostTests
     [Test]
     public async Task PostOrders_NotSignedIn_Answers401()
     {
-        var response = await _app.CreateClient().PostAsJsonAsync("/orders", Order("MUG"));
+        var response = await Hub.Anonymous().PostAsJsonAsync("/orders", Order("MUG"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -654,7 +704,7 @@ public class HostTests
     [Test]
     public async Task PostOrders_Staff_Answers403()
     {
-        var response = await SignedIn("lin", Roles.Staff).PostAsJsonAsync("/orders", Order("MUG"));
+        var response = await Hub.As("lin", Roles.Staff).PostAsJsonAsync("/orders", Order("MUG"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
@@ -662,20 +712,23 @@ public class HostTests
     [Test]
     public async Task PostOrders_Customer_PlacesTheOrderAsThemselves()
     {
-        var ada = SignedIn("ada", Roles.Customer);
+        var ada = Hub.As("ada", Roles.Customer);
 
         var response = await ada.PostAsJsonAsync("/orders", Order("MUG"));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var order = await response.Content.ReadFromJsonAsync<PlaceOrderOutput>();
         var mine = await ada.GetFromJsonAsync<List<OrderRow>>("/orders");
-        mine.Should().ContainSingle().Which.Should().Be(new OrderRow(order!.OrderId, "TraxJwt:ada", 12.00m));
+        mine.Should()
+            .ContainSingle()
+            .Which.Should()
+            .Be(new OrderRow(order!.OrderId, "TraxJwt:ada", 12.00m));
     }
 
     [Test]
     public async Task PostOrders_Declined_Answers422WithTheReason()
     {
-        var response = await SignedIn("ada", Roles.Customer)
+        var response = await Hub.As("ada", Roles.Customer)
             .PostAsJsonAsync("/orders", Order("MUG", "tok_chargeDeclined"));
 
         response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
@@ -685,8 +738,8 @@ public class HostTests
     [Test]
     public async Task GetOrders_EachCustomerSeesTheirOwn_StaffSeeAll()
     {
-        var ada = SignedIn("ada", Roles.Customer);
-        var grace = SignedIn("grace", Roles.Customer);
+        var ada = Hub.As("ada", Roles.Customer);
+        var grace = Hub.As("grace", Roles.Customer);
         await ada.PostAsJsonAsync("/orders", Order("MUG"));
         await grace.PostAsJsonAsync("/orders", Order("MUG"));
 
@@ -694,7 +747,7 @@ public class HostTests
             .Select(o => o.CustomerId)
             .Should()
             .Equal("TraxJwt:grace");
-        (await SignedIn("lin", Roles.Staff).GetFromJsonAsync<List<OrderRow>>("/orders"))!
+        (await Hub.As("lin", Roles.Staff).GetFromJsonAsync<List<OrderRow>>("/orders"))!
             .Select(o => o.CustomerId)
             .Should()
             .BeEquivalentTo(["TraxJwt:ada", "TraxJwt:grace"]);
@@ -750,7 +803,7 @@ public sealed class ShopfrontDataLayerGuards : DomainDataLayerGuardFixture
             var options = new DbContextOptionsBuilder<ShopfrontDbContext>()
                 .UseNpgsql("Host=localhost;Database=model_only")
                 .Options;
-            using var context = new ShopfrontDbContext(options, NoShopfrontCaller.Instance);
+            using var context = new ShopfrontDbContext(options);
             return [context.Model];
         }
     }
@@ -759,7 +812,7 @@ public sealed class ShopfrontDataLayerGuards : DomainDataLayerGuardFixture
         new()
         {
             OwnerType = typeof(Order),
-            PrincipalAccessorType = typeof(IShopfrontCaller),
+            PrincipalAccessorType = typeof(TraxCaller),
             OwnerIdProperties = new HashSet<string> { nameof(Order.CustomerId) },
         };
 }
@@ -789,7 +842,7 @@ for everyone, `PlaceOrder` for customers, and each customer's orders, all from t
 
 ## SDK Reference
 
-> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxPrincipal](/docs/security/inject-the-current-principal) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing)
+> [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [TraxAuthorize](/docs/sdk-reference/attributes/trax-authorize) | [TraxCaller](/docs/sdk-reference/api-auth/trax-caller) | [Chain](/docs/sdk-reference/train-methods/chain) | [ITrainExecutionService](/docs/sdk-reference/mediator-api/i-train-execution-service) | [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) | [Effect data testing](/docs/sdk-reference/testing/effect-data-testing) | [TraxHubTests](/docs/sdk-reference/testing/graphql-testing) | [TrainTestHost](/docs/sdk-reference/testing/mediator-testing)
 
 ---
 

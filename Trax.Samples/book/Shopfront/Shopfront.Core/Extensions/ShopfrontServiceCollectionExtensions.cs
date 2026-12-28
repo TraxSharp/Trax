@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Couriers;
 using Shopfront.Data;
 using Shopfront.Failures;
 using Shopfront.Fraud;
 using Shopfront.Inventory;
+using Shopfront.Mail;
 using Shopfront.Payments;
+using Shopfront.Returns;
 using Shopfront.Staff;
 using Shopfront.Suppliers;
 using Shopfront.Warehouse;
@@ -23,20 +24,21 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString, ShopfrontDatabase.Npgsql),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
-            .AddSingleton<IPaymentProvider, FakePaymentProvider>()
+            .AddSingleton<FakePaymentProvider>()
+            .AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())
+            .AddSingleton<IRefundProvider>(sp => sp.GetRequiredService<FakePaymentProvider>())
             .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()
             .AddSingleton<IDecider>(FraudRules.Live())
             .AddSingleton<ICandidateFraudDecider, StricterFraudRules>()
+            // The refund's questions go to the return reader, named on the step that asks them.
+            .AddSingleton<ReturnReader>()
+            .AddSingleton<FakeCustomerMailer>()
+            .AddSingleton<ICustomerMailer>(sp => sp.GetRequiredService<FakeCustomerMailer>())
             .AddSingleton<IStaffNotifier, LoggingStaffNotifier>()
             .AddSingleton<FakeSupplier>()
             .AddSingleton<ISupplier>(sp => sp.GetRequiredService<FakeSupplier>())

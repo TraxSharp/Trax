@@ -6,7 +6,7 @@ namespace Trax.Docs.Tests.Tests;
 /// CI runs the docs tests whenever a folder they read changes.
 ///
 /// <para>The docs tests read code outside Trax.Docs: a page's <c>source:</c> files, the files its
-/// <c>from=</c> fences quote, and every C# file's <c>&lt;seealso href&gt;</c> links. CI runs a
+/// <c>from=</c> fences quote (the repository README's among them), and every C# file's <c>&lt;seealso href&gt;</c> links. CI runs a
 /// folder's tests only when it or a folder upstream of it changes
 /// (<c>.github/ci/packages.json</c>, closed over by <c>.github/scripts/ci-changes.sh</c>). A folder
 /// the docs read but that is not upstream of Trax.Docs can break a page in a pull request that
@@ -103,6 +103,12 @@ public partial class DocsRunOnEveryFolderTheyReadTests
             foreach (Match m in FromMarker.Matches(markdown))
                 why.TryAdd(TopFolder(m.Groups["path"].Value), $"`from=` fence on {page}");
         }
+
+        // The snippet tests hold the repository README's from= fences to their files too.
+        var readme = await File.ReadAllTextAsync(Path.Combine(RepoRoot.Monorepo, "README.md"))
+            .ConfigureAwait(false);
+        foreach (Match m in FromMarker.Matches(readme))
+            why.TryAdd(TopFolder(m.Groups["path"].Value), "`from=` fence on README.md");
 
         // CodeLinksToDocsResolveTests reads the <seealso href> links of every C# file.
         foreach (var folder in folders)

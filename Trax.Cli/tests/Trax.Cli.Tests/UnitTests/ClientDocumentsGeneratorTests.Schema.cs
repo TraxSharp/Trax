@@ -210,7 +210,7 @@ public partial class ClientDocumentsGeneratorTests
 
     [TestCase(
         new[] { "--target", "dotnet", "--manifest", "manifest.json" },
-        "--target dotnet writes the client of a schema"
+        "give it, such as --name Shop"
     )]
     [TestCase(
         new[] { "--schema", "tracker.graphql", "--manifest", "manifest.json" },

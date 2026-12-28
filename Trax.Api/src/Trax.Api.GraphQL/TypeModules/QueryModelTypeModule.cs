@@ -187,17 +187,19 @@ internal sealed class QueryModelTypeModule(GraphQLConfiguration configuration) :
     )
         where TEntity : class
     {
+        // A page's nodes are never null: a row the query reads is a node, so the schema says so and a client reads
+        // the page without filtering nulls. A node that fails to resolve nulls the page, with its error.
         switch (reg.Paging)
         {
             case TraxPaging.Cursor:
                 field.Use(QueryModelPageBounds.Cursor(maxOffsetSkip));
-                field.UsePaging<ObjectType<TEntity>>(
+                field.UsePaging<NonNullType<ObjectType<TEntity>>>(
                     options: new PagingOptions { IncludeTotalCount = true }
                 );
                 break;
             case TraxPaging.Offset:
                 field.Use(QueryModelPageBounds.Offset(maxOffsetSkip));
-                field.UseOffsetPaging<ObjectType<TEntity>>(
+                field.UseOffsetPaging<NonNullType<ObjectType<TEntity>>>(
                     options: new PagingOptions { IncludeTotalCount = true }
                 );
                 break;

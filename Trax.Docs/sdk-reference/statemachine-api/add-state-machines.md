@@ -78,6 +78,7 @@ public static class StateMachinesBuilderExtensions
 |--------|-------------|
 | `ExposeGenericStateMachineMutations(Action<GenericStateMachineMutationOptions> configure)` | Serves the six generic mutations (`startSnapshot`, `saveSnapshot`, `advanceSnapshot`, `loadSnapshot`, `sendSnapshot`, `discardSnapshot`) under `dispatch { stateMachine { ... } }`, each behind `GenericStateMachineMutationOptions.Policy`, the authorization policy a caller must satisfy. Without this call none of them is in the schema. The opt-in without a policy is refused where `AddStateMachines` runs. |
 | `ServeFeatures(string directory, params Assembly[] trainAssemblies)` | Serves the machines [`trax machine from-gherkin`](/docs/sdk-reference/statemachine-api/feature-machines) wrote to `directory`: each `<machine>.ir.json` with the access, policies, views and system instances its `host.json` gives. A relative path is read from the application's base directory, where a build copies content. The directory is read and checked where `AddStateMachines` runs: an IR the host file was not derived from, or names the two disagree on, refuse the host with an `InvalidOperationException` naming the file. `trainAssemblies` are where the trains the machines invoke are found, and the effects, custom rules, custom reductions and migrations the host file names for them ([the C# a host binds](/docs/sdk-reference/statemachine-api/feature-machines#the-c-a-host-binds)). A host file with policies on `UseInMemory` is refused: InMemory has no transaction to queue a policy's fire in with the transition that owes it. Called twice, it throws. |
+| `Lookup(string name, Delegate look)` | Registers the lookup `name` as a typed delegate, for every machine that names its fields with `LookupFrom` or a lexicon's `Lookup: name from field`. Its first parameters are those fields, in order, parsed from the context; after them it may take a `CancellationToken`, a `MachineLookupOwner` (the instance's owner, never the caller) or any service, from a scope of its own. It returns the value or a task of it; an instant is written in UTC. A field that is null or does not parse runs nothing and the guard fails. A name registered twice throws `ArgumentException`. See [Rules](/docs/sdk-reference/statemachine-api/rules#behavior). |
 | `PolicyRunner(Action<PolicyRunnerOptions> configure)` | Configures the runner that fires the served machines' policies: `PolicyRunnerOptions.BatchSize` (100), how many owed firings one pass takes; `FanOutCap` (10,000), the most instances one broadcast fires for one transition, the rest logged as a warning; `Interval` (one second), how long it waits when nothing is owed; derivation's [policy race warning](/docs/reference/feature-files#how-a-scenario-is-read) measures timers against the default, so a longer interval lets a timer shorter than it race unwarned. `BatchSize` must be at least 1, `FanOutCap` at least 0 and less than `int.MaxValue`, and `Interval` more than zero and at most about 49.7 days (what `Task.Delay` takes); a value outside that throws `ArgumentOutOfRangeException` naming it. Without `ServeFeatures` it is refused. |
 | `DecisionBudget(Action<DecisionBudgetOptions> configure)` | Configures how many decisions one owner may set off in a window, for the served machines whose states decide: `PerOwner` (60) for each user, `SystemOwned` (600) shared by every system-owned instance, `Window` (one minute), `RefusalMessage`, and `Decision(name, perOwner, systemOwned)` for one decision's own budget. A host that never calls it has the defaults. Past the budget, the send that would enter a deciding state is refused with `INVOKE_LIMIT_REACHED` and the message. See [IDecideTrain](/docs/sdk-reference/statemachine-api/decide-train#budget). Without `ServeFeatures` it is refused. |
 
@@ -142,7 +143,7 @@ The host still registers two things a machine cannot know:
 
 | Registration | What it is |
 |--------------|-----|
-| `ISnapshotPrincipal` | Maps the current caller to the user key that scopes drafts. A host binds it over its own auth, for example over Trax's `TraxCaller`. |
+| `ISnapshotPrincipal` | Maps the current caller to the user key that scopes drafts. `AddTraxGraphQL` registers one that reads the request's principal id; a host that keys drafts otherwise registers its own. |
 | Each effect implementation | Every effect a machine references with `RunsOnce<TEffect>` is resolved from the container when its transition is sent. |
 
 The stores use the `IDataContext` and `ISqlDialect` that `UsePostgres`, `UseSqlite` or `UseInMemory` registers.
@@ -272,7 +273,7 @@ instance for its owner, and `IOperationsService.WatchMachineInstancesAsync`, the
 
 ### Tables
 
-The machines are stored in four tables in the `trax` schema:
+The machines are stored in five tables in the `trax` schema:
 
 | Table | Model | Holds |
 |---|---|---|
@@ -280,6 +281,7 @@ The machines are stored in four tables in the `trax` schema:
 | `effect_claim` | `Trax.Effect.Models.EffectClaim.EffectClaim` | The ledger of run-once effects: one row per effect key, claimed before the effect runs and completed with its receipt. |
 | `snapshot_transition` | `Trax.Effect.Models.SnapshotTransition.SnapshotTransition` | An instance's history: one row per snapshot the store writes, with the command, actor and states, never the context. |
 | `machine_policy_fire` | `Trax.Effect.Models.MachinePolicyFire.MachinePolicyFire` | The fires machine policies still owe: written with the transition that sets one off, deleted when it fires. |
+| `machine_read` | `Trax.Effect.Models.MachineRead.MachineRead` | Every read of an instance by someone other than its owner, written by the read itself and never deleted. |
 
 They ship as migrations in the core data providers, so `UsePostgres(...)` and `UseSqlite(...)` create and update
 them at startup with every other Trax table; [Schema migrations](/docs/reference/schema-migrations) lists the
@@ -300,7 +302,6 @@ builder.Services.AddTrax(trax =>
         .AddStateMachines(typeof(CheckoutMachine).Assembly)
         .AddMediator(typeof(CheckoutMachine).Assembly));
 
-builder.Services.AddScoped<ISnapshotPrincipal, TraxCallerSnapshotPrincipal>();
 builder.Services.AddScoped<ICharge, StripeCharge>();
 
 public sealed class StripeCharge(IPaymentGateway gateway) : ICharge

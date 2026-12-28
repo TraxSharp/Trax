@@ -51,8 +51,8 @@ export type CheckoutPlacedContext = {
 
 export type CheckoutPlacingContext = {
   address?: string | null;
-  lines?: unknown[] | null;
-  paymentToken?: string | null;
+  lines: unknown[];
+  paymentToken: string;
 };
 
 export type CheckoutShippingContext = {

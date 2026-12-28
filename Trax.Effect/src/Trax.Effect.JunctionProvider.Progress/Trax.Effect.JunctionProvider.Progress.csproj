@@ -3,16 +3,34 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Description>Junction progress and cancellation provider for Trax.Effect. Adds AddJunctionProgress() to the AddEffects builder, which persists the current junction (index, total, name) on the Metadata row and checks for cancellation before each junction runs. Needs a data provider.</Description>
+    <Description>Junction progress and cancellation provider for Trax.Effect. Adds AddJunctionProgress() to the AddEffects builder, which persists the current junction (index, total, name) on the Metadata row and checks for cancellation before each junction runs, and RecordRuns(), which turns on every effect that records a run in one call. Needs a data provider.</Description>
     <AssemblyName>Trax.Effect.JunctionProvider.Progress</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../Trax.Effect/Trax.Effect.csproj" />
     <ProjectReference Include="../Trax.Effect.Data/Trax.Effect.Data.csproj" />
+    <!-- RecordRuns turns on the junction logger and the parameter effect beside progress. -->
+    <ProjectReference Include="../Trax.Effect.JunctionProvider.Logging/Trax.Effect.JunctionProvider.Logging.csproj" />
+    <ProjectReference Include="../Trax.Effect.Provider.Parameter/Trax.Effect.Provider.Parameter.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.Effect.Tests.Integration" />
+  </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Effect.JunctionProvider.Progress.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Effect.JunctionProvider.Progress.props"
+      Pack="true"
+      PackagePath="build/Trax.Effect.JunctionProvider.Progress.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Effect.JunctionProvider.Progress.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Effect.JunctionProvider.Progress.props"
+    />
   </ItemGroup>
 </Project>

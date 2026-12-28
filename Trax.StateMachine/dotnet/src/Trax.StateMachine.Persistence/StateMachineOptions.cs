@@ -272,6 +272,34 @@ public sealed class StateMachineOptions
     }
 
     /// <summary>
+    /// Register the lookup <paramref name="name"/> as a typed delegate, for every machine that declares it with
+    /// <c>LookupFrom</c> or a lexicon's <c>Lookup: name from field</c>. Its first parameters are the lookup's, in the
+    /// order the machine names the fields, each parsed from the field's JSON into the parameter's type (a
+    /// <see cref="Guid"/>, a number, a string, a date); after them, a <see cref="CancellationToken"/>, a
+    /// <see cref="MachineLookupOwner"/>, or any service, resolved in a scope of the lookup's own. It returns the value,
+    /// or a task of it: a <see cref="DateTimeOffset"/> or <see cref="DateTime"/> is written as an instant in UTC, null
+    /// as a missing value, so a rule reads it as absent. A field that is null or does not parse runs no lookup, and
+    /// every rule that reads it fails.
+    /// </summary>
+    /// <param name="name">The lookup's name, as the machine names it.</param>
+    /// <param name="look">The delegate: <c>async (Guid orderId, IOrders orders, CancellationToken ct) =&gt; ...</c>.</param>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is empty, or registered already.</exception>
+    public StateMachineOptions Lookup(string name, Delegate look)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(look);
+        if (!LookupDelegates.TryAdd(name, look))
+            throw new ArgumentException(
+                $"The lookup '{name}' is registered already; a lookup has one delegate.",
+                nameof(name)
+            );
+        return this;
+    }
+
+    /// <summary>The delegate lookups <see cref="Lookup"/> registered, by name.</summary>
+    internal Dictionary<string, Delegate> LookupDelegates { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Configure how many decisions one owner may set off in a window, for the machines <see cref="ServeFeatures"/>
     /// serves whose states decide: a budget for every user, one shared by the system-owned instances, a budget of its
     /// own for a decision, and what a refused client is told. A host that never calls it has the defaults of

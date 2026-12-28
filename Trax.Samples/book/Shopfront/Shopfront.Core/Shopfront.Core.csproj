@@ -30,6 +30,7 @@
     <PackageReference Include="Trax.Effect.Data.Postgres" />
     <PackageReference Include="Trax.StateMachine.Persistence" />
     <PackageReference Include="Trax.Mediator" />
+    <PackageReference Include="Trax.Scheduler" />
   </ItemGroup>
 
   <ItemGroup>

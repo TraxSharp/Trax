@@ -1,0 +1,194 @@
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs	2026-12-18 10:26:07.513866101 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/Returns/ReturnRules.cs	2026-12-18 11:06:40.047990159 -0700
+@@ -1,3 +1,4 @@
++using Microsoft.EntityFrameworkCore;
+ using ShopfrontPlain.Data;
+ 
+ namespace ShopfrontPlain.Returns;
+@@ -10,6 +11,9 @@
+     public const string Accept = "Accept";
+     public const string Refuse = "Refuse";
+     public const string NoReason = "Say why you are sending it back.";
++    public const string TooLate = "Returns close 30 days after the order.";
++
++    public static readonly TimeSpan Window = TimeSpan.FromDays(30);
+ 
+     // A customer fills in and sends their own draft; staff decide a return the check could not.
+     public static IReadOnlyList<string> AvailableMoves(ReturnState state, bool staff = false) =>
+@@ -22,6 +26,27 @@
+ 
+     public static bool HasReason(OrderReturn ret) => !string.IsNullOrEmpty(ret.Reason);
+ 
++    // Past the window when the order was placed more than 30 days ago. Whoever sends it, the
++    // customer or the support agent, who reads no orders; an id that names no order is left to
++    // the check, which refuses it.
++    public static async Task<bool> IsPastTheWindow(
++        ShopDbContext db,
++        OrderReturn ret,
++        DateTime now,
++        CancellationToken ct
++    )
++    {
++        if (!Guid.TryParse(ret.OrderId, out var orderId))
++            return false;
++        var placedAt = await db
++            .Orders.IgnoreQueryFilters()
++            .Where(o => o.Id == orderId)
++            .Select(o => (DateTime?)o.PlacedAt)
++            .SingleOrDefaultAsync(ct)
++            .ConfigureAwait(false);
++        return placedAt is { } at && now - at > Window;
++    }
++
+     // The "returns" view's status column.
+     public static string Label(ReturnState state) =>
+         state switch
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnMoves.cs Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnMoves.cs
+--- Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnMoves.cs	2026-12-18 10:35:25.658134753 -0700
++++ Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/Returns/ReturnMoves.cs	2026-12-18 11:06:40.048087373 -0700
+@@ -45,8 +45,10 @@
+             return Problems.NoTransition(ret.State.ToString(), ReturnRules.Send);
+         if (!ReturnRules.HasReason(ret))
+             return Problems.GuardFailed(ReturnRules.NoReason);
+-
+         var now = clock.GetUtcNow().UtcDateTime;
++        if (await ReturnRules.IsPastTheWindow(db, ret, now, ct).ConfigureAwait(false))
++            return Problems.GuardFailed(ReturnRules.TooLate);
++
+         ReturnRules.Move(db, ret, ReturnState.Checking, ReturnRules.Send, actor, now);
+         // Queued in the same transaction as the move: no job without the state, and no state
+         // without the job.
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.cs	2026-12-18 10:36:56.094846655 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnSteps.cs	2026-12-18 11:06:40.048165551 -0700
+@@ -2,6 +2,7 @@
+ using Reqnroll;
+ using ShopfrontPlain.Auth;
+ using ShopfrontPlain.Http;
++using ShopfrontPlain.Orders;
+ using ShopfrontPlain.Returns;
+ 
+ namespace ShopfrontPlain.Tests.Returns;
+@@ -45,6 +46,29 @@
+     [Given(@"^(\w+)'s return has a reason$")]
+     public Task HasAReason(string person) => Describe(person, AnOrder, "It arrived broken");
+ 
++    // An order placed 31 days ago, which the return is then filled in for.
++    [Given(@"^(\w+)'s return is past the return window$")]
++    public async Task IsPastTheWindow(string person)
++    {
++        var orderId = Guid.NewGuid();
++        var db = TestDatabase.NewContext(TestDatabase.Features);
++        await using (db.ConfigureAwait(false))
++        {
++            db.Orders.Add(
++                new Order
++                {
++                    Id = orderId,
++                    CustomerId = person,
++                    Total = 24.00m,
++                    TransactionId = "tx_test",
++                    PlacedAt = TimeProvider.System.GetUtcNow().UtcDateTime.AddDays(-31),
++                }
++            );
++            await db.SaveChangesAsync().ConfigureAwait(false);
++        }
++        await Describe(person, orderId.ToString(), "It arrived broken").ConfigureAwait(false);
++    }
++
+     [Given(@"^(\w+)'s return has no reason$")]
+     public async Task HasNoReason(string person) =>
+         (await Return(person).ConfigureAwait(false)).Reason.Should().BeNull();
+diff -ruN '--exclude=bin' '--exclude=obj' '--exclude=node_modules' '--exclude=dist' '--exclude=TestResults' Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnWindowTests.cs Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnWindowTests.cs
+--- Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnWindowTests.cs	1969-12-31 17:00:00.000000000 -0700
++++ Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/Returns/ReturnWindowTests.cs	2026-12-18 11:06:45.745012516 -0700
+@@ -0,0 +1,88 @@
++using System.Net;
++using System.Net.Http.Json;
++using Microsoft.AspNetCore.Hosting;
++using Microsoft.AspNetCore.Mvc.Testing;
++using ShopfrontPlain.Auth;
++using ShopfrontPlain.Http;
++using ShopfrontPlain.Orders;
++using ShopfrontPlain.Returns;
++
++namespace ShopfrontPlain.Tests.Returns;
++
++[TestFixture]
++public class ReturnWindowTests
++{
++    private WebApplicationFactory<Program>? app;
++
++    [SetUp]
++    public async Task StartTheApplication()
++    {
++        await TestDatabase.Reset();
++        app = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
++            host.UseEnvironment("Development")
++                .UseSetting("ConnectionStrings:Shopfront", TestDatabase.Tests)
++        );
++    }
++
++    [TearDown]
++    public async Task StopTheApplication()
++    {
++        if (app is not null)
++            await app.DisposeAsync();
++    }
++
++    // Ada's order, placed this many days ago, and her return of it, sent.
++    private async Task<HttpResponseMessage> SendAReturnOfAnOrderPlaced(int daysAgo)
++    {
++        var orderId = Guid.NewGuid();
++        var db = TestDatabase.NewContext();
++        await using (db.ConfigureAwait(false))
++        {
++            db.Orders.Add(
++                new Order
++                {
++                    Id = orderId,
++                    CustomerId = "ada",
++                    Total = 24.00m,
++                    TransactionId = "tx_test",
++                    PlacedAt = TimeProvider.System.GetUtcNow().UtcDateTime.AddDays(-daysAgo),
++                }
++            );
++            await db.SaveChangesAsync().ConfigureAwait(false);
++        }
++
++        var ada = (app ?? throw new InvalidOperationException("Not started.")).CreateClient();
++        ada.DefaultRequestHeaders.Authorization = new(
++            "Bearer",
++            DevJwt.Mint("ada", Roles.Customer, TimeProvider.System)
++        );
++        var created = await ada.PostAsync("/api/returns", content: null).ConfigureAwait(false);
++        var started = await created.Content.ReadFromJsonAsync<ReturnDto>().ConfigureAwait(false);
++        var id = started?.Id ?? throw new InvalidOperationException("No return.");
++        var described = await ada.PostAsJsonAsync(
++                $"/api/returns/{id}/describe",
++                new DescribeReturn(orderId.ToString(), "It arrived broken")
++            )
++            .ConfigureAwait(false);
++        described.EnsureSuccessStatusCode();
++        return await ada.PostAsync($"/api/returns/{id}/send", content: null).ConfigureAwait(false);
++    }
++
++    [Test]
++    public async Task Send_WithinThirtyDays_IsBeingChecked()
++    {
++        var sent = await SendAReturnOfAnOrderPlaced(daysAgo: 29);
++
++        sent.StatusCode.Should().Be(HttpStatusCode.OK);
++        (await sent.Content.ReadFromJsonAsync<ReturnDto>())?.State.Should().Be("Checking");
++    }
++
++    [Test]
++    public async Task Send_MoreThanThirtyDaysAfterTheOrder_IsRefusedWithTheReason()
++    {
++        var sent = await SendAReturnOfAnOrderPlaced(daysAgo: 31);
++
++        var problem = await sent.Content.ReadFromJsonAsync<Problem>();
++        problem.Should().Be(new Problem("GUARD_FAILED", "Returns close 30 days after the order."));
++    }
++}

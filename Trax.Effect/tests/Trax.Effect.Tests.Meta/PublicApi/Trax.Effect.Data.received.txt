@@ -51,6 +51,8 @@ namespace Trax.Effect.Data.Extensions
     }
     public static class TraxDeployExtensions
     {
+        public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData Migrate<TContext>(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData builder, bool atStartInDevelopment)
+            where TContext : Microsoft.EntityFrameworkCore.DbContext { }
         public static Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData MigrateOnDeploy<TContext>(this Trax.Effect.Configuration.TraxEffectBuilder.TraxEffectBuilderWithData builder)
             where TContext : Microsoft.EntityFrameworkCore.DbContext { }
         public static System.Threading.Tasks.Task RunTraxAsync(this Microsoft.Extensions.Hosting.IHost host, string[]? args = null, System.Threading.CancellationToken cancellationToken = default) { }
@@ -120,6 +122,7 @@ namespace Trax.Effect.Data.Services.DataContext
         public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.JunctionRun.JunctionRun> JunctionRuns { get; set; }
         public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.Log.Log> Logs { get; set; }
         public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.MachinePolicyFire.MachinePolicyFire> MachinePolicyFires { get; set; }
+        public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.MachineRead.MachineRead> MachineReads { get; set; }
         public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.ManifestGroup.ManifestGroup> ManifestGroups { get; set; }
         public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.Manifest.Manifest> Manifests { get; set; }
         public Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.Metadata.Metadata> Metadatas { get; set; }
@@ -156,6 +159,7 @@ namespace Trax.Effect.Data.Services.DataContext
         Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.JunctionRun.JunctionRun> JunctionRuns { get; }
         Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.Log.Log> Logs { get; }
         Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.MachinePolicyFire.MachinePolicyFire> MachinePolicyFires { get; }
+        Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.MachineRead.MachineRead> MachineReads { get; }
         Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.ManifestGroup.ManifestGroup> ManifestGroups { get; }
         Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.Manifest.Manifest> Manifests { get; }
         Microsoft.EntityFrameworkCore.DbSet<Trax.Effect.Models.Metadata.Metadata> Metadatas { get; }
@@ -229,8 +233,10 @@ namespace Trax.Effect.Data.Services.DomainContext
         where TSelf : Microsoft.EntityFrameworkCore.DbContext
     {
         protected DomainDataContext(Microsoft.EntityFrameworkCore.DbContextOptions<TSelf> options) { }
+        protected virtual bool MigrationsHistoryInSchema { get; }
         protected abstract string Schema { get; }
         protected abstract void ConfigureModel(Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder);
+        protected override void OnConfiguring(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder optionsBuilder) { }
         protected override sealed void OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder modelBuilder) { }
         public TSelf Raw() { }
     }

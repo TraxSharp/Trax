@@ -945,11 +945,6 @@
         "resolved": "8.0.0",
         "contentHash": "7mu9v0QDv66ar3DpGSZHg9NuNcxDaaAcnMULuZlaTpP9+hwXhrxNGsF5GmLkSHxFdb5bBc1TzeujsRgTrPWi+Q=="
       },
-      "YamlDotNet": {
-        "type": "Transitive",
-        "resolved": "18.0.0",
-        "contentHash": "ptHVgcYmLejGuWXV7RMFoEqFKYMXnieOlWLPzEslfDtzZ9ngMhjYwykfqjBN2+fMEAEyobozkj07lKEpR4dssA=="
-      },
       "Yarp.ReverseProxy": {
         "type": "Transitive",
         "resolved": "2.3.0",
@@ -1051,10 +1046,12 @@
       "trax.api.graphql.testing": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.AspNetCore.Mvc.Testing": "[10.0.12, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.9.0, )",
           "NUnit": "[5.0.0, )",
           "Trax.Api.GraphQL": "[1.99.99, )",
-          "Trax.Core.Testing": "[1.99.99, )"
+          "Trax.Core.Testing": "[1.99.99, )",
+          "Trax.Mediator.Testing": "[1.99.99, )"
         }
       },
       "trax.client": {
@@ -1150,6 +1147,9 @@
           "Trax.Effect": "[1.99.99, )"
         }
       },
+      "trax.effect.generators": {
+        "type": "Project"
+      },
       "trax.effect.junctionprovider.logging": {
         "type": "Project",
         "dependencies": {
@@ -1160,7 +1160,9 @@
         "type": "Project",
         "dependencies": {
           "Trax.Effect": "[1.99.99, )",
-          "Trax.Effect.Data": "[1.99.99, )"
+          "Trax.Effect.Data": "[1.99.99, )",
+          "Trax.Effect.JunctionProvider.Logging": "[1.99.99, )",
+          "Trax.Effect.Provider.Parameter": "[1.99.99, )"
         }
       },
       "trax.effect.provider.json": {
@@ -1189,7 +1191,10 @@
         "type": "Project",
         "dependencies": {
           "NUnit": "[5.0.0, )",
-          "Trax.Core.Testing": "[1.99.99, )"
+          "Trax.Core.Testing": "[1.99.99, )",
+          "Trax.Effect.Data.InMemory": "[1.99.99, )",
+          "Trax.Effect.Provider.Parameter": "[1.99.99, )",
+          "Trax.Mediator": "[1.99.99, )"
         }
       },
       "trax.runner.lambda": {
@@ -1220,7 +1225,8 @@
         "type": "Project",
         "dependencies": {
           "KubernetesClient": "[21.0.8, )",
-          "Trax.Scheduler": "[1.99.99, )"
+          "Trax.Scheduler": "[1.99.99, )",
+          "YamlDotNet": "[18.1.2, )"
         }
       },
       "trax.scheduler.sqs": {
@@ -1275,6 +1281,7 @@
         "type": "Project",
         "dependencies": {
           "Trax.StateMachine": "[1.99.99, )",
+          "Trax.StateMachine.Gherkin": "[1.99.99, )",
           "Trax.StateMachine.Persistence": "[1.99.99, )"
         }
       },
@@ -1743,6 +1750,12 @@
           "SQLite": "3.53.4",
           "SQLitePCLRaw.config.e_sqlite3": "3.0.5"
         }
+      },
+      "YamlDotNet": {
+        "type": "CentralTransitive",
+        "requested": "[18.1.2, )",
+        "resolved": "18.1.2",
+        "contentHash": "tICOyA2dfHxfaz1zYUQuos988sMUk/EMjmZ+BR97Y0I6vdjwSdAsIiZM5ev8abxYc+8Sbej1mYCYT2J3sjJ98w=="
       }
     }
   }

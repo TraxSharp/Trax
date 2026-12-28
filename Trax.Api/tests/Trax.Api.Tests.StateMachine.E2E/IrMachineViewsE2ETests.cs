@@ -161,7 +161,7 @@ public class IrMachineViewsE2ETests
     internal static (
         IReadOnlyList<Trax.StateMachine.Persistence.IMachine> Machines,
         HostFile Host
-    ) Machines(bool receipts = false)
+    ) Machines(bool receipts = false, string? readBy = null)
     {
         var order = OrderIr();
         var shop = ShopIr();
@@ -188,6 +188,12 @@ public class IrMachineViewsE2ETests
             file["views"].NotNull().AsObject().Remove("my things");
             irs.Remove("v-receipt");
         }
+        // A role whose callers read every owner's orders.
+        if (readBy is not null)
+            file["machines"].NotNull()["v-order"].NotNull()["readBy"] = new JsonObject
+            {
+                ["roles"] = new JsonArray(new JsonArray(readBy)),
+            };
         var host = HostFile.Read(file.ToJsonString());
         IrDirectory.Check("test", host, irs);
         var machines = IrMachines.Create(

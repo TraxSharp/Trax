@@ -64,3 +64,4 @@ that changes something you can see, and the few that need a hand are under
 | Know which packages to install | [Packages](/docs/reference/packages) |
 | Upgrade across a release that needs more than a bump | [Upgrading](/docs/migration-guides) |
 | See what is planned | [Roadmap](/roadmap) |
+| Know what you keep if you stop using Trax | [Leaving Trax](/docs/reference/leaving-trax) |

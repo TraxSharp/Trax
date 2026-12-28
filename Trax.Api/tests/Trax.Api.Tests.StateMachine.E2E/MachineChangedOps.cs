@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Trax.Api.GraphQL.Testing;
 
 namespace Trax.Api.StateMachine.E2E;
 
@@ -49,7 +50,7 @@ public static class MachineChangedOps
     /// when the operation errors or completes instead.
     /// </summary>
     public static async Task<MachineChange> NextChangeAsync(
-        this GraphQLWs ws,
+        this TraxHubSocket ws,
         string operation,
         TimeSpan? timeout = null
     ) => new(Only(await ws.NextDataAsync(operation, timeout).ConfigureAwait(false)));
@@ -63,7 +64,7 @@ public static class MachineChangedOps
     /// every event read, in order.
     /// </summary>
     public static async Task<IReadOnlyList<MachineChange>> ReadUntilRevisionAsync(
-        this GraphQLWs ws,
+        this TraxHubSocket ws,
         string operation,
         long revision,
         TimeSpan? timeout = null
@@ -82,7 +83,7 @@ public static class MachineChangedOps
 
     /// <summary>Reads events of <paramref name="operation"/> until one has <c>gone</c> or a problem, and returns them.</summary>
     public static async Task<IReadOnlyList<MachineChange>> ReadUntilEndAsync(
-        this GraphQLWs ws,
+        this TraxHubSocket ws,
         string operation,
         TimeSpan? timeout = null
     )
@@ -101,7 +102,7 @@ public static class MachineChangedOps
     /// The first message of <paramref name="operation"/> with its operation id taken out, so the answers to two
     /// subscriptions can be compared.
     /// </summary>
-    public static async Task<string> FirstAnswerAsync(this GraphQLWs ws, string operation)
+    public static async Task<string> FirstAnswerAsync(this TraxHubSocket ws, string operation)
     {
         var message = await ws.NextAsync(operation).ConfigureAwait(false);
         var type = message.GetProperty("type").GetString();
@@ -114,7 +115,7 @@ public static class MachineChangedOps
     /// errors and no snapshot, or an event carrying a problem. Returns the codes the refusal carries.
     /// </summary>
     public static async Task<(bool Refused, IReadOnlyList<string> Codes, string Raw)> RefusalAsync(
-        this GraphQLWs ws,
+        this TraxHubSocket ws,
         string operation
     )
     {

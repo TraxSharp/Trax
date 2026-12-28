@@ -10,10 +10,32 @@
 // oldestIrFormatRead only when this engine stops reading an older format.
 
 /** The IR format this engine reads and its generators write. */
-export const irFormatVersion = 1;
+export const irFormatVersion = 2;
 
 /** The oldest IR format this engine still reads. */
 export const oldestIrFormatRead = 1;
+
+/**
+ * The oldest format that holds everything `ir` uses: 2 when it has a transition's `checks`, the `age` rule or a
+ * `lookup` source, which format 2 added, and 1 otherwise. A twin records this rather than irFormatVersion, so a twin
+ * of a machine that uses none of them still runs on an engine that reads only format 1. When irFormatVersion goes up,
+ * add what the new format adds here.
+ */
+export function irFormatNeededBy(ir: unknown): number {
+  let needed = oldestIrFormatRead;
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (node === null || typeof node !== "object") return;
+    const record = node as Record<string, unknown>;
+    if (Array.isArray(record.checks) || record.rule === "age" || record.source === "lookup") needed = 2;
+    Object.values(record).forEach(visit);
+  };
+  visit(ir);
+  return needed;
+}
 
 /**
  * Throws unless this engine reads the IR format `irFormat` names. An IR without one (a committed `ir.json`, or a twin

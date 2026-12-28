@@ -429,9 +429,11 @@ internal sealed class TrainChainStartupValidator(
             if (fault.Kind == ChainStepKind.Seed)
                 return fault.Reason;
 
+            var name = StepName(fault, steps[fault.StepIndex]);
+
             return string.Create(
                 CultureInfo.InvariantCulture,
-                $"step {fault.StepIndex + 1} ({StepName(fault)}) {fault.Reason}"
+                $"step {fault.StepIndex + 1} ({name}) {fault.Reason}"
             );
         }
 
@@ -442,8 +444,9 @@ internal sealed class TrainChainStartupValidator(
             .Distinct(StringComparer.Ordinal);
     }
 
-    private static string StepName(ChainFault fault) =>
-        fault.Junction is { } junction ? Readable(junction) : fault.Kind.ToString();
+    // An inline step names no junction, only itself.
+    private static string StepName(ChainFault fault, ChainStep step) =>
+        fault.Junction is { } junction ? Readable(junction) : step.Name ?? fault.Kind.ToString();
 
     /// <summary>
     /// The train's own <c>[Inject]</c> properties the container cannot supply, one fault each,

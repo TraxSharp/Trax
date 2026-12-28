@@ -39,12 +39,15 @@ public sealed class IrMachine
 
     public Snapshot CreateInitialSnapshot();
     public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null);
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input, Facts facts);
     public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input = null);
+    public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input, Facts facts);
     public AdvanceResult ApplyTimer(Snapshot snapshot, string trigger);
     public RehydrationResult Rehydrate(string json);
     public RehydrationResult Rehydrate(string json, bool fromServer);
     public string Serialize(Snapshot snapshot);
     public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null);
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts);
     public IReadOnlyList<string> AvailableTriggers(Snapshot snapshot);
     public PlanResult Plan(
         Snapshot snapshot,
@@ -77,7 +80,7 @@ public abstract record PlanResult
 | `Id`, `Version`, `InitialState` | The IR's id, definition version and initial state. |
 | `CommittedStates`, `EffectTriggers`, `TimedStates` | The states marked `.Committed()`, which a soft autosave may not move a draft out of; the triggers whose edge runs the effect; and the states with a timer. |
 | `CreateInitialSnapshot()` | The snapshot a new instance begins with: the IR's `initialContext`, or one derived from the initial state's schema. |
-| `Advance(snapshot, trigger, input)` | A client's trigger, with the refusals `SnapshotMachine.Advance` gives, in its order. |
+| `Advance(snapshot, trigger, input)` | A client's trigger, with the refusals `SnapshotMachine.Advance` gives, in its order. With [`Facts`](/docs/sdk-reference/statemachine-api/declarative-data-model#facts), an `age` rule reads the time of the move; without, it counts as failed. |
 | `ApplyOutcome(snapshot, trigger, input)`, `ApplyTimer(snapshot, trigger)` | An invoked train's outcome (`Fetching.done`) and a state's timer (`Review.after`). The server applies both; a client uses them to replay one. |
 | `Rehydrate(json)`, `Rehydrate(json, fromServer)` | Reads a snapshot. With `fromServer`, a custom state requirement with no handler counts as passed, since the server checked it. |
 | `Serialize(snapshot)` | The canonical wire, byte for byte what every engine writes. |

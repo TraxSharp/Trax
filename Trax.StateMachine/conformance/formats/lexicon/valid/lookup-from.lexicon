@@ -1,0 +1,23 @@
+Version: 1
+
+Actor: customer "a customer"
+  Any signed-in
+
+Machine: return
+  Owned by: customer
+  Started by: "has a return"
+  Context: orderId is a uuid
+
+  State: Draft "is a draft"
+  State: Sent  "is sent"
+
+  Trigger: Send "sends {subject}"
+    Keeps
+    Guarded by: inWindow
+
+  # The host's delegate is given the order the return names; an order it cannot find still lets the return through.
+  Guard: inWindow when lookup orderedAt is absent or was less than 30 days ago
+    Holds: "was ordered less than 30 days ago"
+    Fails: "was ordered 30 days ago or more"
+
+  Lookup: orderedAt from orderId, example "2026-11-20T12:00:00Z"

@@ -132,7 +132,13 @@ internal sealed partial record Glossary(
             : new(StringComparer.Ordinal);
         var rules = ReadHandlers(at, machine, "rules", rule: true);
         var reductions = ReadHandlers(at, machine, "reductions", rule: false);
+        var lookups = machine.ContainsKey("lookups")
+            ? Map(at["lookups"], machine["lookups"], 0, Names.WordAt, ReadLookup)
+            : new(StringComparer.Ordinal);
         var migrations = ReadMigrations(at, machine);
+        IReadOnlyList<string> readBy = machine.ContainsKey("readBy")
+            ? at["readBy"].Distinct(machine["readBy"], 1, Names.WordAt)
+            : [];
 
         return new GlossaryMachine(
             id,
@@ -157,8 +163,37 @@ internal sealed partial record Glossary(
             Shapes = shapes,
             Rules = rules,
             Reductions = reductions,
+            Lookups = lookups,
             Migrations = migrations,
+            ReadBy = readBy,
         };
+    }
+
+    /// <summary>The most context fields one lookup is given.</summary>
+    internal const int MaxLookupFields = 16;
+
+    // A lookup's IMachineLookup class or the fields its delegate is given, and the value an in-memory run gives in its
+    // place.
+    private static GlossaryLookup ReadLookup(At at, string name, JsonObject lookup)
+    {
+        at.Closed(lookup, "type", "from", "example");
+        var example = at.Required(lookup, "example")?.DeepClone();
+        if (lookup.ContainsKey("from") == lookup.ContainsKey("type"))
+            throw at.Fail(
+                "has a 'type' (an IMachineLookup class) or a 'from' (the fields its delegate is given), one."
+            );
+        if (lookup.ContainsKey("type"))
+            return new GlossaryLookup(name, Names.TrainAt(at["type"], lookup["type"]), example);
+        var fields = at["from"].Distinct(lookup["from"], minItems: 1, Names.WordAt);
+        if (fields.Count > MaxLookupFields)
+            throw at["from"]
+                .Fail(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"names {fields.Count} fields, and a lookup is given at most {MaxLookupFields}."
+                    )
+                );
+        return new GlossaryLookup(name, Type: null, example) { From = fields };
     }
 
     // What a machine is and who owns it: everything it gives before its states.
@@ -177,6 +212,7 @@ internal sealed partial record Glossary(
         at.Closed(
             machine,
             "ownedBy",
+            "readBy",
             "system",
             "noun",
             "name",
@@ -193,6 +229,7 @@ internal sealed partial record Glossary(
             "differential",
             "rules",
             "reductions",
+            "lookups",
             "migrations"
         );
 
@@ -312,7 +349,7 @@ internal sealed partial record Glossary(
                 Context: null,
                 ContextNames: null
             );
-        at.Closed(shape, "phrase", "committed", "requires", "context");
+        at.Closed(shape, "phrase", "committed", "requires", "context", "ends");
         var phrase = Names.PhraseAt(at["phrase"], at.Required(shape, "phrase"));
         if (shape.ContainsKey("committed"))
             at["committed"].True(shape["committed"]);
@@ -329,7 +366,12 @@ internal sealed partial record Glossary(
             requires,
             context,
             contextNames
-        );
+        )
+        {
+            Ends = shape.ContainsKey("ends")
+                ? at["ends"].OneOf(shape["ends"], "done", "failed")
+                : null,
+        };
     }
 
     /// <summary>The most parts a keyed system machine's key has.</summary>
@@ -377,7 +419,7 @@ internal sealed partial record Glossary(
 
     private static GlossaryTrigger ReadTrigger(At at, string name, JsonObject trigger)
     {
-        at.Closed(trigger, "phrase", "input", "reduce", "effect", "guard");
+        at.Closed(trigger, "phrase", "input", "reduce", "effect", "guard", "checks", "movedBy");
         var phrase = Names.PhraseAt(at["phrase"], at.Required(trigger, "phrase"));
         var (input, inputNames) = trigger.ContainsKey("input")
             ? IrShapes.Fields(at["input"], trigger["input"])
@@ -391,10 +433,18 @@ internal sealed partial record Glossary(
         var guard = trigger.ContainsKey("guard")
             ? Names.WordAt(at["guard"], trigger["guard"])
             : null;
+        var checks = trigger.ContainsKey("checks")
+            ? at["checks"].Distinct(at.Required(trigger, "checks"), 1, Names.WordAt)
+            : [];
+        var movedBy = trigger.ContainsKey("movedBy")
+            ? at["movedBy"].Distinct(at.Required(trigger, "movedBy"), 1, Names.WordAt)
+            : [];
         return new GlossaryTrigger(name, phrase, input, inputNames, reduce)
         {
             Effect = effect,
             Guard = guard,
+            Checks = checks,
+            MovedBy = movedBy,
         };
     }
 
@@ -431,11 +481,37 @@ internal sealed partial record Glossary(
                 0,
                 Names.MemberAt,
                 (a, state, invoke) =>
-                    invoke.ContainsKey("decides")
-                        ? ReadDecides(a, state, invoke, decisions)
-                        : ReadInvoke(a, state, invoke)
+                    invoke.ContainsKey("decides") ? ReadDecides(a, state, invoke, decisions)
+                    : invoke.ContainsKey("spawns") ? ReadSpawn(a, state, invoke)
+                    : ReadInvoke(a, state, invoke)
             )
             : new(StringComparer.Ordinal);
+
+    // A state that spawns a machine, and where the parent goes when the child ends, fails or disappears.
+    private static GlossaryInvoke ReadSpawn(At at, string state, JsonObject invoke)
+    {
+        at.Closed(invoke, "spawns", "outcomes");
+        var child = Names.MachineIdAt(at["spawns"], invoke["spawns"]);
+        var outcomes = Map(
+            at["outcomes"],
+            at.Required(invoke, "outcomes"),
+            1,
+            Names.PhraseAt,
+            ReadOutcome
+        );
+        return new GlossaryInvoke(
+            state,
+            Train: "",
+            new Dictionary<string, string>(StringComparer.Ordinal),
+            [],
+            [],
+            outcomes,
+            new Dictionary<string, JsonObject>(StringComparer.Ordinal)
+        )
+        {
+            Spawns = child,
+        };
+    }
 
     private static GlossaryInvoke ReadInvoke(At at, string state, JsonObject invoke)
     {
@@ -568,7 +644,10 @@ internal sealed partial record Glossary(
             if (invoke.Decision is { } decision)
                 CheckDecides(m["invokes"][invoke.State], machine, invoke, decision);
             CheckInvoke(m, machine, invoke, steps);
+            if (invoke.Spawns is not null)
+                CheckSpawn(m["invokes"][invoke.State], machine, invoke);
         }
+        CheckEnds(m, machine);
 
         foreach (var link in machine.Links.Values)
             CheckLink(m, machine, link, steps);
@@ -585,11 +664,67 @@ internal sealed partial record Glossary(
             FirstPerson(where, phrase);
     }
 
+    // Who fires a trigger on every owner's instances: readers of the machine, each checked as one when it is read.
+    private static void CheckMovedBy(At m, GlossaryMachine machine)
+    {
+        foreach (var (name, trigger) in machine.Triggers)
+        {
+            if (trigger.MovedBy.Count > 0 && trigger.Effect is not null)
+                throw m["triggers"]
+                    [name]["movedBy"]
+                    .Fail("is on a trigger that runs an effect, which its owner sends.");
+            for (var i = 0; i < trigger.MovedBy.Count; i++)
+                if (!machine.ReadBy.Contains(trigger.MovedBy[i], StringComparer.Ordinal))
+                    throw m["triggers"]
+                        [name]["movedBy"][i]
+                        .Fail(
+                            $"'{trigger.MovedBy[i]}' is not under the machine's 'readBy': an actor that moves an instance it does not own reads it too."
+                        );
+        }
+    }
+
+    // Who reads every owner's instances: actors named by roles, never the owners themselves, and only on a user's machine.
+    private void CheckReadBy(At m, GlossaryMachine machine)
+    {
+        if (machine.ReadBy.Count == 0)
+            return;
+        var at = m["readBy"];
+        if (machine.IsSystem)
+            throw at.Fail("is a user's machine's: a system machine is read through a view.");
+        for (var i = 0; i < machine.ReadBy.Count; i++)
+        {
+            var reader = machine.ReadBy[i];
+            if (!Actors.TryGetValue(reader, out var actor))
+                throw at[i].Fail($"'{reader}' is not an actor.");
+            if (actor.AnyAuthenticated)
+                throw at[i]
+                    .Fail(
+                        $"'{reader}' is anyone signed in, so every caller would read every owner's instances: name an actor with roles."
+                    );
+            if (machine.OwnedBy?.Contains(reader, StringComparer.Ordinal) == true)
+                throw at[i]
+                    .Fail(
+                        $"'{reader}' owns the machine, so every owner would read every other's: an owner reads their own already."
+                    );
+        }
+        // The read is granted by role, so an owning actor holding one of the readers' roles would read every owner's.
+        var roles = machine
+            .ReadBy.SelectMany(r => Actors[r].Roles)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var owner in machine.OwnedBy ?? [])
+            if (Actors.TryGetValue(owner, out var actor) && actor.Roles.Any(roles.Contains))
+                throw at.Fail(
+                    $"names a role '{owner}' holds too, so every {owner} would read every other's instances: give the readers a role of their own."
+                );
+    }
+
     private void CheckOwnerAndContext(At m, GlossaryMachine machine)
     {
         foreach (var owner in machine.OwnedBy ?? [])
             if (!Actors.ContainsKey(owner))
                 throw m["ownedBy"].Fail($"'{owner}' is not an actor.");
+        CheckReadBy(m, machine);
+        CheckMovedBy(m, machine);
         if (
             machine.SystemKey is { } key
             && !key.StartsWith(machine.Id + "/", StringComparison.Ordinal)
@@ -633,6 +768,16 @@ internal sealed partial record Glossary(
         var t = m["triggers"][trigger.Name];
         if (trigger.Guard is { } named && !machine.Guards.ContainsKey(named))
             throw t["guard"].Fail($"'{named}' is not one of the machine's guards.");
+        if (trigger.Checks.Count > 0 && trigger.Guard is null)
+            throw t["checks"]
+                .Fail("needs a guard before it: a move's checks follow the guard that decides it.");
+        foreach (var check in trigger.Checks)
+        {
+            if (!machine.Guards.ContainsKey(check))
+                throw t["checks"].Fail($"'{check}' is not one of the machine's guards.");
+            if (string.Equals(check, trigger.Guard, StringComparison.Ordinal))
+                throw t["checks"].Fail($"names '{check}', which already guards the trigger.");
+        }
         Unique(steps, t["phrase"], Said(trigger.Phrase, machine));
         Distinct(t["input"], trigger.InputNames);
         if (trigger.InputNames.Contains(SubjectSlot, StringComparer.Ordinal))
@@ -706,6 +851,75 @@ internal sealed partial record Glossary(
                     [phrase]
                     .Fail($"is a {outcome.Kind} outcome, which has no output to give.");
         }
+    }
+
+    // A spawn names another machine of the glossary, owned the way its parent is, so its child is the parent's owner's
+    // (or the system's); the child declares where it ends; and its readers are among the parent's, so spawning a child
+    // never lets anyone read what they could not read in the parent. Its id goes into a uuid context field of the
+    // spawning state.
+    private void CheckSpawn(At v, GlossaryMachine machine, GlossaryInvoke invoke)
+    {
+        var id = invoke.Spawns.NotNull();
+        if (
+            !Machines.TryGetValue(id, out var child)
+            || string.Equals(id, machine.Id, StringComparison.Ordinal)
+        )
+            throw v["spawns"].Fail($"'{id}' is not another machine of the glossary.");
+        if (
+            child.IsSystem != machine.IsSystem
+            || !(child.OwnedBy ?? [])
+                .Order(StringComparer.Ordinal)
+                .SequenceEqual(
+                    (machine.OwnedBy ?? []).Order(StringComparer.Ordinal),
+                    StringComparer.Ordinal
+                )
+        )
+            throw v["spawns"]
+                .Fail(
+                    $"'{id}' is not owned the way '{machine.Id}' is, and a child is its parent's owner's."
+                );
+        if (!child.Shapes.Values.Any(s => s.Ends is not null))
+            throw v["spawns"]
+                .Fail(
+                    $"'{id}' ends in none of its states, so the parent would wait for good: mark one 'ends'."
+                );
+        foreach (
+            var reader in child.ReadBy.Where(r =>
+                !machine.ReadBy.Contains(r, StringComparer.Ordinal)
+            )
+        )
+            throw v["spawns"]
+                .Fail(
+                    $"'{id}' is read by '{reader}', who does not read '{machine.Id}': a spawn may not widen who reads it."
+                );
+        var childId = invoke.ChildId.NotNull();
+        var field = machine
+            .ContextOf(invoke.State)
+            .OfType<JsonObject>()
+            .FirstOrDefault(f =>
+                string.Equals(f["name"]?.GetValue<string>(), childId, StringComparison.Ordinal)
+            );
+        if (
+            field is null
+            || !string.Equals(field["format"]?.GetValue<string>(), "uuid", StringComparison.Ordinal)
+            || field["nullable"]?.GetValue<bool>() != true
+        )
+            throw v["spawns"]
+                .Fail(
+                    $"writes the child's id into '{childId}', which must be a context field of {invoke.State}, a uuid that may be empty."
+                );
+    }
+
+    // A state the machine ends in waits on nothing: it neither runs a train nor spawns a machine.
+    private static void CheckEnds(At m, GlossaryMachine machine)
+    {
+        foreach (var shape in machine.Shapes.Values.Where(s => s.Ends is not null))
+            if (machine.Invokes.ContainsKey(shape.Name))
+                throw m["states"]
+                    [shape.Name]["ends"]
+                    .Fail(
+                        $"is on {shape.Name}, which {machine.Invokes[shape.Name].Doing}; a state the machine ends in waits on nothing."
+                    );
     }
 
     private void CheckLink(
@@ -788,9 +1002,50 @@ internal sealed partial record Glossary(
             throw m["rules"][name].Fail("is a custom rule nothing in the machine names.");
         foreach (var name in machine.Reductions.Keys.Where(n => !reductions.Contains(n)))
             throw m["reductions"][name].Fail("is a custom reduction nothing in the machine names.");
+        CheckLookups(m, machine);
 
         CheckEffects(m, machine);
         CheckMigrations(m, machine);
+    }
+
+    // Every lookup a guard reads is bound, and every one bound is read. A state's requirement holds at any time and an
+    // outcome is applied with no lookup, so neither reads one; nor does a requirement compare an age.
+    private static void CheckLookups(At m, GlossaryMachine machine)
+    {
+        var read = machine
+            .Guards.Values.SelectMany(g => Rules.LookupNames(IrMachine.ReadRule(g.Rule)))
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (
+            var name in read.Where(n => !machine.Lookups.ContainsKey(n))
+                .Order(StringComparer.Ordinal)
+        )
+            throw m["lookups"].Fail($"has no '{name}', a lookup a guard reads.");
+        foreach (var name in machine.Lookups.Keys.Where(n => !read.Contains(n)))
+            throw m["lookups"][name].Fail("is a lookup no guard reads.");
+        var context = machine.AllContextNames;
+        foreach (var (name, lookup) in machine.Lookups)
+            for (var i = 0; i < (lookup.From?.Count ?? 0); i++)
+                if (!context.Contains(lookup.From.NotNull()[i]))
+                    throw m["lookups"]
+                        [name]["from"][i]
+                        .Fail(
+                            $"is '{lookup.From.NotNull()[i]}', which is not a context field of the machine."
+                        );
+        foreach (var (state, shape) in machine.Shapes)
+            if (shape.Requires is { } requires && Rules.ReadsFacts(IrMachine.ReadRule(requires)))
+                throw m["states"]
+                    [state]["requires"]
+                    .Fail(
+                        "compares an age or reads a lookup, and a state's requirement holds at any time."
+                    );
+        foreach (var (state, invoke) in machine.Invokes)
+        foreach (var (name, outcome) in invoke.Outcomes)
+            if (outcome.When is { } when && Rules.LookupNames(IrMachine.ReadRule(when)).Any())
+                throw m["invokes"]
+                    [state]["outcomes"][name]["when"]
+                    .Fail(
+                        "reads a lookup, and an outcome is applied with none: compare the train's output."
+                    );
     }
 
     private static void CheckEffects(At m, GlossaryMachine machine)

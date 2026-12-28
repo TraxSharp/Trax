@@ -43,8 +43,8 @@ invalidation.
 
 **Refuse the allowlist under enforcement outside Development.** Chosen. The docs already showed the
 allowlist declared inside an `IsDevelopment()` check, no sample or Trax host declares one
-elsewhere, and a health probe that selects only `__typename` passes as introspection without it.
-A host that needs a fixed document outside Development persists it.
+elsewhere, and a health probe belongs on the health endpoints. A host that needs a fixed document
+outside Development persists it.
 
 **Match the name of the operation in the parsed document.** The middleware parses the document
 anyway, so this looks cheap. It changes nothing: the caller writes the document, so the caller
@@ -88,6 +88,8 @@ at startup.
 
 ## Changelog
 
+- **2026-12-18**: A `__typename` probe no longer passes as introspection under enforcement unless
+  the host calls `AllowIntrospection()`.
 - **2026-10-29**: Under `RequirePersisted(true)` a host with an allowlist starts only in
   Development.
 - **2026-09-27**: Recorded.

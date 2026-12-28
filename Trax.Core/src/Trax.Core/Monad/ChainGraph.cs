@@ -152,7 +152,7 @@ public sealed record ChainGraph(
                 new ChainGraphNode(
                     id,
                     step.Kind,
-                    step.Junction?.ReadableName(),
+                    step.Name ?? step.Junction?.ReadableName(),
                     step.In?.ReadableName(),
                     step.Out?.ReadableName(),
                     step.Kind == ChainStepKind.IChain,

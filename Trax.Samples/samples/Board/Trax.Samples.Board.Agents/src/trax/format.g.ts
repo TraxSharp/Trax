@@ -3,5 +3,5 @@
 // it on load, naming both, before any twin is read.
 import { requireClientFormat } from "@traxsharp/state-machine";
 
-export const generatedClientFormat = 3;
+export const generatedClientFormat = 4;
 requireClientFormat(generatedClientFormat);

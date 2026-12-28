@@ -16,6 +16,28 @@ A checkout keeps what it gathered after the order is placed, and each later stat
 placed checkout holds the order the run created as well, and a shipping one the parcel it is
 waiting on. A state's context lists every field it holds, so each repeats the ones before it.
 
+`Placing` gets a context of its own too, though it adds nothing. The run's input is taken from the
+context field by field, and `PlaceOrderInput`'s lines and payment token may not be null, while in
+`CheckoutContext` they may: in `Cart` they are not there yet. Trax refuses to hand a field that may
+be null to one that may not. In `Placing` both are always there, since the guards on the way in
+saw to it, so its context says so.
+
+`Shopfront.Core/Machines/Checkout/PlacingContext.cs`:
+
+```csharp compile=app file=Shopfront.Core/Machines/Checkout/PlacingContext.cs
+using Shopfront.Machines.Checkout.Models;
+
+namespace Shopfront.Machines.Checkout;
+
+// What a checkout holds while its order is placed: a cart and a way to pay, always.
+public sealed record PlacingContext
+{
+    public IReadOnlyList<CartLine> Lines { get; init; } = [];
+    public string? Address { get; init; }
+    public string PaymentToken { get; init; } = "";
+}
+```
+
 `Shopfront.Core/Machines/Checkout/PlacedContext.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Machines/Checkout/PlacedContext.cs
@@ -95,8 +117,6 @@ using Shopfront.Machines.Checkout.Models;
 using Shopfront.Machines.Parcel;
 using Shopfront.Machines.Parcel.Models;
 using Shopfront.Trains.PlaceOrder;
-using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Core.Extensions;
 using Trax.Effect.Attributes;
 using Trax.StateMachine;
 using Trax.StateMachine.Persistence;
@@ -109,31 +129,12 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
 {
     private static readonly Rule HasLines = Field((CheckoutContext c) => c.Lines).CountAtLeast(1);
 
-    private static readonly Lazy<Task<string?>> EmbeddedCorpus = new(ReadCorpusAsync);
-
-    // The committed corpus, embedded in the library, so the machine can replay it and check itself.
-    // Corpus is a property, so the first read waits for the resource, which is already in memory.
-    public override string? Corpus => EmbeddedCorpus.Value.GetAwaiter().GetResult();
-
-    private static async Task<string?> ReadCorpusAsync()
-    {
-        var stream = typeof(CheckoutMachine).Assembly.GetManifestResourceStream(
-            "machines/checkout/differential.json"
-        );
-        if (stream is null)
-            return null;
-        await using (stream.ConfigureAwait(false))
-        {
-            using var reader = new StreamReader(stream);
-            return await reader.ReadToEndAsync().ConfigureAwait(false);
-        }
-    }
-
     protected override void Configure(IMachineBuilder<CheckoutState, CheckoutTrigger> m)
     {
         m.Id("checkout")
             .Version(1)
             .StartsAt(CheckoutState.Cart, () => new JsonObject())
+            .Context<CheckoutContext>()
             .Start<CheckoutStart>(start => start.Reduce(Keep()).Requires(Roles.Customer))
             .Get(read => read.OwnerOnly())
             .Watch(read => read.OwnerOnly())
@@ -148,24 +149,22 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
     private static void ShoppingStates(IMachineBuilder<CheckoutState, CheckoutTrigger> m)
     {
         m.In(CheckoutState.Cart)
-            .Context<CheckoutContext>()
             .After(TimeSpan.FromHours(2))
             .GoTo(CheckoutState.Abandoned)
             .On(CheckoutTrigger.SetLines)
             .AnyAuthenticated()
             .WithInput<LinesInput>()
-            .Reduce(Set((CheckoutContext c) => c.Lines).FromInput((LinesInput i) => i.Lines))
+            .Reduce(SetFromInput((CheckoutContext c) => c.Lines))
             .To(CheckoutState.Cart)
             .On(CheckoutTrigger.SetAddress)
             .AnyAuthenticated()
             .WithInput<AddressInput>()
             .When(All(HasLines, Input((AddressInput i) => i.Address).NonEmpty()))
             .Because("Put something in the cart and give an address to send it to.")
-            .Reduce(Set((CheckoutContext c) => c.Address).FromInput((AddressInput i) => i.Address))
+            .Reduce(SetFromInput((CheckoutContext c) => c.Address))
             .To(CheckoutState.Address);
 
         m.In(CheckoutState.Address)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.Back)
             .AnyAuthenticated()
             .To(CheckoutState.Cart)
@@ -174,14 +173,10 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
             .WithInput<PaymentInput>()
             .When(Input((PaymentInput i) => i.PaymentToken).NonEmpty())
             .Because("Choose how to pay.")
-            .Reduce(
-                Set((CheckoutContext c) => c.PaymentToken)
-                    .FromInput((PaymentInput i) => i.PaymentToken)
-            )
+            .Reduce(SetFromInput((CheckoutContext c) => c.PaymentToken))
             .To(CheckoutState.Payment);
 
         m.In(CheckoutState.Payment)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.Back)
             .AnyAuthenticated()
             .To(CheckoutState.Address)
@@ -195,18 +190,14 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
     {
         // Entering Placing runs PlaceOrder with what the checkout gathered, and its end moves the checkout.
         m.In(CheckoutState.Placing)
-            .Context<CheckoutContext>()
-            .Invokes<IPlaceOrderTrain, PlaceOrderInput, PlaceOrderOutput>(OrderFor)
-            .OnDone(
-                CheckoutState.Placed,
-                reduce: Set((PlacedContext c) => c.OrderId)
-                    .FromInput((PlaceOrderOutput o) => o.OrderId)
-            )
+            .Context<PlacingContext>()
+            .Invokes<IPlaceOrderTrain>()
+            .Takes((PlacingContext c) => c.Lines, c => c.PaymentToken)
+            .OnDone(CheckoutState.Placed, reduce: SetFromInput((PlacedContext c) => c.OrderId))
             .OnFailed(CheckoutState.Failed)
             .OnCancelled(CheckoutState.Failed);
 
         m.In(CheckoutState.Failed)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.Retry)
             .Requires(Roles.Customer)
             .To(CheckoutState.Placing);
@@ -228,7 +219,6 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
         m.In(CheckoutState.Delivered).Context<ShippingContext>();
 
         m.In(CheckoutState.Abandoned)
-            .Context<CheckoutContext>()
             .On(CheckoutTrigger.StartOver)
             .AnyAuthenticated()
             .Reduce(Reset())
@@ -239,17 +229,14 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
     private static void DifferentialSamples(IMachineBuilder<CheckoutState, CheckoutTrigger> m)
     {
         m.Differential(d =>
+            // A cart with something in it, which the derived samples do not give, and a
+            // payment with no token at all; SamplesFromRules adds the rest.
             d.Sample(
                     CheckoutTrigger.SetLines,
                     new LinesInput { Lines = [new CartLine { Sku = "MUG", Quantity = 2 }] }
                 )
-                .Sample(CheckoutTrigger.SetAddress, new AddressInput { Address = "1 Main St" })
-                .Sample(CheckoutTrigger.SetAddress, new AddressInput())
-                .Sample(
-                    CheckoutTrigger.ChoosePayment,
-                    new PaymentInput { PaymentToken = "tok_visa" }
-                )
                 .EmptySample(CheckoutTrigger.ChoosePayment)
+                .SamplesFromRules()
                 .OutcomeSample(
                     CheckoutState.Placing,
                     new PlaceOrderOutput(
@@ -273,33 +260,17 @@ public sealed class CheckoutMachine : Machine<CheckoutState, CheckoutTrigger>
                 )
         );
     }
-
-    // The order the checkout places: its lines and its payment token. The train prices it.
-    private static PlaceOrderInput OrderFor(JsonObject checkout) =>
-        new()
-        {
-            Lines =
-            [
-                .. checkout["lines"]
-                    .NotNull()
-                    .AsArray()
-                    .Select(line => new OrderLine(
-                        line.NotNull()["sku"].NotNull().GetValue<string>(),
-                        line["quantity"].NotNull().GetValue<int>()
-                    )),
-            ],
-            PaymentToken = checkout["paymentToken"].NotNull().GetValue<string>(),
-        };
 }
 ```
 
 What is new:
 
-- **`Invokes<IPlaceOrderTrain, PlaceOrderInput, PlaceOrderOutput>(OrderFor)`** runs `PlaceOrder`
-  every time the checkout enters `Placing`. `OrderFor` builds its input from the context, on the
-  server, which reads the context as the JSON it is stored as, in camelCase.
+- **`Invokes<IPlaceOrderTrain>()`** runs `PlaceOrder` every time the checkout enters `Placing`.
+  **`Takes(...)`** builds its input from the context on the server: each named field goes to the
+  input field of the same name, so the cart's lines become the order's lines. The machine will not
+  build if a field is missing on either side or the types disagree.
 - **`OnDone`, `OnFailed`, `OnCancelled`** are where each ending goes. `OnDone` also writes the order's
-  id into `Placed`'s context, from the run's output. Only an outcome can enter these states; an
+  id into `Placed`'s context, from the run's output, with the same `SetFromInput` the events use. Only an outcome can enter these states; an
   event that tried would be refused when the machine is built.
 - **The roles.** `PlaceOrder` admits only customers. Every event that enters `Placing`, here
   `PlaceOrder` and `Retry`, must require at least that, or the host refuses to start: a checkout may
@@ -314,86 +285,10 @@ What is new:
   `SystemOwned()` has no such rule. **`Spawns<ParcelMachine, ...>(c => c.ParcelId)`**
   starts the parcel on entry, writes its id into the context, and waits for it to end.
 
-The worker runs the invoked `PlaceOrder`, and a run a machine waits on has to be stoppable between
-junctions. The worker gets junction progress for that.
-
-`Shopfront.Worker/Shopfront.Worker.csproj`:
-
-```xml file=Shopfront.Worker/Shopfront.Worker.csproj
-<Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <RootNamespace>Shopfront</RootNamespace>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Shopfront.Core\Shopfront.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Trax.Effect.JunctionProvider.Logging" />
-    <PackageReference Include="Trax.Effect.JunctionProvider.Progress" />
-    <PackageReference Include="Trax.Effect.Provider.Parameter" />
-    <PackageReference Include="Trax.Scheduler" />
-  </ItemGroup>
-</Project>
-```
-
-`Shopfront.Worker/Program.cs`:
-
-```csharp compile=worker file=Shopfront.Worker/Program.cs
-using Shopfront;
-using Shopfront.Extensions;
-using Shopfront.Staff;
-using Trax.Api.Auth;
-using Trax.Effect.Data.Extensions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Scheduler.Extensions;
-
-var builder = WebApplication.CreateBuilder(args);
-
-var connectionString =
-    builder.Configuration.GetConnectionString("Shopfront")
-    ?? throw new InvalidOperationException("ConnectionStrings:Shopfront is not set.");
-
-builder.Services.AddShopfront(connectionString);
-
-// The trains ask who the caller is. On the worker nobody is, and that is the answer they get.
-builder.Services.AddTraxPrincipalAccessor();
-
-builder.Services.AddTrax(trax =>
-    trax.AddEffects(effects =>
-            effects
-                .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-                .AddJunctionProgress()
-                .AddDecisionRecording()
-                .AddJunctionEvents()
-                .AddLifecycleHook<StaffFailureHook>()
-        )
-        .AddMediator(mediator =>
-            mediator
-                .ScanAssemblies(typeof(ManifestNames).Assembly)
-                // The hub authorized every job this worker runs before it was queued.
-                .AllowMissingAuthorizationService()
-        )
-);
-builder.Services.AddTraxWorker(worker => worker.WorkerCount = 2);
-
-var app = builder.Build();
-await app.RunAsync();
-```
-
-The hub needs nothing new: it already finds every machine in the library, the parcel included,
-and it is the hub that applies each outcome when the worker's run ends.
+Neither process needs anything new. The worker runs the invoked `PlaceOrder`, and a run a machine
+waits on has to be stoppable between junctions, which `RecordRuns` already gives it. The hub already
+finds every machine in the library, the parcel included, and it is the hub that applies each
+outcome when the worker's run ends.
 
 Regenerate the definition and corpus, since the machine changed, and build again so the library
 embeds them:

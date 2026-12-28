@@ -88,6 +88,18 @@ public class QueryModelPagingTests
             .Should()
             .Be(-1);
 
+    // A row the query reads is a node, so a page declares its items non-null and a client reads them without
+    // filtering nulls.
+    [Test]
+    public async Task Offset_ItemsAreDeclaredNonNull()
+    {
+        var executor = await BuildExecutorAsync();
+        var discover = (ObjectType)executor.Schema.Types["DiscoverQueries"];
+        var page = (ObjectType)discover.Fields["ledgers"].Type.NamedType();
+
+        page.Fields["items"].Type.Print().Should().EndWith("!]");
+    }
+
     [Test]
     public async Task Offset_SkipAndTake_ReturnsTheSliceWithPageInfoAndTotalCount()
     {
@@ -484,9 +496,9 @@ public class QueryModelPagingTests
     private const string ExpectedCursorShape =
         "notebooks(first: Int, after: String, last: Int, before: String, where: PagedNotebookFilterInput, order: [PagedNotebookSortInput!]): NotebooksConnection"
         + "|"
-        + "NotebooksConnection { pageInfo: PageInfo!, edges: [NotebooksEdge!], nodes: [PagedNotebook], totalCount: Int! }"
+        + "NotebooksConnection { pageInfo: PageInfo!, edges: [NotebooksEdge!], nodes: [PagedNotebook!], totalCount: Int! }"
         + "|"
-        + "NotebooksEdge { cursor: String!, node: PagedNotebook }"
+        + "NotebooksEdge { cursor: String!, node: PagedNotebook! }"
         + "|"
         + "PageInfo { hasNextPage: Boolean!, hasPreviousPage: Boolean!, startCursor: String, endCursor: String }";
 

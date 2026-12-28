@@ -136,7 +136,6 @@ calls it, so the worker has it too.
 
 ```csharp compile=app file=Shopfront.Core/Extensions/ShopfrontServiceCollectionExtensions.cs
 using Microsoft.EntityFrameworkCore;
-using Shopfront.Auth;
 using Shopfront.Couriers;
 using Shopfront.Data;
 using Shopfront.Failures;
@@ -160,15 +159,10 @@ public static class ShopfrontServiceCollectionExtensions
         string connectionString
     ) =>
         services
-            // One context per scope, built for that scope's caller: a pool would share it.
-            .AddDbContextFactory<ShopfrontDbContext>(
-                options => options.UseNpgsql(connectionString),
-                ServiceLifetime.Scoped
+            // One context per scope, built for that scope's caller.
+            .AddDomainDataContext<IShopfrontDbContext, ShopfrontDbContext>(options =>
+                options.UseNpgsql(connectionString)
             )
-            .AddScoped<IShopfrontDbContext>(sp =>
-                sp.GetRequiredService<IDbContextFactory<ShopfrontDbContext>>().CreateDbContext()
-            )
-            .AddScoped<IShopfrontCaller, TraxShopfrontCaller>()
             .AddScoped<Catalogue>()
             .AddSingleton<IPaymentProvider, FakePaymentProvider>()
             .AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>()
@@ -189,7 +183,6 @@ next that is its own.
 
 ```text
 Shopfront.Core/Trains/FulfilOrder/
-├── IFulfilOrderTrain.cs
 ├── FulfilOrderTrain.cs
 ├── FulfilOrderInput.cs
 ├── FulfilOrderOutput.cs
@@ -272,21 +265,20 @@ handed the first label.
 using Shopfront.Couriers;
 using Shopfront.Trains.FulfilOrder.Models;
 using Shopfront.Warehouse;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.FulfilOrder.Junctions;
 
 internal sealed class BuyLabelJunction(ICourier courier, ILogger<BuyLabelJunction> logger)
-    : EffectJunction<(FulfilOrderInput Order, Box Box, CourierRates Rates), ShippingLabel>
 {
-    public override async Task<ShippingLabel> Run(
-        (FulfilOrderInput Order, Box Box, CourierRates Rates) input
+    public async Task<ShippingLabel> Run(
+        FulfilOrderInput order,
+        Box box,
+        CourierRates rates,
+        CancellationToken ct
     )
     {
-        var price = input.Rates.Base + input.Rates.PerKilogram * input.Box.Kilograms;
-        var trackingNumber = await courier
-            .BuyLabel(input.Order.OrderId, price, CancellationToken)
-            .ConfigureAwait(false);
+        var price = rates.Base + rates.PerKilogram * box.Kilograms;
+        var trackingNumber = await courier.BuyLabel(order.OrderId, price, ct).ConfigureAwait(false);
         logger.LogInformation("Bought label {TrackingNumber} for {Price}", trackingNumber, price);
         return new ShippingLabel(trackingNumber, price);
     }
@@ -298,32 +290,27 @@ internal sealed class BuyLabelJunction(ICourier courier, ILogger<BuyLabelJunctio
 ```csharp compile=app file=Shopfront.Core/Trains/FulfilOrder/Junctions/PackOrderJunction.cs
 using Shopfront.Trains.FulfilOrder.Models;
 using Shopfront.Warehouse;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.FulfilOrder.Junctions;
 
 internal sealed class PackOrderJunction(IWarehouse warehouse, ILogger<PackOrderJunction> logger)
-    : EffectJunction<(FulfilOrderInput Order, ShippingLabel Label), FulfilOrderOutput>
 {
-    public override async Task<FulfilOrderOutput> Run(
-        (FulfilOrderInput Order, ShippingLabel Label) input
+    public async Task<FulfilOrderOutput> Run(
+        FulfilOrderInput order,
+        ShippingLabel label,
+        CancellationToken ct
     )
     {
-        logger.LogInformation("Packing order {OrderId}", input.Order.OrderId);
+        logger.LogInformation("Packing order {OrderId}", order.OrderId);
         await warehouse
-            .Pack(
-                input.Order.OrderId,
-                input.Order.Items,
-                input.Label.TrackingNumber,
-                CancellationToken
-            )
+            .Pack(order.OrderId, order.Items, label.TrackingNumber, ct)
             .ConfigureAwait(false);
         logger.LogInformation(
             "Packed order {OrderId} as {TrackingNumber}",
-            input.Order.OrderId,
-            input.Label.TrackingNumber
+            order.OrderId,
+            label.TrackingNumber
         );
-        return new FulfilOrderOutput(input.Order.OrderId, input.Label.TrackingNumber);
+        return new FulfilOrderOutput(order.OrderId, label.TrackingNumber);
     }
 }
 ```

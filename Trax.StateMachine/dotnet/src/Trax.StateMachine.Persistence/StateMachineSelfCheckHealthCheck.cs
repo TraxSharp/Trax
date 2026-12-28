@@ -11,7 +11,8 @@ namespace Trax.StateMachine.Persistence;
 ///
 /// This is the drift a build-time test structurally cannot see: it runs against the deployed binary, so a
 /// release whose engine no longer matches its committed corpus is Unhealthy rather than quietly wrong.
-/// Machines that ship no corpus (raw-delegate machines) are skipped, not failed.
+/// A machine that declares a differential and ships no corpus is Unhealthy too; one that declares none (a
+/// raw-delegate machine) has nothing to replay.
 ///
 /// Infrastructure registered by <see cref="StateMachineHealthCheckExtensions.AddTraxStateMachineSelfCheck"/>;
 /// not intended to be constructed directly.

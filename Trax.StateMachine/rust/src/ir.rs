@@ -28,7 +28,7 @@ fn fail<T>(message: impl Into<String>) -> Result<T, IrError> {
 }
 
 /// The IR format this engine reads, `irFormatVersion` in ts/src/rules/irFormat.ts.
-pub const IR_FORMAT_VERSION: i64 = 1;
+pub const IR_FORMAT_VERSION: i64 = 2;
 /// The oldest IR format this engine still reads.
 pub const OLDEST_IR_FORMAT_READ: i64 = 1;
 
@@ -36,6 +36,8 @@ pub const OLDEST_IR_FORMAT_READ: i64 = 1;
 pub(crate) enum Source {
     Context,
     Input,
+    /// A value the server fetched for the move by a named lookup: it reads the move's facts.
+    Lookup,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +71,8 @@ pub(crate) enum Test {
     Length(CompareOp, f64),
     BoolEquals(bool),
     ArrayOf(FieldType),
+    /// The time since the field's date-time, against a duration in ticks: it reads `now`.
+    Age(CompareOp, u128),
 }
 
 #[derive(Clone, Debug)]
@@ -133,8 +137,16 @@ pub(crate) struct IrTransition {
     pub to: String,
     pub guard: Option<Rule>,
     pub guard_message: Option<String>,
+    pub checks: Vec<IrCheck>,
     pub reduce: Option<Reduction>,
     pub effect: bool,
+}
+
+/// One more condition a transition needs beside its guard, with the message a refusal carries when it fails.
+#[derive(Clone, Debug)]
+pub(crate) struct IrCheck {
+    pub rule: Rule,
+    pub message: String,
 }
 
 #[derive(Clone, Debug)]
@@ -343,6 +355,7 @@ pub(crate) fn rule(value: &Value, what: &str) -> Result<Rule, IrError> {
     let source = match required_text(map, "source", what)?.as_str() {
         "context" => Source::Context,
         "input" => Source::Input,
+        "lookup" => Source::Lookup,
         other => return fail(format!("{what} reads an unknown source '{other}'.")),
     };
     let field = field_name(required(map, "field", what)?, what)?;
@@ -359,9 +372,51 @@ pub(crate) fn rule(value: &Value, what: &str) -> Result<Rule, IrError> {
         "count" => Test::Count(op()?, target()?),
         "length" => Test::Length(op()?, target()?),
         "boolEquals" => Test::BoolEquals(boolean(required(map, "value", what)?, what)?),
+        "age" => {
+            let duration = text(required(map, "value", what)?, what)?;
+            match crate::formats::duration_ticks(&duration) {
+                Some(ticks) => Test::Age(op()?, ticks),
+                None => {
+                    return fail(format!(
+                        "{what} compares an age with '{duration}', which is not a duration."
+                    ))
+                }
+            }
+        }
         other => return fail(format!("{what} is an unknown rule '{other}'.")),
     };
     Ok(Rule::Leaf { source, field, test })
+}
+
+// A rule that must hold whatever the move: a state's requirement or a field's constraint, which a stored snapshot is
+// read against long after its move, so it may not read the time of one or a value looked up for one.
+fn timeless(value: &Value, what: &str) -> Result<Rule, IrError> {
+    let read = rule(value, what)?;
+    if reads_facts(&read) {
+        return fail(format!(
+            "{what} compares an age or reads a lookup, which belong to one move; a state's requirement or a field's \
+             constraint holds at any time, so it may not."
+        ));
+    }
+    Ok(read)
+}
+
+/// Whether a rule is, or holds, one that reads the move's facts: the time of the move, or a lookup.
+pub(crate) fn reads_facts(rule: &Rule) -> bool {
+    match rule {
+        Rule::Leaf { source, test, .. } => matches!(test, Test::Age(..)) || *source == Source::Lookup,
+        Rule::All(rules) | Rule::Any(rules) => rules.iter().any(reads_facts),
+        Rule::Custom(_) => false,
+    }
+}
+
+// Whether a rule is, or holds, one that reads a lookup.
+pub(crate) fn reads_lookup(rule: &Rule) -> bool {
+    match rule {
+        Rule::Leaf { source, .. } => *source == Source::Lookup,
+        Rule::All(rules) | Rule::Any(rules) => rules.iter().any(reads_lookup),
+        Rule::Custom(_) => false,
+    }
 }
 
 fn reduction(value: &Value, what: &str) -> Result<Reduction, IrError> {
@@ -429,7 +484,7 @@ fn fields(value: &Value, what: &str) -> Result<Vec<FieldSchema>, IrError> {
                     .map(|v| {
                         array(v, &what)?
                             .iter()
-                            .map(|r| rule(r, &what))
+                            .map(|r| timeless(r, &what))
                             .collect::<Result<Vec<_>, _>>()
                     })
                     .transpose()?
@@ -450,15 +505,40 @@ pub(crate) fn schema(value: &Value, what: &str) -> Result<Schema, IrError> {
 fn transition(value: &Value) -> Result<IrTransition, IrError> {
     let what = "a transition";
     let map = object(value, what)?;
+    // A check follows a guard with a message: written any other way, the C# builder would read the first check as the
+    // guard, and the machine would export a different IR than it was built from.
+    if member(map, "checks").is_some() && (member(map, "guard").is_none() || member(map, "guardMessage").is_none()) {
+        return fail(format!("{what} has checks but no guard and guardMessage before them."));
+    }
     Ok(IrTransition {
         from: required_text(map, "from", what)?,
         trigger: required_text(map, "trigger", what)?,
         to: required_text(map, "to", what)?,
         guard: member(map, "guard").map(|v| rule(v, what)).transpose()?,
         guard_message: optional_text(map, "guardMessage", what)?,
+        checks: match member(map, "checks") {
+            Some(v) => checks(v, what)?,
+            None => Vec::new(),
+        },
         reduce: member(map, "reduce").map(|v| reduction(v, what)).transpose()?,
         effect: member(map, "effect").is_some(),
     })
+}
+
+fn checks(value: &Value, what: &str) -> Result<Vec<IrCheck>, IrError> {
+    let list = array(value, what)?;
+    if list.is_empty() {
+        return fail(format!("{what} has an empty checks list."));
+    }
+    list.iter()
+        .map(|item| {
+            let map = object(item, what)?;
+            Ok(IrCheck {
+                rule: rule(required(map, "rule", what)?, what)?,
+                message: required_text(map, "message", what)?,
+            })
+        })
+        .collect()
 }
 
 fn outcome(name: String, value: &Value) -> Result<IrOutcome, IrError> {
@@ -572,7 +652,7 @@ pub(crate) fn read(value: &Value) -> Result<Ir, IrError> {
             .unwrap_or_default(),
         context: entries(Some(required(map, "context", what)?), "context", schema)?,
         inputs: entries(Some(required(map, "inputs", what)?), "inputs", schema)?,
-        invariants: entries(member(map, "invariants"), "invariants", rule)?,
+        invariants: entries(member(map, "invariants"), "invariants", timeless)?,
         transitions: array(required(map, "transitions", what)?, "transitions")?
             .iter()
             .map(transition)

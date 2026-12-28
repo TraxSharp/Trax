@@ -80,7 +80,7 @@
       },
       "additionalProperties": false
     },
-    "fieldName": { "$ref": "urn:trax:state-machine:ir-format:1#/$defs/fieldName" },
+    "fieldName": { "$ref": "urn:trax:state-machine:ir-format:2#/$defs/fieldName" },
     "rule": {
       "description": "Who is admitted. Every role set must be met, by any one role within it; or any signed-in caller.",
       "oneOf": [
@@ -152,6 +152,48 @@
         },
         "start": { "$ref": "#/$defs/rule" },
         "read": { "$ref": "#/$defs/rule" },
+        "readBy": {
+          "description": "The roles whose callers read every owner's instances (get, the push, views), any one of them; each such read is recorded. Absent: nobody reads an instance they do not own.",
+          "type": "object",
+          "required": ["roles"],
+          "properties": {
+            "roles": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "movedBy": {
+          "description": "The client triggers roles fire on every owner's instances, each with its roles, any one of them; every role is also under readBy, and each such move is recorded. Absent: a trigger moves only the caller's own instance.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/member" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["roles"],
+            "properties": {
+              "roles": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 128 }
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
         "triggers": {
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/member" },
@@ -161,41 +203,61 @@
           "type": "object",
           "propertyNames": { "$ref": "#/$defs/member" },
           "additionalProperties": {
-            "type": "object",
-            "required": ["train"],
-            "properties": {
-              "train": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
-                "maxLength": 512
-              },
-              "input": {
-                "description": "Each field of the train's input, by name, from the context field named, or from \"$owner\": the instance owner's qualified principal id, which the server sets and no client can write. A system machine has no owner.",
+            "oneOf": [
+              {
                 "type": "object",
-                "propertyNames": { "$ref": "#/$defs/fieldName" },
-                "additionalProperties": { "$ref": "#/$defs/fieldName" }
-              },
-              "decision": { "$ref": "#/$defs/decision" }
-            },
-            "additionalProperties": false,
-            "if": { "required": ["decision"] },
-            "then": {
-              "required": ["input"],
-              "properties": {
-                "train": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" },
-                "input": {
-                  "type": "object",
-                  "required": ["about"],
-                  "propertyNames": { "const": "about" }
+                "required": ["train"],
+                "properties": {
+                  "train": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$",
+                    "maxLength": 512
+                  },
+                  "input": {
+                    "description": "Each field of the train's input, by name, from the context field named, or from \"$owner\": the instance owner's qualified principal id, which the server sets and no client can write. A system machine has no owner.",
+                    "type": "object",
+                    "propertyNames": { "$ref": "#/$defs/fieldName" },
+                    "additionalProperties": { "$ref": "#/$defs/fieldName" }
+                  },
+                  "decision": { "$ref": "#/$defs/decision" }
+                },
+                "additionalProperties": false,
+                "if": { "required": ["decision"] },
+                "then": {
+                  "required": ["input"],
+                  "properties": {
+                    "train": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" },
+                    "input": {
+                      "type": "object",
+                      "required": ["about"],
+                      "propertyNames": { "const": "about" }
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "train": { "not": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" } }
+                  }
                 }
+              },
+              {
+                "description": "A state that spawns another machine of the file: its id, and the context field its child's id goes into.",
+                "type": "object",
+                "required": ["spawns", "childId"],
+                "properties": {
+                  "spawns": { "$ref": "#/$defs/machineId" },
+                  "childId": { "$ref": "#/$defs/fieldName" }
+                },
+                "additionalProperties": false
               }
-            },
-            "else": {
-              "properties": {
-                "train": { "not": { "const": "Trax.StateMachine.Persistence.Decisions.IDecideTrain" } }
-              }
-            }
+            ]
           }
+        },
+        "ends": {
+          "description": "The states the machine ends in when another machine's state spawned it: done gives the parent its done outcome, failed its failed outcome.",
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/member" },
+          "additionalProperties": { "enum": ["done", "failed"] }
         },
         "effects": {
           "description": "The ISnapshotEffect interface each effect-bound trigger runs, by its full name. Paired one for one with the IR's edges that run an effect.",
@@ -204,11 +266,35 @@
           "additionalProperties": { "$ref": "#/$defs/typeName" }
         },
         "handlers": {
-          "description": "The ICustomRule and ICustomReduction class of each custom rule and reduction the IR names, by its full name. Paired one for one with the names the IR has.",
+          "description": "The ICustomRule, ICustomReduction and IMachineLookup class of each custom rule, custom reduction and lookup the IR names, by its full name. Paired one for one with the names the IR has.",
           "type": "object",
           "properties": {
             "rules": { "$ref": "#/$defs/handlerTypes" },
-            "reductions": { "$ref": "#/$defs/handlerTypes" }
+            "reductions": { "$ref": "#/$defs/handlerTypes" },
+            "lookups": {
+              "description": "Each lookup's IMachineLookup class, or the context fields the delegate the host registers under its name is given.",
+              "type": "object",
+              "propertyNames": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "additionalProperties": {
+                "oneOf": [
+                  { "$ref": "#/$defs/typeName" },
+                  {
+                    "type": "object",
+                    "required": ["from"],
+                    "properties": {
+                      "from": {
+                        "type": "array",
+                        "items": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$", "maxLength": 64 },
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
           },
           "additionalProperties": false
         },

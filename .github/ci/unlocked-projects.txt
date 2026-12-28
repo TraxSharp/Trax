@@ -13,3 +13,12 @@ Trax.Samples/book/Shopfront/Shopfront.Core/Shopfront.Core.csproj
 Trax.Samples/book/Shopfront/Shopfront.Hub/Shopfront.Hub.csproj
 Trax.Samples/book/Shopfront/Shopfront.Worker/Shopfront.Worker.csproj
 Trax.Samples/book/Shopfront/tests/Shopfront.Tests/Shopfront.Tests.csproj
+#
+# The same shop written without Trax has a solution of its own, which the book-sample-plain suite
+# restores locked, builds and tests. The recorder of the homepage's demos has one too, run by hand
+# with trax-test book-recordings (ci: false), which restores it locked. Each commits its lockfile.
+Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Core/ShopfrontPlain.Core.csproj
+Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Hub/ShopfrontPlain.Hub.csproj
+Trax.Samples/book/ShopfrontPlain/ShopfrontPlain.Worker/ShopfrontPlain.Worker.csproj
+Trax.Samples/book/ShopfrontPlain/tests/ShopfrontPlain.Tests/ShopfrontPlain.Tests.csproj
+Trax.Samples/book/ShopfrontRecordings/tests/ShopfrontRecordings.Tests/ShopfrontRecordings.Tests.csproj

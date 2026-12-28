@@ -11,6 +11,38 @@
     <ProjectReference Include="../../../Trax.Core/src/Trax.Core/Trax.Core.csproj" />
   </ItemGroup>
 
+  <!-- The generator and analyzer in Trax.Effect.Generators ship in this package, under
+       analyzers/dotnet/cs, so every project that references Trax.Effect, directly or through
+       another Trax package, gets them. The reference is for build order only. -->
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddGeneratorsToPackage</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference
+      Include="../Trax.Effect.Generators/Trax.Effect.Generators.csproj"
+      ReferenceOutputAssembly="false"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+
+  <Target Name="AddGeneratorsToPackage">
+    <MSBuild
+      Projects="../Trax.Effect.Generators/Trax.Effect.Generators.csproj"
+      Targets="GetTargetPath"
+      Properties="Configuration=$(Configuration)"
+      RemoveProperties="TargetFramework"
+    >
+      <Output TaskParameter="TargetOutputs" ItemName="_TraxEffectGenerators" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile
+        Include="@(_TraxEffectGenerators)"
+        PackagePath="analyzers/dotnet/cs/"
+      />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
@@ -90,5 +122,16 @@
        they find by the run on the decider's async flow (CurrentRun). -->
   <ItemGroup>
     <InternalsVisibleTo Include="Trax.StateMachine.Gherkin.Reqnroll" />
+  </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Effect.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None Update="build/Trax.Effect.props" Pack="true" PackagePath="build/Trax.Effect.props" />
+    <None
+      Update="buildTransitive/Trax.Effect.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Effect.props"
+    />
   </ItemGroup>
 </Project>

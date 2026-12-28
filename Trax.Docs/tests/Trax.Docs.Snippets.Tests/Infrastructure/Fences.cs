@@ -145,13 +145,25 @@ public static partial class Fences
             .ToList();
 
     /// <summary>
-    /// Every fence a reader copies from: the published pages and the agent skills, which a release
-    /// publishes on their own (Trax.Docs/adr/0056) and which carry the same markers.
+    /// Every fence a reader copies from: the published pages, the agent skills, which a release
+    /// publishes on their own (Trax.Docs/adr/0056) and which carry the same markers, and the
+    /// repository's own README, the page GitHub shows first.
     /// </summary>
     public static async Task<IReadOnlyList<Fence>> OnPagesAndSkillsAsync() =>
         (await InDocsAsync().ConfigureAwait(false))
             .Where(f => RepoRoot.IsPublished(f.Page) || RepoRoot.IsSkill(f.Page))
+            .Concat(await InRepositoryReadmeAsync().ConfigureAwait(false))
             .ToList();
+
+    /// <summary>
+    /// The fences of the README at the repository root, the folder holding Trax.Docs. Their page
+    /// is <c>../README.md</c>, relative to the docs root like every other page.
+    /// </summary>
+    public static async Task<IReadOnlyList<Fence>> InRepositoryReadmeAsync()
+    {
+        var file = System.IO.Path.Combine(RepoRoot.Monorepo, "README.md");
+        return In("../README.md", await File.ReadAllTextAsync(file).ConfigureAwait(false)).ToList();
+    }
 
     private static List<string> GroupsOf(IEnumerable<string> words, int openLine)
     {

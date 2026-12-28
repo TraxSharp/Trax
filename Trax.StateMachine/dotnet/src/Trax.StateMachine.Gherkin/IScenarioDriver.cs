@@ -52,6 +52,18 @@ internal interface IScenarioDriver
 
     ValueTask Pass(TimeSpan time);
 
+    /// <summary>The time a move made now is made at: the scenario's clock in memory, the host's against a host.</summary>
+    DateTimeOffset Now { get; }
+
+    /// <summary>
+    /// What a move of the instance reads besides its context and input: the time, and the value of each lookup, as the
+    /// scenario arranged it or, in memory, the glossary's example.
+    /// </summary>
+    Facts FactsOf(InstanceKey key);
+
+    /// <summary>Gives the lookup <paramref name="name"/> a value for the instance's moves, for a Given.</summary>
+    ValueTask Look(InstanceKey key, string name, JsonNode? value);
+
     /// <summary>What one field of a view shows <paramref name="person"/>, or the refusal.</summary>
     ValueTask<(IReadOnlyList<string>? Values, Answer? Refused)> View(
         Person person,

@@ -18,6 +18,14 @@ internal sealed record IrHandlers(
     IReadOnlyDictionary<int, IMachineMigration> Migrations
 )
 {
+    /// <summary>The context fields each lookup run as a registered delegate is given, by name.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> LookupParameters { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
+    /// <summary>The <c>IMachineLookup</c> class each lookup the IR's rules read is bound to, by name.</summary>
+    internal IReadOnlyDictionary<string, Type> Lookups { get; init; } =
+        new Dictionary<string, Type>(StringComparer.Ordinal);
+
     internal static readonly IrHandlers None = new(
         new Dictionary<string, Type>(StringComparer.Ordinal),
         new Dictionary<string, ICustomRule>(StringComparer.Ordinal),

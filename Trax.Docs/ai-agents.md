@@ -1,6 +1,6 @@
 ---
 title: Trax and AI agents
-description: "Where Trax sits around an AI agent, and the Board sample, where an agent moves a ticket only when the server reruns its evidence."
+description: "Where Trax sits around an AI agent, the book's support agent held to the shop's scenarios, and the Board sample, where the server reruns an agent's evidence."
 type: explanation
 area: general
 nav_order: 3
@@ -11,6 +11,12 @@ nav_order: 3
 An AI agent is one more client of a process, like a person in a browser or a script. It is the one most likely to
 try a move it should not make, and the one least likely to follow rules written only in its prompt. This page
 explains where Trax sits around an agent. It assumes [Trax in five minutes](/docs/introduction).
+
+The book's [support agent](/docs/book/a-support-agent), chapter 22, is the agent the homepage shows: it fills in and
+sends customers' returns from their emails under the same scenarios people work under, which grant it those two moves
+and nothing else. A return with no reason is refused to it as it is to Ada, and accepting one is refused because that
+is staff's. The [Board sample](#the-board-sample) below is a second example, where the server reruns an agent's
+evidence before a ticket moves.
 
 ## Every client gets the same rules
 
@@ -66,6 +72,7 @@ server's check.
 
 | You want to | Read |
 |---|---|
+| Build the support agent the homepage shows | The book's [chapter 22, A support agent](/docs/book/a-support-agent) |
 | Run the Board sample | [Board](/docs/samples/board) |
 | Decide between a train and a machine for a step | [Train or machine](/docs/statemachine/train-or-machine) |
 | Write the rules that say who may send a move | [Authorization rules](/docs/security/authorization-rules) |

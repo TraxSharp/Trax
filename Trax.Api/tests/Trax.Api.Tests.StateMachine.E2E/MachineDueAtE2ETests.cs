@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.Hosting;
+using Trax.Api.GraphQL.Testing;
 using Trax.Api.StateMachine.E2E.Fakes;
 using Trax.Core.Extensions;
 
@@ -298,7 +299,7 @@ public class MachineDueAtE2ETests
             .Clone();
     }
 
-    private static async Task<JsonElement> NextAtLeast(GraphQLWs ws, long revision)
+    private static async Task<JsonElement> NextAtLeast(TraxHubSocket ws, long revision)
     {
         while (true)
         {

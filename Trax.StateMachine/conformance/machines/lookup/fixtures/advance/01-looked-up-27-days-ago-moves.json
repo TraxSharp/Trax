@@ -1,0 +1,25 @@
+{
+  "name": "Delivered + SendReturn with a delivery looked up 27 days before the move moves to Returning",
+  "given": {
+    "machine": "lookup",
+    "version": 1,
+    "state": "Delivered",
+    "context": {}
+  },
+  "when": {
+    "trigger": "SendReturn",
+    "now": "2026-12-17T12:00:00Z",
+    "lookups": {
+      "deliveredAt": "2026-11-20T12:00:00Z"
+    }
+  },
+  "expect": {
+    "outcome": "transitioned",
+    "snapshot": {
+      "machine": "lookup",
+      "version": 1,
+      "state": "Returning",
+      "context": {}
+    }
+  }
+}

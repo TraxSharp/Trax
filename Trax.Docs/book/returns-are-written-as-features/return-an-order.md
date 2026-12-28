@@ -16,7 +16,8 @@ Start the hub and the worker, and place an order as `ada` through a checkout, as
 Keep its id, which `{ discover { orders { nodes { id } } } }` gives her. Then start a return:
 
 ```bash
-ADA=$(curl -s http://localhost:5080/dev/token/ada)
+ADA=$(curl -s http://localhost:5080/dev/token -H 'Content-Type: application/json' \
+  -d '{"name":"ada","roles":["Customer"]}' | cut -d'"' -f4)
 G=http://localhost:5080/trax/graphql
 curl -s $G -H "Authorization: Bearer $ADA" -H 'Content-Type: application/json' \
   -d '{"query":"mutation { machines { orderReturn { start(requestId: \"r-1\") { id state } } } }"}'

@@ -14,4 +14,11 @@ internal sealed record GlossaryState(
     JsonObject? Requires,
     JsonArray? Context,
     IReadOnlyList<string>? ContextNames
-);
+)
+{
+    /// <summary>
+    /// How the machine ends when it enters this state, if another machine's state spawned it: <c>done</c> or
+    /// <c>failed</c>; null for a state it does not end in.
+    /// </summary>
+    internal string? Ends { get; init; }
+}

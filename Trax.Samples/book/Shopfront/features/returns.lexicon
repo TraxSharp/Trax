@@ -4,9 +4,14 @@ Version: 1
 
 Actor: customer "a customer"
   Roles: Customer
+Actor: staff "a staff member"
+  Roles: Staff
+Actor: support "the support agent"
+  Roles: SupportAgent
 
 Machine: order-return "return"
   Owned by: customer
+  Read by: staff, support
   Started by: "has a return"
 
   State: Draft     "is a draft"
@@ -14,25 +19,41 @@ Machine: order-return "return"
   State: Accepted  "is accepted"
   State: Refused   "was refused"
   State: Unchecked "could not be checked"
+  State: Refunding "is being refunded"
+  State: Declined  "was declined"
 
   Trigger: Describe "fills in {subject} for order {orderId} because {reason}"
     Input: orderId is a string
     Input: reason is a string
     Sets: orderId, reason
+    Moved by: support
   Trigger: Send "sends {subject}"
+    Moved by: support
+  Trigger: Accept "accepts {subject}"
+    Moved by: staff
+  Trigger: Refuse "refuses {subject}"
+    Moved by: staff
 
   Guard: hasReason when reason is not empty
     Holds: "has a reason"
     Fails: "has no reason"
 
   Runs: Shopfront.Trains.ReturnOrder.IReturnOrderTrain in Checking
-    Takes: orderId
+    Takes: orderId, reason
     Input: customerId from the owner
     Returns: accepted is a boolean
     Outcome: "the return is accepted"       when accepted is true
     Outcome: "the return is refused"        when accepted is false
     Outcome: "the return cannot be checked" when it fails
     Outcome: "the return is called off"     when it is called off
+
+  Runs: Shopfront.Trains.ApproveReturn.IApproveReturnTrain in Refunding
+    Takes: orderId, reason
+    Input: customerId from the owner
+    Returns: accepted is a boolean
+    Outcome: "the refund is scheduled"        when accepted is true
+    Outcome: "the refund cannot be scheduled" when it fails
+    Outcome: "the refund is called off"       when it is called off
 
 View: "returns"
   Reads: order-return
@@ -42,4 +63,6 @@ View: "returns"
     Label: Accepted  "Accepted"
     Label: Refused   "Refused"
     Label: Unchecked "Not checked yet"
+    Label: Refunding "Being refunded"
+    Label: Declined  "Refused"
   Field: reason from order-return's reason

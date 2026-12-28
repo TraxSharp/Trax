@@ -42,6 +42,27 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
     public CancellationToken CancellationToken { get; protected internal set; }
 
     /// <summary>
+    /// The name a run's records give this junction: an inline step's name, or null for the
+    /// class's short name.
+    /// </summary>
+    internal string? StepName { get; init; }
+
+    /// <summary>
+    /// The type a run's records say this junction read, where that is not <typeparamref name="TIn"/>:
+    /// a bound step reads its parameters one by one.
+    /// </summary>
+    internal Type? DeclaredInput { get; init; }
+
+    /// <summary>
+    /// Whether this junction may answer null, where its own <c>Run</c> cannot say: a bound step
+    /// answers what its delegate or method declares. Null reads <c>Run</c>'s annotation.
+    /// </summary>
+    internal bool? AnswersNull { get; init; }
+
+    /// <summary>The name a run's records give this junction.</summary>
+    internal string RecordedName => StepName ?? GetType().Name;
+
+    /// <summary>
     /// The core implementation method that performs the junction's operation.
     /// This must be implemented by derived classes.
     /// </summary>
@@ -109,7 +130,7 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
             {
                 TrainName = train.GetType().Name,
                 TrainExternalId = train.ExternalId,
-                Junction = GetType().Name,
+                Junction = RecordedName,
                 Type = e.GetType().Name,
                 Message = e.Message,
                 StackTrace = e.StackTrace,
@@ -136,11 +157,11 @@ public abstract class Junction<TIn, TOut> : IJunction<TIn, TOut>
         if (output is not null)
             return Either<Exception, TOut>.Right(output);
 
-        if (NullableOutput.OfJunction(GetType(), typeof(TIn), typeof(TOut)))
+        if (AnswersNull ?? NullableOutput.OfJunction(GetType(), typeof(TIn), typeof(TOut)))
             return Either<Exception, TOut>.RightAllowingNull(output);
 
         throw new TrainException(
-            $"Junction '{GetType().ReadableName()}' answered null, but its output "
+            $"Junction '{StepName ?? GetType().ReadableName()}' answered null, but its output "
                 + $"'{typeof(TOut).ReadableName()}' is not nullable. Declare it "
                 + $"'{typeof(TOut).ReadableName()}?' if null is an answer."
         );

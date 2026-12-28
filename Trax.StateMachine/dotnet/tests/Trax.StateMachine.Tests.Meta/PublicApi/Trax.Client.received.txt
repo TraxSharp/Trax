@@ -110,6 +110,7 @@ namespace Trax.Client
         public string? Id { get; init; }
         public Trax.Client.TraxOperationKind Kind { get; init; }
         public string Name { get; init; }
+        public System.Collections.Generic.IReadOnlyList<string> ResultPath { get; init; }
         public string Text { get; init; }
     }
     public sealed class TraxDocument<TVariables, TResult> : Trax.Client.TraxDocument, System.IEquatable<Trax.Client.TraxDocument<TVariables, TResult>>

@@ -26,6 +26,9 @@ internal sealed record DueRow(
     string? InvokeToken
 )
 {
+    /// <summary>The instance's owner, whom a lookup its timer's move reads runs for.</summary>
+    public MachineLookupOwner LookupOwner => new(Machine, Id, OwnerKind, UserKey);
+
     /// <summary>The row's snapshot as stored, which the machine rehydrates (and migrates) before the timer fires.</summary>
     public string Json =>
         new JsonObject

@@ -1,0 +1,11 @@
+# expect 9: so it holds no date to measure an age from
+Version: 1
+Actor: member "a member"
+  Any signed-in
+Machine: note
+  Owned by: member
+  Context: opened is a number
+  State: Open "is open"
+  Guard: fresh when opened was less than 2 hours ago
+    Holds: "is fresh"
+    Fails: "is stale"

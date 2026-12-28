@@ -42,6 +42,14 @@ public abstract record Rule
     /// <summary>A boolean field equal to a constant.</summary>
     public sealed record BoolEquals(RuleSource Source, string Field, bool Value) : Rule;
 
+    /// <summary>
+    /// The time from a date-time field (with a zone) to the time of the move, compared against
+    /// <paramref name="Duration"/>: <c>Age(Context, "deliveredAt", LessOrEqual, 30 days)</c> holds within 30 days of
+    /// delivery. It reads <see cref="Facts.Now"/>, so a state's requirement or a field's constraint may not use it.
+    /// </summary>
+    public sealed record Age(RuleSource Source, string Field, CompareOp Op, TimeSpan Duration)
+        : Rule;
+
     /// <summary>An array field whose every element is of the given JSON type.</summary>
     public sealed record ArrayOf(RuleSource Source, string Field, JsonFieldType ElementType) : Rule;
 

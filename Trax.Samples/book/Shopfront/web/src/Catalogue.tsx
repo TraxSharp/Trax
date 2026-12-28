@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { catalogue, placeOrder, TraxOperationError, type CatalogueResult } from "./trax/index.g";
+import { catalogue, placeOrder, TraxOperationError, type CatalogueNode } from "./trax/index.g";
 
-// GraphQL lets every level be null, and the generated type says so.
-type Product = NonNullable<NonNullable<NonNullable<CatalogueResult>["nodes"]>[number]>;
+// GraphQL lets every node be null, and the generated type says so.
+type Product = NonNullable<CatalogueNode>;
 
 export function Catalogue({
   onPlaced,

@@ -55,7 +55,7 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 using Microsoft.EntityFrameworkCore;
 using Trax.Effect.Data.Services.DomainContext;
 
-// One pooled factory, and a scoped resolver bound to the interface.
+// A context factory, and a scoped resolver bound to the interface.
 services.AddDomainDataContext<ICatalogDbContext, CatalogDbContext>(o => o.UseNpgsql(connectionString));
 
 // Create the schema and its tables at startup.
@@ -64,7 +64,7 @@ await app.Services.EnsureSchemaCreatedAsync<CatalogDbContext>();
 
 `EnsureSchemaCreatedAsync` creates missing tables by name and never alters one that exists ([what it does on each start](/docs/effect/domain-schema-bootstrap)). Once a table's shape changes after its first deployment, [move the context to EF migrations](#moving-to-ef-migrations).
 
-To serve the context's `[TraxQueryModel]` entities over GraphQL, name the concrete type on the GraphQL builder: `AddTraxGraphQL(graphql => graphql.AddDbContext<CatalogDbContext>())`. The pooled factory is all it needs; see [Query Models](/docs/sdk-reference/graphql-api/query-models).
+To serve the context's `[TraxQueryModel]` entities over GraphQL, name the concrete type on the GraphQL builder: `AddTraxGraphQL(graphql => graphql.AddDbContext<CatalogDbContext>())`. The factory is all it needs; see [Query Models](/docs/sdk-reference/graphql-api/query-models).
 
 ## 4. Map PostgreSQL enum columns (if any)
 
@@ -107,7 +107,7 @@ The [architecture guard packages](/docs/reference/architecture-guards) enforce t
 
 ## Owner-scoped contexts
 
-A context that narrows every query to the caller with an EF query filter cannot use `AddDomainDataContext`, because a pooled context is built from its options alone. [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) registers it instead.
+A context that narrows every query to the caller with an EF query filter takes the caller in its constructor. `AddDomainDataContext` pools a context only when every public constructor takes its options alone, so such a context gets a scoped factory and each scope's filter reads its own caller. [Scope a data context to the caller](/docs/effect/scope-a-data-context-to-the-caller) shows the whole setup.
 
 ## SDK Reference
 

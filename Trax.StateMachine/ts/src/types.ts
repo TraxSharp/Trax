@@ -13,13 +13,26 @@ export interface Snapshot {
 /**
  * Whether an edge may be taken. `options.inputUnknown` is set when the input is one only the server has (an
  * effect-bound trigger's receipt): a guard built from the IR then counts every rule on the input as passing and
- * still reads the context. A guard that ignores it is read with no input.
+ * still reads the context. A guard that ignores it is read with no input. `options.now` is the time of the move, in
+ * ticks of 100 ns from 0001-01-01T00:00:00Z, and `options.lookups` the values the move's lookups gave, when the
+ * caller gave them.
  */
 export type Guard = (
   context: Record<string, unknown>,
   input: unknown,
-  options?: { inputUnknown?: boolean },
+  options?: { inputUnknown?: boolean; now?: bigint; lookups?: Record<string, unknown> },
 ) => boolean;
+
+/**
+ * What a move may read besides the context and the input: `now`, the time of the move, as a `Date` or an ISO-8601
+ * date-time with a zone, and `lookups`, the values the server's named lookups gave for it, by name. Without one, or
+ * with a string that is not a date-time with a zone, a rule that reads it counts as failed, as a custom rule with no
+ * handler does, and the server decides.
+ */
+export interface Facts {
+  now?: Date | string;
+  lookups?: Record<string, unknown>;
+}
 export type Reduce = (context: Record<string, unknown>, input: unknown) => Record<string, unknown>;
 /**
  * Checks a context against its state: null when it is legal there, else a message. `fromServer` is set when the
@@ -44,6 +57,11 @@ export interface TransitionDefinition<S extends string, T extends string> {
   guard?: Guard;
   /** Non-contract detail text surfaced as the rejection detail when this guard declines. */
   guardMessage?: string;
+  /**
+   * More conditions the edge needs beside `guard`, in order. The edge is taken when the guard and every check
+   * hold; a refusal says the guard's message when the guard failed, else the first failing check's.
+   */
+  checks?: { guard: Guard; message: string }[];
   reduce?: Reduce;
 }
 
@@ -104,6 +122,13 @@ export interface MachineDefinition<S extends string, T extends string> {
    * with no prediction and predicts nothing after it until it answers. `machineFromIr` fills it in.
    */
   unpredictable?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Of the `unpredictable` triggers, per state, those whose edges rest on nothing but the time of the move. A client
+   * that has a clock predicts them with it, to show, but sends no prediction with the event: the server decides with
+   * its own clock, and a device whose clock is off would otherwise be refused as a divergence. `machineFromIr` fills
+   * it in.
+   */
+  clocked?: Readonly<Record<string, readonly string[]>>;
   /**
    * The timers of timed states, keyed by the timed state. Only the server fires one, through `applyTimer` here as
    * there: `advance` refuses a timer trigger as `TIMER_BOUND`, `canFire` is false for it and `availableTriggers`

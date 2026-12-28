@@ -3,6 +3,7 @@ import { Catalogue } from "./Catalogue";
 import { addToCart, Checkout } from "./Checkout";
 import { MyOrders } from "./MyOrders";
 import { OrderProgress } from "./OrderProgress";
+import { MyReturns } from "./Returns";
 import { useRememberedCheckout } from "./trax/index.g";
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
       <Checkout checkout={checkout} />
       {runId && <OrderProgress runId={runId} />}
       <MyOrders key={runId} />
+      <MyReturns />
     </main>
   );
 }

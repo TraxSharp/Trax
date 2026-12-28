@@ -7,12 +7,14 @@ import {
 } from "./results";
 import type {
   ContextValidator,
+  Facts,
   MachineDefinition,
   MachineTimer,
   Snapshot,
   TransitionDefinition,
 } from "./types";
-import { ownMember } from "./rules/interpreter";
+import { ownMember, type RuleOptions } from "./rules/interpreter";
+import { instantTicks } from "./rules/formats";
 import { storedTextProblems, unstorable } from "./storedText";
 import { searchPlan, type PlanRequest, type PlanResult } from "./plan";
 
@@ -62,7 +64,7 @@ export class SnapshotMachine<S extends string, T extends string> {
     };
   }
 
-  advance(snapshot: Snapshot, trigger: string, input?: unknown): AdvanceResult {
+  advance(snapshot: Snapshot, trigger: string, input?: unknown, facts?: Facts): AdvanceResult {
     const deep = tooDeep(snapshot, input);
     if (deep) return deep;
     // Unknown state/trigger tokens can fire nothing, so they degrade to a handled rejection.
@@ -95,17 +97,19 @@ export class SnapshotMachine<S extends string, T extends string> {
     try {
       // A guard is hand-written per runtime and may throw on unexpected input, so evaluate it inside the
       // totality backstop: a throwing guard degrades to internal-error rather than escaping advance (PD4).
-      const chosen = matches.find((t) =>
-        guardPasses(t, snapshot.context, input),
-      );
-      if (!chosen) {
-        const message =
-          matches.map((m) => m.guardMessage).find((m) => m != null) ??
-          `A transition from '${snapshot.state}' on '${trigger}' exists but its guard rejected the input.`;
-        return rejected(RefusalCode.GuardFailed, message);
+      // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal says the
+      // first refused edge's message without asking a guard again.
+      let message: string | undefined;
+      for (const t of matches) {
+        const failed = failure(t, snapshot.context, input, optionsOf(facts));
+        if (failed === null) return this.take(snapshot, t, input);
+        message ??= failed.message;
       }
-
-      return this.take(snapshot, chosen, input);
+      return rejected(
+        RefusalCode.GuardFailed,
+        message ??
+          `A transition from '${snapshot.state}' on '${trigger}' exists but its guard rejected the input.`,
+      );
     } catch (e) {
       // Totality backstop: the engine must never surface an exception to a caller.
       return rejected(RefusalCode.InternalError, errorMessage(e));
@@ -124,6 +128,7 @@ export class SnapshotMachine<S extends string, T extends string> {
     snapshot: Snapshot,
     trigger: string,
     output?: unknown,
+    facts?: Facts,
   ): AdvanceResult {
     const deep = tooDeep(snapshot, output);
     if (deep) return deep;
@@ -153,7 +158,7 @@ export class SnapshotMachine<S extends string, T extends string> {
 
     try {
       const chosen = matches.find((t) =>
-        guardPasses(t, snapshot.context, output),
+        guardPasses(t, snapshot.context, output, optionsOf(facts)),
       );
       // An output no OnDone edge accepts has nowhere to go; it is not a guard a caller could satisfy by sending
       // something else, so it is a no-transition, as on the server.
@@ -420,7 +425,7 @@ export class SnapshotMachine<S extends string, T extends string> {
     );
   }
 
-  canFire(snapshot: Snapshot, trigger: string, input?: unknown): boolean {
+  canFire(snapshot: Snapshot, trigger: string, input?: unknown, facts?: Facts): boolean {
     if (!this.stateSet.has(snapshot.state)) return false;
     // An outcome or a timer is not an action a caller fires, as on the server.
     if (this.outcomeTriggers.has(trigger) || this.timerTriggers.has(trigger))
@@ -431,7 +436,7 @@ export class SnapshotMachine<S extends string, T extends string> {
         (t) =>
           t.from === snapshot.state &&
           t.trigger === trigger &&
-          guardPasses(t, snapshot.context, input),
+          guardPasses(t, snapshot.context, input, optionsOf(facts)),
       );
     } catch {
       return false;
@@ -553,8 +558,40 @@ function guardPasses<S extends string, T extends string>(
   t: TransitionDefinition<S, T>,
   context: Record<string, unknown>,
   input: unknown,
+  options: RuleOptions | undefined,
 ): boolean {
-  return t.guard == null || t.guard(context, input);
+  return failure(t, context, input, options) === null;
+}
+
+// The ticks from 0001-01-01T00:00:00Z to 1970-01-01T00:00:00Z, where a Date counts from.
+const UNIX_EPOCH_TICKS = 621_355_968_000_000_000n;
+
+// What the guards read besides the context and the input, or undefined when the caller gave nothing.
+function optionsOf(facts: Facts | undefined): RuleOptions | undefined {
+  if (facts === undefined) return undefined;
+  const now = nowOf(facts.now);
+  return { ...(now === undefined ? {} : { now }), ...(facts.lookups === undefined ? {} : { lookups: facts.lookups }) };
+}
+
+// The time of the move in ticks, or undefined when the caller gave none, or a string that is no date-time with a zone,
+// or an invalid Date.
+function nowOf(now: Date | string | undefined): bigint | undefined {
+  if (now instanceof Date)
+    return Number.isNaN(now.getTime()) ? undefined : BigInt(now.getTime()) * 10_000n + UNIX_EPOCH_TICKS;
+  return now === undefined ? undefined : (instantTicks(now) ?? undefined);
+}
+
+// Null when the edge's guard and every check hold; else the first that fails, with what the refusal says: the
+// guard's message when the guard failed, else the failing check's. Stops at the first failure.
+function failure<S extends string, T extends string>(
+  t: TransitionDefinition<S, T>,
+  context: Record<string, unknown>,
+  input: unknown,
+  options: RuleOptions | undefined,
+): { message: string | undefined } | null {
+  if (t.guard != null && !t.guard(context, input, options)) return { message: t.guardMessage };
+  const check = (t.checks ?? []).find((c) => !c.guard(context, input, options));
+  return check ? { message: check.message } : null;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

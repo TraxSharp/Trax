@@ -32,4 +32,19 @@
     <PackageReference Include="HotChocolate.Execution.Projections" />
     <PackageReference Include="HotChocolate.Types.OffsetPagination" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Api.GraphQL.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Api.GraphQL.props"
+      Pack="true"
+      PackagePath="build/Trax.Api.GraphQL.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Api.GraphQL.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Api.GraphQL.props"
+    />
+  </ItemGroup>
 </Project>

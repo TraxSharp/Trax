@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use trax_state_machine::{JsString, Machine, Map, PlanAnswer, PlanEvent, PlanInvalid, RefusalCode, Snapshot, Value};
+use trax_state_machine::{
+    Facts, JsString, Machine, Map, PlanAnswer, PlanEvent, PlanInvalid, RefusalCode, Snapshot, Value,
+};
 
 fn conformance(path: &str) -> Value {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -162,7 +164,7 @@ fn an_unknown_ir_is_refused_not_guessed() {
         &CUSTOM.replace(r#""rule":"custom","name":"Open""#, r#""rule":"later","name":"Open""#)
     )
     .is_err());
-    assert!(Machine::from_ir_text(&CUSTOM.replace(r#""id":"c","#, r#""irFormat":2,"id":"c","#)).is_err());
+    assert!(Machine::from_ir_text(&CUSTOM.replace(r#""id":"c","#, r#""irFormat":3,"id":"c","#)).is_err());
     assert!(Machine::from_ir_text("[]").is_err());
 }
 
@@ -508,4 +510,119 @@ fn a_stopped_plan_gives_up_before_its_next_expansion() {
         Some(machine.plan(&details(), "Nowhere", None, &navigation, None)),
         "a request refused before any search is answered whatever the stop says"
     );
+}
+
+fn gift() -> Machine {
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../conformance/machines/gift/gift.ir.json"),
+    )
+    .unwrap();
+    Machine::from_ir_text(&text).unwrap()
+}
+
+fn cart() -> Snapshot {
+    Snapshot {
+        machine: "gift".into(),
+        version: 1,
+        state: "Cart".into(),
+        context: Map::new(),
+    }
+}
+
+#[test]
+fn a_move_with_a_check_takes_it_only_when_the_guard_and_the_check_hold() {
+    let machine = gift();
+    let moved = machine
+        .advance(
+            &cart(),
+            "SetAddress",
+            Some(&object(r#"{"address":"1 Main St","giftMessage":"Hi Ada"}"#)),
+        )
+        .unwrap();
+    assert_eq!(moved.state, "Address");
+}
+
+#[test]
+fn a_refused_move_says_the_message_of_the_condition_that_failed() {
+    let machine = gift();
+    let no_address = machine
+        .advance(
+            &cart(),
+            "SetAddress",
+            Some(&object(r#"{"address":"","giftMessage":"Happy birthday, Ada"}"#)),
+        )
+        .unwrap_err();
+    assert_eq!(no_address.code, RefusalCode::GuardFailed);
+    assert_eq!(no_address.detail, "Give an address.");
+
+    let long_message = machine
+        .advance(
+            &cart(),
+            "SetAddress",
+            Some(&object(
+                r#"{"address":"1 Main St","giftMessage":"Happy birthday, Ada"}"#,
+            )),
+        )
+        .unwrap_err();
+    assert_eq!(long_message.code, RefusalCode::GuardFailed);
+    assert_eq!(long_message.detail, "A gift message is at most 10 characters.");
+}
+
+fn window() -> Machine {
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../conformance/machines/window/window.ir.json"),
+    )
+    .unwrap();
+    Machine::from_ir_text(&text).unwrap()
+}
+
+fn delivered(at: &str) -> Snapshot {
+    let mut context = Map::new();
+    context.insert("deliveredAt".into(), Value::from(at));
+    Snapshot {
+        machine: "window".into(),
+        version: 1,
+        state: "Delivered".into(),
+        context,
+    }
+}
+
+#[test]
+fn the_time_of_a_move_is_a_date_time_with_a_zone() {
+    assert!(Facts::at("2026-12-17T12:00:00Z").is_some());
+    assert!(Facts::at("2026-12-17T13:00:00+01:00").is_some());
+    assert_eq!(Facts::at("2026-12-17T12:00:00"), None, "no zone names no instant");
+    assert_eq!(Facts::at("yesterday"), None);
+}
+
+#[test]
+fn a_move_that_reads_the_time_is_predicted_with_one_and_left_to_the_server_without() {
+    let machine = window();
+    let snapshot = delivered("2026-11-20T12:00:00Z");
+    let now = Facts::at("2026-12-17T12:00:00Z").unwrap();
+    assert!(machine.can_fire_with(&snapshot, "SendReturn", None, &now));
+    assert!(!machine.can_fire(&snapshot, "SendReturn", None));
+    let refused = machine.advance(&snapshot, "SendReturn", None).unwrap_err();
+    assert_eq!(refused.detail, "The return window has closed.");
+    assert!(
+        machine.rests_on_unhandled_rule("Delivered", "SendReturn"),
+        "a plan has no time of the move, so it does not guess past the rule"
+    );
+}
+
+#[test]
+fn a_lookup_is_read_from_the_facts_and_counts_as_failed_without_them() {
+    let text = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../conformance/machines/lookup/lookup.ir.json"),
+    )
+    .unwrap();
+    let machine = Machine::from_ir_text(&text).unwrap();
+    let start = machine.initial_snapshot();
+    let now = Facts::at("2026-12-17T12:00:00Z").unwrap();
+    let looked_up = now
+        .clone()
+        .with_lookup("deliveredAt", Value::from("2026-11-20T12:00:00Z"));
+    assert!(machine.can_fire_with(&start, "SendReturn", None, &looked_up));
+    assert!(!machine.can_fire_with(&start, "SendReturn", None, &now));
+    assert!(machine.rests_on_unhandled_rule("Delivered", "SendReturn"));
 }

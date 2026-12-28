@@ -20,12 +20,7 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
 using Trax.Effect.Services.FailureClassifier;
-using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,12 +33,7 @@ builder.Services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
 builder.Services.AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>();
 
 builder.Services.AddTrax(trax =>
-    trax.AddEffects(effects =>
-            effects
-                .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-        )
+    trax.AddEffects(effects => effects.UsePostgres(connectionString).RecordRuns(junctionData: true))
         .AddMediator(typeof(Program).Assembly)
 );
 
@@ -69,18 +59,13 @@ app.Run();
 
 `UsePostgres` replaces `UseInMemory`. When the application starts, it creates the `trax` schema in
 the database and brings it up to date, before the host is built, so the database has to be
-reachable by then. Everything after it in `AddEffects` writes through it:
-
-- `SaveTrainParameters` stores each run's input and output with its row, as it did in memory.
-- `AddJunctionLogger` logs an entry for each junction as it finishes: its name, its timing, whether
-  it succeeded, and, with `serializeJunctionData: true`, what it returned.
+reachable by then. `RecordRuns` comes after it and writes through it: each run's input and output
+with its row, as before, a log entry for each junction as it finishes (its name, its timing,
+whether it succeeded, and, with `junctionData: true`, what it returned), the junction a run is on,
+and the answer to any question a run asks, which chapter 5 needs.
 
 The junction logger writes at `Debug`, which the default configuration hides. The last line under
 `Logging` in `appsettings.json` shows it, by its category name.
-
-The data provider comes first in `AddEffects`, because the effects after it write through it.
-[Registration order](/docs/reference/registration-order) lists what fails when that order is
-wrong.
 
 `Program.cs` also registers a failure classifier, `ShopfrontFailureClassifier`, which the end of
 this page writes. The project builds once the page is done; run it then.
@@ -231,9 +216,9 @@ public class Catalogue
 }
 ```
 
-The payment junction is the one that knows the payment failed, so it gives the stock back. It
-asks Memory for the reservation as well, which is the `StockReservation` that has sat there unread
-since chapter 1.
+The payment junction is the one that knows the payment failed, so it gives the stock back. Its
+`Run` takes the reservation as well, the `StockReservation` that has sat in Memory unread since
+chapter 1.
 
 `Trains/PlaceOrder/Junctions/TakePaymentJunction.cs`:
 
@@ -242,35 +227,34 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder.Models;
 using Trax.Core.Exceptions;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class TakePaymentJunction(
+internal sealed class TakePaymentJunction(
     IPaymentProvider payments,
     Catalogue catalogue,
     ILogger<TakePaymentJunction> logger
-) : EffectJunction<(PlaceOrderInput Order, PricedCart Cart, StockReservation Reservation), Payment>
+)
 {
-    public override async Task<Payment> Run(
-        (PlaceOrderInput Order, PricedCart Cart, StockReservation Reservation) input
+    public async Task<Payment> Run(
+        PlaceOrderInput order,
+        PricedCart cart,
+        StockReservation reservation,
+        CancellationToken ct
     )
     {
         ChargeResult charge;
         try
         {
-            charge = await payments.Charge(
-                input.Order.CustomerId,
-                input.Order.PaymentToken,
-                input.Cart.Total,
-                CancellationToken
-            );
+            charge = await payments
+                .Charge(order.CustomerId, order.PaymentToken, cart.Total, ct)
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             // However the charge failed, the order stops here, so its stock goes back.
-            catalogue.Release([.. input.Cart.Lines.Select(l => (l.Sku, l.Quantity))]);
-            logger.LogInformation("Released reservation {ReservationId}", input.Reservation.Id);
+            catalogue.Release([.. cart.Lines.Select(l => (l.Sku, l.Quantity))]);
+            logger.LogInformation("Released reservation {ReservationId}", reservation.Id);
 
             if (ex is PaymentDeclinedException)
                 throw new TrainException(ex.Message);
@@ -279,10 +263,10 @@ internal class TakePaymentJunction(
 
         logger.LogInformation(
             "Charged {Total} as {TransactionId}",
-            input.Cart.Total,
+            cart.Total,
             charge.TransactionId
         );
-        return new Payment(charge.TransactionId, input.Cart.Total, charge.ReceiptUrl);
+        return new Payment(charge.TransactionId, cart.Total, charge.ReceiptUrl);
     }
 }
 ```
@@ -331,23 +315,21 @@ public record PlaceOrderOutput(
 
 ```csharp compile=app file=Trains/PlaceOrder/Junctions/ConfirmOrderJunction.cs
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Effect.Services.EffectJunction;
 
 namespace Shopfront.Trains.PlaceOrder.Junctions;
 
-internal class ConfirmOrderJunction(ILogger<ConfirmOrderJunction> logger)
-    : EffectJunction<(PricedCart Cart, Payment Payment), PlaceOrderOutput>
+internal sealed class ConfirmOrderJunction(ILogger<ConfirmOrderJunction> logger)
 {
-    public override Task<PlaceOrderOutput> Run((PricedCart Cart, Payment Payment) input)
+    public PlaceOrderOutput Run(PricedCart cart, Payment payment)
     {
         var output = new PlaceOrderOutput(
             Guid.NewGuid(),
-            input.Cart.Total,
-            input.Payment.TransactionId,
-            input.Payment.ReceiptUrl
+            cart.Total,
+            payment.TransactionId,
+            payment.ReceiptUrl
         );
         logger.LogInformation("Confirmed order {OrderId}", output.OrderId);
-        return Task.FromResult(output);
+        return output;
     }
 }
 ```
@@ -414,7 +396,7 @@ Stop the application, start it again, and the row is still there.
 
 ## SDK Reference
 
-> [UsePostgres](/docs/sdk-reference/configuration/use-postgres) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters) | [AddJunctionLogger](/docs/sdk-reference/configuration/add-junction-logger) | [TraxSensitive](/docs/sdk-reference/attributes/trax-sensitive) | [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier) | [Metadata](/docs/effect/metadata)
+> [UsePostgres](/docs/sdk-reference/configuration/use-postgres) | [RecordRuns](/docs/sdk-reference/configuration/record-runs) | [TraxSensitive](/docs/sdk-reference/attributes/trax-sensitive) | [IFailureClassifier](/docs/sdk-reference/configuration/i-failure-classifier) | [Metadata](/docs/effect/metadata)
 
 ---
 

@@ -205,8 +205,26 @@ builder.Services.AddTraxGraphQL(graphql =>
 );
 ```
 
-An inline query is now refused with `PERSISTED_OPERATION_REQUIRED` and HTTP 400. Introspection
-still passes; add `.DisableIntrospection()` to refuse it as well.
+An inline query is now refused with `PERSISTED_OPERATION_REQUIRED` and HTTP 400, introspection
+included; add `.AllowIntrospection()` to let a schema reader through.
+
+Most hosts want enforcement everywhere but Development, and a switch there for tests that send
+documents as text. One call says that, and reads the `PersistedOperations:Require` setting in
+Development only:
+
+```csharp compile
+using Trax.Api.GraphQL.Extensions;
+using Trax.Api.GraphQL.PersistedOperations.Extensions;
+
+builder.Services.AddTraxGraphQL(graphql =>
+    graphql
+        .UsePersistedOperations(opts =>
+            opts.RequirePersistedOutsideDevelopment(builder.Environment, builder.Configuration)
+                .SingleNode()
+                .GateManagement(roles: "Deployer")
+        )
+);
+```
 
 ## 5. Let developer tools run inline queries
 

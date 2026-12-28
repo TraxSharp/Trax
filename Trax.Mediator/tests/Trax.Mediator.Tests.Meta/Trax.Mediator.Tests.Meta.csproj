@@ -30,6 +30,17 @@
     <ProjectReference Include="../../src/Trax.Mediator.Testing/Trax.Mediator.Testing.csproj" />
   </ItemGroup>
 
+  <!-- Trax.Effect's generator, as its package hands it to a consumer: GeneratedNameTrain is a
+       partial train whose interface it writes. -->
+  <ItemGroup>
+    <ProjectReference
+      Include="../../../Trax.Effect/src/Trax.Effect.Generators/Trax.Effect.Generators.csproj"
+      ReferenceOutputAssembly="false"
+      OutputItemType="Analyzer"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="PublicApi/**/*.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

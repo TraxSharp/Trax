@@ -22,13 +22,7 @@ using Shopfront.Inventory;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Trax.Core.Exceptions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Data.Services.DomainContext;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Logging.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
 using Trax.Effect.Services.FailureClassifier;
-using Trax.Mediator.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,12 +38,7 @@ builder.Services.AddSingleton<IPaymentProvider, FakePaymentProvider>();
 builder.Services.AddSingleton<IFailureClassifier, ShopfrontFailureClassifier>();
 
 builder.Services.AddTrax(trax =>
-    trax.AddEffects(effects =>
-            effects
-                .UsePostgres(connectionString)
-                .SaveTrainParameters()
-                .AddJunctionLogger(serializeJunctionData: true)
-        )
+    trax.AddEffects(effects => effects.UsePostgres(connectionString).RecordRuns(junctionData: true))
         .AddMediator(typeof(Program).Assembly)
 );
 

@@ -43,9 +43,18 @@ machines/
     └── differential.json
 ```
 
-Commit both, and embed the corpus in the project that holds the machine, so the machine can replay
-it (`Corpus`). The frontend's generated twin goes beside the frontend, under the folder `trax client`
-writes to.
+Commit both, and embed the corpus in the project that holds the machine under the logical name
+`machines/<id>/differential.json`. The machine reads it from there by default (`Corpus`) and replays
+it to check itself; a machine that declares a differential and has no corpus fails that check.
+
+```xml
+<ItemGroup>
+  <EmbeddedResource Include="..\machines\checkout\differential.json"
+                    LogicalName="machines/checkout/differential.json" />
+</ItemGroup>
+```
+
+The frontend's generated twin goes beside the frontend, under the folder `trax client` writes to.
 
 ## One file is fine for a small machine
 

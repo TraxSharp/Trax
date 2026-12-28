@@ -6,11 +6,27 @@
       "roles": [
         "Customer"
       ]
+    },
+    "staff": {
+      "noun": "a staff member",
+      "roles": [
+        "Staff"
+      ]
+    },
+    "support": {
+      "noun": "the support agent",
+      "roles": [
+        "SupportAgent"
+      ]
     }
   },
   "machines": {
     "order-return": {
       "ownedBy": "customer",
+      "readBy": [
+        "staff",
+        "support"
+      ],
       "noun": "return",
       "start": "has a return",
       "initial": "Draft",
@@ -33,7 +49,9 @@
         "Checking": "is being checked",
         "Accepted": "is accepted",
         "Refused": "was refused",
-        "Unchecked": "could not be checked"
+        "Unchecked": "could not be checked",
+        "Refunding": "is being refunded",
+        "Declined": "was declined"
       },
       "triggers": {
         "Describe": {
@@ -68,10 +86,28 @@
                 }
               }
             ]
-          }
+          },
+          "movedBy": [
+            "support"
+          ]
         },
         "Send": {
-          "phrase": "sends {subject}"
+          "phrase": "sends {subject}",
+          "movedBy": [
+            "support"
+          ]
+        },
+        "Accept": {
+          "phrase": "accepts {subject}",
+          "movedBy": [
+            "staff"
+          ]
+        },
+        "Refuse": {
+          "phrase": "refuses {subject}",
+          "movedBy": [
+            "staff"
+          ]
         }
       },
       "guards": {
@@ -90,6 +126,7 @@
           "train": "Shopfront.Trains.ReturnOrder.IReturnOrderTrain",
           "input": {
             "orderId": "orderId",
+            "reason": "reason",
             "customerId": "$owner"
           },
           "output": [
@@ -134,6 +171,44 @@
               "accepted": false
             }
           }
+        },
+        "Refunding": {
+          "train": "Shopfront.Trains.ApproveReturn.IApproveReturnTrain",
+          "input": {
+            "orderId": "orderId",
+            "reason": "reason",
+            "customerId": "$owner"
+          },
+          "output": [
+            {
+              "name": "accepted",
+              "type": "boolean",
+              "nullable": false,
+              "constraints": []
+            }
+          ],
+          "outcomes": {
+            "the refund is scheduled": {
+              "outcome": "done",
+              "when": {
+                "rule": "boolEquals",
+                "source": "input",
+                "field": "accepted",
+                "value": true
+              }
+            },
+            "the refund cannot be scheduled": {
+              "outcome": "failed"
+            },
+            "the refund is called off": {
+              "outcome": "cancelled"
+            }
+          },
+          "examples": {
+            "the refund is scheduled": {
+              "accepted": true
+            }
+          }
         }
       }
     }
@@ -153,7 +228,9 @@
             "Checking": "Being checked",
             "Accepted": "Accepted",
             "Refused": "Refused",
-            "Unchecked": "Not checked yet"
+            "Unchecked": "Not checked yet",
+            "Refunding": "Being refunded",
+            "Declined": "Refused"
           }
         },
         "reason": {

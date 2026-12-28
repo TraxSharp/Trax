@@ -23,8 +23,8 @@ public class PersistedOperationsEnforcementReporterTests
     {
         var builder = new PersistedOperationsBuilder().SingleNode();
         builder.RequirePersisted(requirePersisted);
-        if (!introspection)
-            builder.DisableIntrospection();
+        if (introspection)
+            builder.AllowIntrospection();
 
         // Enforcement off with no shadow logging is refused by Build(), so the shadow flag comes
         // along whenever the caller asks for enforcement off without it.

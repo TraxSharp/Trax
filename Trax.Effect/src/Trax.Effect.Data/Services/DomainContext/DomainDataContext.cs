@@ -31,7 +31,8 @@ namespace Trax.Effect.Data.Services.DomainContext;
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/configuration/domain-data-context">SDK reference</seealso>
 public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     : DbContext(options),
-        IDomainDataContext
+        IDomainDataContext,
+        ISchemaOwner
     where TSelf : DbContext
 {
     /// <summary>
@@ -39,6 +40,17 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     /// from a shared schema-name constants class rather than a string literal.
     /// </summary>
     protected abstract string Schema { get; }
+
+    /// <summary>
+    /// Whether, on PostgreSQL, the EF migrations history table goes in <see cref="Schema"/> beside
+    /// the context's tables. <see langword="false"/> by default, which leaves it where EF puts it
+    /// (the database's default schema), so a database migrated before keeps finding its history.
+    /// Override it to return <see langword="true"/> for a context whose database has no history
+    /// yet. Options that name a history table schema win either way.
+    /// </summary>
+    protected virtual bool MigrationsHistoryInSchema => false;
+
+    string? ISchemaOwner.MigrationsHistorySchema => MigrationsHistoryInSchema ? Schema : null;
 
     /// <summary>
     /// Configures the owned entity model (keys, indexes, relationships) and any cross-schema reads.
@@ -52,6 +64,21 @@ public abstract class DomainDataContext<TSelf>(DbContextOptions<TSelf> options)
     /// companion interface that needs an EF member the interface does not surface.
     /// </summary>
     public TSelf Raw() => (TSelf)(object)this;
+
+    /// <summary>
+    /// On PostgreSQL, when <see cref="MigrationsHistoryInSchema"/> is <see langword="true"/>, puts
+    /// the EF migrations history table in <see cref="Schema"/>, beside the context's tables, unless
+    /// the provider options name a history table schema of their own. An override calls this base.
+    /// </summary>
+    /// <param name="optionsBuilder">The options the context is built with.</param>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+
+        // A pooled context's options are frozen; AddDomainDataContext placed the table there.
+        if (MigrationsHistoryInSchema && !optionsBuilder.Options.IsFrozen)
+            DomainContextConstruction.PlaceMigrationsHistory(optionsBuilder, Schema);
+    }
 
     /// <summary>
     /// Sealed. Sets <see cref="Schema"/> as the default schema when the provider is PostgreSQL (SQLite

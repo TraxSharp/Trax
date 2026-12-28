@@ -91,28 +91,21 @@ Every option and every file it writes: [trax client](https://traxsharp.net/docs/
 
 ## 4. Connect once, then call
 
-Call `configureTrax` before any hook or function runs, and again when another user signs in. A credential goes in
-both `headers` (HTTP) and `connectionParams` (the socket: a browser's WebSocket carries no custom headers). `user` is
-the signed-in user's id; the remembered machines are kept under it.
+Call `configureTrax` before any hook or function runs, and again when another user signs in. `hub` is the host's
+address, from which the endpoint and the socket are derived; `token` is sent as a bearer on each request and as the
+socket's `authToken` (a browser's WebSocket carries no custom headers). `user` is the signed-in user's id; the
+remembered machines are kept under it.
 
 ```ts from=Trax.Samples/book/Shopfront/web/src/connection.ts
-export async function signIn(user: string): Promise<void> {
+export async function signIn(user: string, staff = false): Promise<void> {
 // ...
-  configureTrax({
-    url: `${HUB}/trax/graphql`,
-    socketUrl: `${HUB.replace("http", "ws")}/trax/graphql`,
-    headers: () => ({ Authorization: `Bearer ${token}` }),
-    connectionParams: () => ({ authToken: token }),
-    user,
-  });
+  configureTrax({ hub: HUB, token, user });
 }
 ```
 
-`socketUrl` is an absolute `ws://` or `wss://` URL. An absolute `http:` `url` to a host that is not loopback is
-refused by every train function and machine server, since the headers would travel in cleartext, and so is a `ws:`
-`socketUrl` to such a host unless it is the origin of a page served over `http:`: use `https:` and `wss:`, or a
-relative url, or set `allowInsecureTransport: true` on a network you trust. Each document is then a function named after its operation,
-exported from `src/trax/index.g`, taking the operation's variables and answering exactly the fields it selected
+An `http:` hub that is not loopback is refused by every train function and machine server, since the token would
+travel in cleartext: use `https:`, or set `allowInsecureTransport: true` on a network you trust. Each document is
+then a function named after its operation, exported from `src/trax/index.g`, taking the operation's variables and answering exactly the fields it selected
 (`placeOrder(input)` for `mutation PlaceOrder($input: PlaceOrderInput!)`). Its doc comment says what a caller needs.
 
 ## 5. Drive a machine

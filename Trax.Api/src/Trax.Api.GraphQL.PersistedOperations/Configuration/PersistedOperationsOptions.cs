@@ -65,10 +65,10 @@ public sealed class PersistedOperationsOptions
     /// When true, requests whose document selects only introspection fields
     /// (<c>__schema</c>, <c>__type</c>, <c>__typename</c>) at the top level bypass
     /// enforcement. Introspection is recognised from the parsed document alone.
-    /// Default is true; consumers wanting strict prod can opt out via
-    /// <c>DisableIntrospection()</c>.
+    /// True when enforcement is off, false when it is on, unless the host called
+    /// <c>AllowIntrospection()</c> or <c>DisableIntrospection()</c>.
     /// </summary>
-    public bool AllowIntrospection { get; internal set; } = true;
+    public bool AllowIntrospection { get; internal set; }
 
     /// <summary>
     /// When true, the store's lookups are cached in memory as well. Default is false. HotChocolate

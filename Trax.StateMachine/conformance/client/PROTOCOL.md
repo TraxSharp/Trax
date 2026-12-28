@@ -70,6 +70,9 @@ one.)
   socket's options: how long a socket may take to connect, and to stay silent (C#'s `ConnectTimeout` and
   `KeepAliveTimeout`, Rust's `connect_timeout` and `idle_timeout`). A client whose page builds its socket lacks them
   (`socket-timeouts`).
+- `now`, when given, is an ISO-8601 instant the device's clock reads for the whole transcript: the testee builds the
+  client with a clock fixed at it (TypeScript's `now`, C#'s `TimeProvider`, Rust's `now`). The twin reads it for a rule
+  that compares an age; such an event is predicted with it, to show, and sent with no `clientResult`.
 - `throwingRequestId: n`, when given, has the testee build the client with a request id minter whose call numbered
   `n` (from 1) throws (panics, in Rust) and mints nothing; the ids it does mint still count `r1`, `r2`, ….
   `throwingListener: true` has it subscribe a change listener that throws on every change; a client with no listener
@@ -500,6 +503,7 @@ transcripts compare those by value.
 | The start's request id | `ServerMachineOptions.startRequestId` | `ServerMachineOptions.StartRequestId` | `ServerMachineOptions.start_request_id` |
 | How request ids are minted | `ServerMachineOptions.newRequestId` | `ServerMachineOptions.NewRequestId` | `ServerMachineOptions.new_request_id` |
 | Retry delays | `ServerMachineOptions.retryDelays` | `ServerMachineOptions.RetryDelays` | `ServerMachineOptions.retry_delays` |
+| The device's clock, for a rule that compares an age | `ServerMachineOptions.now` | `ServerMachineOptions.Time` | `ServerMachineOptions.now` |
 | The runtime the controller runs on | — a page has one event loop | — continuations run on the thread pool | `ServerMachineOptions.runtime` |
 | Status | `ServerMachineView.status` | `MachineView.Status` | `MachineView.status` |
 | Instance id | `ServerMachineView.id` | `MachineView.Id` | `MachineView.id` |

@@ -37,11 +37,11 @@ public sealed class ShopfrontTrainGuards : TrainGuardFixture
 public sealed class ShopfrontHygieneGuards : HygieneGuardFixture;
 ```
 
-`TrainGuardFixture` fails when a train has no companion interface. `HygieneGuardFixture` reads the
-source under `tests/`, relative to the folder holding the solution, and fails on an `[Ignore]`, a
-fixed `Task.Delay` or `Thread.Sleep`, and NUnit's `Assert.That`. That last one is why these tests
-assert with AwesomeAssertions: its failures say what was expected and why, in the words of the
-`because` argument.
+`TrainGuardFixture` fails when a train has no companion interface; the one the generator writes
+for a partial train counts. `HygieneGuardFixture` reads the source under `tests/`, relative to the
+folder holding the solution, and fails on an `[Ignore]`, a fixed `Task.Delay` or `Thread.Sleep`, and
+NUnit's `Assert.That`. That last one is why these tests assert with AwesomeAssertions: its failures
+say what was expected and why, in the words of the `because` argument.
 
 ## SDK Reference
 

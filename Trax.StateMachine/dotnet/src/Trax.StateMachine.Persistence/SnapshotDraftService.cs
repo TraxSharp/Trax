@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Trax.Core.Extensions;
+using Trax.Effect.Enums;
 using Trax.StateMachine;
 
 namespace Trax.StateMachine.Persistence;
@@ -20,7 +21,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
     IEffectClaimStore? effectClaims = null,
     Func<string, Guid, IEnumerable<string>>? effectKeysOnReset = null,
     IReadOnlyList<EffectBinding<TState, TTrigger>>? effects = null
-) : ISnapshotDraftService, IEffectRunnerSlot, ISnapshotWatchAccess, IEndNotifierSlot
+) : ISnapshotDraftService, IEffectRunnerSlot, ISnapshotWatchAccess, IEndNotifierSlot, IMoveFactsSlot
     where TState : struct, Enum
     where TTrigger : struct, Enum
 {
@@ -122,6 +123,16 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
 
     /// <inheritdoc/>
     public Func<string, Guid, CancellationToken, Task>? EndNotifier { get; set; }
+
+    /// <inheritdoc/>
+    public Func<
+        Snapshot,
+        string,
+        JsonNode?,
+        MachineLookupOwner,
+        CancellationToken,
+        ValueTask<Facts>
+    >? FactsFor { get; set; }
 
     private static readonly HashSet<string> TriggerNames = new(
         Enum.GetNames<TTrigger>(),
@@ -917,9 +928,19 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         // than an unknown id would tell it.
         if (SystemOwned || Owner(actor) is not { } client)
             return new LoadResult.NotFound();
-        if (!await CallerRules.MayRead(client, Rules, cancellationToken).ConfigureAwait(false))
+        if (await CallerRules.MayRead(client, Rules, cancellationToken).ConfigureAwait(false))
+        {
+            var own = await Load(client.UserKey, id, cancellationToken).ConfigureAwait(false);
+            if (own is not LoadResult.NotFound)
+                return own;
+        }
+        // Another owner's instance, for a caller in a role the machine lets read them all; the store records the read.
+        if (!await CallerRules.ReadsAcross(client, Rules, cancellationToken).ConfigureAwait(false))
             return new LoadResult.NotFound();
-        return await Load(client.UserKey, id, cancellationToken).ConfigureAwait(false);
+        var across = await store
+            .GetAcross(client.UserKey, _machineId, id, "get", cancellationToken)
+            .ConfigureAwait(false);
+        return across is null ? new LoadResult.NotFound() : Rehydrated(across);
     }
 
     /// <summary>
@@ -938,14 +959,21 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         if (SystemOwned || Owner(actor) is not { } client)
             return null;
         if (
-            Rules.Watch is not { } rule
-            || !await CallerRules.Admits(client, rule, cancellationToken).ConfigureAwait(false)
+            Rules.Watch is { } rule
+            && await CallerRules.Admits(client, rule, cancellationToken).ConfigureAwait(false)
+            && await store
+                .Get(client.UserKey, _machineId, id, cancellationToken)
+                .ConfigureAwait(false)
+                is { RowId: { } own }
         )
+            return own;
+        // Another owner's instance, as get reads it: the open, and every recheck, is a read the store records.
+        if (!await CallerRules.ReadsAcross(client, Rules, cancellationToken).ConfigureAwait(false))
             return null;
-        var stored = await store
-            .Get(client.UserKey, _machineId, id, cancellationToken)
+        var across = await store
+            .GetAcross(client.UserKey, _machineId, id, "changed", cancellationToken)
             .ConfigureAwait(false);
-        return stored?.RowId;
+        return across?.RowId;
     }
 
     /// <summary>Read the caller's draft, validating the stored data on the way out.</summary>
@@ -961,10 +989,14 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
             .ConfigureAwait(false);
         if (stored is null)
             return new LoadResult.NotFound();
+        return Rehydrated(stored);
+    }
 
+    // A stored draft as a read answers it, validated on the way out.
+    private LoadResult Rehydrated(StoredSnapshot stored) =>
         // A read is a query: it never deletes. Expiry belongs to the draft sweep, which deletes a draft idle past
         // the TTL conditionally on the revision it read.
-        return machine.Rehydrate(stored.Json) switch
+        machine.Rehydrate(stored.Json) switch
         {
             RehydrationResult.Ok ok => new LoadResult.Loaded(ok.Snapshot)
             {
@@ -980,7 +1012,6 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
             },
             _ => new LoadResult.Invalid(RefusalCode.Malformed, "Unknown rehydration result."),
         };
-    }
 
     /// <summary>Soft path: validate a client-provided snapshot and persist it. Invalid data is never stored.</summary>
     public async Task<AutosaveResult> Autosave(
@@ -1263,7 +1294,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         ArgumentNullException.ThrowIfNull(actor);
         if (CallerRules.UserOf(actor) is not { } userKey)
             return CallerRules.Forbidden();
-        return await AdvanceCore(
+        var outcome = await AdvanceCore(
                 userKey,
                 id,
                 trigger,
@@ -1276,6 +1307,54 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
                 cancellationToken
             )
             .ConfigureAwait(false);
+        if (outcome is not AdvanceOutcome.NotFound || actor is not Actor.Client client)
+            return outcome;
+        // Not the caller's own: another owner's, for a caller in a role the trigger lets move every owner's. The store
+        // finds the owner and records the move before it is made; the trigger's own rule is still checked.
+        if (
+            !await CallerRules
+                .MovesAcross(client, Rules, trigger, cancellationToken)
+                .ConfigureAwait(false)
+        )
+            return await RefuseReader(client, id, trigger, outcome, cancellationToken)
+                .ConfigureAwait(false);
+        var across = await store
+            .GetAcross(userKey, _machineId, id, $"move:{trigger}", cancellationToken)
+            .ConfigureAwait(false);
+        if (across?.OwnerKey is not { } owner)
+            return outcome;
+        return await AdvanceCore(
+                owner,
+                id,
+                trigger,
+                input,
+                requestId,
+                clientResult,
+                actor,
+                effectRan: false,
+                expectedToken: null,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+    }
+
+    // A caller who reads every owner's instances but may not move this one is told so: the instance is one they can
+    // read, so NOT_FOUND would hide nothing. The refused attempt is recorded as a read across. Anyone else, and an id
+    // that names no instance, keeps the NOT_FOUND an owner's miss gives.
+    private async Task<AdvanceOutcome> RefuseReader(
+        Actor.Client client,
+        Guid id,
+        string trigger,
+        AdvanceOutcome notFound,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!await CallerRules.ReadsAcross(client, Rules, cancellationToken).ConfigureAwait(false))
+            return notFound;
+        var across = await store
+            .GetAcross(client.UserKey, _machineId, id, $"refused:{trigger}", cancellationToken)
+            .ConfigureAwait(false);
+        return across is null ? notFound : CallerRules.Forbidden();
     }
 
     /// <inheritdoc/>
@@ -1570,10 +1649,22 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         CancellationToken cancellationToken
     )
     {
+        // The time of the move and the lookups it reads, gathered before anything is computed or written.
+        var facts = FactsFor is { } gather
+            ? await gather(
+                    current,
+                    trigger,
+                    input,
+                    new MachineLookupOwner(_machineId, id, SnapshotOwnerKind.User, userKey),
+                    cancellationToken
+                )
+                .ConfigureAwait(false)
+            : Facts.None;
         var (computed, computedWire, refusedNext) = ComputeNext(
             current,
             trigger,
             input,
+            facts,
             clientResult,
             refusalOnly
         );
@@ -1677,6 +1768,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         Snapshot current,
         string trigger,
         JsonNode? input,
+        Facts facts,
         string? clientResult,
         bool refusalOnly
     )
@@ -1684,7 +1776,7 @@ internal sealed class SnapshotDraftService<TState, TTrigger>(
         // Compute the advance and check it in full before anything is written, so a refusal below leaves the
         // stored draft exactly as it was.
         Snapshot next;
-        switch (machine.Advance(current, trigger, input))
+        switch (machine.Advance(current, trigger, input, facts))
         {
             case AdvanceResult.Rejected rejected:
                 return (

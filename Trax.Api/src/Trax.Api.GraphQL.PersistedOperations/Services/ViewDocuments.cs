@@ -1,12 +1,14 @@
 using HotChocolate;
+using HotChocolate.Language;
 using HotChocolate.Types;
 using Trax.Api.GraphQL.TypeModules;
 
 namespace Trax.Api.GraphQL.PersistedOperations.Services;
 
 /// <summary>
-/// Generates the persisted document of each view a host serves from features (ADR <c>Trax.Docs/adr/0058</c>): one query
-/// per field of the <c>views</c> root, selecting everything the view shows. The view's own read rule still decides who
+/// Generates the persisted documents of each view a host serves from features (ADR <c>Trax.Docs/adr/0058</c>): one query
+/// per field of the <c>views</c> root, selecting everything the view shows, and its push,
+/// <c>subscription { &lt;view&gt;ViewChanged }</c>, with the same selection. The view's own read rule still decides who
 /// reads it, in its resolver; the document only lets a host that requires persisted operations run it.
 /// </summary>
 /// <remarks>
@@ -43,25 +45,55 @@ internal static class ViewDocuments
                 .OrderBy(f => f.Name, StringComparer.Ordinal)
         )
         {
-            var text =
-                $"query {char.ToUpperInvariant(view.Name[0])}{view.Name[1..]}View {{ {MachineViewTypeModule.RootField} {{ {view.Name}"
-                + DocumentSelection.Selection(
-                    schema,
-                    view.Type,
-                    new SelectionWalk($"The view {view.Name}")
-                )
-                + " } }";
-            var shape = DocumentSelection.ShapeHash(schema, sdl, wrappers, view, text);
-            documents.Add(
-                new ViewDocument(
-                    $"{SlotFor(view.Name)}_{shape}{TrainDocuments.TextHash(shape, text)}",
-                    view.Name,
-                    text,
-                    shape
-                )
+            var pascal = $"{char.ToUpperInvariant(view.Name[0])}{view.Name[1..]}";
+            var selection = DocumentSelection.Selection(
+                schema,
+                view.Type,
+                new SelectionWalk($"The view {view.Name}")
             );
+            var text =
+                $"query {pascal}View {{ {MachineViewTypeModule.RootField} {{ {view.Name}{selection} }} }}";
+            documents.Add(Document(schema, sdl, wrappers, view, text, push: false));
+            // The view's push, where the host serves subscriptions: the same selection, streamed.
+            var pushField = MachineViewTypeModule.PushFieldOf(view.Name);
+            if (
+                schema.SubscriptionType is { } subscriptions
+                && subscriptions.Fields.TryGetField(pushField, out var push)
+            )
+                documents.Add(
+                    Document(
+                        schema,
+                        sdl,
+                        wrappers,
+                        push,
+                        $"subscription {pascal}ViewChanged {{ {pushField}{selection} }}",
+                        push: true
+                    )
+                );
         }
         return documents;
+    }
+
+    private static ViewDocument Document(
+        ISchemaDefinition schema,
+        IReadOnlyDictionary<string, INamedSyntaxNode> sdl,
+        IReadOnlySet<string> wrappers,
+        IOutputFieldDefinition field,
+        string text,
+        bool push
+    )
+    {
+        var view = push ? field.Name[..^"ViewChanged".Length] : field.Name;
+        var shape = DocumentSelection.ShapeHash(schema, sdl, wrappers, field, text);
+        return new ViewDocument(
+            $"{SlotFor(push ? field.Name : view)}_{shape}{TrainDocuments.TextHash(shape, text)}",
+            view,
+            text,
+            shape
+        )
+        {
+            Push = push,
+        };
     }
 
     /// <summary>The slot of a view's documents: its id without the hash.</summary>

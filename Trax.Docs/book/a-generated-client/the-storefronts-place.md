@@ -1,21 +1,21 @@
 ---
-title: "16.2 The storefront's place"
-description: "Chapter 16 of the Trax book, section 2: The storefront's place."
+title: "17.2 The storefront's place"
+description: "Chapter 17 of the Trax book, section 2: The storefront's place."
 type: tutorial
 area: general
-parent: "16. A generated client"
+parent: "17. A generated client"
 grand_parent: The Trax book
 nav_order: 2
 snippet_context: none
 follows: book/a-generated-client/how-it-fits-together
 ---
 
-# 16.2 The storefront's place
+# 17.2 The storefront's place
 
 The storefront is `web/`, beside the hub, a Vite and React project in TypeScript. Make the folder
 by hand rather than with a template: create `web/` in the solution folder and write the five files
 this page shows into it. The `src/` files come in the sections after it, and `npm install` in
-16.5 fetches the packages `package.json` names.
+17.5 fetches the packages `package.json` names.
 
 ```text
 Shopfront/
@@ -62,7 +62,7 @@ Shopfront/
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "typescript": "~5.9.3",
-    "vite": "^8.3.3"
+    "vite": "^8.4.4"
   }
 }
 ```
@@ -80,27 +80,63 @@ which is ahead of the NuGet packages it uses. `graphql-ws` is the socket a subsc
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "jsx": "react-jsx",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "@traxsharp/state-machine": [
+        "../../../../Trax.StateMachine/ts/src/index.ts",
+        "./node_modules/@traxsharp/state-machine/dist/index.d.ts"
+      ],
+      "@traxsharp/state-machine/client": [
+        "../../../../Trax.StateMachine/ts/src/client/index.ts",
+        "./node_modules/@traxsharp/state-machine/dist/client/index.d.ts"
+      ],
+      "@traxsharp/state-machine/react": [
+        "../../../../Trax.StateMachine/ts/src/react.ts",
+        "./node_modules/@traxsharp/state-machine/dist/react.d.ts"
+      ]
+    }
   },
   "include": ["src"]
 }
 ```
 
 ```ts file=web/vite.config.ts
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+
+// In the Trax repository the client builds against the engine in the same commit, as the paths in
+// tsconfig.json do for tsc; anywhere else that folder is not there and the package is used.
+const engine = fileURLToPath(new URL("../../../../Trax.StateMachine/ts/src", import.meta.url));
+const inRepository = existsSync(engine);
 
 // The hub allows requests from http://localhost:5173 only, so the dev server never moves to another port.
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173, strictPort: true },
+  resolve: inRepository
+    ? {
+        alias: [
+          { find: /^@traxsharp\/state-machine\/client$/, replacement: `${engine}/client/index.ts` },
+          { find: /^@traxsharp\/state-machine\/react$/, replacement: `${engine}/react.ts` },
+          { find: /^@traxsharp\/state-machine$/, replacement: `${engine}/index.ts` },
+        ],
+        dedupe: ["react", "react-dom"],
+      }
+    : {},
+  server: { port: 5173, strictPort: true, ...(inRepository ? { fs: { allow: [".", engine] } } : {}) },
 });
 ```
+
+The `paths` in `tsconfig.json` and the aliases in `vite.config.ts` only apply inside the Trax
+repository, where the book's shop is built against the engine in the same commit. In a project of
+your own the folder they name is not there, and both fall through to the package.
 
 ```html file=web/index.html
 <!doctype html>
@@ -128,4 +164,4 @@ dist
 
 ---
 
-Next: [16.3 The documents](/docs/book/a-generated-client/the-documents)
+Next: [17.3 The documents](/docs/book/a-generated-client/the-documents)

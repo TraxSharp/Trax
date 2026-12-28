@@ -20,6 +20,9 @@ source:
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/FieldSchema.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeModel.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeTransition.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DeclarativeCheck.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/TransitionCheck.cs
+  - Trax.StateMachine/dotnet/src/Trax.StateMachine/Facts.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/DifferentialModel.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/RuleEvaluator.cs
   - Trax.StateMachine/dotnet/src/Trax.StateMachine/Rules/ReductionEvaluator.cs
@@ -63,9 +66,21 @@ A guard or a field constraint, as data. `abstract record Rule` with these cases:
 | `Length` | `Source`, `Field`, `Op`, `Value` (`int`) | a string whose length is in the `Op` relation to `Value` |
 | `BoolEquals` | `Source`, `Field`, `Value` (`bool`) | a boolean field equals `Value` |
 | `ArrayOf` | `Source`, `Field`, `ElementType` | an array whose every element is of `ElementType` |
+| `Age` | `Source`, `Field`, `Op`, `Duration` (`TimeSpan`) | a date-time with a zone whose time to the move is in the `Op` relation to `Duration`. It reads the time of the move from `Facts`; without one it is false. A state's requirement or a field's constraint may not use it |
 | `All` | `Rules` | every sub-rule holds (empty is true) |
 | `Any` | `Rules` | at least one sub-rule holds (empty is false) |
 | `Custom` | `Name` | the handler bound with `CustomGuard(name, fn)` resolves it (the escape hatch) |
+
+## Facts
+
+`sealed record Facts(DateTimeOffset? Now)`: what a move may read besides the context and the input. `Now` is the time
+of the move, which an `Age` rule reads; `Lookups` (`IReadOnlyDictionary<string, JsonNode?>`) holds the values the
+server's named lookups gave for it, which a rule with `RuleSource.Lookup` reads by name. `Facts.None` has neither,
+and a rule that reads one then counts as failed, as a custom rule with no handler does, so a prediction never guesses
+past it. Each engine's `Advance`, `ApplyOutcome` and
+`CanFire` take it in an overload; the server passes the time from its `TimeProvider`. A guard built from a rule that
+reads the time carries a `GuardWithFacts` beside its `Guard`, on `TransitionDefinition` and `TransitionCheck`, and
+the engine asks that one with the facts.
 
 ## Reduction
 
@@ -115,7 +130,7 @@ with delegates only.
 | --- | --- | --- |
 | `ContextSchemas` | `IReadOnlyDictionary<TState, ContextSchema>` | each state's context schema |
 | `TriggerInputs` | `IReadOnlyDictionary<TTrigger, ContextSchema>` | each trigger's input schema, for triggers that declare `WithInput<T>` |
-| `Transitions` | `IReadOnlyList<DeclarativeTransition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard` (`Rule?`, null: always taken) and `Reduce` (`Reduction?`, null: the context is kept) |
+| `Transitions` | `IReadOnlyList<DeclarativeTransition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard` (`Rule?`, null: always taken), `Reduce` (`Reduction?`, null: the context is kept) and `Checks`: a `DeclarativeCheck(Rule? Rule, string Message)` for each `When(...).Because(...)` after the first, in order, whose `Rule` is null when the check is a delegate |
 | `StateInvariants` | `IReadOnlyDictionary<TState, Rule>` | each state's `Requires(...)` rule |
 | `Differential` | `DifferentialModel<TState, TTrigger>?` | the inputs `Differential(...)` authors: `Samples` per trigger, `Seeds` per state and probe `Contexts`; `IsEmpty` is true when none were authored, and the IR then has no `differential` block. Null when the machine declares none |
 
@@ -142,7 +157,7 @@ compiled machine has every custom handler bound, so it never answers `Undetermin
 | `Id`, `Version` | `string`, `int` | the machine's id and definition version |
 | `InitialState` | `TState` | the start state |
 | `CreateInitialContext` | `Func<JsonObject>` | the factory `StartsAt` was given; `CreateInitialSnapshot()` calls it |
-| `Transitions` | `IReadOnlyList<TransitionDefinition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard`, `GuardMessage` and `Reduce`, as delegates |
+| `Transitions` | `IReadOnlyList<TransitionDefinition<TState, TTrigger>>` | each edge's `From`, `Trigger`, `To`, `Guard`, `GuardMessage`, `Checks` (a `TransitionCheck(Guard, Message)` for each condition after the guard) and `Reduce`, as delegates. The edge is taken when the guard and every check hold; a refusal says `GuardMessage` when the guard failed, else the first failing check's `Message` |
 | `ContextValidators` | `IReadOnlyDictionary<TState, Func<JsonObject, string?>>` | each state's context rule: null when valid, else the reason |
 | `Migrations` | `IReadOnlyDictionary<int, Func<string, JsonObject, MigrationResult>>` | the `MigrateFrom` steps, keyed by the version each upgrades |
 

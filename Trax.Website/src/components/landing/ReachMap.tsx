@@ -85,9 +85,27 @@ export default function ReachMap() {
 
   return (
     <div ref={root} className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-text-secondary">
-          Checked on the recorded deploy, on Kubernetes (k3s): green is a connection that opened, red one that was refused.
+      <p className="text-sm text-text-secondary">
+        Checked on the recorded deploy, on Kubernetes (k3s): green is a connection that opened, red one that was refused.
+      </p>
+      <div className="rounded-lg border border-border bg-bg-secondary p-2">
+        {wide === null ? (
+          <>
+            <div className="hidden sm:block">
+              <Map edges={edges} shown={shownCount} l={WIDE} />
+            </div>
+            <div className="sm:hidden">
+              <Map edges={edges} shown={shownCount} l={TALL} />
+            </div>
+          </>
+        ) : (
+          <Map edges={edges} shown={shownCount} l={wide ? WIDE : TALL} />
+        )}
+      </div>
+      {/* Play and Pause under the map, beside the line saying what the last connection did. */}
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
+        <p className="min-h-[3em] text-sm text-text-primary sm:min-h-[1.5em]" aria-live="polite">
+          {latest ? describe(latest) : " "}
         </p>
         <button
           onClick={() => {
@@ -105,26 +123,8 @@ export default function ReachMap() {
           {playing ? "Pause" : "Play"}
         </button>
       </div>
-      <div className="rounded-lg border border-border bg-bg-secondary p-2">
-        {wide === null ? (
-          <>
-            <div className="hidden sm:block">
-              <Map edges={edges} shown={shownCount} l={WIDE} />
-            </div>
-            <div className="sm:hidden">
-              <Map edges={edges} shown={shownCount} l={TALL} />
-            </div>
-          </>
-        ) : (
-          <Map edges={edges} shown={shownCount} l={wide ? WIDE : TALL} />
-        )}
-      </div>
-      <p className="min-h-[3em] text-sm text-text-primary sm:min-h-[1.5em]" aria-live="polite">
-        {latest ? describe(latest) : " "}
-      </p>
       <p className="text-xs leading-relaxed text-text-muted">
-        On your own machine (podman) there are no network policies; the recorded checks for it, a container outside the app reaching its
-        Postgres among them, are in the fold below with every other check.
+        On your own machine (podman) there are no network policies, so a container outside the app can reach its Postgres there.
       </p>
     </div>
   );

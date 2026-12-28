@@ -42,6 +42,7 @@ public sealed class IrMachine
     private readonly Dictionary<string, ContextSchema> _contexts;
     private readonly Dictionary<string, Rule> _invariants;
     private readonly HashSet<(string State, string Trigger)> _undetermined;
+    private readonly HashSet<(string State, string Trigger)> _clocked;
 
     private sealed record Edge(
         string From,
@@ -49,6 +50,7 @@ public sealed class IrMachine
         string To,
         Rule? Guard,
         string? GuardMessage,
+        IReadOnlyList<(Rule Rule, string Message)> Checks,
         Reduction? Reduce
     );
 
@@ -100,7 +102,7 @@ public sealed class IrMachine
             _triggers = Names(ir["triggers"], "triggers");
             CommittedStates = Names(ir["committedStates"], "committedStates");
             _contexts = Map(ir["context"], ReadSchema);
-            _invariants = Map(ir["invariants"], ReadRule);
+            _invariants = Map(ir["invariants"], ReadTimeless);
             foreach (var (trigger, schema) in Map(ir["inputs"], ReadSchema))
                 _inputs[trigger] = schema;
 
@@ -130,6 +132,7 @@ public sealed class IrMachine
 
         _serverGuards = ServerGuards();
         _undetermined = FindUndetermined();
+        _clocked = _undetermined.Except(FindUndetermined(clock: true)).ToHashSet();
     }
 
     // Refuses an IR nested too deep, or in a format this engine does not read.
@@ -230,12 +233,15 @@ public sealed class IrMachine
         return trusted;
     }
 
-    private HashSet<(string State, string Trigger)> FindUndetermined() =>
+    // The moves an edge of which rests on what this machine lacks: a custom handler, a lookup, and, without a clock,
+    // the time of the move.
+    private HashSet<(string State, string Trigger)> FindUndetermined(bool clock = false) =>
         _transitions
             .Where(t =>
-                NamesUnhandled(t.Guard)
+                NamesUnhandled(t.Guard, clock)
+                || t.Checks.Any(c => NamesUnhandled(c.Rule, clock))
                 || (t.Reduce is Reduction.Custom r && !_reducers.ContainsKey(r.Name))
-                || NamesUnhandled(_invariants.GetValueOrDefault(t.To))
+                || NamesUnhandled(_invariants.GetValueOrDefault(t.To), clock)
             )
             .Select(t => (t.From, t.Trigger))
             .ToHashSet();
@@ -269,10 +275,14 @@ public sealed class IrMachine
         };
 
     /// <summary>
-    /// Applies a client's trigger, as <see cref="SnapshotMachine{TState,TTrigger}.Advance"/> does: the same refusals in the
-    /// same order. Never throws.
+    /// Applies a client's trigger, as <see cref="SnapshotMachine{TState,TTrigger}.Advance(Snapshot, string, JsonNode?)"/>
+    /// does: the same refusals in the same order. A rule that reads the time of the move counts as failed. Never throws.
     /// </summary>
-    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        Advance(snapshot, trigger, input, Facts.None);
+
+    /// <summary>Applies a client's trigger with what its rules may read besides the context and the input. Never throws.</summary>
+    public AdvanceResult Advance(Snapshot snapshot, string trigger, JsonNode? input, Facts facts)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
@@ -308,11 +318,24 @@ public sealed class IrMachine
 
         return Guarded(() =>
         {
-            var chosen = matches.FirstOrDefault(t => Passes(t.Guard, snapshot.Context, input));
+            // The first edge whose conditions all hold is taken; each condition is evaluated once, so a refusal says
+            // the first refused edge's message without asking a guard again.
+            Edge? chosen = null;
+            string? message = null;
+            foreach (var t in matches)
+            {
+                var (failed, said) = Failure(t, snapshot.Context, input, facts);
+                if (!failed)
+                {
+                    chosen = t;
+                    break;
+                }
+                message ??= said;
+            }
             if (chosen is null)
                 return Rejected(
                     RefusalCode.GuardFailed,
-                    matches.Select(m => m.GuardMessage).FirstOrDefault(m => m is not null)
+                    message
                         ?? $"A transition from '{snapshot.State}' on '{trigger}' exists but its guard rejected the input."
                 );
             return Enter(chosen.To, Reduce(chosen.Reduce, snapshot.Context, input));
@@ -324,7 +347,16 @@ public sealed class IrMachine
     /// <paramref name="input"/>: the first edge whose guard holds for the output is taken. The server applies outcomes;
     /// a client uses this only to replay one. Never throws.
     /// </summary>
-    public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public AdvanceResult ApplyOutcome(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        ApplyOutcome(snapshot, trigger, input, Facts.None);
+
+    /// <summary>Applies an invoked train's outcome with what its rules may read besides the context and the output. Never throws.</summary>
+    public AdvanceResult ApplyOutcome(
+        Snapshot snapshot,
+        string trigger,
+        JsonNode? input,
+        Facts facts
+    )
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (EventPlanner.TooDeep(snapshot, input) is { } tooDeep)
@@ -349,7 +381,7 @@ public sealed class IrMachine
         return Guarded(() =>
         {
             var chosen = outcome.Edges.FirstOrDefault(e =>
-                Passes(e.Guard, snapshot.Context, input)
+                Passes(e.Guard, snapshot.Context, input, facts)
             );
             if (chosen is null)
                 return Rejected(
@@ -420,7 +452,11 @@ public sealed class IrMachine
     }
 
     /// <summary>Whether a client's <paramref name="trigger"/> fires from the snapshot with <paramref name="input"/>. Never throws.</summary>
-    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null)
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input = null) =>
+        CanFire(snapshot, trigger, input, Facts.None);
+
+    /// <summary>Whether a client's <paramref name="trigger"/> fires, with what its rules may read besides the context and the input. Never throws.</summary>
+    public bool CanFire(Snapshot snapshot, string trigger, JsonNode? input, Facts facts)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         if (!_states.Contains(snapshot.State) || !_triggers.Contains(trigger))
@@ -432,7 +468,7 @@ public sealed class IrMachine
             return _transitions.Exists(t =>
                 string.Equals(t.From, snapshot.State, StringComparison.Ordinal)
                 && string.Equals(t.Trigger, trigger, StringComparison.Ordinal)
-                && Passes(t.Guard, snapshot.Context, input)
+                && Passes(t, snapshot.Context, input, facts)
             );
         }
         catch (Exception)
@@ -501,14 +537,22 @@ public sealed class IrMachine
         && !_outcomes.ContainsKey(trigger)
         && !_timers.Values.Any(t => string.Equals(t.Trigger, trigger, StringComparison.Ordinal));
 
-    private bool NamesUnhandled(Rule? rule) =>
+    private bool NamesUnhandled(Rule? rule, bool clock) =>
         rule switch
         {
             Rule.Custom c => !_guards.ContainsKey(c.Name),
-            Rule.All a => a.Rules.Any(NamesUnhandled),
-            Rule.Any a => a.Rules.Any(NamesUnhandled),
-            _ => false,
+            Rule.All a => a.Rules.Any(r => NamesUnhandled(r, clock)),
+            Rule.Any a => a.Rules.Any(r => NamesUnhandled(r, clock)),
+            // A plan has no time of the move, and no lookup, to read; a client's clock gives it the time.
+            _ => clock ? Rules.LookupNames(rule).Any() : Rules.ReadsFacts(rule),
         };
+
+    /// <summary>
+    /// Whether every edge out of <paramref name="state"/> on <paramref name="trigger"/> that rests on what this machine
+    /// lacks rests on the time of the move alone, and one does: a client with a clock predicts it with the clock, to
+    /// show, and sends no prediction, since the server decides with its own.
+    /// </summary>
+    internal bool Clocked(string state, string trigger) => _clocked.Contains((state, trigger));
 
     // ── The engine ─────────────────────────────────────────────────────────────────────────────
 
@@ -658,8 +702,29 @@ public sealed class IrMachine
         return null;
     }
 
-    private bool Passes(Rule? guard, JsonObject context, JsonNode? input) =>
-        guard is null || RuleEvaluator.Evaluate(guard, context, input, _guards);
+    private bool Passes(Rule? guard, JsonObject context, JsonNode? input, Facts facts) =>
+        guard is null || RuleEvaluator.Evaluate(guard, context, input, _guards, facts);
+
+    // An edge is taken when its guard and every one of its checks hold.
+    private bool Passes(Edge edge, JsonObject context, JsonNode? input, Facts facts) =>
+        !Failure(edge, context, input, facts).Failed;
+
+    // Whether the edge's guard or a check fails, and what the refusal then says: the guard's message when the guard
+    // failed, else the failing check's. Stops at the first failure.
+    private (bool Failed, string? Message) Failure(
+        Edge edge,
+        JsonObject context,
+        JsonNode? input,
+        Facts facts
+    )
+    {
+        if (!Passes(edge.Guard, context, input, facts))
+            return (true, edge.GuardMessage);
+        foreach (var (rule, message) in edge.Checks)
+            if (!Passes(rule, context, input, facts))
+                return (true, message);
+        return (false, null);
+    }
 
     private JsonObject Reduce(Reduction? reduction, JsonObject context, JsonNode? input) =>
         reduction is null
@@ -730,15 +795,39 @@ public sealed class IrMachine
 
     // ── Reading the IR ─────────────────────────────────────────────────────────────────────────
 
-    private static Edge ReadEdge(JsonObject t, string from, string trigger) =>
-        new(
+    private static Edge ReadEdge(JsonObject t, string from, string trigger)
+    {
+        // A check follows a guard with a message: written any other way, the C# builder would read the first check as
+        // the guard, and the machine would export a different IR than it was built from.
+        if (t["checks"] is not null && (t["guard"] is null || t["guardMessage"] is null))
+            throw new InvalidOperationException(
+                $"The transition {from} --{trigger}--> has checks but no guard and guardMessage before them."
+            );
+        if (t["checks"] is JsonArray { Count: 0 })
+            throw new InvalidOperationException(
+                $"The transition {from} --{trigger}--> has an empty checks list."
+            );
+        return new(
             from,
             trigger,
             Text(t["to"], "to"),
             t["guard"] is JsonObject guard ? ReadRule(guard) : null,
             t["guardMessage"] is JsonValue message ? message.GetValue<string>() : null,
+            t["checks"] is JsonArray checks
+                ? checks
+                    .Select(c =>
+                    {
+                        var check = c.NotNull().AsObject();
+                        return (
+                            ReadRule(check["rule"].NotNull().AsObject()),
+                            Text(check["message"], "message")
+                        );
+                    })
+                    .ToList()
+                : [],
             t["reduce"] is JsonObject reduce ? ReadReduction(reduce) : null
         );
+    }
 
     private static Dictionary<string, T> Map<T>(JsonNode? node, Func<JsonObject, T> read)
     {
@@ -796,7 +885,7 @@ public sealed class IrMachine
             FieldType(Text(f["type"], "type")),
             f["nullable"]?.GetValue<bool>() ?? false,
             (f["constraints"] as JsonArray ?? [])
-                .Select(c => ReadRule(c.NotNull().AsObject()))
+                .Select(c => ReadTimeless(c.NotNull().AsObject()))
                 .ToList()
         )
         {
@@ -826,6 +915,7 @@ public sealed class IrMachine
         {
             "context" => RuleSource.Context,
             "input" => RuleSource.Input,
+            "lookup" => RuleSource.Lookup,
             var other => throw new FormatException($"'{other}' is not a rule source."),
         };
         var field = FieldName(r["field"], "field");
@@ -864,8 +954,33 @@ public sealed class IrMachine
                 r["value"].NotNull().GetValue<bool>()
             ),
             "arrayOf" => new Rule.ArrayOf(source, field, FieldType(Text(r["type"], "type"))),
+            "age" => ReadAge(source, field, r),
             _ => throw new FormatException($"'{kind}' is not a rule."),
         };
+    }
+
+    // A rule that must hold whatever the move: a state's requirement or a field's constraint, which a stored snapshot
+    // is read against long after its move, so it may not read the time of one or a value looked up for one.
+    private static Rule ReadTimeless(JsonObject r)
+    {
+        var rule = ReadRule(r);
+        return Rules.ReadsFacts(rule)
+            ? throw new FormatException(
+                "A state's requirement or a field's constraint compares an age or reads a lookup, which belong to one "
+                    + "move; it holds at any time, so it may not."
+            )
+            : rule;
+    }
+
+    // An age compared with a duration of days, hours, minutes and seconds: a month or a year has no fixed length.
+    private static Rule.Age ReadAge(RuleSource source, string field, JsonObject r)
+    {
+        var text = Text(r["value"], "value");
+        return IsoDuration.TryParse(text, out var duration)
+            ? new Rule.Age(source, field, Op(r["op"]), duration)
+            : throw new FormatException(
+                $"An age is compared with '{text}', which is not a duration of days, hours, minutes and seconds."
+            );
     }
 
     private static List<Rule> ReadRules(JsonNode? node) =>

@@ -3,8 +3,10 @@ import Link from "next/link";
 const REPO = "https://github.com/TraxSharp/Trax";
 
 export interface SampleSourceProps {
-  /** The sample's folder under samples/ in Trax.Samples, such as "Recovery". */
+  /** The sample's folder under `root` in Trax.Samples, such as "Recovery". */
   folder: string;
+  /** The folder in Trax.Samples that holds it: "samples" unless said otherwise ("book" for the shop). */
+  root?: string;
   /** The files a reader should open first, relative to the sample's folder. */
   files: { path: string; label: string }[];
   /** The sample's page under traxsharp.net/docs. */
@@ -17,11 +19,12 @@ export interface SampleSourceProps {
  * Under every sample on the landing page, folded: where its real code lives and how to start it yourself. The demo
  * above it is a recording or the sample's own files; this is the code that made it.
  */
-export default function SampleSource({ folder, files, docs, run }: SampleSourceProps) {
-  const tree = `${REPO}/tree/main/Trax.Samples/samples/${folder}`;
+export default function SampleSource({ folder, root = "samples", files, docs, run }: SampleSourceProps) {
+  const path = `${root}/${folder}`;
+  const tree = `${REPO}/tree/main/Trax.Samples/${path}`;
   // A file's name, or its folder and name when another listed file has the same name (two Program.cs).
-  const nameOf = (path: string) => {
-    const parts = path.split("/");
+  const nameOf = (file: string) => {
+    const parts = file.split("/");
     const name = parts[parts.length - 1];
     const shared = files.filter((f) => f.path.endsWith(`/${name}`) || f.path === name).length > 1;
     return shared && parts.length > 1 ? parts.slice(-2).join("/") : name;
@@ -30,7 +33,7 @@ export default function SampleSource({ folder, files, docs, run }: SampleSourceP
     <details className="group mt-4 rounded-lg border border-border bg-bg-secondary text-sm">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-text-secondary hover:text-text-primary">
         <span>
-          The real code: <span className="font-mono text-xs">samples/{folder}</span>, and how to run it
+          The real code: <span className="font-mono text-xs">{path}</span>, and how to run it
         </span>
         <span aria-hidden="true" className="text-text-muted transition-transform group-open:rotate-90">
           &rsaquo;
@@ -43,7 +46,7 @@ export default function SampleSource({ folder, files, docs, run }: SampleSourceP
           {files.map((f) => (
             <li key={f.path} className="flex flex-wrap items-baseline gap-x-2">
               <a
-                href={`${REPO}/blob/main/Trax.Samples/samples/${folder}/${f.path}`}
+                href={`${REPO}/blob/main/Trax.Samples/${path}/${f.path}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-mono text-xs text-accent hover:text-accent-hover"
@@ -61,7 +64,7 @@ export default function SampleSource({ folder, files, docs, run }: SampleSourceP
             rel="noopener noreferrer"
             className="font-medium text-accent hover:text-accent-hover"
           >
-            samples/{folder} on GitHub &rarr;
+            {path} on GitHub &rarr;
           </a>
           <Link href={docs} className="text-text-secondary hover:text-text-primary">
             Read the sample &rarr;

@@ -4,6 +4,7 @@ import SampleSource, { type SampleSourceProps } from "./SampleSource";
 // A home page section that shows one sample: its heading and a short paragraph, the sample's demo in place of a
 // diagram, then where the sample's code is. Wider than the text-only sections, so a demo fits a laptop screen.
 export default function DemoSection({
+  id,
   title,
   intro,
   links,
@@ -11,6 +12,8 @@ export default function DemoSection({
   children,
   after,
 }: {
+  /** The section's anchor, for a link from elsewhere on the page. */
+  id?: string;
   title: string;
   intro: React.ReactNode;
   links: { href: string; label: string }[];
@@ -21,7 +24,7 @@ export default function DemoSection({
   after?: React.ReactNode;
 }) {
   return (
-    <section className="border-b border-border py-24">
+    <section id={id} className="scroll-mt-20 border-b border-border py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-8">
         <h2 className="text-2xl font-semibold text-text-primary">{title}</h2>
         <div className="mt-3 max-w-3xl space-y-3 text-text-secondary">{intro}</div>

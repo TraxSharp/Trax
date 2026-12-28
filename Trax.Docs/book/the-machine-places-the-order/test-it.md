@@ -94,7 +94,13 @@ public class TakePaymentJunctionTests
                     NullLogger<TakePaymentJunction>.Instance
                 );
                 return await junction
-                    .Run((Ada, Order, Cart, new StockReservation(Guid.NewGuid())))
+                    .Run(
+                        Ada,
+                        Order,
+                        Cart,
+                        new StockReservation(Guid.NewGuid()),
+                        CancellationToken.None
+                    )
                     .ConfigureAwait(false);
             }
         }
@@ -187,7 +193,7 @@ public class ConfirmOrderJunctionTests
                 db,
                 NullLogger<ConfirmOrderJunction>.Instance,
                 new FakeTimeProvider()
-            ).Run((new Customer("TraxJwt:ada"), cart, payment));
+            ).Run(new Customer("TraxJwt:ada"), cart, payment, CancellationToken.None);
 
             output.TransactionId.Should().Be("tx_test");
         }
@@ -208,24 +214,19 @@ The train test no longer looks for the receipt link in the output, which no long
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shopfront.Auth;
-using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Fraud;
 using Shopfront.Payments;
 using Shopfront.Trains.PlaceOrder;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Api.Auth;
+using Trax.Api.GraphQL.Testing;
 using Trax.Core.Decisions;
 using Trax.Core.Exceptions;
 using Trax.Core.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Enums;
-using Trax.Effect.Extensions;
 using Trax.Effect.Models.Metadata;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
@@ -234,31 +235,27 @@ public class PlaceOrderTrainTests
 {
     private const string Ada = "TraxJwt:ada";
 
-    private ServiceProvider? _provider;
+    private TrainTestHost? _host;
 
     private async Task Build(Action<IServiceCollection>? replace = null)
     {
         await TestDatabase.Reset().ConfigureAwait(false);
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddShopfront(TestDatabase.ConnectionString);
         // The caller a signed-in request would have given the run.
-        services.AddScoped(_ => new TraxPrincipal(Ada, "ada", [Roles.Customer]));
-        services.AddScoped<IShopfrontCaller>(_ => TestCaller.Customer(Ada));
-        replace?.Invoke(services);
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory().SaveTrainParameters())
-                .AddMediator(typeof(IPlaceOrderTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
+        _host = TrainTestHost
+            .For<IPlaceOrderTrain>(services =>
+            {
+                services.AddShopfront(TestDatabase.ConnectionString);
+                replace?.Invoke(services);
+            })
+            .As("ada", Roles.Customer)
+            .Build();
     }
 
     [TearDown]
     public async ValueTask DisposeTheContainer()
     {
-        if (_provider is not null)
-            await _provider.DisposeAsync().ConfigureAwait(false);
+        if (_host is not null)
+            await _host.DisposeAsync().ConfigureAwait(false);
     }
 
     // A payment token no other test uses, to find this run's record among any others.
@@ -272,7 +269,7 @@ public class PlaceOrderTrainTests
     {
         await Build();
         var token = NewToken();
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var output = await bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG"));
 
@@ -289,7 +286,7 @@ public class PlaceOrderTrainTests
     {
         await Build();
         var token = NewToken();
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "MUG", 9));
 
@@ -303,7 +300,7 @@ public class PlaceOrderTrainTests
     {
         var decider = new ScriptedDecider().YesNo<LooksFraudulent>(0.9);
         await Build(services => services.AddSingleton<IDecider>(decider));
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"), decider.LastToken);
 
@@ -320,7 +317,7 @@ public class PlaceOrderTrainTests
     {
         await Build();
         var token = NewToken();
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () => bus.RunAsync<PlaceOrderOutput>(Order(token, "CAP"));
 
@@ -335,7 +332,7 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_Declined_FailsAtTakePaymentAndStoresNoOrder()
     {
         await Build();
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var act = () =>
             bus.RunAsync<PlaceOrderOutput>(Order(FakePaymentProvider.DeclinedToken, "MUG"));
@@ -353,7 +350,7 @@ public class PlaceOrderTrainTests
     public async Task RunAsync_FifthCharge_TimesOutAsTransient()
     {
         await Build();
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
         for (var i = 0; i < 4; i++)
             await bus.RunAsync<PlaceOrderOutput>(Order(NewToken(), "MUG"));
         var token = NewToken();
@@ -368,7 +365,7 @@ public class PlaceOrderTrainTests
 
     private async Task<Metadata> RunForAsync(string paymentToken)
     {
-        var scope = _provider.NotNull().CreateAsyncScope();
+        var scope = _host.NotNull().Services.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))
         {
             var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
@@ -399,8 +396,16 @@ checkout's owner, and the run's end moves the checkout, to `Placed` with the ord
 `Failed`, from where the customer retries without being charged twice. A placed order's parcel is
 a machine of its own that the checkout waits on.
 
-The next chapter, the last on machines, writes returns as a Gherkin feature and derives their
-machine from it instead of writing a class.
+Both machines so far are C# classes you wrote by hand: the states and triggers as enums, the
+context as records, and `Configure` saying, move by move, who may make it, the guard and its
+message, what it writes and where it goes. The tests that say what checkout should do are C# too,
+written beside it. Each part of the shop's behaviour is said twice, once in the class and once in
+the tests.
+
+The next chapter, the last on machines, writes returns the other way. The behaviour is written
+once, as scenarios in plain words, and Trax derives the machine from them: the same states, moves,
+guards and grants a class would have given, served the same way. The same scenarios are the
+machine's tests. Checkout stays the class it is; a shop can hold machines of both kinds.
 
 ## SDK Reference
 

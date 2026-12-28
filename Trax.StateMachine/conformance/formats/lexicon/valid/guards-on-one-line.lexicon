@@ -1,0 +1,24 @@
+Version: 1
+
+Actor: customer "a customer"
+  Any signed-in
+
+# A move that needs two guards names both on one line, the first tried first.
+Machine: return
+  Owned by: customer
+  Started by: "has a return"
+
+  State: Draft "is a draft"
+  State: Sent  "is sent"
+
+  Trigger: Send "sends {subject} because {reason}"
+    Input: reason is a string
+    Keeps
+    Guarded by: hasReason, shortReason
+
+  Guard: hasReason when input reason is not empty
+    Holds: "gives a reason"
+    Fails: "gives no reason"
+  Guard: shortReason when input reason is at most 200 characters long
+    Holds: "gives a short reason"
+    Fails: "gives a reason that is too long"

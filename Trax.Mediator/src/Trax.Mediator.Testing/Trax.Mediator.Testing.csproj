@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Trax.Mediator.Testing</AssemblyName>
     <Authors>Theauxm,mark-keaton</Authors>
-    <PackageDescription>Architecture-guard checkers for Trax .NET trains: every ServiceTrain has its companion I{Name} interface. Framework-agnostic: returns offender lists you assert on.</PackageDescription>
+    <PackageDescription>Test support for Trax .NET trains: TrainTestHost, which builds a train's container with in-memory effects in one statement, and the architecture guard that every ServiceTrain has its companion I{Name} interface, which returns offender lists you assert on.</PackageDescription>
     <PackageTags>trax;dotnet;testing;architecture;guards;trains;mediator</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
@@ -16,6 +16,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../Trax.Core/src/Trax.Core.Testing/Trax.Core.Testing.csproj" />
+    <ProjectReference Include="../Trax.Mediator/Trax.Mediator.csproj" />
+    <ProjectReference Include="../../../Trax.Effect/src/Trax.Effect.Data.InMemory/Trax.Effect.Data.InMemory.csproj" />
+    <ProjectReference Include="../../../Trax.Effect/src/Trax.Effect.Provider.Parameter/Trax.Effect.Provider.Parameter.csproj" />
     <PackageReference Include="NUnit" />
   </ItemGroup>
 </Project>

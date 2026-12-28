@@ -15,6 +15,8 @@ source:
   - Trax.Api/src/Trax.Api.GraphQL/Authorization/TraxGraphQLAuthPolicyValidator.cs
   - Trax.Api/src/Trax.Api.Auth.ApiKey/DemoApiKeyEnvironmentValidator.cs
   - Trax.Api/src/Trax.Api.Auth.Jwt/DemoJwtKeyEnvironmentValidator.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/TraxDevTokenIssuerEnvironmentValidator.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/JwtAuthServiceCollectionExtensions.Configuration.cs
   - Trax.Mediator/src/Trax.Mediator/Services/TrainAuthorization/AuthorizationRegistrationValidator.cs
   - Trax.Api/src/Trax.Api.Dashboard/Extensions/ApiDashboardEndpointExtensions.cs
   - Trax.Api/src/Trax.Api.Dashboard/Configuration/TraxApiDashboardOptions.cs
@@ -100,6 +102,8 @@ Roles are never checked at startup: Trax has no list of the roles that can exist
 | `AddTraxTailscaleAuth` with a default CORS policy that lets any origin in (`AllowAnyOrigin()`, or a predicate that admits an origin nobody serves) | Host start | `AddTraxTailscaleAuth() signs in whoever's device sent a request, and the default CORS policy lets any origin in ...` | Name the origins with `WithOrigins(...)`. See [AddTraxTailscaleAuth](/docs/sdk-reference/api-auth/add-trax-tailscale-auth#the-login-is-an-ambient-credential) |
 | `AddTraxTailscaleAuth` with an `AllowedOrigins` value that is not an origin | Host start | `AddTraxTailscaleAuth() AllowedOrigins holds a value that is not an origin ...` | Give a scheme and host, with a port if it is not the default: `https://app.example.com`. See [AddTraxTailscaleAuth](/docs/sdk-reference/api-auth/add-trax-tailscale-auth) |
 | A JWT bearer scheme whose signing key contains `do-not-use-in-production`, outside Development, however the key was set | Host start | `The JWT bearer scheme '<scheme>' validates tokens with a signing key containing 'do-not-use-in-production', ...` | Load the key from a secret store, or `UseAuthority(...)` |
+| `AddTraxJwtAuth(configuration, environment)` outside Development with `Auth:Authority` or `Auth:Audience` unset | The builder call | `Auth:Authority is not set, and the environment is '<environment>'. ...` | Set both settings for the identity provider |
+| A `TraxDevTokenIssuer` registered, outside Development: `AddTraxJwtAuth(configuration, environment)` was given an environment other than the host's | Host start | `The Development token issuer is registered, and the environment is '<environment>'. ...` | Pass the host's own `builder.Environment` |
 | A JWT bearer scheme that fetches its authority's metadata and keys without requiring HTTPS (`AllowHttpMetadata()`, or `RequireHttpsMetadata = false` however it was set), outside Development | Host start | `The JWT bearer scheme '<scheme>' fetches its authority's metadata and signing keys without requiring HTTPS ...` | Serve the authority over HTTPS and remove `AllowHttpMetadata()`. See [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth#http-metadata-starts-only-in-development) |
 | The same for an OpenID Connect scheme and its provider | Host start | `The OpenID Connect scheme '<scheme>' fetches its provider's metadata and signing keys without requiring HTTPS ...` | Serve the provider over HTTPS and remove `AllowHttpMetadata()`. See [AddTraxOidcAuth](/docs/sdk-reference/api-auth/add-trax-oidc-auth) |
 
@@ -196,6 +200,7 @@ are not among them.
 | `DemoApiKeyEnvironmentValidator` | Credentials: a demo API key outside Development |
 | `ShortApiKeyEnvironmentValidator` | Credentials: an API key shorter than 32 characters outside Development |
 | `DemoJwtKeyEnvironmentValidator` | Credentials: a demo JWT signing key outside Development |
+| `TraxDevTokenIssuerEnvironmentValidator` | Credentials: the Development token issuer outside Development |
 | `HttpMetadataJwtEnvironmentValidator` | Credentials: JWT metadata over HTTP outside Development |
 | `HttpMetadataOidcEnvironmentValidator` | Credentials: OpenID Connect metadata over HTTP outside Development |
 | `TailscaleTrustValidator` | Credentials: every `AddTraxTailscaleAuth` refusal |

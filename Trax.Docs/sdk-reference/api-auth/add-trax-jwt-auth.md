@@ -14,6 +14,11 @@ source:
   - Trax.Api/src/Trax.Api.Auth.Jwt/DefaultJwtPrincipalResolver.cs
   - Trax.Api/src/Trax.Api.Auth.Jwt/JwtTokenInput.cs
   - Trax.Api/src/Trax.Api.Auth.Jwt/DemoJwtKeyEnvironmentValidator.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/JwtAuthServiceCollectionExtensions.Configuration.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/TraxDevTokenIssuer.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/TraxDevTokenEndpoints.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/TraxDevTokenRequest.cs
+  - Trax.Api/src/Trax.Api.Auth.Jwt/TraxDevTokenIssuerEnvironmentValidator.cs
 ---
 
 # AddTraxJwtAuth
@@ -25,6 +30,11 @@ Extension methods on `IServiceCollection`, declared on `JwtAuthServiceCollection
 ## Signatures
 
 ```csharp fragment
+public static AuthenticationBuilder AddTraxJwtAuth(
+    this IServiceCollection services,
+    IConfiguration configuration,
+    IHostEnvironment environment);
+
 public static AuthenticationBuilder AddTraxJwtAuth(
     this IServiceCollection services,
     string authority,
@@ -70,12 +80,32 @@ public sealed class JwtBuilder
 }
 
 public sealed record JwtTokenInput(ClaimsPrincipal Principal, SecurityToken SecurityToken);
+
+public sealed class TraxDevTokenIssuer
+{
+    public const string DevelopmentIssuer = "trax-dev";
+    public const string DevelopmentAudience = "trax-dev";
+    public static readonly TimeSpan Lifetime; // one hour
+    public string Issuer { get; }
+    public string Audience { get; }
+    public string Mint(string name, params string[] roles);
+}
+
+public static class TraxDevTokenEndpoints
+{
+    public const string DefaultPattern = "/dev/token";
+    public static IEndpointConventionBuilder? MapTraxDevTokens(
+        this IEndpointRouteBuilder endpoints,
+        string pattern = "/dev/token");
+}
 ```
 
 ## Parameters
 
 | Parameter | Type | Description |
 |---|---|---|
+| `configuration` | `IConfiguration` | Read for `Auth:Authority` and `Auth:Audience`. See [From configuration](#from-configuration). |
+| `environment` | `IHostEnvironment` | The host's environment. Only `Development` gets the token issuer. |
 | `authority` | `string` | The OIDC issuer URL whose discovery document and JWKS the handler fetches. `AddTraxJwtAuth(authority, audience)` is `AddTraxJwtAuth(jwt => jwt.UseAuthority(authority, audience))`. |
 | `audience` | `string` | The expected `aud`. |
 | `configure` | `Action<JwtBuilder>` | Configures the scheme. Exactly one key source is required. |
@@ -112,6 +142,35 @@ The `AuthenticationBuilder` from `services.AddAuthentication()`, for chaining fu
 The scheme validates issuer, audience, lifetime and signing key, and requires a signed token with an expiry. It also pins the token's `alg` to the key's family: a symmetric key (`UseSymmetricKey`, or a `SymmetricSecurityKey` or `oct` JSON web key passed to `UseSigningKey`) accepts `HS256`, `HS384` and `HS512`; any other key, and an authority's JWKS, accepts `RS256`/`384`/`512`, `PS256`/`384`/`512` and `ES256`/`384`/`512`. A token signed with anything else is refused. Set `ValidAlgorithms` in `CustomizeTokenValidation` to narrow or replace the list. `UseAuthority` and an explicit key (`UseSymmetricKey`, `UseSigningKey`) are exclusive: registering neither or both throws `InvalidOperationException` from `AddTraxJwtAuth`. A null or blank `schemeName` throws `ArgumentException`.
 
 A principal this scheme authenticates carries the id `TraxJwt:{sub}` on the default scheme, or `{schemeName}:{sub}` on a named one. See [Qualified principal ids](/docs/migration-guides/qualified-principal-ids).
+
+### From configuration
+
+`AddTraxJwtAuth(configuration, environment)` is the one call most hosts need, under `JwtDefaults.SchemeName`.
+
+| Environment | What it registers |
+|---|---|
+| Development | A `TraxDevTokenIssuer` (singleton) with an HMAC key made at random when the process starts, and the scheme accepting only its tokens: issuer `trax-dev`, audience `Auth:Audience` or `trax-dev`. `Auth:Authority` is not read. |
+| Any other, an unset one included (ASP.NET Core reads that as Production) | `AddTraxJwtAuth(Auth:Authority, Auth:Audience)`. Throws `InvalidOperationException`, naming the setting, when either is missing or blank. |
+
+The issuer's key differs in every process, so a token minted by one run of the host, or by another host, is refused by the next; no key is published anywhere to copy. The key carries `do-not-use-in-production`, so the demo-key check below also refuses it outside Development, and a host holding a `TraxDevTokenIssuer` outside Development (it passed an environment other than its own) is refused at startup by a check of its own.
+
+`Mint(name, roles)` returns a token good for `Lifetime` (one hour) with `sub` and `name` set to `name` and one `role` claim per role. A name or role that is not 1 to 64 letters, digits, dashes or underscores, or more than 16 roles, throws `ArgumentException`. A test resolves the issuer from the host's services and mints through it:
+
+```csharp compile
+var token = app.Services.GetRequiredService<TraxDevTokenIssuer>().Mint("ada", "staff");
+```
+
+`MapTraxDevTokens(pattern)` maps `POST /dev/token` in Development: the body `{ "name": "ada", "roles": ["staff"] }` returns `{ "token": "…" }`, anonymous; a name or role `Mint` refuses is a 400 with `{ "error": "…" }`. In any other environment, or with no `IHostEnvironment` registered, it maps nothing and returns `null`, so the host calls it without checking the environment. In Development without the issuer registered it throws `InvalidOperationException`.
+
+```csharp compile
+builder.Services.AddTraxJwtAuth(builder.Configuration, builder.Environment);
+builder.Services.AddAuthorization();
+
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapTraxDevTokens();
+```
 
 ### Authentication results
 
@@ -161,6 +220,7 @@ With `Trax.Api.GraphQL` present and a scheme registered under `JwtDefaults.Schem
 | The scheme's policy, and the scheme in `TraxAuthPolicy` | |
 | [`TraxPrincipal` and `TraxCaller`](/docs/sdk-reference/api-auth/add-trax-principal-accessor), through `AddTraxPrincipalAccessor()` | Scoped |
 | The demo-key startup check | Hosted service, registered once |
+| `TraxDevTokenIssuer` and its environment check, from `AddTraxJwtAuth(configuration, environment)` in Development only | Singleton, hosted service |
 | The HTTP-metadata startup check | Hosted service, registered once |
 | The NO WARRANTY startup log | Hosted service, registered once |
 

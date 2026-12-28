@@ -405,7 +405,9 @@ type OrderReturnMachineResult {
 enum OrderReturnMachineState {
   Accepted
   Checking
+  Declined
   Draft
+  Refunding
   Refused
   Unchecked
 }
@@ -425,7 +427,7 @@ type OrdersConnection {
   "A list of edges."
   edges: [OrdersEdge!]
   "A flattened list of the nodes."
-  nodes: [Order]
+  nodes: [Order!]
   "Identifies the total count of items in the connection."
   totalCount: Int!
 }
@@ -435,7 +437,7 @@ type OrdersEdge {
   "A cursor for use in pagination."
   cursor: String!
   "The item at the end of the edge."
-  node: Order
+  node: Order!
 }
 
 "Information about pagination in a connection."
@@ -502,7 +504,7 @@ type ProductsConnection {
   "A list of edges."
   edges: [ProductsEdge!]
   "A flattened list of the nodes."
-  nodes: [Product]
+  nodes: [Product!]
   "Identifies the total count of items in the connection."
   totalCount: Int!
 }
@@ -512,7 +514,7 @@ type ProductsEdge {
   "A cursor for use in pagination."
   cursor: String!
   "The item at the end of the edge."
-  node: Product
+  node: Product!
 }
 
 """
@@ -632,7 +634,7 @@ type ReturnsOrderReturnRow {
 
 "The view 'returns': what it reads, for the caller."
 type ReturnsView {
-  "The caller's own instances of 'order-return'."
+  "The instances of 'order-return' the caller may read: their own, and every owner's for a role the machine is read by."
   orderReturn: [ReturnsOrderReturnRow!]!
 }
 

@@ -121,7 +121,9 @@ The IR's shape is versioned as a whole, apart from any machine's `version`: the 
 exporter and every engine declare (`irFormatVersion` in the TypeScript engine, `IR_FORMAT_VERSION` in the Rust one,
 held equal to the exporter's and to the schema's `$id` by a test). It changes only when the IR gains something an engine reading the previous format would misread or ignore,
 not with every release. The exported `<machine>.ir.json` does not carry it, so it moves no committed IR and no
-schema hash. A twin generated with specifier imports records it as `irFormat` in the IR it embeds, and the installed
+schema hash. A twin generated with specifier imports records, as `irFormat` in the IR it embeds, the oldest format that
+holds that IR: format 1 unless the machine uses something format 2 added (a transition's `checks`, the `age` rule, a
+`lookup` source), so a twin of a machine that uses none of them still runs on an engine that reads only format 1. The installed
 `@traxsharp/state-machine` refuses, when the twin is imported, a format newer than it reads or older than it still
 reads, saying whether to upgrade the package or regenerate. The C# `IrMachine` and the Rust engine refuse the same
 formats, and an `irFormat` that is not a number. An IR without `irFormat` is not checked.
@@ -148,15 +150,16 @@ Each transition carries its structure plus its guard and reducer as data:
 | `from` / `trigger` / `to` | string | always |
 | `guard` | rule | the edge has a declarative guard (`When(Rule)`); absent when the edge has no guard |
 | `guardMessage` | string | `Because(...)` was set |
+| `checks` | array of `{ "rule": <rule>, "message": <string> }` | the edge has more conditions after its guard (a `When(...).Because(...)` after the first). Each needs `guard` and `guardMessage` before it. The edge is taken when the guard and every check hold; a `GUARD_FAILED` refusal carries `guardMessage` when the guard failed, else the message of the first check that failed |
 | `reduce` | reduction | the edge has a declarative reducer (`Reduce(Reduction)`); absent when the edge has no reducer, which means the context is kept |
 | `effect` | object | the edge binds `RunsOnce<T>`; `{ "keyPrefix": <string> }`. The effect's type is not exported: the IR reaches every client |
 
 A rule is a tagged object keyed by `rule` (`present`, `absent`, `ofType`, `nonEmpty`, `oneOf`, `compare`,
-`count`, `length`, `boolEquals`, `arrayOf`, `all`, `any`, `custom`); a reduction is keyed by `reduce` (`keep`,
+`count`, `length`, `boolEquals`, `arrayOf`, `age`, `all`, `any`, `custom`); a reduction is keyed by `reduce` (`keep`,
 `clear`, `reset`, `set`, `custom`).
 See the [data model](/docs/sdk-reference/statemachine-api/declarative-data-model) for each shape.
 
-A rule on a field carries `source` (`"context"` or `"input"`) and `field` (the member's JSON name: its
+A rule on a field carries `source` (`"context"`, `"input"` or `"lookup"`) and `field` (the member's JSON name: its
 `[JsonPropertyName]` when it has one, else its name in camelCase). `compare`, `count`
 and `length` add `op` and a numeric `value`; `op` is `gt`, `gte`, `lt`, `lte` or `eq`. `compare` reads the number
 itself, `count` an array's length and `length` a string's:
@@ -165,6 +168,19 @@ itself, `count` an array's length and `length` a string's:
 { "rule": "compare", "source": "input", "field": "rank", "op": "lt", "value": 13 }
 { "rule": "count", "source": "context", "field": "items", "op": "gte", "value": 1 }
 ```
+
+`age` compares the time from a date-time with a zone (`2026-11-20T12:00:00Z`, `...+01:00`) to the time of the move
+with a duration of days, hours, minutes and seconds (`P30D`, `PT12H`), to the tick: it holds within 30 days of
+delivery as `{ "rule": "age", "source": "context", "field": "deliveredAt", "op": "lte", "value": "P30D" }`. A
+date-time without a zone names no instant, so the rule is false; a month or a year has no fixed length, so a reader
+refuses one. The time of the move is not in the snapshot: the server passes its own, a twin the device's. With none,
+the rule counts as failed, and a plan treats it as a custom rule with no handler, leaving the move to the server. A
+state's requirement and a field's constraint hold at any time, so a reader refuses an `age` in either.
+
+A rule with `"source": "lookup"` reads, by its `field`, the value a named lookup gave for the move: a value the
+server fetches before it (the order's delivery time for a return) and that the snapshot does not hold. The server
+passes the values with the move; a twin has none, so such a rule counts as failed there, a plan leaves the move to the
+server, and a state's requirement or a field's constraint may not read one.
 
 A `set` reduction is a list of steps, each writing one context field. A step's `value` is either an input field
 (`{ "input": <field> }`, from `.FromInput(...)`) or a constant (`{ "const": <JSON value> }`, from `.ToValue(...)`):

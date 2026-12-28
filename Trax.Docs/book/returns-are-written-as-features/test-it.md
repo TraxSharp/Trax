@@ -34,9 +34,11 @@ returns.feature:55 A check called off leaves the return unchecked  passed
 
 It runs on the committed files, so it tests what the hub serves, and answers as the hub does,
 access included. The train is not run: each outcome answers with the output its `when` pins,
-`accepted` true or false. The test project runs the same, and checks that the committed machine,
-`access.txt` and `glossary.json` are what the feature and the lexicon derive today. It reads the lexicon with the
-train's assembly, so the `Returns:` line is also checked against `ReturnOrderOutput`:
+`accepted` true or false. The test project runs the same. `CommittedMachines.AssertCurrentAsync`
+derives the features again and fails, naming the file, when the committed machine, `host.json`,
+`access.txt` or `glossary.json` differs from what the feature and the lexicon derive today. It
+reads the lexicon with the train's assembly, so the `Returns:` line is also checked against
+`ReturnOrderOutput`:
 
 `tests/Shopfront.Tests/UnitTests/ReturnFeaturesTests.cs`:
 
@@ -45,6 +47,7 @@ using System.Globalization;
 using Shopfront.Trains.ReturnOrder;
 using Trax.Core.Extensions;
 using Trax.StateMachine.Gherkin;
+using Trax.StateMachine.Testing;
 
 namespace Shopfront.Tests.UnitTests;
 
@@ -108,30 +111,12 @@ public class ReturnFeaturesTests
     }
 
     [Test]
-    public async Task TheCommittedMachines_AreWhatTheFeaturesDerive()
-    {
-        var derived = FeatureMachines.Derive(Glossary, await FilesAsync().ConfigureAwait(false));
-
-        derived.Succeeded.Should().BeTrue(string.Join('\n', derived.Problems));
-        foreach (var (id, ir) in derived.Irs)
-            (await ReadAsync($"{id}.ir.json").ConfigureAwait(false))
-                .Should()
-                .Be(ir, "run trax machine from-gherkin again");
-        (await ReadAsync("host.json").ConfigureAwait(false))
-            .Should()
-            .Be(derived.Host, "run trax machine from-gherkin again");
-        (await ReadAsync("access.txt").ConfigureAwait(false))
-            .Should()
-            .Be(derived.Access.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
-        (await ReadAsync("glossary.json").ConfigureAwait(false))
-            .Should()
-            .Be(Lexicon.Json.NotNull().TrimEnd('\n'), "run trax machine from-gherkin again");
-    }
-
-    private static async Task<string> ReadAsync(string file) =>
-        (await File.ReadAllTextAsync(Path.Combine(Machines, file)).ConfigureAwait(false))
-            .Replace("\r\n", "\n", StringComparison.Ordinal)
-            .TrimEnd('\n');
+    public Task TheCommittedMachines_AreWhatTheFeaturesDerive() =>
+        CommittedMachines.AssertCurrentAsync(
+            Features,
+            Machines,
+            [typeof(IReturnOrderTrain).Assembly]
+        );
 }
 ```
 
@@ -155,6 +140,7 @@ lexicon's phrases read. There is no step code.
     <PackageVersion Include="Trax.Api.Dashboard" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL" Version="1.69.0" />
     <PackageVersion Include="Trax.Api.GraphQL.PersistedOperations" Version="1.69.0" />
+    <PackageVersion Include="Trax.Api.GraphQL.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Core" Version="1.69.0" />
     <PackageVersion Include="Trax.Core.Testing" Version="1.69.0" />
     <PackageVersion Include="Trax.Effect" Version="1.69.0" />
@@ -225,6 +211,7 @@ lexicon's phrases read. There is no step code.
     <PackageReference Include="NUnit.Analyzers" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Reqnroll.NUnit" />
+    <PackageReference Include="Trax.Api.GraphQL.Testing" />
     <PackageReference Include="Trax.Core.Testing" />
     <PackageReference Include="Trax.Effect.Data.InMemory" />
     <PackageReference Include="Trax.Effect.Data.Testing" />
@@ -249,12 +236,13 @@ One hook starts the hub, reads the lexicon for the bindings, and tells them how 
 `tests/Shopfront.Tests/FeatureHooks.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/FeatureHooks.cs
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
-using Shopfront.Auth;
-using Shopfront.Data;
+using Trax.Core.Extensions;
 using Trax.StateMachine.Gherkin;
 using Trax.StateMachine.Gherkin.Reqnroll;
 
@@ -275,11 +263,7 @@ public sealed class FeatureHooks
     [BeforeTestRun]
     public static async Task StartTheHub()
     {
-        await using (var db = Context())
-        {
-            await db.Database.EnsureDeletedAsync();
-            await db.Database.EnsureCreatedAsync();
-        }
+        await TestDatabase.Reset(Database).ConfigureAwait(false);
 
         hub = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
             host.UseEnvironment("Development").UseSetting("ConnectionStrings:Shopfront", Database)
@@ -288,11 +272,14 @@ public sealed class FeatureHooks
         var features = Path.Combine(AppContext.BaseDirectory, "features");
 
         // The lexicon is read with the trains' records, as the hub reads them.
-        var lexicon = Lexicon.ReadDirectory(
-            features,
-            [typeof(Shopfront.Trains.ReturnOrder.IReturnOrderTrain).Assembly]
-        )!;
+        var lexicon = Lexicon
+            .ReadDirectory(
+                features,
+                [typeof(Shopfront.Trains.ReturnOrder.IReturnOrderTrain).Assembly]
+            )
+            .NotNull();
 
+        var tokens = hub.Services.GetRequiredService<TraxDevTokenIssuer>();
         TraxFeatures.Configure(trax =>
         {
             trax.Host = hub.Services;
@@ -300,10 +287,10 @@ public sealed class FeatureHooks
             trax.Glossary = lexicon.GlossaryOrThrow();
             trax.Credential = (actor, person, scenario) =>
                 new FeatureCredential(
-                    new Dictionary<string, string>
+                    new Dictionary<string, string>(StringComparer.Ordinal)
                     {
                         ["Authorization"] =
-                            "Bearer " + DevJwt.Mint($"{person}-{scenario}", actor.Roles[0], TimeProvider.System),
+                            "Bearer " + tokens.Mint(UserOf(person, scenario), actor.Roles[0]),
                     }
                 );
         });
@@ -312,27 +299,27 @@ public sealed class FeatureHooks
     // The hub hands every job to the worker, and these tests start none: a scenario that waits for
     // the check's answer runs in memory only (ReturnFeaturesTests).
     [BeforeScenario("in-memory")]
-    public static void InMemoryOnly() =>
+    public void InMemoryOnly() =>
         Assert.Ignore("Runs in memory only: no worker answers the check here.");
 
     [AfterTestRun]
     public static async Task StopTheHub()
     {
         if (hub is not null)
-            await hub.DisposeAsync();
+            await hub.DisposeAsync().ConfigureAwait(false);
     }
 
-    private static ShopfrontDbContext Context() =>
-        new(
-            new DbContextOptionsBuilder<ShopfrontDbContext>().UseNpgsql(Database).Options,
-            TestCaller.Staff
-        );
+    // A user of the person's own in this scenario. A token's name is letters, digits and dashes,
+    // and the scenario's id holds its title, so the id goes in as a hash.
+    private static string UserOf(string person, string scenario) =>
+        $"{person}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scenario)))[..16]}";
 }
 ```
 
 - **Each person is a user of their own.** The bindings call `Credential` with the person and the
   scenario, so `Ada` in one scenario is not `Ada` in the next, and no scenario sees another's
-  returns.
+  returns. The token comes from the hub's own Development issuer, `TraxDevTokenIssuer`, the one
+  behind `/dev/token`.
 - **A Given is written through the hub's own store.** It fires nothing. Everything a person does
   goes over GraphQL with their token, so a trigger the hub does not serve them is refused as it
   would be for the storefront.
@@ -379,7 +366,12 @@ public class CheckTheOrderJunctionTests
         await using (db.ConfigureAwait(false))
         {
             var output = await new CheckTheOrderJunction(db)
-                .Run(new ReturnOrderInput { OrderId = orderId, CustomerId = customerId })
+                .Run(new ReturnOrderInput
+                    {
+                        OrderId = orderId,
+                        Reason = "It arrived broken",
+                        CustomerId = customerId,
+                    })
                 .ConfigureAwait(false);
             return output.Accepted;
         }
@@ -408,7 +400,7 @@ derives, the scenarios against the hub, and the train's own tests, beside the ea
 
 ## SDK Reference
 
-> [Write machines as features](/docs/statemachine/write-machines-as-features) | [Feature files](/docs/reference/feature-files) | [Feature machines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines) | [Views root](/docs/sdk-reference/graphql-api/views) | [trax CLI](/docs/reference/cli)
+> [Write machines as features](/docs/statemachine/write-machines-as-features) | [Feature files](/docs/reference/feature-files) | [Feature machines](/docs/sdk-reference/statemachine-api/feature-machines) | [Feature bindings](/docs/sdk-reference/statemachine-api/feature-bindings) | [AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines) | [Views root](/docs/sdk-reference/graphql-api/views) | [CommittedMachines](/docs/sdk-reference/testing/effect-statemachine-testing) | [AddTraxJwtAuth](/docs/sdk-reference/api-auth/add-trax-jwt-auth) | [trax CLI](/docs/reference/cli)
 
 ---
 

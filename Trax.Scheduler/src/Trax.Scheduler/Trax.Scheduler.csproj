@@ -27,4 +27,19 @@
     <InternalsVisibleTo Include="Trax.Runner.Lambda" />
     <InternalsVisibleTo Include="Trax.Scheduler.Sandbox.Tests" />
   </ItemGroup>
+
+  <!-- The global usings a host gets from this package (build/Trax.Scheduler.props), for a direct
+       reference and through another package. -->
+  <ItemGroup>
+    <None
+      Update="build/Trax.Scheduler.props"
+      Pack="true"
+      PackagePath="build/Trax.Scheduler.props"
+    />
+    <None
+      Update="buildTransitive/Trax.Scheduler.props"
+      Pack="true"
+      PackagePath="buildTransitive/Trax.Scheduler.props"
+    />
+  </ItemGroup>
 </Project>

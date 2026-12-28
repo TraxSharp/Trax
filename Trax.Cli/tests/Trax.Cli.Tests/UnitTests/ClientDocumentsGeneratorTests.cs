@@ -228,7 +228,16 @@ public partial class ClientDocumentsGeneratorTests
             .And.Contain("totalCount: number;")
             .And.Contain("nodes: Array<{\n    title: string;\n  }> | null;")
             .And.Contain("[\"discover\", \"orders\"]")
-            .And.Contain("holding one of the roles clerk");
+            .And.Contain("holding one of the roles clerk")
+            .And.Contain(
+                "export type OrderListNode = NonNullable<NonNullable<OrderListResult>[\"nodes\"]>[number];",
+                "a page reads one node of a connection without unwrapping it"
+            );
+        Text(files, "index.g.ts")
+            .Should()
+            .Contain(
+                "export { orderList, type OrderListResult, type OrderListNode } from \"./documents/orderList.g\";"
+            );
         Text(files, "types.g.ts")
             .Should()
             .Contain("export type Level")

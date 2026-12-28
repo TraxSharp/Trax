@@ -62,6 +62,19 @@ public interface IStateBuilder<TState, TTrigger>
         throw new NotSupportedException($"{GetType().Name} does not support Invokes.");
 
     /// <summary>
+    /// Run <typeparamref name="TTrain"/> whenever the machine enters this state, as
+    /// <see cref="Invokes{TTrain,TInput,TOutput}"/> does, with its input taken from the context fields
+    /// <see cref="IInvokeInputBuilder{TState,TTrigger}.Takes{TContext}"/> names, each matched to the input field of
+    /// its name. The input and output types are read from the train's interface. A state whose <c>Takes</c> is never
+    /// called is refused when the machine is built.
+    /// </summary>
+    /// <typeparam name="TTrain">The train's interface, which derives <c>IServiceTrain&lt;TInput, TOutput&gt;</c>.</typeparam>
+    /// <exception cref="ArgumentException"><typeparamref name="TTrain"/> derives no single <c>IServiceTrain&lt;TInput, TOutput&gt;</c>.</exception>
+    IInvokeInputBuilder<TState, TTrigger> Invokes<TTrain>()
+        where TTrain : class =>
+        throw new NotSupportedException($"{GetType().Name} does not support Invokes.");
+
+    /// <summary>
     /// Start a child machine whenever the machine enters this state, and route how the child ends with the returned
     /// builder's <c>OnDone</c>, <c>OnFailed</c> and <c>OnCancelled</c>, as for an invoked train. The child belongs to
     /// the state: leaving the state removes it, and its end is applied only to the entry that started it. A state

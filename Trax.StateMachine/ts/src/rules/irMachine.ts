@@ -10,6 +10,7 @@ import type {
   TransitionDefinition,
 } from "../types";
 import { requireReadableIrFormat } from "./irFormat";
+import { durationTicks } from "../duration";
 import { nestsTooDeep } from "../nesting";
 import {
   applyReduction,
@@ -23,6 +24,7 @@ import {
   type FieldSchema,
   type Reduction,
   type Rule,
+  type RuleOptions,
   type ValueSchema,
 } from "./interpreter";
 
@@ -32,8 +34,16 @@ export interface IrTransition {
   to: string;
   guard?: Rule;
   guardMessage?: string;
+  /** More conditions the move needs beside its guard, each with the message a refusal carries when it fails. */
+  checks?: IrCheck[];
   reduce?: Reduction;
   effect?: { keyPrefix: string };
+}
+
+/** One more condition a transition needs beside its guard, and what a refusal says when it fails. */
+export interface IrCheck {
+  rule: Rule;
+  message: string;
 }
 
 /** One edge an invoked train's outcome can take; `guard` reads the train's output as the input. */
@@ -135,6 +145,7 @@ export function machineFromIr(
     guard: Rule | undefined,
     reduce: Reduction | undefined,
     guardMessage?: string,
+    checks?: IrCheck[],
   ): TransitionDefinition<string, string> => ({
     from,
     trigger,
@@ -144,6 +155,18 @@ export function machineFromIr(
           evaluateRule(guard, ctx, input, customGuards, options)
       : undefined,
     guardMessage,
+    ...(checks && checks.length > 0
+      ? {
+          checks: checks.map((c) => ({
+            guard: (
+              ctx: Record<string, unknown>,
+              input: unknown,
+              options?: RuleOptions,
+            ) => evaluateRule(c.rule, ctx, input, customGuards, options),
+            message: c.message,
+          })),
+        }
+      : {}),
     reduce: reduce
       ? (ctx, input) =>
           applyReduction(
@@ -158,7 +181,7 @@ export function machineFromIr(
 
   const transitions: TransitionDefinition<string, string>[] =
     ir.transitions.map((t) =>
-      edge(t.from, t.trigger, t.to, t.guard, t.reduce, t.guardMessage),
+      edge(t.from, t.trigger, t.to, t.guard, t.reduce, t.guardMessage, t.checks),
     );
 
   // An outcome is an event the twin applies like any trigger, through its own edges in declaration order (the
@@ -232,18 +255,30 @@ export function machineFromIr(
       ...(t.field !== undefined ? { field: { ...t.field } } : {}),
     };
 
-  // The edges whose outcome rests on a custom rule bound to no handler here: the twin cannot tell what they lead to.
+  // The edges whose outcome rests on a custom rule bound to no handler here, a lookup, or the time of the move: the
+  // twin cannot tell what they lead to without them. Those that rest on the time alone are also `clocked`: a client
+  // with a clock can tell, though not as surely as the server.
   const unpredictable: Record<string, string[]> = Object.create(null);
-  for (const t of ir.transitions) {
+  const withClock: Record<string, string[]> = Object.create(null);
+  const rests = (t: (typeof ir.transitions)[number], clock: boolean): boolean => {
     const requirement = ownMember(ir.invariants, t.to);
-    if (
-      (t.guard !== undefined && namesUnhandled(t.guard, customGuards)) ||
+    return (
+      (t.guard !== undefined && namesUnhandled(t.guard, customGuards, clock)) ||
+      (t.checks ?? []).some((c) => namesUnhandled(c.rule, customGuards, clock)) ||
       (t.reduce?.reduce === "custom" && !Object.prototype.hasOwnProperty.call(customReducers, t.reduce.name)) ||
-      (requirement !== undefined && namesUnhandled(requirement, customGuards))
-    ) {
-      const triggers = (unpredictable[t.from] ??= []);
-      if (!triggers.includes(t.trigger)) triggers.push(t.trigger);
-    }
+      (requirement !== undefined && namesUnhandled(requirement, customGuards, clock))
+    );
+  };
+  for (const t of ir.transitions)
+    for (const [into, clock] of [[unpredictable, false], [withClock, true]] as const)
+      if (rests(t, clock)) {
+        const triggers = (into[t.from] ??= []);
+        if (!triggers.includes(t.trigger)) triggers.push(t.trigger);
+      }
+  const clocked: Record<string, string[]> = Object.create(null);
+  for (const [state, triggers] of Object.entries(unpredictable)) {
+    const timed = triggers.filter((trigger) => !(ownMember(withClock, state) ?? []).includes(trigger));
+    if (timed.length > 0) clocked[state] = timed;
   }
 
   return {
@@ -257,6 +292,7 @@ export function machineFromIr(
     outcomeTriggers,
     effectTriggers: [...effectBound].sort(),
     unpredictable,
+    clocked,
     timers,
     inputValidators,
     contextValidators,
@@ -267,7 +303,7 @@ const emptyInput: ContextSchema = { fields: [] };
 
 const FIELD_TYPES = new Set(["string", "number", "integer", "boolean", "array", "object"]);
 const COMPARE_OPS = new Set(["gt", "gte", "lt", "lte", "eq"]);
-const RULE_SOURCES = new Set(["context", "input"]);
+const RULE_SOURCES = new Set(["context", "input", "lookup"]);
 const LEAF_RULES = new Set([
   "present",
   "absent",
@@ -279,6 +315,7 @@ const LEAF_RULES = new Set([
   "length",
   "boolEquals",
   "arrayOf",
+  "age",
 ]);
 const REDUCTIONS = new Set(["keep", "clear", "reset", "set", "custom"]);
 // Names an engine that keeps a context as a plain object cannot hold as a field: assigning one would reach the
@@ -301,10 +338,10 @@ export function checkIr(ir: IrDocument): void {
     if (typeof type !== "string" || !FIELD_TYPES.has(type))
       fail(`${where} names an unknown type '${String(type)}'.`);
   };
-  const rule = (r: Rule, where: string): void => {
+  const rule = (r: Rule, where: string, timeless = false): void => {
     const raw = r as unknown as Record<string, unknown>;
     if (r.rule === "all" || r.rule === "any") {
-      for (const inner of r.rules ?? []) rule(inner, where);
+      for (const inner of r.rules ?? []) rule(inner, where, timeless);
       return;
     }
     if (r.rule === "custom") return;
@@ -314,9 +351,14 @@ export function checkIr(ir: IrDocument): void {
     if (!LEAF_RULES.has(raw.rule as string))
       fail(`${where} is an unknown rule '${String(raw.rule)}'.`);
     if (r.rule === "ofType" || r.rule === "arrayOf") fieldType(r.type, where);
-    if (r.rule === "compare" || r.rule === "count" || r.rule === "length")
+    if (r.rule === "compare" || r.rule === "count" || r.rule === "length" || r.rule === "age")
       if (typeof r.op !== "string" || !COMPARE_OPS.has(r.op))
         fail(`${where} names an unknown operator '${String(r.op)}'.`);
+    if (r.rule === "age" && durationTicks(r.value) === null)
+      fail(`${where} compares an age with '${String(r.value)}', which is not a duration.`);
+    // A state's requirement or a field's constraint holds at any time, so it may not read what belongs to one move.
+    if ((r.rule === "age" || raw.source === "lookup") && timeless)
+      fail(`${where} compares an age or reads a lookup, which belong to one move; a state's requirement or a field's constraint holds at any time, so it may not.`);
   };
   const reduction = (r: Reduction, where: string): void => {
     if (!REDUCTIONS.has(r.reduce))
@@ -336,7 +378,7 @@ export function checkIr(ir: IrDocument): void {
   const field = (f: FieldSchema, where: string): void => {
     fieldName(f.name, where);
     value(f, where);
-    for (const c of f.constraints ?? []) rule(c, where);
+    for (const c of f.constraints ?? []) rule(c, where, true);
   };
   const schema = (s: ContextSchema | undefined, where: string): void => {
     for (const f of s?.fields ?? []) field(f, `${where}.${f.name}`);
@@ -344,10 +386,16 @@ export function checkIr(ir: IrDocument): void {
 
   for (const [state, s] of Object.entries(ir.context ?? {})) schema(s, `the context of ${state}`);
   for (const [trigger, s] of Object.entries(ir.inputs ?? {})) schema(s, `the input of ${trigger}`);
-  for (const [state, r] of Object.entries(ir.invariants ?? {})) rule(r, `the requirement of ${state}`);
+  for (const [state, r] of Object.entries(ir.invariants ?? {})) rule(r, `the requirement of ${state}`, true);
   for (const t of ir.transitions ?? []) {
     const where = `the transition ${t.from} --${t.trigger}--> ${t.to}`;
     if (t.guard) rule(t.guard, where);
+    // A check follows a guard with a message: written any other way, the C# builder would read the first check as
+    // the guard, and the machine would export a different IR than it was built from.
+    if (t.checks !== undefined && (t.guard === undefined || t.guardMessage === undefined))
+      fail(`${where} has checks but no guard and guardMessage before them.`);
+    if (t.checks !== undefined && t.checks.length === 0) fail(`${where} has an empty checks list.`);
+    for (const c of t.checks ?? []) rule(c.rule, where);
     if (t.reduce) reduction(t.reduce, where);
   }
   for (const [name, o] of Object.entries(ir.outcomes ?? {})) {
@@ -373,10 +421,11 @@ function trustUnhandled(rule: Rule, bound: CustomGuards): CustomGuards {
 }
 
 // Whether `rule` is, or holds, a custom rule with no handler in `bound`.
-function namesUnhandled(rule: Rule, bound: CustomGuards): boolean {
+function namesUnhandled(rule: Rule, bound: CustomGuards, clock = false): boolean {
   if (rule.rule === "custom") return !Object.prototype.hasOwnProperty.call(bound, rule.name);
-  if (rule.rule === "all" || rule.rule === "any") return rule.rules.some((r) => namesUnhandled(r, bound));
-  return false;
+  if (rule.rule === "all" || rule.rule === "any") return rule.rules.some((r) => namesUnhandled(r, bound, clock));
+  // A plan has no time of the move, and no lookup, to read; a client's clock gives it the time.
+  return (rule.rule === "age" && !clock) || ("source" in rule && rule.source === "lookup");
 }
 
 // What an effect-bound trigger that declares no record takes: the receipt the effect runner hands it, or nothing.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "graphql-ws";
 import { createMachineServer, persistedMessageReplacer } from "@traxsharp/state-machine/client";
 import { ORDER_SCENARIOS, type OrderScenarioKey } from "../cases";
-import { connection, SOCKET_URL } from "../connection";
+import { API_URL, connection, SOCKET_URL } from "../connection";
 import { followRunProgress, order, orderServer, ordersTabletCalls, orderTrouble, readRunProgress } from "../trax/index.g";
 import { orderDocuments } from "../trax/order/order.client.g";
 import { sendDocument } from "../trax/client.g";
@@ -24,7 +24,7 @@ interface Run {
 
 /** A document of the order machine, by operation, from the generated client. */
 const documentOf = (operation: string) => {
-  const found = orderDocuments.find((d) => d.operation === operation);
+  const found = orderDocuments.documents.find((d) => d.operation === operation);
   if (!found) throw new Error(`The generated client has no ${operation} document for the order.`);
   return found;
 };
@@ -60,7 +60,9 @@ export function useFoodOrder() {
       lazy: true,
       jsonMessageReplacer: persistedMessageReplacer,
     });
-    return { socket, server: createMachineServer(connection().url, { headers: connection().headers, machine: order, documents: orderDocuments, socket }) };
+    // The generated client lists the documents under one machine and IR hash; a server of its own takes each one whole.
+    const documents = orderDocuments.documents.map((d) => ({ ...d, machine: orderDocuments.machine, irHash: orderDocuments.irHash }));
+    return { socket, server: createMachineServer(API_URL, { headers: connection().headers, machine: order, documents, socket }) };
   }, []);
   useEffect(() => () => void phone.socket.dispose(), [phone]);
 

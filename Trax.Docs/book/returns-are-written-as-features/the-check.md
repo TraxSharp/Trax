@@ -12,19 +12,21 @@ follows: book/returns-are-written-as-features/derive-the-machine
 
 # 14.5 The check
 
-`Checking` runs `ReturnOrder`. It takes the order id and the return's owner, and answers whether
-the return is accepted.
+`Checking` runs `ReturnOrder`. It takes the order id, the reason and the return's owner, and
+answers whether the return is accepted. The check reads only the order; the reason goes along for
+the refund in chapter 16.
 
 `Shopfront.Core/Trains/ReturnOrder/ReturnOrderInput.cs`:
 
 ```csharp compile=app file=Shopfront.Core/Trains/ReturnOrder/ReturnOrderInput.cs
 namespace Shopfront.Trains.ReturnOrder;
 
-// What a return's Checking state hands the train: the order from the return's context, and the
-// return's owner, whom the server names.
+// What a return's Checking state hands the train: the order and the reason from the return's
+// context, and the return's owner, whom the server names.
 public record ReturnOrderInput
 {
     public required string OrderId { get; init; }
+    public required string Reason { get; init; }
     public required string CustomerId { get; init; }
 }
 ```
@@ -35,16 +37,6 @@ public record ReturnOrderInput
 namespace Shopfront.Trains.ReturnOrder;
 
 public record ReturnOrderOutput(bool Accepted);
-```
-
-`Shopfront.Core/Trains/ReturnOrder/IReturnOrderTrain.cs`:
-
-```csharp compile=app file=Shopfront.Core/Trains/ReturnOrder/IReturnOrderTrain.cs
-using Trax.Effect.Services.ServiceTrain;
-
-namespace Shopfront.Trains.ReturnOrder;
-
-public interface IReturnOrderTrain : IServiceTrain<ReturnOrderInput, ReturnOrderOutput>;
 ```
 
 `Shopfront.Core/Trains/ReturnOrder/ReturnOrderTrain.cs`:
@@ -60,7 +52,7 @@ namespace Shopfront.Trains.ReturnOrder;
 
 // Run by a return's Checking state, for the customer who owns the return.
 [TraxAuthorize(Roles = Roles.Customer)]
-public class ReturnOrderTrain : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>, IReturnOrderTrain
+public partial class ReturnOrderTrain : ServiceTrain<ReturnOrderInput, ReturnOrderOutput>
 {
     protected override Task<Either<Exception, ReturnOrderOutput>> Junctions() =>
         Chain<CheckTheOrderJunction>().Resolve();
@@ -97,8 +89,9 @@ internal sealed class CheckTheOrderJunction(IShopfrontDbContext db)
 }
 ```
 
-- **The names are the lexicon's.** The run's input is sent as JSON, so `orderId` and
-  `customerId` from the lexicon's `Takes:` and `Input:` lines are `OrderId` and `CustomerId` here,
+- **The names are the lexicon's.** The run's input is sent as JSON, so `orderId`, `reason` and
+  `customerId` from the lexicon's `Takes:` and `Input:` lines are `OrderId`, `Reason` and
+  `CustomerId` here,
   and `accepted` in its `Returns:` line is `Accepted`.
 - **`CustomerId` is the owner.** It is `from the owner` in the lexicon, set by the server from the
   return's owner, the same qualified id, `TraxJwt:ada`, an order's `CustomerId` holds. The shop's
@@ -107,6 +100,8 @@ internal sealed class CheckTheOrderJunction(IShopfrontDbContext db)
 - **A refusal is an answer, not a failure.** An order that is not hers is `Accepted: false`, which
   the feature calls `the return is refused`. A run that throws is `the return cannot be checked`.
 - **`[TraxAuthorize]`** names the role the return's owner has, as `PlaceOrder` does for checkout.
+- **`IReturnOrderTrain`** is written by Trax.Effect's generator, as every partial train's is, and
+  is the name the lexicon's `Runs:` line resolves to.
 
 The worker already scans the library for trains, so it runs `ReturnOrder` with no change.
 

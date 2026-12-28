@@ -43,67 +43,58 @@ public class PackOrderJunctionTests
 }
 ```
 
-The train test checks that a placed order queues its fulfilment, by reading the work queue.
+The train test checks that a placed order queues its fulfilment, by reading the work queue. It
+builds the train's container with `TrainTestHost`, signed in as `ada`, as the `PlaceOrder` tests
+do.
 
 `tests/Shopfront.Tests/IntegrationTests/FulfilmentTests.cs`:
 
 ```csharp compile=tests file=tests/Shopfront.Tests/IntegrationTests/FulfilmentTests.cs
 using Microsoft.Extensions.DependencyInjection;
 using Shopfront.Auth;
-using Shopfront.Data;
 using Shopfront.Extensions;
 using Shopfront.Trains.FulfilOrder;
 using Shopfront.Trains.PlaceOrder;
 using Shopfront.Trains.PlaceOrder.Models;
-using Trax.Api.Auth;
+using Trax.Api.GraphQL.Testing;
 using Trax.Core.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Data.Services.DataContext;
-using Trax.Effect.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
-using Trax.Mediator.Services.TrainBus;
+using Trax.Mediator.Testing;
 
 namespace Shopfront.Tests.IntegrationTests;
 
 [TestFixture]
 public class FulfilmentTests
 {
-    private ServiceProvider? _provider;
+    private TrainTestHost? _host;
 
     [SetUp]
     public async Task BuildTheContainer()
     {
         await TestDatabase.Reset();
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddShopfront(TestDatabase.ConnectionString);
-        services.AddScoped(_ => new TraxPrincipal("TraxJwt:ada", "ada", [Roles.Customer]));
-        services.AddScoped<IShopfrontCaller>(_ => TestCaller.Customer("TraxJwt:ada"));
-        services.AddTrax(trax =>
-            trax.AddEffects(effects => effects.UseInMemory().SaveTrainParameters())
-                .AddMediator(typeof(IPlaceOrderTrain).Assembly)
-        );
-        _provider = services.BuildServiceProvider();
+        _host = TrainTestHost
+            .For<IPlaceOrderTrain>(services => services.AddShopfront(TestDatabase.ConnectionString))
+            .As("ada", Roles.Customer)
+            .Build();
     }
 
     [TearDown]
     public async ValueTask DisposeTheContainer()
     {
-        if (_provider is not null)
-            await _provider.DisposeAsync().ConfigureAwait(false);
+        if (_host is not null)
+            await _host.DisposeAsync().ConfigureAwait(false);
     }
 
     [Test]
     public async Task PlaceOrder_Confirmed_QueuesItsFulfilment()
     {
-        var bus = _provider.NotNull().GetRequiredService<ITrainBus>();
+        var bus = _host.NotNull().Bus;
 
         var order = await bus.RunAsync<PlaceOrderOutput>(
             new PlaceOrderInput { Lines = [new OrderLine("MUG", 2)], PaymentToken = "tok_visa" }
         );
 
-        var scope = _provider.NotNull().CreateAsyncScope();
+        var scope = _host.NotNull().Services.CreateAsyncScope();
         await using var scopeDisposal = scope.ConfigureAwait(false);
         var data = scope.ServiceProvider.GetRequiredService<IDataContext>();
         var queued = data.WorkQueues.Single();
@@ -157,7 +148,7 @@ public sealed class ShopfrontDataLayerGuards : DomainDataLayerGuardFixture
             var options = new DbContextOptionsBuilder<ShopfrontDbContext>()
                 .UseNpgsql("Host=localhost;Database=model_only")
                 .Options;
-            using var context = new ShopfrontDbContext(options, NoShopfrontCaller.Instance);
+            using var context = new ShopfrontDbContext(options);
             return [context.Model];
         }
     }
@@ -166,7 +157,7 @@ public sealed class ShopfrontDataLayerGuards : DomainDataLayerGuardFixture
         new()
         {
             OwnerType = typeof(Order),
-            PrincipalAccessorType = typeof(IShopfrontCaller),
+            PrincipalAccessorType = typeof(TraxCaller),
             OwnerIdProperties = new HashSet<string> { nameof(Order.CustomerId) },
         };
 }

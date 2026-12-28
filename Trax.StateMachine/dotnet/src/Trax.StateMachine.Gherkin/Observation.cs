@@ -21,4 +21,8 @@ internal sealed record Observation(
     FeatureScenario Scenario,
     long Line,
     bool Arranged = false
-);
+)
+{
+    /// <summary>The move's facts: the scenario's time when it was sent, and the lookups as arranged.</summary>
+    public Facts Facts { get; init; } = Facts.None;
+}

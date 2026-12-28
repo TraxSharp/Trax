@@ -1,0 +1,20 @@
+{
+  "name": "Cart + SetAddress with no address is refused by the guard",
+  "given": {
+    "machine": "gift",
+    "version": 1,
+    "state": "Cart",
+    "context": {}
+  },
+  "when": {
+    "trigger": "SetAddress",
+    "input": {
+      "address": "",
+      "giftMessage": "Hi Ada"
+    }
+  },
+  "expect": {
+    "outcome": "rejected",
+    "reason": "GUARD_FAILED"
+  }
+}
