@@ -8,20 +8,26 @@ nav_order: 2
 
 # What Trax does
 
-This page is the map. If you have not met Trax before, [Trax in five minutes](/docs/introduction)
-explains what it is for first, in pictures.
+Write how your app behaves in plain English. Trax runs it on a .NET server, and every client, in
+any language, gets the same rules. This page is the map of everything that takes. If you have not
+met Trax before, [Trax in five minutes](/docs/introduction) explains what it is for first, in
+pictures.
 
-Trax is built around one thing: the **train**, a class that does one piece of business work as a
-chain of small steps called junctions. Everything else in Trax is a way to use that same class.
-The database records every run of it. The mediator, the scheduler and workers decide when and
-where it runs. The GraphQL API and the operations console let a client or an operator call it and
-watch it. A state machine walks a user through a longer process and runs trains along the way. You
-write the train once, and each of these attaches to it without changing it.
+Trax has two halves. A **machine** holds the rules: the states a process can be in, the moves
+between them, who may make each one and the guards each must pass. You write it as scenarios with
+a lexicon, the short glossary of what the scenarios' words mean, or as a C# class, and the server
+checks every move against it. A **train** does the work behind a move or an endpoint, as a chain of
+small steps called junctions. Everything else in Trax is a way to use a train. The database records
+every run of it. The mediator, the scheduler and workers decide when and where it runs. The GraphQL
+API and the operations console let a client or an operator call it and watch it. A machine runs
+trains along the way. You write the train once, and each of these attaches to it without changing
+it.
 
 ![Five callers run the same train: your code, a GraphQL client, the scheduler, a worker process and a state machine. Each run leaves a run record (when, how it ended, which step failed and why), and the operations console shows the records.](/docs-images/train-callers.svg)
 
 The [Glossary](/docs/reference/glossary) gives each Trax name its plain equivalent. The tables
-below list what Trax does, grouped the way [the book](/docs/book) teaches it. Each row names the
+below list what Trax does, grouped the way [the book](/docs/book) teaches it, from the ground up:
+the work first, then the rules around it. Each row names the
 chapter that builds it in a real application, the page that explains it, and the package to
 install ([Packages](/docs/reference/packages) has the full list).
 
@@ -68,6 +74,7 @@ install ([Packages](/docs/reference/packages) has the full list).
 
 | Capability | In plain words | Learn it | Understand it | Package |
 |---|---|---|---|---|
+| Machines from features | The rules written as scenarios and a lexicon; Trax derives the states, moves, guards, access and views, serves them, and runs the scenarios as the machine's tests. | [Chapter 14](/docs/book/returns-are-written-as-features), [Chapter 16](/docs/book/refunding-a-return) | [Write machines as features](/docs/statemachine/write-machines-as-features), [How features become machines](/docs/statemachine/how-features-become-machines) | the `trax` tool, `Trax.StateMachine` |
 | State machines | A long-lived flow (a checkout, a form) as named states the server and the browser agree on. | [Chapter 12](/docs/book/checkout-is-a-state-machine) | [State machines](/docs/statemachine) | `Trax.StateMachine` |
 | A machine runs a train | A state starts a train and moves on with its result. | [Chapter 13](/docs/book/the-machine-places-the-order) | [Train or machine](/docs/statemachine/train-or-machine) | `Trax.StateMachine` |
 | The browser twin | The same machine in TypeScript, so the browser predicts each move before the server confirms it. | [Chapter 18](/docs/book/checkout-in-the-browser) | [State machines](/docs/statemachine) | `@traxsharp/state-machine` |

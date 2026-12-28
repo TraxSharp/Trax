@@ -8,49 +8,23 @@ nav_order: 1
 
 # Trax .NET
 
-Trax makes sure a process happens in the right order, by the right people, with nothing skipped,
-whether a person, a script or an AI agent is doing the work.
+Write how your app behaves in plain English. Trax runs it on a .NET server, and every client, in
+any language, gets the same rules.
 
-You define the process once, in C#. Any client can drive it, and the server checks every move and
-refuses a bad one with a typed error that says why. Every run is recorded in your own database. Trax
-is MIT licensed and targets .NET 10.
+The rules are scenarios: short Given/When/Then examples of what happens, with a lexicon, the short
+glossary of what the scenarios' words mean. The same rules can be a C# class instead. Either way the
+server checks every move a client sends, against the state, who is asking and the guards you wrote,
+and refuses a bad one with the reason you gave. The work behind a move is a train, a chain of small
+steps that Trax records, retries and schedules in your own database. Trax is MIT licensed and
+targets .NET 10.
 
-The rules can also be written as plain-English scenarios. One scenario reaches everyone who works
-on the app:
+**New here?** Read [Trax in five minutes](/docs/introduction), in pictures with a short example of
+each way to write the rules, then do the [Quick start](/docs/getting-started): write a scenario,
+serve it, and add the train behind it.
+
+One scenario reaches everyone who works on the app:
 
 ![One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' and her return is still a draft. Each of six people takes words from it and gets one thing back. Product: has no reason becomes the rule that a return goes from Not sent to Being checked only with a reason. Frontend: the message, under the Reason field. QA: the scenario's name, as a passing test. Security: sends becomes who may send a return, customers and the support agent. Operations: is still a draft is the return's status in the console, Not sent. AI agents: an agent that sends it gets the same message.](/docs-images/one-sentence.svg)
-
-The book's shop is written twice with the same behaviour and the same tests, once with Trax and once
-by hand in plain ASP.NET Core, and CI builds and tests both. By hand it takes 9356 lines. With Trax it
-takes 5022:
-
-![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2322. In all, 9356 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
-
-The same four changes were made to both, each from the same starting point. Each takes fewer lines
-with Trax ([the patches](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)):
-
-![What one change costs in the book's shop, written twice, plain ASP.NET Core against Trax: lines added and removed by hand, then the tokens they change and the files read to find where the change goes. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files; 907 tokens, 23 files to read (1028 lines) against 610 tokens, 19 files to read (816 lines). An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files; 591 tokens, 35 files to read (1899 lines) against 544 tokens, 23 files to read (584 lines). A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files; 479 tokens, 61 files to read (1893 lines) against 269 tokens, 15 files to read (614 lines). Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files; 36 tokens, 35 files to read (1930 lines) against 12 tokens, 22 files to read (529 lines). What a command writes for Trax is counted on neither side.](/docs-images/one-change.svg)
-
-Lines are one measure. The same patches also give the tokens each side changes, cut by a fixed rule
-rather than any model's tokenizer, and the files someone has to read to find where the change goes:
-the files touched and the hand-written files they name, as the shop was before the change. What a
-command writes for Trax is shown apart and counted on neither side.
-[The patches' README](https://github.com/TraxSharp/Trax/tree/main/Trax.Docs/tools/figures/changes)
-says exactly how each number is counted.
-
-| Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |
-|---|---|---|---|---|---|---|---|---|
-| Returns close 30 days after the order | Plain | +140 -1 | +907 -0 | 4 | 23 | 1028 | 7014 |  |
-|  | Trax | +91 -1 | +610 -0 | 5 | 18 | 762 | 5002 | 67 lines, 7 files |
-| An optional gift message at checkout | Plain | +85 -11 | +589 -2 | 11 | 35 | 1899 | 13235 |  |
-|  | Trax | +69 -5 | +542 -2 | 9 | 23 | 581 | 4201 | 341 lines, 10 files |
-| A finance role that reads every order and return | Plain | +81 -11 | +474 -5 | 13 | 61 | 1893 | 12357 |  |
-|  | Trax | +43 -2 | +269 -0 | 7 | 15 | 607 | 3789 | 16 lines, 3 files |
-| Rename ChoosePayment to SetPayment | Plain | +18 -19 | +18 -18 | 9 | 35 | 1930 | 12835 |  |
-|  | Trax | +6 -6 | +6 -6 | 4 | 22 | 526 | 3652 | 174 lines, 7 files |
-
-**New here?** Read [Trax in five minutes](/docs/introduction): what Trax is for, in pictures, with
-no code.
 
 ## Pick your way in
 
@@ -58,6 +32,8 @@ no code.
 
 - [Trax in five minutes](/docs/introduction): the problem, the idea, and how the pieces fit.
 - [What Trax does](/docs/what-trax-does): every capability on one page, and where each is taught.
+- [With Trax and without](/docs/reference/with-trax-and-without): the book's shop written twice, and what
+  four changes cost on each side.
 - [Trax compared](/docs/reference/comparison): with Temporal, Durable Functions, Elsa, MassTransit, XState, Hangfire
   and Quartz.NET, and when each is the better fit.
 - [Versioning and stability](/docs/reference/versioning): what a release may change, and what Trax runs on.
@@ -66,14 +42,21 @@ no code.
 
 **Building with it in .NET**
 
-1. [Quick start](/docs/getting-started): one app from an empty folder, in-process to GraphQL.
-2. [Trains and junctions](/docs/core/trains-and-junctions): what a train is and how it runs.
-3. [Test a train](/docs/cross-cutting/test-a-train): with in-memory effects, no database.
-4. [The Trax book](/docs/book): a whole shop, one feature per chapter.
+1. [Quick start](/docs/getting-started): a scenario served from an empty folder, then the train
+   behind it, in one sitting.
+2. [The Trax book](/docs/book): the fundamentals, from the ground up. It builds the shop on the
+   homepage one rung at a time, starting from a single train.
+3. [Returns are written as features](/docs/book/returns-are-written-as-features): the book's
+   chapter on scenarios, and [Write machines as features](/docs/statemachine/write-machines-as-features)
+   for every lexicon line and command.
+4. [Trains and junctions](/docs/core/trains-and-junctions): what a train is and how it runs.
+5. [Test a train](/docs/cross-cutting/test-a-train): with in-memory effects, no database.
 
 **Putting AI agents to work on it**
 
 - [Trax and AI agents](/docs/ai-agents): where Trax sits around an agent, and why its evidence is rerun.
+- [A support agent](/docs/book/a-support-agent): the book's agent fills in and sends customers'
+  returns, held to the scenarios people are.
 - [Board](/docs/samples/board): scripted agents work tickets, and the server checks their evidence.
 - [Train or machine](/docs/statemachine/train-or-machine): which one a piece of work needs.
 - [State machines](/docs/statemachine): states, moves and the guarantees the server keeps.
@@ -91,16 +74,35 @@ no code.
 
 The [Glossary](/docs/reference/glossary) gives every Trax name its plain meaning.
 
+## The same shop, written twice
+
+The book's shop is written twice with the same behaviour and the same tests, once
+[with Trax](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/book/Shopfront) and once
+[by hand in plain ASP.NET Core](https://github.com/TraxSharp/Trax/tree/main/Trax.Samples/book/ShopfrontPlain),
+and CI builds and tests both. By hand it takes 9356 lines. With Trax it takes 5022:
+
+![The book's shop, written twice and counted with wc -l, feature by feature, plain ASP.NET Core against Trax. Checkout: 545 against 249. Placing an order: 580 against 453. Returns: 992 against 352. Refunds: 324 against 295. Fulfilment: 341 against 240. Scheduled work: 811 against 243. Runs and failures: 649 against 54. Data, sign-in, hosts: 1192 against 463. Pages: 319 against 317. Calls from the page: 557 against 34. Tests: 3046 against 2322. In all, 9356 lines against 5022. Trax also writes 3428 lines for you, the TypeScript client, its schema, the tests' C# client and the migration, counted on neither side.](/docs-images/with-and-without.svg)
+
+The same four changes were made to both, each from the same starting point. Each takes fewer lines
+with Trax:
+
+![What one change costs in the book's shop, written twice, plain ASP.NET Core against Trax: lines added and removed by hand, then the tokens they change and the files read to find where the change goes. Returns close 30 days after the order: 141 lines in 4 files against 92 lines in 5 files; 907 tokens, 23 files to read (1028 lines) against 610 tokens, 18 files to read (762 lines). An optional gift message at checkout: 96 lines in 11 files against 74 lines in 9 files; 591 tokens, 35 files to read (1899 lines) against 544 tokens, 23 files to read (581 lines). A finance role that reads every order and return: 92 lines in 13 files against 45 lines in 7 files; 479 tokens, 61 files to read (1893 lines) against 269 tokens, 15 files to read (607 lines). Rename ChoosePayment to SetPayment: 37 lines in 9 files against 12 lines in 4 files; 36 tokens, 35 files to read (1930 lines) against 12 tokens, 22 files to read (526 lines). What a command writes for Trax is counted on neither side.](/docs-images/one-change.svg)
+
+[With Trax and without](/docs/reference/with-trax-and-without) has the numbers behind both figures:
+how lines, tokens and files to read are counted, and the patches.
+
 ## Where to go
 
 [How these docs are organised](/docs/about-these-docs) explains the four kinds of page below.
 
 ### Learn
 
-- [The Trax book](/docs/book): build one shop from an empty folder to a deployed hub, workers and a
-  React storefront, one feature per chapter.
-- [Getting Started](/docs/getting-started): build a server with one train, record its runs in
-  Postgres, schedule it, open the operations console and call it over GraphQL.
+- [Quick start](/docs/getting-started): write a scenario and a lexicon, serve them, send a move and
+  see it refused with the guard's message, then add the train behind it.
+- [The Trax book](/docs/book): build one shop from an empty folder to a deployed hub, workers, a
+  React storefront, a staff page and a support agent, one rung per chapter.
+- [Returns are written as features](/docs/book/returns-are-written-as-features): the book's chapter
+  that writes a machine as scenarios and serves it.
 - [A zero-downtime deploy on k3s](/docs/reference/a-zero-downtime-deploy-on-k3s): take a new hub to k3s in a virtual
   machine and release it with no outage.
 
@@ -117,11 +119,15 @@ The [Glossary](/docs/reference/glossary) gives every Trax name its plain meaning
 - [Debug with the log table](/docs/effect/debug-across-processes-with-the-log-table): follow a run across
   processes through `trax.log`.
 - [Test your trains](/docs/cross-cutting/testing): unit and in-memory tests.
-- [Author a state machine](/docs/statemachine/authoring): define one and serve it.
+- [Write machines as features](/docs/statemachine/write-machines-as-features): scenarios and a lexicon,
+  derived and served.
+- [Author a state machine](/docs/statemachine/authoring): define one in C# and serve it.
 
 ### Understand
 
 - [Trax in five minutes](/docs/introduction): what Trax is for, in pictures.
+- [With Trax and without](/docs/reference/with-trax-and-without): the book's shop written twice, and how
+  each number is counted.
 - [What Trax does](/docs/what-trax-does): every capability, with where to learn and read about it.
 - [Trains](/docs/core): trains, junctions, and how a chain runs.
 - [Decisions](/docs/core/decisions): a branch in a chain as a typed question a rule or a model answers.
@@ -139,6 +145,8 @@ The [Glossary](/docs/reference/glossary) gives every Trax name its plain meaning
 - [Persisted operations](/docs/api/persisted-operations): a server that runs only the documents you
   registered.
 - [Operations console](/docs/dashboard): what an operator sees and can do.
+- [How features become machines](/docs/statemachine/how-features-become-machines): each lexicon line
+  and step, followed to the machine, its access and its GraphQL fields.
 - [State Machines](/docs/statemachine): snapshots and definitions, the guarantees, and the matching
   C# and TypeScript runtimes.
 - [Train or machine](/docs/statemachine/train-or-machine): which one a piece of work needs.

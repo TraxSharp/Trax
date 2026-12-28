@@ -15,7 +15,7 @@ so no change builds on another.
 
 `Trax.Docs/tools/figures/draw.py` counts each patch, leaving out the files `generated.txt` lists, and
 draws `Trax.Docs/images/one-change.svg` and `Trax.Website/src/data/one-change.json` from the counts. It
-prints the table below; paste it here and into `Trax.Docs/index.md` after a rerun.
+prints the table below; paste it here and into `Trax.Docs/reference/with-trax-and-without.md` after a rerun.
 
 | Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |
 |---|---|---|---|---|---|---|---|---|

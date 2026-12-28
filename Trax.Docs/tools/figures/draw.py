@@ -794,7 +794,7 @@ f.lines(16, y + 6, ["Lines and tokens added and removed by hand, from the same s
                      "files, the TypeScript client and the tests' C# client) is counted on neither side."], 11.5, MUTED, 16)
 f.write()
 
-# The table in changes/README.md and Trax.Docs/index.md, printed to paste after a rerun.
+# The table in changes/README.md and Trax.Docs/reference/with-trax-and-without.md, printed to paste after a rerun.
 print("| Change | Side | Lines +/- | Tokens +/- | Files touched | Files to read | Their lines | Their tokens | Written by a command |")
 print("|---|---|---|---|---|---|---|---|---|")
 for c in changes:
