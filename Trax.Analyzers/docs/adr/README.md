@@ -14,8 +14,9 @@ Numbering is per directory. Cite one of these as `analyzers/0001`.
 
 ## How they are checked
 
-The `adr-guard` job in `.github/workflows/ci.yml` runs the guard against this directory on every
-pull request that touches this folder. The format is `.claude/skills/recording-decisions/ADR-FORMAT.md`.
+Nothing checks this directory yet: the `adr-guard` job fails a corpus it finds empty, so this
+folder's row in `.github/ci/packages.json` has no `adr` entry. The pull request that adds the first
+ADR adds that entry too; `SharedGuardsTests` in Trax.Core fails until it does. The format is `.claude/skills/recording-decisions/ADR-FORMAT.md`.
 
 ## All of them
 

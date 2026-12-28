@@ -110,7 +110,8 @@ public partial class SharedGuardsTests
         ["NoIgnoreAttributeTests"] = "HygieneGuards.NoIgnoreAttribute(",
         ["NoLegacyAssertTests"] = "HygieneGuards.NoLegacyAsserts(",
         ["NoSkipUnderCiTests"] = "HygieneGuards.NoSkipUnderCi(",
-        ["NoUnsynchronisedAssertAfterStartTests"] = "HygieneGuards.NoUnsynchronisedAssertAfterStart(",
+        ["NoUnsynchronisedAssertAfterStartTests"] =
+            "HygieneGuards.NoUnsynchronisedAssertAfterStart(",
     };
 
     [TestCaseSource(nameof(GuardedFolders))]
@@ -186,6 +187,71 @@ public partial class SharedGuardsTests
                 "a folder with no entry in .github/ci/packages.json is built, tested and guarded by "
                     + $"nothing. Give it an entry. See {Adr}. Folders:\n  "
                     + string.Join("\n  ", unknown)
+            );
+    }
+
+    [Test]
+    public void EveryAdrCorpus_IsOneTheAdrGuardChecks() =>
+        AssertEveryCorpusChecked(MonorepoRoot.Path, CiFolders.All, CiFolders.AdrRoots);
+
+    [Test]
+    public async Task EveryAdrCorpus_FailsOnACorpusWithNoAdrEntry()
+    {
+        using var repo = await new SyntheticRepo()
+            .WriteAsync("Trax.Thing/docs/adr/README.md", "# Decisions")
+            .ConfigureAwait(false);
+        await repo.WriteAsync("Trax.Thing/docs/adr/0001-a-choice.md", "---\n---\n")
+            .ConfigureAwait(false);
+        await repo.WriteAsync("Trax.Empty/docs/adr/README.md", "None yet.").ConfigureAwait(false);
+
+        var act = () =>
+            AssertEveryCorpusChecked(
+                repo.Root,
+                ["Trax.Thing", "Trax.Empty"],
+                new Dictionary<string, string>(StringComparer.Ordinal)
+            );
+
+        act.Should()
+            .Throw<AssertionException>()
+            .WithMessage("*Trax.Thing/docs/adr*")
+            .Where(e => !e.Message.Contains("Trax.Empty", StringComparison.Ordinal));
+    }
+
+    // A corpus with at least one ADR needs an adr entry naming it. One with none yet (Trax.Analyzers
+    // today) has none, because the guard fails a corpus it finds empty.
+    private static void AssertEveryCorpusChecked(
+        string root,
+        IEnumerable<string> folders,
+        IReadOnlyDictionary<string, string> adrRoots
+    )
+    {
+        var missed = folders
+            .SelectMany(folder =>
+                new[] { "docs/adr", "adr" }
+                    .Select(corpus => (Folder: folder, Corpus: corpus))
+                    .Where(found =>
+                    {
+                        var dir = Path.Combine(root, found.Folder, found.Corpus);
+                        return Directory.Exists(dir)
+                            && Directory
+                                .EnumerateFiles(dir, "*.md")
+                                .Any(path => AdrFileName.IsMatch(Path.GetFileName(path)));
+                    })
+            )
+            .Where(found =>
+                !adrRoots.TryGetValue(found.Folder, out var adrRoot)
+                || !string.Equals(adrRoot, found.Corpus, StringComparison.Ordinal)
+            )
+            .Select(found => $"{found.Folder}/{found.Corpus}")
+            .ToList();
+
+        missed
+            .Should()
+            .BeEmpty(
+                "a folder whose ADR corpus holds an ADR has an adr entry in .github/ci/packages.json "
+                    + "whose adr-root names it, or CI's adr-guard job never reads it and a malformed "
+                    + $"ADR merges. See {Adr}. Unchecked:\n  "
+                    + string.Join("\n  ", missed)
             );
     }
 
@@ -317,12 +383,18 @@ public partial class SharedGuardsTests
         foreach (var file in files)
         {
             var text = FencedBlock.Replace(File.ReadAllText(file), string.Empty);
-            foreach (var target in RelativeLink.Matches(text).Select(match => match.Groups["target"].Value))
+            foreach (
+                var target in RelativeLink
+                    .Matches(text)
+                    .Select(match => match.Groups["target"].Value)
+            )
             {
                 var path = target.Split('#')[0];
                 if (path.Length == 0)
                     continue;
-                var full = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file).NotNull(), path));
+                var full = Path.GetFullPath(
+                    Path.Combine(Path.GetDirectoryName(file).NotNull(), path)
+                );
                 if (!File.Exists(full) && !Directory.Exists(full))
                     problems.Add($"{Relative(file)}: ({target}) resolves to nothing");
             }
@@ -396,6 +468,10 @@ public partial class SharedGuardsTests
         5_000
     )]
     private static partial Regex RelativeLink { get; }
+
+    // An ADR's file name: four digits, a dash, the title.
+    [GeneratedRegex(@"^\d{4}-.+\.md$", RegexOptions.CultureInvariant, 5_000)]
+    private static partial Regex AdrFileName { get; }
 
     [GeneratedRegex(@"^```.*?^```", RegexOptions.Multiline | RegexOptions.Singleline, 5_000)]
     private static partial Regex FencedBlock { get; }
