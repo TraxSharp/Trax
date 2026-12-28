@@ -64,6 +64,12 @@ Then replace `Shopfront.csproj` with this:
 writes each run's input and output into that record, and `Trax.Mediator` finds our trains and
 hands them to whoever asks.
 
+With `<ImplicitUsings>` on, the Trax packages also import the namespaces of the methods a host is
+wired up with, such as `AddTrax` and `AddMediator`, so `Program.cs` has no `using` line for them.
+The types the code uses as values keep theirs. [Namespaces a package imports for
+you](/docs/reference/packages#namespaces-a-package-imports-for-you) lists them and says how to turn
+it off.
+
 By the end of the chapter the project looks like this:
 
 ```text
