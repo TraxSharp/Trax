@@ -185,6 +185,26 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+  # The ASP.NET runtime the Scheduler's sandbox escape image and its cluster proof's launcher build on,
+  # pinned by digest in their Containerfiles. The two move together; a major is taken by hand.
+  - package-ecosystem: "docker"
+    directory: "/Trax.Scheduler/tests/Trax.Scheduler.Sandbox.Image"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+    groups:
+      sandbox-images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "docker"
+    directory: "/Trax.Scheduler/tests/Trax.Scheduler.Sandbox.LauncherHost"
+    schedule: { interval: "weekly" }
+    cooldown: { default-days: 7 }
+    groups:
+      sandbox-images: { patterns: ["*"] }
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   # The egress image's two base images, pinned by digest in its Dockerfile.
   - package-ecosystem: "docker"
     directory: "/Trax.Egress"

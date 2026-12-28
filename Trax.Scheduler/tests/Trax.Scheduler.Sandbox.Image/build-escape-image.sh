@@ -24,4 +24,6 @@ podman build -q -t localhost/trax-sandbox-escape:test "$work" >/dev/null
 
 digest() { podman image inspect --format '{{.Digest}}' "$1"; }
 echo "TRAX_SANDBOX_IMAGE=localhost/trax-sandbox-escape@$(digest localhost/trax-sandbox-escape:test)"
-echo "TRAX_SANDBOX_HOLDER_IMAGE=mcr.microsoft.com/dotnet/aspnet@$(digest mcr.microsoft.com/dotnet/aspnet:10.0)"
+# The holder is the image the escape image builds on, by the digest its Containerfile pins.
+base=$(sed -n 's/^FROM //p' "$here/Containerfile")
+echo "TRAX_SANDBOX_HOLDER_IMAGE=${base%%:*}@${base##*@}"
