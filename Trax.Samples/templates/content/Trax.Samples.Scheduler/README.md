@@ -76,16 +76,15 @@ public class DeleteOldRowsJunction(ILogger<DeleteOldRowsJunction> logger)
 ```
 
 ```csharp
-// Trains/Cleanup/ICleanupTrain.cs and CleanupTrain.cs
+// Trains/Cleanup/CleanupTrain.cs
 using Trax.Core.Functional;
 using Trax.Effect.Services.ServiceTrain;
 using Trax.Samples.Scheduler.Trains.Cleanup.Junctions;
 
 namespace Trax.Samples.Scheduler.Trains.Cleanup;
 
-public interface ICleanupTrain : IServiceTrain<CleanupInput, Unit>;
-
-public class CleanupTrain : ServiceTrain<CleanupInput, Unit>, ICleanupTrain
+// partial: Trax writes ICleanupTrain, the interface Schedule<T> names.
+public partial class CleanupTrain : ServiceTrain<CleanupInput, Unit>
 {
     protected override Task<Either<Exception, Unit>> Junctions() =>
         Chain<DeleteOldRowsJunction>().Resolve();

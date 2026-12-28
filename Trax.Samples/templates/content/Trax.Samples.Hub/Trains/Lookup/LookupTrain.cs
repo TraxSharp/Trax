@@ -12,7 +12,7 @@ namespace Trax.Samples.Hub.Trains.Lookup;
 /// </summary>
 [TraxAuthorize(Roles = "User")]
 [TraxQuery(Description = "Looks up a record by ID")]
-public class LookupTrain : ServiceTrain<LookupInput, LookupOutput>, ILookupTrain
+public partial class LookupTrain : ServiceTrain<LookupInput, LookupOutput>
 {
     protected override Task<Either<Exception, LookupOutput>> Junctions() =>
         Chain<FetchDataJunction>().Resolve();

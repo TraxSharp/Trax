@@ -7,7 +7,7 @@ namespace Trax.Samples.Scheduler.Trains.HelloWorld;
 /// <summary>
 /// A simple scheduled train that logs a greeting on each interval.
 /// </summary>
-public class HelloWorldTrain : ServiceTrain<HelloWorldInput, Unit>, IHelloWorldTrain
+public partial class HelloWorldTrain : ServiceTrain<HelloWorldInput, Unit>
 {
     protected override Task<Either<Exception, Unit>> Junctions() =>
         Chain<LogGreetingJunction>().Resolve();

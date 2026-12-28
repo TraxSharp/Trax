@@ -19,20 +19,8 @@
 // ---------------------------------------------------------------------------
 
 using Microsoft.AspNetCore.HttpOverrides;
-using Trax.Api.Auth.ApiKey;
-using Trax.Api.Dashboard.Extensions;
-using Trax.Api.Extensions;
-using Trax.Api.GraphQL.Extensions;
-using Trax.Effect.Data.Extensions;
-using Trax.Effect.Data.InMemory.Extensions;
-using Trax.Effect.Data.Postgres.Extensions;
-using Trax.Effect.Extensions;
-using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
-using Trax.Mediator.Extensions;
 using Trax.Samples.Scheduler.Auth;
 using Trax.Samples.Scheduler.Trains.HelloWorld;
-using Trax.Scheduler.Extensions;
 using Trax.Scheduler.Services.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);

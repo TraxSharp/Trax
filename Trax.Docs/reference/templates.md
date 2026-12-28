@@ -102,13 +102,11 @@ MyCompany.Hub/
 │       └── Note.cs
 ├── Trains/
 │   ├── HelloWorld/
-│   │   ├── IHelloWorldTrain.cs
 │   │   ├── HelloWorldTrain.cs
 │   │   ├── HelloWorldInput.cs
 │   │   └── Junctions/
 │   │       └── LogGreetingJunction.cs
 │   └── Lookup/
-│       ├── ILookupTrain.cs
 │       ├── LookupTrain.cs
 │       ├── LookupInput.cs
 │       ├── LookupOutput.cs
@@ -123,6 +121,11 @@ MyCompany.Hub/
             ├── HelloWorldTrainTests.cs
             └── HostTests.cs
 ```
+
+The trains are `partial`, and Trax writes their interfaces (`IHelloWorldTrain`, `ILookupTrain`) as the project
+builds, so there is no interface file to keep in step. `Program.cs` has no `using` line for `AddTrax`,
+`UseInMemory`, `AddTraxGraphQL` and the rest: the Trax packages add those namespaces, as [Namespaces a package
+imports for you](/docs/reference/packages#namespaces-a-package-imports-for-you) says.
 
 `Program.cs` registers, in this order, each call commented with what it does and the startup
 error its removal causes:
@@ -191,7 +194,6 @@ MyCompany.Scheduler/
 │   └── launchSettings.json
 ├── Trains/
 │   └── HelloWorld/
-│       ├── IHelloWorldTrain.cs
 │       ├── HelloWorldTrain.cs
 │       ├── HelloWorldInput.cs
 │       └── Junctions/

@@ -15,13 +15,14 @@ The steps below assume a project made from one of the
 (they serve GraphQL); a scheduled train needs `trax-hub` or `trax-scheduler` (they run the
 scheduler).
 
-Put each train in its own folder under `Trains/`, with its interface, input, output and a
-`Junctions/` folder, laid out as `HelloWorld/` is. `AddMediator(typeof(Program).Assembly)` in
+Put each train in its own folder under `Trains/`, with its input, output and a `Junctions/`
+folder, laid out as `HelloWorld/` is. Declare the train `partial` and Trax writes its interface
+(`IGetCustomerTrain` for `GetCustomerTrain`) as the project builds. `AddMediator(typeof(Program).Assembly)` in
 `Program.cs` finds it; nothing else is registered.
 
 ## Add a query train
 
-1. Add the train and its interface. `[TraxQuery]` serves it under `discover`, and every train the
+1. Add the train. `[TraxQuery]` serves it under `discover`, and every train the
    API exposes carries `[TraxAuthorize]` or `[TraxAllowAnonymous]`; the template's demo key holds
    the `User` role.
 
@@ -32,12 +33,9 @@ Put each train in its own folder under `Trains/`, with its interface, input, out
 
    namespace MyCompany.Hub.Trains.GetCustomer;
 
-   public interface IGetCustomerTrain : IServiceTrain<GetCustomerInput, CustomerOutput>;
-
    [TraxAuthorize(Roles = "User")]
    [TraxQuery(Description = "Fetches a customer by ID")]
-   public class GetCustomerTrain
-       : ServiceTrain<GetCustomerInput, CustomerOutput>, IGetCustomerTrain
+   public partial class GetCustomerTrain : ServiceTrain<GetCustomerInput, CustomerOutput>
    {
        protected override Task<Either<Exception, CustomerOutput>> Junctions() =>
            Chain<FetchCustomerJunction>().Resolve();
@@ -100,9 +98,7 @@ The host refuses to start if an exposed train has neither `[TraxAuthorize]` nor
        public string Region { get; init; } = "us-east";
    }
 
-   public interface ISyncCustomersTrain : IServiceTrain<SyncCustomersInput, Unit>;
-
-   public class SyncCustomersTrain : ServiceTrain<SyncCustomersInput, Unit>, ISyncCustomersTrain
+   public partial class SyncCustomersTrain : ServiceTrain<SyncCustomersInput, Unit>
    {
        protected override Task<Either<Exception, Unit>> Junctions() =>
            Chain<FetchCustomersJunction>()

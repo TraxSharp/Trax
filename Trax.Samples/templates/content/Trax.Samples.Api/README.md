@@ -92,7 +92,7 @@ public class UppercaseJunction : EffectJunction<ShoutInput, ShoutOutput>
 ```
 
 ```csharp
-// Trains/Shout/IShoutTrain.cs and ShoutTrain.cs
+// Trains/Shout/ShoutTrain.cs
 using Trax.Core.Functional;
 using Trax.Effect.Attributes;
 using Trax.Effect.Services.ServiceTrain;
@@ -100,11 +100,10 @@ using Trax.Samples.Api.Trains.Shout.Junctions;
 
 namespace Trax.Samples.Api.Trains.Shout;
 
-public interface IShoutTrain : IServiceTrain<ShoutInput, ShoutOutput>;
-
+// partial: Trax writes IShoutTrain, the interface the mediator registers it under.
 [TraxAuthorize(Roles = "User")]
 [TraxQuery(Description = "Shouts the text back")]
-public class ShoutTrain : ServiceTrain<ShoutInput, ShoutOutput>, IShoutTrain
+public partial class ShoutTrain : ServiceTrain<ShoutInput, ShoutOutput>
 {
     protected override Task<Either<Exception, ShoutOutput>> Junctions() =>
         Chain<UppercaseJunction>().Resolve();

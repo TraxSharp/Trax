@@ -23,7 +23,7 @@ namespace Trax.Samples.Hub.Trains.HelloWorld;
 /// </summary>
 [TraxAuthorize(Roles = "User")]
 [TraxMutation(GraphQLOperation.Run, Description = "Runs a hello world greeting")]
-public class HelloWorldTrain : ServiceTrain<HelloWorldInput, Unit>, IHelloWorldTrain
+public partial class HelloWorldTrain : ServiceTrain<HelloWorldInput, Unit>
 {
     protected override Task<Either<Exception, Unit>> Junctions() =>
         Chain<LogGreetingJunction>().Resolve();
