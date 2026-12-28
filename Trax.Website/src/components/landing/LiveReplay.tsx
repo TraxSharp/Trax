@@ -94,6 +94,12 @@ export default function LiveReplay() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
+      <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <Laptop at={at} />
+        <AdasPhone at={at} />
+        <BosPhone at={at} />
+      </div>
+
       <ReplayToolbar
         caption={done > 0 ? `${done}. ${MOVES[done - 1].label}` : null}
         hint="Play runs the checkout against the recording, or step through it with Next."
@@ -114,12 +120,6 @@ export default function LiveReplay() {
           Reset
         </ToolButton>
       </ReplayToolbar>
-
-      <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <Laptop at={at} />
-        <AdasPhone at={at} />
-        <BosPhone at={at} />
-      </div>
 
       <CodeFold label="What each screen sent and received, and the code that ran" pulse={played.length} color={latestTone(played)}>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

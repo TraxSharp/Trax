@@ -69,17 +69,6 @@ export default function AgentReplay({ recordings }: { recordings: AgentRecording
 
   return (
     <div ref={root} className="flex flex-col gap-4">
-      {/* The caption is as tall as the longest the recording gives (two lines at full width), so the board below never
-          moves as captions change length. */}
-      <ReplayToolbar caption={move === 0 ? opening : view.caption} reserve="min-h-[7.5em] md:min-h-[4.5em] lg:min-h-[3em]">
-        <ToolButton onClick={() => step(move - 1)}>Back</ToolButton>
-        <PrimaryButton onClick={() => step(move + 1)}>Next move</PrimaryButton>
-        <ToolButton onClick={() => step(0)}>Start over</ToolButton>
-        <span className="font-mono text-xs text-text-muted">
-          move {move} / {last}
-        </span>
-      </ReplayToolbar>
-
       {/* The return across the whole width, as the server holds it, with what the server recorded; then each caller's
           view in one row; then the rule behind the move, folded. */}
       <div className="flex flex-col gap-2 rounded-[10px] border border-accent-muted bg-bg-secondary p-2.5">
@@ -127,6 +116,17 @@ export default function AgentReplay({ recordings }: { recordings: AgentRecording
           ),
         )}
       </div>
+
+      {/* Under the board and the screens it drives. The caption is as tall as the longest the recording gives (two lines
+          at full width), so the buttons under it never move as captions change length. */}
+      <ReplayToolbar caption={move === 0 ? opening : view.caption} reserve="min-h-[7.5em] md:min-h-[4.5em] lg:min-h-[3em]">
+        <ToolButton onClick={() => step(move - 1)}>Back</ToolButton>
+        <PrimaryButton onClick={() => step(move + 1)}>Next move</PrimaryButton>
+        <ToolButton onClick={() => step(0)}>Start over</ToolButton>
+        <span className="font-mono text-xs text-text-muted">
+          move {move} / {last}
+        </span>
+      </ReplayToolbar>
 
       <CodeFold label="The rule behind each move" pulse={view.rule ? move : null} color={view.rule ? (view.rule.allowed ? TONE.ok : TONE.bad) : undefined}>
         <RulePanel rule={view.rule} />

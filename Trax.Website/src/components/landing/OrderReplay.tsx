@@ -89,6 +89,11 @@ export default function OrderReplay() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
+      <div className="grid gap-4 min-[1200px]:h-[440px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
+        <TimelinePanel track={track} train="Placing the order, a workflow" />
+        <PhonePanel view={view} />
+      </div>
+
       <ReplayToolbar
         caption={view?.note ?? (view?.run ? slowedText(scenario) : null)}
         hint="Place the order and watch the checkout run its workflow, or step through it with Back and Next."
@@ -129,11 +134,6 @@ export default function OrderReplay() {
           ))}
         </ToolbarPills>
       </ReplayToolbar>
-
-      <div className="grid gap-4 min-[1200px]:h-[440px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
-        <TimelinePanel track={track} train="Placing the order, a workflow" />
-        <PhonePanel view={view} />
-      </div>
 
       {/* The run is the demo; the code that drives it is folded below it, lit in step with it. */}
       <CodeFold label="The machine and the workflow, lit as it runs" pulse={`${JSON.stringify(view?.lit ?? null)}|${view?.trainLit?.step ?? ""}`}

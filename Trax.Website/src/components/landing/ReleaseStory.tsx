@@ -126,29 +126,6 @@ export default function ReleaseStory() {
           ))}
         </div>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <ToolSelect label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-            {SPEEDS.map((x) => (
-              <option key={x} value={x}>
-                {x}×
-              </option>
-            ))}
-          </ToolSelect>
-          <button
-            onClick={() => (playing ? setPlaying(false) : play(shown >= STORY_MS ? 0 : shown))}
-            className="w-24 rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary hover:border-accent/60"
-          >
-            {playing ? "Pause" : shown >= STORY_MS && started ? "Play again" : "Play"}
-          </button>
-          <div className="w-56">
-            <StepButtons
-              at={step + 1}
-              of={story.steps.length}
-              onBack={() => seek(step <= 0 ? 0 : story.steps[step - 1].at)}
-              onNext={() => seek(story.steps[Math.min(story.steps.length - 1, step + 1)].at)}
-            />
-          </div>
-        </div>
       </div>
 
       <div className="relative overflow-hidden rounded-lg border border-border bg-bg-secondary">
@@ -191,6 +168,31 @@ export default function ReleaseStory() {
           <p className="font-mono text-sm text-text-muted">no requests measured</p>
         )}
       </div>
+      {/* What drives the picture sits under it, after the line saying what it shows; the choice of release stays on top. */}
+      <div className="flex flex-wrap items-center gap-3" role="group" aria-label="Playback">
+        <ToolSelect label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+          {SPEEDS.map((x) => (
+            <option key={x} value={x}>
+              {x}×
+            </option>
+          ))}
+        </ToolSelect>
+        <button
+          onClick={() => (playing ? setPlaying(false) : play(shown >= STORY_MS ? 0 : shown))}
+          className="w-24 rounded-md border border-border bg-bg-tertiary px-3 py-1.5 text-sm text-text-primary hover:border-accent/60"
+        >
+          {playing ? "Pause" : shown >= STORY_MS && started ? "Play again" : "Play"}
+        </button>
+        <div className="w-56">
+          <StepButtons
+            at={step + 1}
+            of={story.steps.length}
+            onBack={() => seek(step <= 0 ? 0 : story.steps[step - 1].at)}
+            onNext={() => seek(story.steps[Math.min(story.steps.length - 1, step + 1)].at)}
+          />
+        </div>
+      </div>
+
       <p className="text-xs leading-relaxed text-text-muted">
         {story.simulated ? (
           <span style={{ color: HUE.amber }}>{SIMULATED_CAPTION}</span>

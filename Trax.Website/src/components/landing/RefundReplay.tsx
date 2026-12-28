@@ -120,6 +120,11 @@ export default function RefundReplay() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
+      <div className="grid gap-4 min-[1200px]:h-[360px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+        <TimelinePanel lanes={lanes} />
+        <ModelPanel calls={modelCallsOf(playback)} />
+      </div>
+
       <ReplayToolbar
         caption={retryIn != null && playback?.forkTaken === "none" ? `Retrying in ${retryIn.toFixed(1)} s` : null}
         hint="A returned mug that arrived broken. The refund is set to time out once, then the email to fail once. Run it."
@@ -150,11 +155,6 @@ export default function RefundReplay() {
           })}
         </ToolbarPills>
       </ReplayToolbar>
-
-      <div className="grid gap-4 min-[1200px]:h-[360px] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
-        <TimelinePanel lanes={lanes} />
-        <ModelPanel calls={modelCallsOf(playback)} />
-      </div>
 
       {/* The run is the demo; the train behind it is folded below it, lit in step with it. */}
       <CodeFold label="The refund workflow, lit as it runs" pulse={step ? `${playback?.attempts.length}:${step.position}:${step.state}` : null}

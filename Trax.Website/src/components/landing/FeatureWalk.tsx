@@ -73,6 +73,14 @@ export default function FeatureWalk() {
 
   return (
     <div ref={root} className="flex flex-col gap-4">
+      {/* The phone beside the feature's scenarios, in the file's order, and the machine drawn wide across the full
+          width under them, so its labels read at full size. Everything stacks on a phone. */}
+      <div className="grid items-stretch gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
+        <Phone customer={step?.ada ?? null} step={step} />
+        <FeaturePanel at={at} />
+      </div>
+      <MachinePanel lit={lit} ada={step?.ada.state ?? null} />
+
       <ReplayToolbar
         caption={step?.says}
         hint="Play steps through the returns scenarios a phrase at a time, and shows what each phrase becomes. Back and Next step by hand."
@@ -87,14 +95,6 @@ export default function FeatureWalk() {
         </ToolButton>
         <span className="text-xs text-text-muted sm:ml-auto">Ada returns an order</span>
       </ReplayToolbar>
-
-      {/* The phone beside the feature's scenarios, in the file's order, and the machine drawn wide across the full
-          width under them, so its labels read at full size. Everything stacks on a phone. */}
-      <div className="grid items-stretch gap-4 lg:grid-cols-[264px_minmax(0,1fr)]">
-        <Phone customer={step?.ada ?? null} step={step} />
-        <FeaturePanel at={at} />
-      </div>
-      <MachinePanel lit={lit} ada={step?.ada.state ?? null} />
 
       <CodeFold label="The derived files and what the colours mean, lit as it runs" pulse={at} color={step ? KINDS[kindOf(step)].color : undefined}>
         <div className="flex flex-col gap-4">
