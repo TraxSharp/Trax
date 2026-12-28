@@ -74,6 +74,9 @@ folder:
 - `CommittedBinariesTests` checks that the repository holds no `.exe`, `.dll`, `.jar` or other
   binary but the ones it lists, each with the SHA-256 its publisher published (today only the Rider
   plugin's Gradle wrapper JAR).
+- `ClockIsInjectableTests` checks that shipped code writes `TimeProvider.System` only as a
+  default: a type that reads it also takes a `TimeProvider`, apart from the two members it lists
+  with their reasons.
 - `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
   a rule off only where the root `AGENTS.md` says (`docs/0061`).
 - `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s

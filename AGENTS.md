@@ -171,8 +171,12 @@ the clock (`DateTime.Now`/`UtcNow`/`Today`, `Stopwatch`, `Environment.TickCount`
 (`Random.Shared`, an unseeded `new Random()`), `System.Console`, `Environment.Exit`/`FailFast`, and
 the null-forgiving operator (`x!`, and `null!`/`default!` as TRX0191).
 
-- **The clock** comes from an injected `TimeProvider`. `TimeProvider.System` is written only where
-  a composition root or DI registration names the real clock; tests pass a fixed or fake one.
+- **The clock** comes from an injected `TimeProvider`: code that reads it can be handed one, and
+  tests pass a fixed or fake one. `TimeProvider.System` is only the default when none is passed: a
+  DI registration, a `?? TimeProvider.System` fallback, an overload that passes it to one taking a
+  clock, or a field default in a type that also takes a clock. `ClockIsInjectableTests` in
+  Trax.Core.Tests.Meta refuses a type that reads `TimeProvider.System` and takes no clock, apart
+  from the two it lists with their reasons.
 - **Null-forgiving**: give the member a real value or make it `required`, test for null, or call
   `NotNull()` (from `Trax.Core.Extensions`) where the assumption must fail loudly. Never call
   `NotNull()` inside an EF query lambda; write the null test there. A test that passes null on
