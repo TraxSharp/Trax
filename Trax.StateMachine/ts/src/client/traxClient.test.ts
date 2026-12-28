@@ -120,6 +120,17 @@ describe('configureTrax with the hub', () => {
     });
   });
 
+  it('cuts every trailing slash, and a long run of them is cut as fast as one', () => {
+    const trax = createTraxClient(factory);
+    trax.configureTrax({ hub: 'https://shop.example.com/base///' });
+    expect(trax.traxConnection()).toMatchObject({ url: 'https://shop.example.com/base/trax/graphql' });
+    const started = performance.now();
+    expect(() => trax.configureTrax({ hub: `https://shop.example.com${'/'.repeat(100_000)}x?` })).toThrow(
+      'The hub is not an absolute',
+    );
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('keeps the cleartext checks: an http: hub that is not loopback is refused unless the network is trusted', async () => {
     answering(() => json({ data: {} }));
     const trax = createTraxClient(factory);

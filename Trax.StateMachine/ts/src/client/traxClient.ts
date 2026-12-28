@@ -197,7 +197,10 @@ function resolveConnection(next: TraxConnection): ResolvedTraxConnection {
   if (next.hub !== undefined) {
     if (url !== undefined || socketUrl !== undefined)
       throw new Error('Give configureTrax the hub, or url and socketUrl, not both.');
-    const hub = next.hub.replace(/\/+$/, '');
+    // Trailing slashes cut by hand: a /\/+$/ regex restarts at every slash and slows down on a long run of them.
+    let end = next.hub.length;
+    while (end > 0 && next.hub.charCodeAt(end - 1) === 0x2f) end--;
+    const hub = next.hub.slice(0, end);
     const scheme = /^(https?):\/\/[^/?#\\]/i.exec(hub)?.[1].toLowerCase();
     if (scheme === undefined || /[?#\s]/.test(hub))
       throw new Error('The hub is not an absolute http:// or https:// address with no query or fragment.');
