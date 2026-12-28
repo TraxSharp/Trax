@@ -4,4 +4,4 @@ export { configureTrax, requireSecureSocket, TraxOperationError, type TraxConnec
 export { booking, bookingServer, useBooking, useRememberedBooking } from "./booking/booking.client.g";
 export { desk, deskServer, useDesk, useRememberedDesk } from "./desk/desk.client.g";
 export type * from "./types.g";
-export { readBookingsView, type BookingsViewResult, bookingsViewDocumentId, watchBookingsView, bookingsViewPushDocumentId, readDeparturesView, type DeparturesViewResult, departuresViewDocumentId, watchDeparturesView, departuresViewPushDocumentId } from "./views.g";
+export { readBookingsView, type BookingsViewResult, bookingsViewDocumentId, watchBookingsView, bookingsViewPushDocumentId, useBookingsView, readDeparturesView, type DeparturesViewResult, departuresViewDocumentId, watchDeparturesView, departuresViewPushDocumentId, useDeparturesView } from "./views.g";
