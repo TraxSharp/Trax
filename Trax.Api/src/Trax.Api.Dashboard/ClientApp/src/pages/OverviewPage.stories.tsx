@@ -55,7 +55,7 @@ export const AllClear: Story = {
   },
 };
 
-// A host where nothing has run: say what to do, and link the Trains page and the getting-started guide.
+// A host where nothing has run: say what to do, and link the Trains page and the quick start.
 export const FirstRun: Story = {
   parameters: { mock: overviewScenario(attentionAllClear, { runs: false }) },
   play: async ({ canvasElement }) => {
@@ -63,7 +63,7 @@ export const FirstRun: Story = {
     const firstRun = await c.findByRole("region", { name: "No runs in the last 7 days" });
     const f = within(firstRun);
     expect(f.getByRole("link", { name: "Trains page" })).toHaveAttribute("href", "/trains");
-    expect(f.getByRole("link", { name: "getting-started guide" })).toHaveAttribute(
+    expect(f.getByRole("link", { name: "quick start" })).toHaveAttribute(
       "href",
       "https://traxsharp.net/docs/getting-started",
     );

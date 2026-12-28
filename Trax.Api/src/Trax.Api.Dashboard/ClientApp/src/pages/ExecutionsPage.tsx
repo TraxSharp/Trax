@@ -418,7 +418,7 @@ function RunsList() {
   );
 }
 
-const RUNS_DOCS = "https://traxsharp.net/docs/getting-started";
+const RUNS_DOCS = "https://traxsharp.net/docs/effect";
 
 // Every Runs list shows a row the same way: its train links the run, every id opens its page.
 const RUN_COLUMNS: Column<ExecutionSummary>[] = [

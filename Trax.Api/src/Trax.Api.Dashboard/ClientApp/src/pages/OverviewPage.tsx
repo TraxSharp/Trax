@@ -14,7 +14,7 @@ import { attentionDocument, onTrainStateChangedDocument, overviewDocument } from
 
 const POLL_MS = 5000;
 
-const GETTING_STARTED = "https://traxsharp.net/docs/getting-started";
+const QUICK_START = "https://traxsharp.net/docs/getting-started";
 
 const RANGES: { value: MetricsRange; label: string; chartLabel: string; bucketMinutes: number }[] = [
   { value: "LAST24_HOURS", label: "24h", chartLabel: "last 24h", bucketMinutes: 60 },
@@ -343,10 +343,10 @@ function FirstRun() {
           Trains page
         </Link>
         , or follow the{" "}
-        <a href={GETTING_STARTED} target="_blank" rel="noreferrer" className="text-accent-fg hover:underline">
-          getting-started guide
+        <a href={QUICK_START} target="_blank" rel="noreferrer" className="text-accent-fg hover:underline">
+          quick start
         </a>{" "}
-        to write and schedule your first train. Runs, failures and throughput show here as they happen.
+        to serve your first machine and the train behind it. Runs, failures and throughput show here as they happen.
       </p>
     </section>
   );
