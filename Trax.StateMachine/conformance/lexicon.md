@@ -62,7 +62,9 @@ An actor has one of the two, and is refused with both.
 
 A type is one or the other. A range is two letters from `A` to `Z` (or `a` to `z`) or two whole numbers, the first not
 after the last, and a `Values:` line gives at most 1000 values, its two ranges multiplied. A record that contains
-itself, directly or through another type, is a problem at the `Has:` line: it has no end, so hold an id instead.
+itself, directly or through another type, is a problem at the `Has:` line: it has no end, so hold an id instead. A
+type is written out in place wherever a field names it, so one that writes more than 10000 fields that way, every type
+it holds counted (types that each hold the next twice double with every type), is a problem at its `Type:` line.
 
 ### Under `Machine:`
 
