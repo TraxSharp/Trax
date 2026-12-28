@@ -45,7 +45,7 @@ jobs:
       coverage: ${{ steps.changes.outputs.coverage }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -116,7 +116,7 @@ jobs:
       SOLUTION: ${{ matrix.package.solution }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -383,7 +383,7 @@ jobs:
       - name: Harden runner
         # The dotnet job's list, less what only another folder's tests reach. chromium and the
         # system libraries it needs come from Playwright's CDN and the Ubuntu archive.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -554,7 +554,7 @@ jobs:
         package: ${{ fromJSON(needs.changes.outputs.coverage) }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -602,7 +602,7 @@ jobs:
         package: ${{ fromJSON(needs.changes.outputs.adr) }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -651,7 +651,7 @@ jobs:
         working-directory: Trax.Website
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -702,7 +702,7 @@ jobs:
         working-directory: Trax.Api/src/Trax.Api.Dashboard/ClientApp
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -781,7 +781,7 @@ jobs:
       CLIENT: Trax.Samples/samples/Recovery/Trax.Samples.Recovery.Client
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -888,7 +888,7 @@ jobs:
       WEB: Trax.Samples/samples/StateMachine/web
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -968,7 +968,7 @@ jobs:
       WEB: Trax.Samples/samples/CheckIn/Trax.Samples.CheckIn.Web
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1056,7 +1056,7 @@ jobs:
       WEB: Trax.Samples/samples/Board/Trax.Samples.Board.Client
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1153,7 +1153,7 @@ jobs:
         working-directory: Trax.StateMachine/ts
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1213,7 +1213,7 @@ jobs:
         working-directory: Trax.StateMachine/rust
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1305,7 +1305,7 @@ jobs:
         # The suite job's .NET list; the k3s installer and binary from GitHub; the registries the images come
         # from: Docker Hub for k3s's own images, Postgres, RabbitMQ and the local registry, MCR for the ASP.NET base image;
         # Alpine's packages for the egress image, and api.github.com, the domain the held hub is let reach.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1381,7 +1381,7 @@ jobs:
         working-directory: Trax.Egress
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1513,7 +1513,7 @@ jobs:
     steps:
       - name: Harden runner
         # The .NET install and NuGet, and MCR for the ASP.NET image the escape image and the holder use.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1593,7 +1593,7 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
