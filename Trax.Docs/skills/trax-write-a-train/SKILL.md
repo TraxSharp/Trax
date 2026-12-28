@@ -1,6 +1,6 @@
 ---
 name: trax-write-a-train
-description: Use when writing, adding, changing or splitting a Trax train or junction (ServiceTrain, Train, EffectJunction, Junction, Junctions(), Chain, Resolve, Memory), or when a train needs an error the caller can read, cancellation, a nested train, or a fix for a startup chain check refusal. Covers where each file goes, the train's own input type, its interface, internal junctions, how values pass between junctions, which exception reaches a caller, and registration with AddMediator.
+description: Use when writing, adding, changing or splitting a Trax train or junction (ServiceTrain, a partial train and its generated interface, Train, EffectJunction, Junction, Junctions(), Chain, inline steps Chain("Name", lambda) and TRAX001, a class with one Run method, Resolve, Memory), or when a train needs an error the caller can read, cancellation, a nested train, or a fix for a startup chain check refusal. Covers where each file goes, the train's own input type, its interface, internal junctions, how values pass between junctions, which exception reaches a caller, and registration with AddMediator.
 metadata:
   internal: true
 ---
@@ -124,6 +124,51 @@ several requests or waits on a person, it may be a machine: load `trax-design-a-
    train's output must be in Memory when `Resolve()` runs. `Extract`, `AddServices` and
    `ShortCircuit` cover the rest: [How a chain runs](https://traxsharp.net/docs/core/building-chains).
 
+   **Shorter forms.** Declare the train `partial` and leave out the interface file: Trax.Effect's
+   source generator writes `IPlaceOrderTrain` beside it, under the same full name, so registration,
+   `[TraxAuthorize]` and the run records are the same. A step too small for a junction class is an
+   inline step, `Chain("Name", lambda)`, recorded as an `EffectJunction` of that name. A class with
+   no junction base and exactly one public `Run` method is chained with `Chain<T>()` like a
+   junction; its parameters come from Memory or the container, a `CancellationToken` from the run:
+
+   ```csharp compile=train
+   using Trax.Core.Functional;
+   using Trax.Effect.Services.ServiceTrain;
+
+   namespace Shop.Trains.QuoteOrder;
+
+   public record QuoteRequest(string Sku, int Quantity);
+
+   public record OrderQuote(decimal Total);
+
+   internal sealed record UnitPrice(decimal Amount);
+
+   internal sealed class LookUpPrice(ICatalog catalog)
+   {
+       public async Task<UnitPrice> Run(QuoteRequest request, CancellationToken cancellationToken) =>
+           new(await catalog.PriceOf(request.Sku, cancellationToken));
+   }
+
+   public partial class QuoteOrderTrain : ServiceTrain<QuoteRequest, OrderQuote>
+   {
+       protected override Task<Either<Exception, OrderQuote>> Junctions() =>
+           Chain<LookUpPrice>()
+               .Chain(
+                   "Total",
+                   static (QuoteRequest request, UnitPrice price) =>
+                       new OrderQuote(price.Amount * request.Quantity)
+               )
+               .Resolve();
+   }
+   ```
+
+   An inline step reads only its parameters. A lambda that captures a local, a parameter or the
+   train (`this`, a field, a property), or an instance method passed as the step, is the compile
+   error `TRAX001`: the chain is read once and run many times, so a captured value would be the
+   declaration's. Take the value as a parameter, from Memory or the container, or mark the lambda
+   `static` ([Inline steps](https://traxsharp.net/docs/sdk-reference/train-methods/chain#inline-steps)).
+   Logic worth a unit test still goes in a junction class.
+
 4. **Register it.** `AddMediator` scans assemblies and registers every `ServiceTrain` under its
    interface. It comes after `AddEffects` and is called once:
 
@@ -183,7 +228,8 @@ public override Task<Quote> Run(QuoteRequest input)                        // ri
 
 | Wrong | Right |
 |---|---|
-| Input, interface, train and junctions in one file, or several trains in one folder | One type per file, one folder per train, as in step 1 |
+| Input, output and junction classes in the train's file, or several trains in one folder | One type per file, one folder per train, as in step 1. A `partial` train needs no interface file, and an inline step no junction file, so a train and its inline steps in one file is right |
+| A lambda step that reads a field, a local or `TrainInput` (`TRAX001`) | Take it as a parameter of the step, from Memory or the container, or make the step `static` |
 | `public class ...Junction` | `internal class ...Junction`; the rest of the app talks to the interface |
 | A shared base junction or shared input record written before a second train needs it | Share late, and only a generic junction, in `Trains/Shared/Junctions/`. One that grows conditionals per caller goes back to one per train |
 | Two trains taking the same input type | A type per train |
