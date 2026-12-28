@@ -68,6 +68,7 @@ public class NoTestFrameworkInSrcTests
     public void SrcProjects_DoNotReferenceATestFramework_UnlessTheyShipFixtures()
     {
         var src = RepoRoot.Combine("src");
+        // ci-skip-allowed: a folder with no src/ has no project to check.
         if (!Directory.Exists(src))
             Assert.Ignore("this repo ships no src/ projects");
 
@@ -108,6 +109,7 @@ public class NoTestFrameworkInSrcTests
     public void SanctionedTestingPackages_AreNotStale()
     {
         var src = RepoRoot.Combine("src");
+        // ci-skip-allowed: a folder with no src/ has no project to check.
         if (!Directory.Exists(src))
             Assert.Ignore("this repo ships no src/ projects");
 

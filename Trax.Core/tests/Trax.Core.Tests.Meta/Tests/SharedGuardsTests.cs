@@ -33,6 +33,7 @@ public partial class SharedGuardsTests
         "NoIgnoreAttributeTests",
         "NoLegacyAssertTests",
         "NoOrphanPackageVersionTests",
+        "NoSkipUnderCiTests",
         "NoTestFrameworkInSrcTests",
         "NoUnsynchronisedAssertAfterStartTests",
         "TestFolderLayoutTests",

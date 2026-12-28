@@ -1138,6 +1138,7 @@ public partial class OperationsClientGeneratorTests
             var written = Path.Combine(dir.FullName, "Documents", "Runs.g.cs");
             var other = Path.Combine(dir.FullName, "documents", "Runs.g.cs");
             Directory.CreateDirectory(Path.GetDirectoryName(other).NotNull());
+            // ci-skip-allowed: only a case-insensitive file system skips; CI's is case-sensitive.
             if (File.Exists(other))
                 Assert.Ignore("The file system ignores case: documents/ is Documents/ here.");
             File.Copy(written, other);

@@ -74,6 +74,7 @@ internal sealed class PodmanEscape : IAsyncDisposable
             + "TRAX_SANDBOX_IMAGE and TRAX_SANDBOX_HOLDER_IMAGE (build-escape-image.sh prints the last two).";
         if (Required)
             Assert.Fail(Missing + " TRAX_SANDBOX_ESCAPE_REQUIRED is set, so it may not skip.");
+        // ci-skip-allowed: CI's sandbox-escape job sets TRAX_SANDBOX_ESCAPE_REQUIRED, which fails above instead.
         Assert.Ignore(
             Missing + " trax-test has no podman socket; CI's sandbox-escape job runs it under crun."
         );

@@ -538,6 +538,7 @@ public partial class DeployComposeTests
     [Test]
     public async Task A_child_that_does_not_exit_in_time_is_stopped_and_its_output_kept()
     {
+        // ci-skip-allowed: sh is Unix-only; CI runs Linux, so it runs there.
         if (OperatingSystem.IsWindows())
             Assert.Ignore("Uses sh; the timeout's code path is the same on every OS.");
         var psi = new System.Diagnostics.ProcessStartInfo("sh") { UseShellExecute = false };
@@ -560,6 +561,7 @@ public partial class DeployComposeTests
     [Test]
     public async Task A_child_is_stopped_when_the_command_is_cancelled()
     {
+        // ci-skip-allowed: sh is Unix-only; CI runs Linux, so it runs there.
         if (OperatingSystem.IsWindows())
             Assert.Ignore("Uses sh; the cancellation's code path is the same on every OS.");
         var psi = new System.Diagnostics.ProcessStartInfo("sh") { UseShellExecute = false };

@@ -24,6 +24,7 @@ public class SqliteFileModeTests
     [SetUp]
     public void CreateDirectory()
     {
+        // ci-skip-allowed: Unix file modes only; CI runs Linux, so it runs there.
         if (OperatingSystem.IsWindows())
             Assert.Ignore("Unix file modes do not apply on Windows.");
 

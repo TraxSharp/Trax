@@ -146,6 +146,10 @@ When CI provides what the test needs (a service in `.github/ci/packages.json`, n
 `Trax.StateMachine/ts` packages for `"state-machine": true`), the check fails instead of
 skipping when the `CI` environment variable is set, so a broken job cannot report a skipped
 suite as green. `PersistedOperationCrossNodeTests` and `TwinSequenceParityTests` do this.
+`NoSkipUnderCiTests` in every folder refuses an `Assert.Ignore` or `Assert.Inconclusive` in a
+method that does not read `CI` before it. A skip that hides nothing under CI, such as an OS-only
+test or a case one provider does not have, says why in a `ci-skip-allowed:` comment on its line or
+up to three lines above.
 
 A suite meant to be run by hand carries `[Explicit]` on each concrete fixture, as the Trax.Api and
 Trax.Scheduler stress suites do: a normal `dotnet test` skips it and `--filter TestCategory=Stress` runs

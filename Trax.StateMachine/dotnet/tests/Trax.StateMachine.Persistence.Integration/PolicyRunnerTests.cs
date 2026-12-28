@@ -314,6 +314,7 @@ public class PolicyRunnerTests(StoreProvider provider)
     [Test]
     public async Task Two_hosts_expanding_one_broadcast_do_not_wait_on_each_other()
     {
+        // ci-skip-allowed: the case does not exist for SQLite.
         if (provider != StoreProvider.Postgres)
             Assert.Ignore(
                 "SQLite holds one write lock for the database; no two expansions overlap."
@@ -452,6 +453,7 @@ public class PolicyRunnerTests(StoreProvider provider)
     [Test]
     public async Task A_broadcast_owed_after_its_expansion_read_the_waiting_instances_still_fires()
     {
+        // ci-skip-allowed: the case does not exist for SQLite.
         if (provider != StoreProvider.Postgres)
             Assert.Ignore(
                 "SQLite holds one write lock for the database; nothing commits while a broadcast expands."

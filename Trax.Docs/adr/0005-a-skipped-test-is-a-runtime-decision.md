@@ -38,25 +38,35 @@ why in the same change. Neither of those is an attribute.
 reachability and calls `Assert.Ignore` with the endpoint in the message, rather than being
 disabled for everyone including the environments where it would pass.
 
+**Under CI the probe fails instead.** When CI provides what the test needs (a service its row in
+`.github/ci/packages.json` declares, node and the engine's packages), the method that skips reads
+the `CI` environment variable first and calls `Assert.Fail` there, so a job whose service moved
+cannot report a skipped suite as green. A skip that hides nothing under CI (an OS-only test, a case
+one provider does not have) says why in a `ci-skip-allowed:` comment.
+
 **Three of the eight repos carry an exceptions list, and in one that list is itself checked.**
 Trax.Samples adds `KnownExceptions_AreNotStale` so an entry cannot outlive the file it
 exempts. The other seven copies have no such check, so a stale exemption there is invisible.
 
 ## Exemplars
 
-**Enforced elsewhere:** `NoIgnoreAttributeTests` in the eight code repos' `Tests.Meta`
-projects, and `HygieneGuards.NoIgnoreAttribute` shipped from `Trax.Core.Testing`.
-Trax.Docs is bound by this decision but has no `Tests.Meta` project and so no copy.
+**Enforced elsewhere:** `NoIgnoreAttributeTests` and `NoSkipUnderCiTests` in every .NET
+folder's `Tests.Meta`, and `HygieneGuards.NoIgnoreAttribute` and `HygieneGuards.NoSkipUnderCi`
+shipped from `Trax.Core.Testing`.
 
 Not covered:
 
-- Nothing distinguishes a well-reasoned `Assert.Ignore` from a lazy one. A runtime skip
-  with a vague message passes every guard, and only review catches it.
-- The per-repo regex misses `[Test, Ignore("x")]`, which the shipped
-  `HygieneGuards` form does catch. The guards actually running are weaker than the one
-  that ships.
+- Nothing distinguishes a well-reasoned `ci-skip-allowed:` reason from a lazy one; only review
+  catches a marker on a skip CI could have run.
+- `NoSkipUnderCi` looks for the `CI` read in the method that skips. A helper that reads it and a
+  caller that skips on the helper's answer pass the same way a real check does.
+- `HygieneGuardFixture` does not run `NoSkipUnderCi`: what a consumer's CI provides is the
+  consumer's to say, so it calls the guard from its own test.
 
 ## Changelog
+
+- **2026-12-28**: Under CI a skip fails, or carries `ci-skip-allowed:`; `NoSkipUnderCiTests`
+  enforces it.
 
 - **2026-09-27**: Trax.Scheduler's stress suite made the same move, to `[Explicit]` on each
   concrete fixture. One exception remains.

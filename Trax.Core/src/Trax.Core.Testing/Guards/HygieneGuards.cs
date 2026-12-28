@@ -120,6 +120,22 @@ public static partial class HygieneGuards
 
     private const string SynchronousStart = "synchronous-start:";
 
+    private const string CiSkipAllowed = "ci-skip-allowed:";
+
+    [GeneratedRegex(
+        @"\bAssert\.(?:Ignore|Inconclusive)\s*\(",
+        RegexOptions.Compiled,
+        matchTimeoutMilliseconds: 5_000
+    )]
+    private static partial Regex RuntimeSkip { get; }
+
+    [GeneratedRegex(
+        @"\bGetEnvironmentVariable\s*\(\s*""CI""\s*\)",
+        RegexOptions.Compiled,
+        matchTimeoutMilliseconds: 5_000
+    )]
+    private static partial Regex CiVariable { get; }
+
     private static readonly string[] DelayJustifications =
     [
         "determinism:",
@@ -245,6 +261,76 @@ public static partial class HygieneGuards
             + string.Join("\n  ", offenders);
 
         return new GuardResult(offenders, inspected, message);
+    }
+
+    /// <summary>
+    /// Flags a runtime skip (<c>Assert.Ignore</c> / <c>Assert.Inconclusive</c>) in test sources
+    /// that still skips when the <c>CI</c> environment variable is set. The method that holds the
+    /// skip reads <c>CI</c> before it (and fails there), or the skip carries a
+    /// <c>ci-skip-allowed:</c> comment on its line or up to three lines above, saying why skipping
+    /// under CI hides nothing (an OS-only test, a case that does not apply to this provider).
+    /// </summary>
+    /// <remarks>
+    /// A test that probes for a service and skips when it is unreachable reports green in CI the day
+    /// CI's copy of the service moves. When CI provides what the test needs, the probe fails there.
+    /// </remarks>
+    public static GuardResult NoSkipUnderCi(ArchitectureGuardOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var root = options.RepoRootOverride ?? RepoRoot.Path;
+        var offenders = new List<string>();
+        var inspected = 0;
+
+        foreach (var file in SourceFiles.CSharpUnder(root, [.. options.TestScanRoots]))
+        {
+            inspected++;
+            var rel = Rel(root, file);
+            var text = File.ReadAllText(file).Replace("\r\n", "\n", StringComparison.Ordinal);
+            var raw = text.Split('\n');
+            var stripped = SourceText.StripCommentsAndStrings(text).Split('\n');
+
+            var memberStart = 0;
+            for (var i = 0; i < stripped.Length && i < raw.Length; i++)
+            {
+                if (MemberDeclaration.IsMatch(stripped[i]))
+                    memberStart = i;
+                if (!RuntimeSkip.IsMatch(stripped[i]))
+                    continue;
+                if (HasMarker(raw, i, CiSkipAllowed))
+                    continue;
+                if (ReadsCi(raw, memberStart, i))
+                    continue;
+                offenders.Add(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{rel}:{i + 1}  -> {raw[i].Trim()}"
+                    )
+                );
+            }
+        }
+
+        var message =
+            "A runtime skip that also skips under CI reports green when CI's copy of what the test "
+            + "needs is missing or moved. Before the skip, fail when the CI environment variable is "
+            + "set (if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(\"CI\"))) "
+            + "Assert.Fail(...)), in the same method or a helper that holds both. If CI cannot or "
+            + "need not provide it (an OS-only test, a case one provider does not have), say why in a '"
+            + CiSkipAllowed
+            + "' comment on the skip's line or up to three lines above. Offenders:\n  "
+            + string.Join("\n  ", offenders);
+
+        return new GuardResult(offenders, inspected, message);
+    }
+
+    private static bool ReadsCi(string[] rawLines, int from, int to)
+    {
+        for (var j = from; j <= to && j < rawLines.Length; j++)
+        {
+            if (CiVariable.IsMatch(rawLines[j]))
+                return true;
+        }
+
+        return false;
     }
 
     private static string Rel(string root, string file) =>

@@ -10,6 +10,7 @@ public abstract class StressFixture
     [OneTimeSetUp]
     public void GateOnStressFlag()
     {
+        // ci-skip-allowed: the stress suite runs on demand; CI leaves it off.
         if (!StressProfile.Enabled)
             Assert.Ignore(StressProfile.SkipReason);
     }

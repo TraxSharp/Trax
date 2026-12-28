@@ -286,6 +286,7 @@ public class QueueInputTests : TestSetup
         try
         {
             var offset = TimeSpan.FromHours(5.5);
+            // ci-skip-allowed: only a platform that ignores TZ skips; CI's Linux reads it.
             if (TimeZoneInfo.Local.BaseUtcOffset != offset)
                 Assert.Ignore("this platform does not take its local zone from TZ");
 
