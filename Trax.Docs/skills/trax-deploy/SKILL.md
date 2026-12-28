@@ -88,8 +88,9 @@ Do these before the first `trax deploy`. Each one is a refusal or a ten-minute t
 1. **End every host with `RunTraxAsync`**, workers included:
 
    ```csharp fragment
+   builder.Services.AddTraxHealthChecks().AddTraxHealthCheck(tags: "ready");
    var app = builder.Build();
-   app.MapHealthChecks("/trax/health");
+   app.MapTraxHealthChecks();
    await app.RunTraxAsync(args);
    ```
 
@@ -102,11 +103,13 @@ Do these before the first `trax deploy`. Each one is a refusal or a ten-minute t
 2. **Keep runs in Postgres** when `ConnectionStrings:Trax` is set
    ([Switch a template to Postgres](https://traxsharp.net/docs/reference/switch-a-template-to-postgres)). Every
    target refuses a host on SQLite or in memory.
-3. **Map a health check on the API host.** AWS refuses an API without one. Kubernetes gives a service readiness and
-   liveness probes on the **first** endpoint `MapHealthChecks` mapped under its default name, the same path for
-   both, so map the one an orchestrator should restart on first. A renamed endpoint is not reported, and gets no
-   probes. A scheduler host also adds `AddTraxSchedulerLiveness()`
-   ([Scheduler liveness](https://traxsharp.net/docs/scheduler/health-and-liveness)).
+3. **Map a health check on the API host.** AWS refuses an API without one. `AddTraxHealthChecks()` and
+   `MapTraxHealthChecks()`, on the hub and on a worker, serve `/health/live` (the scheduler's liveness on a hub, the
+   process answering on a worker) and `/health/ready` (what is tagged `ready`), anonymous and status only
+   ([AddTraxHealthChecks](https://traxsharp.net/docs/sdk-reference/scheduler-api/add-trax-health-checks)).
+   Kubernetes gives a service readiness and liveness probes on the **first** endpoint `MapHealthChecks` mapped under
+   its default name, the same path for both, which with `MapTraxHealthChecks()` is `/health/live`. A renamed endpoint
+   is not reported, and gets no probes.
 4. **Replace the demo credentials and the console's posture** as
    [Prepare a template for deployment](https://traxsharp.net/docs/reference/prepare-a-template-for-deployment)
    says: register real keys or JWT auth first, then remove the `IsDevelopment()` check with the demo keys gone
@@ -155,7 +158,8 @@ Images need no Dockerfile: `--build` and the AWS and Kubernetes targets run `dot
   is published on `127.0.0.1` only, and a `port` on any other service is refused. Nothing is reachable from other
   machines until a reverse proxy or similar sits in front: do not widen the binding.
 - **aws.** Credentials come from the standard AWS chain; trax stores none. Set each secret with
-  `trax deploy secret set <NAME> --env <env>` (from standard input). `try` is for throwaway environments: CloudFront
+  `trax deploy secret set <NAME> --env <env>` (from standard input); `trax deploy secret list --env <env>` shows
+  which are set and when each changed, never a value. `try` is for throwaway environments: CloudFront
   reaches the load balancer over plain HTTP. `production` needs `domain` (and `hostedZoneId` to validate the
   certificate without a manual record). With `"auth": { "kind": "cognito" }`, invite the first user in the Cognito
   console and put operators in its `Operator` group. A production user pool survives `destroy` unless

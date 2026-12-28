@@ -1,6 +1,6 @@
 ---
 name: trax-add-effects
-description: Use when choosing what a Trax run records or does beyond its result, or when a run's record is missing something. Covers the effect providers and what each adds (UsePostgres/UseSqlite/UseInMemory, SaveTrainParameters, AddJson, AddJunctionLogger, AddJunctionProgress, AddDataContextLogging), their order on the AddEffects builder and TraxEffectBuilderWithData, lifecycle hooks (ITrainLifecycleHook, AddLifecycleHook, per-train OnCompleted/OnFailed overrides) and how they run, IFailureClassifier and FailureClass, host labels, checking a run is still live before a side effect, and reading a run's record in trax.metadata and trax.log (null Input or Output, an empty log table, a cancel that never stops a run, names that match nothing).
+description: Use when choosing what a Trax run records or does beyond its result, or when a run's record is missing something. Covers the effect providers and what each adds (UsePostgres/UseSqlite/UseInMemory, RecordRuns, SaveTrainParameters, AddJson, AddJunctionLogger, AddJunctionProgress, AddDataContextLogging), their order on the AddEffects builder and TraxEffectBuilderWithData, lifecycle hooks (ITrainLifecycleHook, AddLifecycleHook, per-train OnCompleted/OnFailed overrides) and how they run, IFailureClassifier and FailureClass, host labels, checking a run is still live before a side effect, and reading a run's record in trax.metadata and trax.log (null Input or Output, an empty log table, a cancel that never stops a run, names that match nothing).
 metadata:
   internal: true
 ---
@@ -14,6 +14,22 @@ a data provider records state and timing, and nothing else.
 [Choose effect providers](https://traxsharp.net/docs/effect/effect-providers) lists them.
 
 ## Decide first
+
+Most hosts want the whole record: `RecordRuns()` after the data provider is `SaveTrainParameters()`,
+`AddJunctionLogger()`, `AddJunctionProgress()`, `AddDecisionRecording()` and `AddJunctionEvents()`, in that order,
+with their defaults. `RecordRuns(junctionData: true)` also logs each junction's output; leave it off when an output
+can hold what the run's input and output do not
+([RecordRuns](https://traxsharp.net/docs/sdk-reference/configuration/record-runs)):
+
+```csharp compile
+using Trax.Effect.Data.Postgres.Extensions;
+using Trax.Effect.Extensions;
+using Trax.Effect.JunctionProvider.Progress.Extensions;
+
+services.AddTrax(trax => trax.AddEffects(effects => effects.UsePostgres(connectionString).RecordRuns()));
+```
+
+Call the effects one at a time, below, only to leave one out or to configure one.
 
 1. **What the record must hold.** Each column or table below stays empty until its call is made:
 

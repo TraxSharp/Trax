@@ -1,6 +1,6 @@
 ---
 name: trax-start-a-project
-description: Use when creating a new app on Trax .NET or adding Trax to an existing ASP.NET Core app. Covers choosing between the trax-api, trax-hub and trax-scheduler dotnet new templates, installing Trax.Samples.Templates, scaffolding from a GraphQL or OpenAPI schema with trax generate, the project layout, registration order in Program.cs, moving off UseInMemory to SQLite or Postgres, and pinning every Trax package at one version in Directory.Packages.props.
+description: Use when creating a new app on Trax .NET or adding Trax to an existing ASP.NET Core app. Covers choosing between the trax-api, trax-hub and trax-scheduler dotnet new templates, installing Trax.Samples.Templates, scaffolding from a GraphQL or OpenAPI schema with trax generate, serving a partner's GraphQL schema exactly as written (trax generate --contract, --check), the Development shorthands in Program.cs (RecordRuns, Migrate with atStartInDevelopment, FastInDevelopment, MapTraxDevTokens), the project layout, registration order in Program.cs, moving off UseInMemory to SQLite or Postgres, and pinning every Trax package at one version in Directory.Packages.props.
 metadata:
   internal: true
 ---
@@ -18,6 +18,7 @@ have not; it holds the rules that hold everywhere.
 |---|---|
 | A new app, no existing API to match | A template: `dotnet new trax-hub` (or `trax-api`, `trax-scheduler`) |
 | A new app that implements an existing GraphQL SDL or OpenAPI 2.0/3.0 document | `trax generate` (below), which scaffolds `trax-hub` plus a trains library |
+| A hub that must serve a schema someone else owns (a partner's SDL), exactly as written, beside or instead of Trax's own `/trax/graphql` | `trax generate --contract` (below) |
 | An existing ASP.NET Core app | No template. Add the packages, then follow [Getting started](https://traxsharp.net/docs/getting-started) from step 2 for machines written as scenarios, or [the book's chapter 1](https://traxsharp.net/docs/book/an-order-is-a-train) for a train on its own |
 
 **Which template.** Pick by what the app has to do now, not by what the brief calls it.
@@ -68,12 +69,28 @@ dotnet tool install --global Trax.Cli --version <the Trax version>
 trax generate --schema ./schema.graphql --output ./MyProject --name MyProject
 ```
 
-Options are `--schema`, `--output`, `--name` (all required), `--type graphql|openapi` and `--force`. It runs
+Its options are `--schema`, `--output`, `--name` (all required), `--type graphql|openapi`, `--force`,
+`--contract`, `--path` and `--check`. It runs
 `dotnet new trax-hub`, so the template must be installed, and writes `MyProject/MyProject.Hub/` and a class library
 `MyProject/MyProject.Trains/` with one train per operation and junctions that throw `NotImplementedException`.
 OpenAPI 3.1 is refused; export 3.0. `--force` is refused for the current directory, its parents and any folder with
 a `.git` in it. The library's csproj carries the Trax versions itself, copied from the hub's
 `Directory.Packages.props`, so a later bump changes both. See [CLI](https://traxsharp.net/docs/reference/cli#usage).
+
+**Someone else's schema.** When a partner owns the GraphQL SDL and their client is written against it, Trax's own
+schema (shaped from the trains, at `/trax/graphql`) is the wrong thing to serve. `--contract` serves the file as
+written, at `/<file name in kebab case>/graphql` or the `--path` given, with a train per field of `Query` and
+`Mutation` and a topic train and an answering train per `Subscription` field:
+
+```bash
+trax generate --schema ollo-context.graphql --output ./Ollo --name Acme.Ollo --contract --path /ollo/graphql
+trax generate --schema ollo-context.graphql --output ./Ollo --name Acme.Ollo --check   # in CI, writes nothing
+```
+
+`--check` fails when the file changed and a field has no train, or a mapping names a field the file no longer
+declares. Run it when the partner sends a new version of the file. See
+[Serve a schema someone else owns](https://traxsharp.net/docs/api/serve-a-schema-someone-else-owns) and
+[A contract schema](https://traxsharp.net/docs/reference/cli#a-contract-schema).
 
 ## Registration order
 
@@ -86,6 +103,20 @@ order-free. When the host refuses to start, the message names the call; the full
 `AddMediator(typeof(Program).Assembly)` registers every train in that assembly. Trains moved into a class library
 need `AddMediator(typeof(SomeTypeInTheLibrary).Assembly)` instead, or they do not exist
 ([Structuring your application](https://traxsharp.net/docs/reference/project-layout)).
+
+## Development shorthands
+
+The book's hub ([Shopfront.Hub](https://traxsharp.net/docs/book)) uses these in place of the long forms:
+
+| Shorthand | In place of |
+|---|---|
+| `RecordRuns()` after the data provider | `SaveTrainParameters()`, `AddJunctionLogger()`, `AddJunctionProgress()`, `AddDecisionRecording()`, `AddJunctionEvents()` (`trax-add-effects`) |
+| `Migrate<AppDbContext>(atStartInDevelopment: true)` on the effects | `MigrateOnDeploy<AppDbContext>()` plus a `MigrateAsync()` or `EnsureCreatedAsync()` at startup in Development: the deploy's migrate step migrates the app's context, and only a Development host migrates as it starts ([TraxMigrate](https://traxsharp.net/docs/sdk-reference/configuration/trax-migrate)) |
+| `FastInDevelopment()` on the scheduler | Hand-set retry delays and timeouts for Development: retries 5 to 30 seconds apart, a 30-second job timeout, a run abandoned after a minute, in Development only |
+| `app.MapTraxDevTokens()` | A hand-written token endpoint: in Development it maps `POST /dev/token` (`{ "name": "ada", "roles": ["staff"] }`) to a token from the issuer `AddTraxJwtAuth(configuration, environment)` registers, and in any other environment maps nothing (`trax-expose-over-api`) |
+| `AddTraxHealthChecks()` and `app.MapTraxHealthChecks()` | `AddHealthChecks()` with the scheduler's liveness, and `MapHealthChecks(...)` per path (`trax-deploy`) |
+
+The `trax-hub` template's `Program.cs` still shows the long forms. Both work; write the shorthand in new code.
 
 ## Move off the in-memory provider
 
