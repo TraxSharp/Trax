@@ -1,0 +1,18 @@
+{
+  "about": "Cleartext is accepted only to a loopback host written plainly: localhost, 127.a.b.c with each octet 0 to 255 and no leading zero, or [::1], then an optional port and nothing, a path, a query or a fragment, with no user. Every other spelling is refused as cleartext to another host, before anything is sent, even one a URL parser reads as loopback: here http://0x7f.0.0.1, which a URL parser reads as 127.0.0.1.",
+  "machine": "turnstile",
+  "instance": "i-1",
+  "open": { "endpoint": "http://0x7f.0.0.1/graphql" },
+  "opened": { "opened": false, "code": "INSECURE_TRANSPORT" },
+  "documents": {
+    "start": "$requestId: String!",
+    "coin": "$id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String",
+    "push": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "steps": [
+
+  ]
+}

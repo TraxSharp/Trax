@@ -84,6 +84,14 @@ one.)
   `TerminalStreamErrors`, Rust's `terminal_stream_errors`.
 - A client that refuses to be built because its endpoint or socket is cleartext to a host that is not this machine
   answers `{ "id": 1, "opened": false, "client": "ts", "code": "INSECURE_TRANSPORT" }`, having sent nothing.
+  Cleartext (`http://` for the endpoint, `ws://` for the socket) is to this machine only when the address, as
+  written, names a loopback host plainly: the scheme, `://`, then `localhost`, `127.a.b.c` with each octet 0 to 255
+  and no leading zero, or `[::1]` (any case), then an optional `:port` of one to five digits, then nothing, a path, a
+  query or a fragment. The tabs and newlines in it, and the spaces and controls in front of it, are dropped first, as
+  a URL parser drops them. Any other spelling is cleartext to another host, even one a URL parser reads as loopback
+  (`127.1`, `0x7f.0.0.1`, `127.0.0.01`, `[0:0:0:0:0:0:0:1]`, a user before the host, `localhost.`): the TypeScript
+  clients read the text, since React Native has no URL parser to read it with, and the other two read it the same
+  way (`cleartext-refused-*`).
 - `opened` may carry `lacks`, the capabilities named in transcripts' `needs` that this client cannot have. A
   transcript that needs one is skipped, and reported as skipped. A client may lack only what
   [the allowlist](#what-a-client-may-lack) grants it: an answer that names no client, or lacks anything else, fails

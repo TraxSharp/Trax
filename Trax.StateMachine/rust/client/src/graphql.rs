@@ -1164,7 +1164,7 @@ fn refusal_code(status: u16, unauthorized: u16, forbidden: u16) -> Option<&'stat
     }
 }
 
-// An endpoint must be over TLS unless its host is this machine (localhost, 127.0.0.0/8, ::1) or the caller accepts
+// An endpoint must be over TLS unless it is cleartext to this machine written plainly, or the caller accepts
 // cleartext. The error names the scheme and host only, never the path or the query.
 fn require_secure(endpoint: &str, secure_scheme: &str, allow_insecure: bool) -> Result<(), ConfigError> {
     let url =
@@ -1172,17 +1172,11 @@ fn require_secure(endpoint: &str, secure_scheme: &str, allow_insecure: bool) -> 
     if allow_insecure || url.scheme() == secure_scheme {
         return Ok(());
     }
-    let host = url.host_str().unwrap_or("");
-    let loopback = host.eq_ignore_ascii_case("localhost")
-        || host.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
-        || host
-            .strip_prefix('[')
-            .and_then(|h| h.strip_suffix(']'))
-            .and_then(|h| h.parse::<std::net::Ipv6Addr>().ok())
-            .is_some_and(|ip| ip.is_loopback());
-    if loopback {
+    let cleartext = if secure_scheme == "https" { "http" } else { "ws" };
+    if url.scheme() == cleartext && names_loopback(endpoint, cleartext) {
         return Ok(());
     }
+    let host = url.host_str().unwrap_or("");
     let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();
     Err(ConfigError(format!(
         "The endpoint {}://{host}{port} is not over TLS, so whatever authenticates the client would travel in \
@@ -1190,6 +1184,57 @@ fn require_secure(endpoint: &str, secure_scheme: &str, allow_insecure: bool) -> 
          trusted.",
         url.scheme()
     )))
+}
+
+// Whether `endpoint`, as written, is `<scheme>://` and a loopback host spelled plainly (client/PROTOCOL.md): `localhost`,
+// `127.a.b.c` with each octet 0 to 255 and no leading zero, or `[::1]`, then an optional port of up to five digits and
+// nothing, a path, a query or a fragment. It reads the text, not the parsed URL, which reads `127.1`, `0x7f.0.0.1`,
+// `[0:0:0:0:0:0:0:1]` and `user@localhost` as loopback too: the three clients take the same spellings. The tabs,
+// newlines and leading spaces a URL parser drops are dropped first, as the TypeScript clients drop them.
+fn names_loopback(endpoint: &str, scheme: &str) -> bool {
+    let bare: String = endpoint
+        .trim_start_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect();
+    let Some(rest) = bare
+        .get(..scheme.len() + 3)
+        .filter(|head| head.eq_ignore_ascii_case(&format!("{scheme}://")))
+        .map(|_| &bare[scheme.len() + 3..])
+    else {
+        return false;
+    };
+    let octet = |o: &str| {
+        !o.is_empty()
+            && o.len() <= 3
+            && o.bytes().all(|b| b.is_ascii_digit())
+            && (o == "0" || !o.starts_with('0'))
+            && o.parse::<u16>().is_ok_and(|n| n <= 255)
+    };
+    let host_len = if rest.get(..9).is_some_and(|h| h.eq_ignore_ascii_case("localhost")) {
+        9
+    } else if let Some(v6) = rest.strip_prefix("[::1]") {
+        rest.len() - v6.len()
+    } else {
+        let end = rest
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(rest.len());
+        let parts: Vec<&str> = rest[..end].split('.').collect();
+        if parts.len() == 4 && parts[0] == "127" && parts.iter().all(|p| octet(p)) {
+            end
+        } else {
+            return false;
+        }
+    };
+    let mut after = &rest[host_len..];
+    if let Some(port) = after.strip_prefix(':') {
+        let digits = port.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 || digits > 5 {
+            return false;
+        }
+        after = &port[digits..];
+    }
+    after.is_empty() || after.starts_with(['/', '?', '#'])
 }
 
 /// The variables a document declares (`$id: UUID!` declares `id`).
@@ -1438,12 +1483,38 @@ mod tests {
             ("http://127.0.0.1:5000/graphql", "ws://127.0.0.1:5000/graphql"),
             ("http://127.4.5.6/graphql", "ws://127.4.5.6/graphql"),
             ("http://[::1]:5000/graphql", "ws://[::1]:5000/graphql"),
+            ("HTTP://LOCALHOST/graphql?x#y", "WS://LocalHost"),
         ] {
             assert!(
                 GraphQLMachineServer::new(options(endpoint, socket)).is_ok(),
                 "{endpoint} {socket}"
             );
         }
+    }
+
+    // The spellings a URL parser reads as loopback and the plain rule does not (client/PROTOCOL.md): each is refused,
+    // as the TypeScript clients refuse it, and so is a loopback host after a scheme that is neither http nor ws.
+    #[test]
+    fn a_loopback_host_written_any_other_way_is_cleartext_to_another_host() {
+        for endpoint in [
+            "http://127.1/graphql",
+            "http://0x7f.0.0.1/graphql",
+            "http://127.0.0.01/graphql",
+            "http://127.0.0.256/graphql",
+            "http://[0:0:0:0:0:0:0:1]/graphql",
+            "http://user@localhost/graphql",
+            "http://localhost@example.test/graphql",
+            "http://localhost./graphql",
+            "http://localhost:/graphql",
+            "http://localhost:123456/graphql",
+            "ftp://localhost/graphql",
+        ] {
+            assert!(
+                GraphQLMachineServer::new(options(endpoint, "wss://api.example.com/graphql")).is_err(),
+                "{endpoint}"
+            );
+        }
+        assert!(GraphQLMachineServer::new(options("https://api.example.com/graphql", "ws://127.1/graphql")).is_err());
     }
 
     #[test]

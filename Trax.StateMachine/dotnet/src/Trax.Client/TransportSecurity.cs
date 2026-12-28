@@ -1,11 +1,12 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace Trax.Client;
 
 // What the client checks of an endpoint before it sends anything to it: a token in a header or in connection_init
 // travels in cleartext over http:// or ws://, so neither is accepted unless the host is this machine or the caller says
 // so.
-internal static class TransportSecurity
+internal static partial class TransportSecurity
 {
     // The endpoint is the one requests go to, resolved against the client's base address when it has one. One that is
     // still relative has nowhere to go, whether or not cleartext is allowed.
@@ -31,13 +32,39 @@ internal static class TransportSecurity
         );
     }
 
-    // Over TLS, or to this machine (localhost, 127.0.0.0/8, ::1).
-    internal static bool IsSecure(Uri endpoint, string secureScheme) =>
-        endpoint.IsAbsoluteUri
-        && (
-            string.Equals(endpoint.Scheme, secureScheme, StringComparison.OrdinalIgnoreCase)
-            || endpoint.IsLoopback
-        );
+    // Over TLS, or cleartext (http or ws) to this machine written plainly: localhost, 127.a.b.c with each octet 0 to
+    // 255 and no leading zero, or [::1], then an optional port and nothing, a path, a query or a fragment
+    // (conformance/client/PROTOCOL.md). The address is read as written, not as Uri reads it: Uri.IsLoopback takes
+    // 127.1, 0x7f.0.0.1, a user before the host and ::1 written out too, which the TypeScript clients, reading the
+    // text, refuse. The three clients take the same spellings.
+    internal static bool IsSecure(Uri endpoint, string secureScheme)
+    {
+        if (!endpoint.IsAbsoluteUri)
+            return false;
+        if (string.Equals(endpoint.Scheme, secureScheme, StringComparison.OrdinalIgnoreCase))
+            return true;
+        var cleartext = string.Equals(secureScheme, "wss", StringComparison.OrdinalIgnoreCase)
+            ? "ws"
+            : Uri.UriSchemeHttp;
+        if (!string.Equals(endpoint.Scheme, cleartext, StringComparison.OrdinalIgnoreCase))
+            return false;
+        // What a URL parser drops before it reads an address: the tabs and newlines, and the spaces and controls in
+        // front.
+        var bare = endpoint
+            .OriginalString.Replace("\t", "", StringComparison.Ordinal)
+            .Replace("\n", "", StringComparison.Ordinal)
+            .Replace("\r", "", StringComparison.Ordinal)
+            .TrimStart(Enumerable.Range(0, 0x21).Select(c => (char)c).ToArray());
+        return bare.StartsWith(cleartext + "://", StringComparison.OrdinalIgnoreCase)
+            && PlainLoopback.IsMatch(bare[(cleartext.Length + 3)..]);
+    }
+
+    [GeneratedRegex(
+        @"\A(localhost|127(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}|\[::1\])(:[0-9]{1,5})?([/?#]|\z)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000
+    )]
+    private static partial Regex PlainLoopback { get; }
 
     // A client is accepted only when the check can show its handler follows no redirect: an HttpClientHandler or a
     // SocketsHttpHandler with AllowAutoRedirect off at the end of its chain. Any other handler is accepted only when the
