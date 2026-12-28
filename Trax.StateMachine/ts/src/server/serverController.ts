@@ -686,6 +686,7 @@ export class ServerMachineController<Spec extends MachineSpec> {
       this.startWaiters.push(() => resolve());
       if (this.id !== null) {
         this.listen(this.id);
+        if (this.error) return;
         void this.read(null);
         return;
       }
@@ -744,6 +745,8 @@ export class ServerMachineController<Spec extends MachineSpec> {
     this.id = answer.id;
     this.problem = null;
     this.listen(answer.id);
+    // A stream that could not be subscribed stopped the controller, which settled the start as stopped.
+    if (this.error) return;
     // The stream's first event is the instance as it is then, so a write between the answer and the subscription
     // reaches it there; the answer itself is the snapshot to show until then.
     this.accept(answer.snapshot, 'answer');
@@ -758,11 +761,22 @@ export class ServerMachineController<Spec extends MachineSpec> {
     for (const waiter of this.startWaiters.splice(0)) waiter(outcome);
   }
 
+  // Subscribes to the instance's stream. A server whose subscribe throws (a socket the page disposed) has no stream to
+  // follow: the controller stops as TRANSPORT_ERROR, which settles the start and every send, rather than leaving them
+  // waiting.
   private listen(id: string): void {
     let open = true;
-    const close = this.server.subscribe(id, (message) => {
-      if (open && !this.disposed && !this.error) this.onStream(message);
-    });
+    let close: () => void;
+    try {
+      close = this.server.subscribe(id, (message) => {
+        if (open && !this.disposed && !this.error) this.onStream(message);
+      });
+    } catch (error) {
+      open = false;
+      const why = error instanceof Error ? error.message : String(error);
+      this.stop({ code: TRANSPORT_FAILED, message: `The stream could not be subscribed: ${why}` });
+      return;
+    }
     this.closeStream = () => {
       if (!open) return;
       open = false;

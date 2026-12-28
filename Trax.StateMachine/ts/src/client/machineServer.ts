@@ -506,7 +506,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
 
     // Subscribes again after a delay. A socket whose subscribe throws (one the page disposed) has no stream to follow:
     // the stream ends as failed rather than throwing from a timer.
-    const reopen = () => {
+    const guarded = (again: boolean) => {
       try {
         open();
       } catch (error) {
@@ -516,13 +516,15 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
         onMessage({
           type: 'ended',
           code: ClientProblemCode.TransportError,
-          message: `The stream could not be subscribed again: the socket's subscribe threw: ${said}`,
+          message: `The stream could not be subscribed${again ? ' again' : ''}: the socket's subscribe threw: ${said}`,
           reason: 'failed',
         });
       }
     };
+    const reopen = () => guarded(true);
 
-    open();
+    // The first subscribe is guarded as each later one is: a socket that throws ends the stream as failed.
+    guarded(false);
     return () => {
       wanted = false;
       for (const stop of listening) stop?.();

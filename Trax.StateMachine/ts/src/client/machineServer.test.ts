@@ -744,6 +744,31 @@ describe('why a change stream ended', () => {
     ]);
   });
 
+  it('ends a stream whose socket throws when it is first subscribed as failed, without throwing', () => {
+    const socket = new FakeSocket();
+    socket.subscribe = () => {
+      throw new Error('The socket was disposed.');
+    };
+    const server = createMachineServer('/graphql', {
+      fetch: http().fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [100],
+    });
+    const messages: StreamMessage[] = [];
+
+    expect(() => server.subscribe('i-1', (m) => messages.push(m))).not.toThrow();
+    expect(messages).toEqual([
+      {
+        type: 'ended',
+        code: 'TRANSPORT_ERROR',
+        message: "The stream could not be subscribed: the socket's subscribe threw: The socket was disposed.",
+        reason: 'failed',
+      },
+    ]);
+  });
+
   it('stops the controller on a lost stream with its own code, STREAM_LOST, and its message', async () => {
     vi.useFakeTimers();
     const socket = new FakeSocket();

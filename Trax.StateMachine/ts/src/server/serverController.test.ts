@@ -582,6 +582,42 @@ describe('ServerMachineController', () => {
     expect(refused.events).toHaveLength(0);
   });
 
+  it('stops as TRANSPORT_ERROR, settling the start and every send, when the first subscribe throws', async () => {
+    const throwing = () => {
+      const server = new FakeMachineServer();
+      server.subscribe = () => {
+        throw new Error('The socket was disposed.');
+      };
+      return server;
+    };
+
+    // Opened by id: the subscribe comes before the read, so nothing is read.
+    const byId = throwing();
+    const opened = new ServerMachineController<TurnstileSpec>({ machine: turnstile, server: byId, id: 'i-1' });
+    const queued = opened.send('Push');
+    await expect(opened.start()).resolves.toBeUndefined();
+    expect(await queued).toMatchObject({ outcome: 'stopped', error: { code: 'TRANSPORT_ERROR' } });
+    expect(opened.get()).toMatchObject({ status: 'stopped', pending: false, error: { code: 'TRANSPORT_ERROR' } });
+    expect(byId.gets).toHaveLength(0);
+
+    // Started: the subscribe comes once the start answers.
+    const created = throwing();
+    const started = new ServerMachineController<TurnstileSpec>({
+      machine: turnstile,
+      server: created,
+      startInput: {},
+      newRequestId: sequentialRequestIds(),
+    });
+    const starting = started.start();
+    const waiting = started.send('Push');
+    await flushMicrotasks();
+    created.starts[0].resolve({ kind: 'started', id: 'i-1', snapshot: serverSnapshot() });
+    await expect(starting).resolves.toBeUndefined();
+    expect(await waiting).toMatchObject({ outcome: 'stopped', error: { code: 'TRANSPORT_ERROR' } });
+    expect(started.get()).toMatchObject({ status: 'stopped', pending: false });
+    expect(created.events).toHaveLength(0);
+  });
+
   it('a retried read that fails again settles failed, and can be retried once more', async () => {
     const server = new FakeMachineServer();
     const controller = new ServerMachineController<TurnstileSpec>({
