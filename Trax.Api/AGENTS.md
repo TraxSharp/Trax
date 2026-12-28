@@ -40,7 +40,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `subjectKey` or `confirmedAt` on work queue reads | central `docs/0019` and `docs/0018` |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Thirty-seven name `api`, three of them superseded. Among them: executable guards, the
+index lists them by folder. Among those that name `api`: executable guards, the
 dependency direction, the three test conventions, the canonical train name being the
 interface FullName, the documentation lints, feature-package tables shipping in the core
 provider migration set, the public API baseline, test frameworks staying out of shipped
@@ -68,7 +68,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards and validators
 

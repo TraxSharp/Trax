@@ -44,7 +44,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `UsePostgres`'s connection string, `AllowInsecurePostgresTransport`, or `TRAX_POSTGRES_INSECURE_TRANSPORT` | [0024](./docs/adr/0024-a-postgres-server-off-this-machine-is-reached-over-verified-tls.md), a server off this machine is reached with `SSL Mode=VerifyCA` or `VerifyFull`, and a host that reaches one otherwise does not start unless it opts out by name |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Thirty-one name `effect`, three of them superseded: executable guards, the
+index lists them by folder. Those that name `effect` include executable guards, the
 dependency direction, the three test conventions (AwesomeAssertions, no `[Ignore]`, no fixed
 delays), the canonical train name being the interface FullName, the documentation lints,
 feature-package tables shipping in the core provider migration set, the public API baseline,
@@ -76,7 +76,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards
 

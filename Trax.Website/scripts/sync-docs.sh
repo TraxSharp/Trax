@@ -28,8 +28,9 @@ mkdir -p "$CACHE_DIR"
 # find descends into dotfile directories, so .claude/ must be named explicitly or the
 # agent skill and the ADR format spec get public /docs/ routes. skills/ holds the agent skills
 # for apps built on Trax, which a release publishes to the skills branch, not as pages.
+# AGENTS.md is the folder's entry point for contributors and their agents, not a page.
 cd "$SOURCE_DIR"
-find . -name "*.md" -not -name "README.md" \
+find . -name "*.md" -not -name "README.md" -not -name "AGENTS.md" \
   -not -path "./adr/*" \
   -not -path "./.claude/*" \
   -not -path "./skills/*" \

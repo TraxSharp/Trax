@@ -1,3 +1,5 @@
+using Trax.Core.Extensions;
+
 namespace Trax.Core.Tests.Meta.Tests;
 
 /// <summary>
@@ -52,6 +54,17 @@ public partial class SharedGuardsTests
             "Exempt: most of the folder is a copy of Meziantou.Analyzer kept in upstream's style so a "
             + "sync reads as a diff (Trax.Analyzers/AGENTS.md); ProfileTests and the pin projects "
             + "hold the parts that are Trax's own.",
+    };
+
+    /// <summary>
+    /// Test projects besides <c>Tests.Meta</c> whose classes are the folder's guards, so its
+    /// <c>AGENTS.md</c> names them too. Trax.Docs keeps its page and snippet guards there.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> GuardProjectsOutsideMeta = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["Trax.Docs"] = ["tests/Trax.Docs.Tests", "tests/Trax.Docs.Snippets.Tests"],
     };
 
     /// <summary>The .NET folders CI builds that are expected to carry a <c>Tests.Meta</c>.</summary>
@@ -179,14 +192,19 @@ public partial class SharedGuardsTests
     [TestCaseSource(nameof(GuardedFolders))]
     public void AgentsMd_NamesEveryGuardOfTheFoldersOwn(string folder)
     {
-        // A folder whose Meta holds only the shared guards (Trax.Docs) needs no AGENTS.md; one with
-        // guards of its own and no AGENTS.md has every one of them reported as unnamed.
+        // A folder with guards of its own and no AGENTS.md has every one of them reported as
+        // unnamed.
         var agents = File.Exists(AgentsMd(folder))
             ? File.ReadAllText(AgentsMd(folder))
             : string.Empty;
 
-        var unnamed = Directory
-            .GetFiles(Path.Combine(MetaProject(folder), "Tests"), "*Tests.cs")
+        var projects = GuardProjectsOutsideMeta
+            .GetValueOrDefault(folder, [])
+            .Select(project => MonorepoRoot.Combine(folder, project))
+            .Prepend(MetaProject(folder));
+
+        var unnamed = projects
+            .SelectMany(project => Directory.GetFiles(Path.Combine(project, "Tests"), "*Tests.cs"))
             .Select(Path.GetFileNameWithoutExtension)
             .OfType<string>()
             .Where(name =>
@@ -256,6 +274,76 @@ public partial class SharedGuardsTests
             );
     }
 
+    [Test]
+    public void AgentsMd_CountsNoDecisions()
+    {
+        var problems = new List<string>();
+        foreach (var file in AgentsFiles())
+        {
+            var text = File.ReadAllText(file);
+            problems.AddRange(
+                DecisionCount
+                    .Matches(text)
+                    .Select(match => $"{Relative(file)}: '{match.Value.Trim()}' counts decisions")
+            );
+        }
+
+        problems
+            .Should()
+            .BeEmpty(
+                "an AGENTS.md never counts the ADRs that bind its folder: the count was right the day "
+                    + "it was written and wrong after the next ADR, and a reader who trusts it stops "
+                    + $"reading the index early. Name them, or point at the index. See {Adr}. Problems:\n  "
+                    + string.Join("\n  ", problems)
+            );
+    }
+
+    [Test]
+    public void AgentsMd_AndAdrIndexes_LinkOnlyToFilesThatExist()
+    {
+        var files = AgentsFiles()
+            .Concat(
+                Directory
+                    .GetFiles(MonorepoRoot.Path, "README.md", SearchOption.AllDirectories)
+                    .Where(path =>
+                        !IsBuildOutput(path)
+                        && Relative(Path.GetDirectoryName(path).NotNull())
+                            .EndsWith("adr", StringComparison.Ordinal)
+                    )
+            )
+            .ToList();
+
+        var problems = new List<string>();
+        foreach (var file in files)
+        {
+            var text = FencedBlock.Replace(File.ReadAllText(file), string.Empty);
+            foreach (var target in RelativeLink.Matches(text).Select(match => match.Groups["target"].Value))
+            {
+                var path = target.Split('#')[0];
+                if (path.Length == 0)
+                    continue;
+                var full = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file).NotNull(), path));
+                if (!File.Exists(full) && !Directory.Exists(full))
+                    problems.Add($"{Relative(file)}: ({target}) resolves to nothing");
+            }
+        }
+
+        files.Should().NotBeEmpty("the scan found no AGENTS.md, so it checked nothing");
+        problems
+            .Should()
+            .BeEmpty(
+                "a relative link in an AGENTS.md or an ADR index resolves from the file it is in; a "
+                    + "link left over from the per-repository layout sends a reader to nothing. See "
+                    + $"{Adr}. Problems:\n  "
+                    + string.Join("\n  ", problems)
+            );
+    }
+
+    private static IEnumerable<string> AgentsFiles() =>
+        Directory
+            .GetFiles(MonorepoRoot.Path, "AGENTS.md", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(path));
+
     private static string MetaProject(string folder)
     {
         var name = folder.Split('/')[0];
@@ -291,6 +379,26 @@ public partial class SharedGuardsTests
         5_000
     )]
     private static partial Regex GuardName { get; }
+
+    // A number, or a number word, before "name `x`" ("Thirty-one name `effect`") or within two
+    // words before "ADRs" or "decisions".
+    [GeneratedRegex(
+        @"\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(-\w+)?)\s+(name\s+`|([\w-]+\s+){0,2}(ADRs|decisions)\b)",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        5_000
+    )]
+    private static partial Regex DecisionCount { get; }
+
+    // A markdown link whose target is relative: not a URL, an anchor or a site path.
+    [GeneratedRegex(
+        @"\]\((?<target>(?![a-z][a-z0-9+.-]*:|#|/)[^)\s]+)\)",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture | RegexOptions.CultureInvariant,
+        5_000
+    )]
+    private static partial Regex RelativeLink { get; }
+
+    [GeneratedRegex(@"^```.*?^```", RegexOptions.Multiline | RegexOptions.Singleline, 5_000)]
+    private static partial Regex FencedBlock { get; }
 
     // A number, or a number word, within three words before "guard(s)", or an ordinal used to
     // enumerate them ("The twelfth, `X`, ...").
