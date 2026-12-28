@@ -45,8 +45,8 @@ an anonymous request).
 
 | Registered by | Implementation |
 |---------------|----------------|
-| `AddMediator` | A default that always returns `null`, so `PerPrincipalMaxConcurrentRun` limits nothing on its own |
-| `AddTraxApi` (called by `AddTraxGraphQL`) | Replaces the default with one that reads the `trax:principal-id` claim of the current request's authenticated user. Called before `AddTrax`, it is replaced by the mediator's default in turn |
+| `AddMediator` | A default that always returns `null`, so `PerPrincipalMaxConcurrentRun` limits nothing on its own. A provider registered before `AddMediator` is kept |
+| `AddTraxApi` (called by `AddTraxGraphQL`) | Replaces the default with one that reads the `trax:principal-id` claim of the current request's authenticated user |
 
 ## Example
 

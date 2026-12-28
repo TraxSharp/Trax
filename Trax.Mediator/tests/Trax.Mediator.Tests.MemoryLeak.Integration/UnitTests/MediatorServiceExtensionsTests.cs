@@ -7,6 +7,7 @@ using Trax.Effect.Extensions;
 using Trax.Effect.Services.ServiceTrain;
 using Trax.Mediator.Configuration;
 using Trax.Mediator.Extensions;
+using Trax.Mediator.Services.Principal;
 using Trax.Mediator.Services.TrainBus;
 using Trax.Mediator.Services.TrainRegistry;
 using Trax.Mediator.Tests.MemoryLeak.Integration.Fakes.Models;
@@ -188,6 +189,69 @@ public class MediatorServiceExtensionsTests
         // Act & Assert
         var act = () => services.RegisterServiceTrains();
         act.Should().NotThrow();
+    }
+
+    #endregion
+
+    #region Principal provider
+
+    /// <summary>
+    /// A principal provider the host registered before <c>AddMediator</c> is the one resolved, so
+    /// the per-principal cap reads it, the same as one registered after.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public void AddMediator_KeepsTheHostsPrincipalProvider_WhicheverOrderItIsRegisteredIn(
+        bool registeredFirst
+    )
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        if (registeredFirst)
+            services.AddSingleton<ICurrentPrincipalProvider, TenantPrincipalProvider>();
+
+        services.AddTrax(trax =>
+            trax.AddEffects(effects => effects.UseInMemory())
+                .AddMediator(mediator =>
+                    mediator
+                        .ScanAssemblies(typeof(ITrainBus).Assembly)
+                        .PerPrincipalMaxConcurrentRun(5)
+                )
+        );
+        if (!registeredFirst)
+            services.AddSingleton<ICurrentPrincipalProvider, TenantPrincipalProvider>();
+
+        using var provider = services.BuildServiceProvider();
+
+        provider
+            .GetRequiredService<ICurrentPrincipalProvider>()
+            .Should()
+            .BeOfType<TenantPrincipalProvider>();
+    }
+
+    /// <summary>With no provider of the host's, the default answers no principal.</summary>
+    [Test]
+    public void AddMediator_WithNoPrincipalProvider_AnswersNoPrincipal()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddTrax(trax =>
+            trax.AddEffects(effects => effects.UseInMemory())
+                .AddMediator(mediator => mediator.ScanAssemblies(typeof(ITrainBus).Assembly))
+        );
+
+        using var provider = services.BuildServiceProvider();
+
+        provider
+            .GetRequiredService<ICurrentPrincipalProvider>()
+            .GetCurrentPrincipalId()
+            .Should()
+            .BeNull();
+    }
+
+    private sealed class TenantPrincipalProvider : ICurrentPrincipalProvider
+    {
+        public string? GetCurrentPrincipalId() => "tenant-1";
     }
 
     #endregion

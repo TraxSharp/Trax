@@ -37,10 +37,10 @@ public sealed class TenantPrincipalProvider : ICurrentPrincipalProvider
 }
 ```
 
-## 3. Register it after AddMediator
+## 3. Register it
 
-`AddMediator` registers a default that returns `null`. Register yours after it, so yours is the one
-resolved:
+`AddMediator` registers a default that returns `null` only when no provider is registered yet, so
+yours is the one resolved whether you register it before `AddMediator` or after:
 
 ```csharp compile=app
 using Trax.Effect.Data.Postgres.Extensions;

@@ -382,7 +382,8 @@ public static class ServiceExtensions
     private static IServiceCollection AddBusAndDiscoveryServices(
         IServiceCollection serviceCollection,
         TrainRegistry trainRegistry
-    ) =>
+    )
+    {
         serviceCollection
             .AddSingleton<IServiceCollection>(serviceCollection)
             .AddSingleton<ITrainRegistry>(trainRegistry)
@@ -393,9 +394,11 @@ public static class ServiceExtensions
             >()
             .AddSingleton<IConcurrencyLimiter, ConcurrencyLimiter>()
             .AddSingleton<ITrustedExecutionScope, TrustedExecutionScope>()
-            // Default null-returning principal provider. Hosts with an HTTP
-            // pipeline replace this via AddTraxApi with an HttpContext-backed
-            // implementation so per-principal concurrency caps activate.
-            .AddSingleton<ICurrentPrincipalProvider, NullPrincipalProvider>()
             .AddScoped<ITrainBus, TrainBus>();
+        // Default null-returning principal provider, unless the host registered its own first.
+        // AddTraxApi replaces it with an HttpContext-backed one so per-principal concurrency caps
+        // activate.
+        serviceCollection.TryAddSingleton<ICurrentPrincipalProvider, NullPrincipalProvider>();
+        return serviceCollection;
+    }
 }
