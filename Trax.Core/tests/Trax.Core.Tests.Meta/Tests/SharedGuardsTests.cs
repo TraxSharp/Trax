@@ -85,6 +85,49 @@ public partial class SharedGuardsTests
             );
     }
 
+    /// <summary>
+    /// The shared guards whose check ships in <c>Trax.Core.Testing</c>'s <c>HygieneGuards</c>, and
+    /// the checker each copy calls. A copy that keeps its own patterns falls behind the next one
+    /// added there, so it calls the shipped checker and declares no regex of its own.
+    /// </summary>
+    internal static readonly Dictionary<string, string> CallsTheShippedChecker = new(
+        StringComparer.Ordinal
+    )
+    {
+        ["NoIgnoreAttributeTests"] = "HygieneGuards.NoIgnoreAttribute(",
+        ["NoLegacyAssertTests"] = "HygieneGuards.NoLegacyAsserts(",
+        ["NoSkipUnderCiTests"] = "HygieneGuards.NoSkipUnderCi(",
+        ["NoUnsynchronisedAssertAfterStartTests"] = "HygieneGuards.NoUnsynchronisedAssertAfterStart(",
+    };
+
+    [TestCaseSource(nameof(GuardedFolders))]
+    public void SharedHygieneGuards_CallTheShippedChecker(string folder)
+    {
+        var tests = Path.Combine(MetaProject(folder), "Tests");
+
+        var problems = new List<string>();
+        foreach (var (name, call) in CallsTheShippedChecker)
+        {
+            var path = Path.Combine(tests, name + ".cs");
+            if (!File.Exists(path))
+                continue;
+            var text = File.ReadAllText(path);
+            if (
+                !text.Contains(call, StringComparison.Ordinal)
+                || text.Contains("[GeneratedRegex", StringComparison.Ordinal)
+            )
+                problems.Add($"{name}: call {call}...) and declare no regex");
+        }
+
+        problems
+            .Should()
+            .BeEmpty(
+                $"a shared hygiene guard in {folder} calls the checker Trax.Core.Testing ships, so "
+                    + $"a pattern added there reaches every folder. See {Adr}. Problems:\n  "
+                    + string.Join("\n  ", problems)
+            );
+    }
+
     [Test]
     public void Exemptions_NameADotnetFolder_AndCarryAReason()
     {
