@@ -29,7 +29,10 @@ public sealed class SystemOneOptions
     /// <summary>Accepts a floating model alias. Off by default.</summary>
     public bool AllowFloatingModel { get; set; }
 
-    /// <summary>How long one attempt may take before it is abandoned and retried. Defaults to ten seconds.</summary>
+    /// <summary>
+    /// How long one attempt may take before it is abandoned and retried, at most one day. Defaults
+    /// to ten seconds.
+    /// </summary>
     public TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
     /// <summary>
@@ -69,6 +72,8 @@ public sealed class SystemOneOptions
 
     private static readonly TimeSpan LongestRetryDelay = TimeSpan.FromDays(1);
 
+    private static readonly TimeSpan LongestAttempt = TimeSpan.FromDays(1);
+
     /// <summary>
     /// The settings, checked: what is wrong with them, or nothing.
     /// </summary>
@@ -96,8 +101,8 @@ public sealed class SystemOneOptions
             yield return $"Model '{Model}' is a floating alias. Pin a version, because confidence "
                 + "thresholds are tuned against one, or set AllowFloatingModel.";
 
-        if (AttemptTimeout <= TimeSpan.Zero)
-            yield return "AttemptTimeout must be positive.";
+        if (AttemptTimeout <= TimeSpan.Zero || AttemptTimeout > LongestAttempt)
+            yield return "AttemptTimeout must be positive and at most one day.";
 
         if (MaxAttempts < 1)
             yield return "MaxAttempts must be at least 1.";

@@ -79,7 +79,7 @@ public sealed class NimbleOptions
     public int MaxOptions { get; set; } = DefaultMaxOptions;
 
     /// <summary>
-    /// How long one attempt may take. Defaults to 30 seconds, longer than for a hosted model,
+    /// How long one attempt may take, at most one day. Defaults to 30 seconds, longer than for a hosted model,
     /// because a self-hosted server can be slow on its first request after loading.
     /// </summary>
     public TimeSpan AttemptTimeout { get; set; } = TimeSpan.FromSeconds(30);

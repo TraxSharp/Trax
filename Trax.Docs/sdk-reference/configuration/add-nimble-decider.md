@@ -55,7 +55,7 @@ public static TBuilder AddNimbleDecider<TBuilder>(
 | `Model` | `string` | `bespokelabs/Bespoke-Nimble-9B` | The checkpoint id the server answers to. Set it when your server is deployed under another name. `nimble-latest` is refused. |
 | `MaxConcurrentRequests` | `int?` | `4` | Requests in flight at once, or null for no limit. One server container runs four evaluations at once and answers a fifth with 529; raise this when the server scales to more containers. |
 | `MaxOptions` | `int` | `26` | The most options or levels one question may offer, the server's limit. Raise it only for a server whose prompt code accepts more. |
-| `AttemptTimeout` | `TimeSpan` | 30 seconds | How long one attempt may take. Longer than for a hosted model, because a self-hosted server can be slow on its first request after loading. |
+| `AttemptTimeout` | `TimeSpan` | 30 seconds | How long one attempt may take, at most one day. Longer than for a hosted model, because a self-hosted server can be slow on its first request after loading. |
 | `MaxAttempts` | `int` | `3` | Attempts per request, counting the first. |
 | `RetryDelay` | `TimeSpan` | 500 ms | The wait before the first retry, doubling after each, with jitter. |
 | `MaxRetryDelay` | `TimeSpan` | 30 seconds | The longest wait before a retry. A `Retry-After` asking for longer ends the retries. |

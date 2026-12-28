@@ -163,11 +163,13 @@ public sealed class SystemOneDecider : IDecider, IVetsQuestions, IDisposable
             if (_slots is not null)
                 await _slots.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(_options.AttemptTimeout);
-
             try
             {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken
+                );
+                timeout.CancelAfter(_options.AttemptTimeout);
+
                 var sent = await SendOnce(request, body, timeout.Token).ConfigureAwait(false);
                 if (sent.Result is { } result)
                     return result;
