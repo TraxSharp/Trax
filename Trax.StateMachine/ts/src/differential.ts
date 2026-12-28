@@ -212,7 +212,7 @@ export function enumerate<S extends string, T extends string>(
   const fired: { key: string; state: string; trigger: string; input: unknown; r: ReturnType<typeof fire> }[] = [];
   for (const wire of wires) {
     const key = givenKey(wire);
-    if (Object.hasOwn(givens, key))
+    if (Object.prototype.hasOwnProperty.call(givens, key))
       throw new Error(`Two given snapshots of '${spec.id}' share the key ${key}; the corpus cannot name them apart.`);
     const given = JSON.parse(wire) as Snapshot;
     givens[key] = { state: given.state, context: given.context };
@@ -314,7 +314,7 @@ export function readCorpus(text: string): DifferentialCorpus {
     if (!Array.isArray(triggers) || triggers.some((t) => typeof t !== "string"))
       throw new Error("The differential corpus's noTransition lists something other than triggers.");
   for (const c of corpus.cases)
-    if (typeof c.trigger !== "string" || !Object.hasOwn(corpus.givens, c.given) || (c.wire === undefined) === (c.reason === undefined))
+    if (typeof c.trigger !== "string" || !Object.prototype.hasOwnProperty.call(corpus.givens, c.given) || (c.wire === undefined) === (c.reason === undefined))
       throw new Error(`The differential corpus has a case it cannot replay: ${JSON.stringify(c)}.`);
   return corpus;
 }
@@ -337,7 +337,7 @@ export function expandCorpus(corpus: DifferentialCorpus): DifferentialCase[] {
         : { outcome: "rejected", reason: c.reason as string },
   }));
   for (const [key, g] of Object.entries(corpus.givens))
-    for (const trigger of Object.hasOwn(corpus.noTransition, g.state) ? corpus.noTransition[g.state] : [])
+    for (const trigger of Object.prototype.hasOwnProperty.call(corpus.noTransition, g.state) ? corpus.noTransition[g.state] : [])
       out.push({ given: snapshot(key), when: { trigger }, expect: { outcome: "rejected", reason: NO_TRANSITION } });
   return out;
 }
