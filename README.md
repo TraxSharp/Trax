@@ -84,40 +84,64 @@ out. The figure is counted from the files on every redraw.
 
 A checkout, from [the book](https://traxsharp.net/docs/book). The rules are a state machine:
 
-```csharp
+```csharp from=Trax.Samples/book/Shopfront/Shopfront.Core/Machines/Checkout/CheckoutMachine.cs
 m.In(CheckoutState.Address)
+// ...
     .On(CheckoutTrigger.ChoosePayment)
     .AnyAuthenticated()
     .WithInput<PaymentInput>()
     .When(Input((PaymentInput i) => i.PaymentToken).NonEmpty())
     .Because("Choose how to pay.")
+// ...
     .To(CheckoutState.Payment);
 
 m.In(CheckoutState.Payment)
+// ...
     .On(CheckoutTrigger.PlaceOrder)
     .Requires(Roles.Customer)
     .To(CheckoutState.Placing);
-
+// ...
 m.In(CheckoutState.Placing)
-    .Invokes<IPlaceOrderTrain, PlaceOrderInput, PlaceOrderOutput>(OrderFor)
-    .OnDone(CheckoutState.Placed)
-    .OnFailed(CheckoutState.Failed);
+    .Context<PlacingContext>()
+    .Invokes<IPlaceOrderTrain>()
+    .Takes((PlacingContext c) => c.Lines, c => c.PaymentToken)
+    .OnDone(CheckoutState.Placed, reduce: SetFromInput((PlacedContext c) => c.OrderId))
+    .OnFailed(CheckoutState.Failed)
+    .OnCancelled(CheckoutState.Failed);
+
+m.In(CheckoutState.Failed)
+    .On(CheckoutTrigger.Retry)
+    .Requires(Roles.Customer)
+    .To(CheckoutState.Placing);
 ```
 
-The work is yours. Trax calls it a train, and each step a junction; a step that throws stops the
-rest, so no card is charged for an order that cannot be filled:
+The work is yours. Trax calls it a train, and each step a junction, a class or a lambda; a step
+that throws stops the rest, so no card is charged for an order that cannot be filled:
 
-```csharp
-public class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>, IPlaceOrderTrain
+```csharp from=Trax.Samples/book/Shopfront/Shopfront.Core/Trains/PlaceOrder/PlaceOrderTrain.cs
+public partial class PlaceOrderTrain : ServiceTrain<PlaceOrderInput, PlaceOrderOutput>
 {
     protected override Task<Either<Exception, PlaceOrderOutput>> Junctions() =>
-        Chain<PriceCartJunction>()
+        // The customer the order is for: the caller, or the owner of the checkout that placed it.
+        Chain(
+                "IdentifyCustomerJunction",
+                (PlaceOrderInput _, TraxCaller caller) =>
+                    new Customer(
+                        caller.UserKey ?? throw new TrainException("Sign in to place an order.")
+                    )
+            )
+            .Chain<PriceCartJunction>()
+            .Chain<AssessRiskJunction>()
+// ...
             .Chain<ReserveStockJunction>()
             .Chain<TakePaymentJunction>()
             .Chain<ConfirmOrderJunction>()
+            .Chain<QueueFulfilmentJunction>()
             .Resolve();
 }
 ```
+
+The class is `partial`: Trax writes its `IPlaceOrderTrain` interface, which the machine names.
 
 Trax serves `ChoosePayment` and `PlaceOrder` as GraphQL mutations. Sending `PlaceOrder` from the
 Address state gets `NO_TRANSITION`, a caller who is not a customer gets `FORBIDDEN`, and an empty
@@ -146,6 +170,15 @@ payment token gets `GUARD_FAILED` with "Choose how to pay.". The full machine is
 chapter that teaches it and the package that ships it.
 
 ## Samples
+
+- [**Shopfront**](Trax.Samples/book/Shopfront): the shop [the book](https://traxsharp.net/docs/book)
+  builds, as it stands after the last chapter. Returns written as scenarios, checkout as a C#
+  machine, trains behind the moves, a support agent under the staff's rules, a React storefront
+  over the generated client, and the book's tests.
+- [**ShopfrontPlain**](Trax.Samples/book/ShopfrontPlain): the same shop by hand in plain ASP.NET
+  Core, with the same behaviour and tests, for the line counts above.
+
+The other samples each show one part on its own:
 
 <table>
   <tr>
