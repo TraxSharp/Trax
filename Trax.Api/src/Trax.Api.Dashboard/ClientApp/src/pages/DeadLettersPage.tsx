@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { NotePrompt } from "../components/NotePrompt";
 import { useKeyset } from "../lib/useKeyset";
@@ -67,8 +67,19 @@ interface RequeueAllJob {
 }
 
 const JOB_POLL_MS = 1000;
+// How many times a requeue-all job is read before the page stops following it (five minutes at one a second). The
+// server goes on either way; the list shows where the backlog stands.
+const JOB_POLL_MAX = 300;
 
 export function DeadLettersPage() {
+  // Whether the page is still shown: a requeue-all job is followed only while it is.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { afterId, isFirstPage, next, prev, reset } = useKeyset();
   const [status, setStatus] = useUrlState<DeadLetterStatus | "">("status");
   // One manifest's dead letters; the dead-letter page links here with ?manifestId=.
@@ -206,9 +217,17 @@ export function DeadLettersPage() {
     // The server requeues in the background; follow the job until it stops running. A null read
     // means this node no longer knows the job (restart, or another node behind a balancer), so
     // stop following it and let the list show where the backlog stands.
-    while (job && job.status === "RUNNING") {
+    // It is followed only while the page is shown, and only so long: a job still running after that is left to the
+    // server, as one this node no longer knows is.
+    for (let polls = 0; job && job.status === "RUNNING"; polls++) {
+      if (polls >= JOB_POLL_MAX) {
+        job = null;
+        break;
+      }
       await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+      if (!mounted.current) return;
       const next: OperationResult<RequeueAllJobResult> = await client.query(requeueAllJobDocument, { id: job.id });
+      if (!mounted.current) return;
       if (next.error) break;
       job = next.data?.operations?.deadLetters.requeueAllJob;
     }

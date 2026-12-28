@@ -7,6 +7,7 @@ import { AppRoutes } from "../AppRoutes";
 import { createMockClient, createMockStore } from "../mock";
 import { deadLetterGroupScenario, SHARED_DEAD_LETTER_REASON } from "../mock/scenarios";
 import { setAutoConfirm } from "../lib/confirm";
+import { getToasts, subscribeToasts } from "../lib/toast";
 
 // The Dead letters view groups by train and reason: two manifests of one train that failed the same
 // way are one group that names the train, both manifests and the reason, with a count, and opens to
@@ -106,4 +107,75 @@ test("the Overview's link to one group shows only that group, open, and offers e
   expect(await screen.findByRole("checkbox", { name: "Select #721" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Show every group" }));
   await waitFor(() => expect(screen.getAllByRole("checkbox", { name: /^Select group: / })).toHaveLength(2));
+});
+
+// A requeue-all job the node reports running for as long as it is asked.
+function renderEndlessJob() {
+  const client = createMockClient({ store: createMockStore(), fixtures: false, overrides: deadLetterGroupScenario });
+  const job = {
+    id: "00000000-0000-4000-8000-000000000001",
+    status: "RUNNING",
+    started: true,
+    awaitingAtStart: 40000,
+    startedAt: "2026-07-07T12:00:00.000Z",
+    finishedAt: null,
+    count: null,
+    message: "Requeuing.",
+  };
+  let polls = 0;
+  // Every toast shown, kept past its own dismissal.
+  const toasted = new Set<string>();
+  const stop = subscribeToasts(() => getToasts().forEach((t) => toasted.add(t.message)));
+  const execute = client.transport.execute.bind(client.transport);
+  vi.spyOn(client.transport, "execute").mockImplementation((request) => {
+    if (request.document.name === "RequeueAllDeadLetters")
+      return Promise.resolve({ data: { operations: { deadLetters: { requeueAllDeadLetters: job } } } });
+    if (request.document.name === "RequeueAllJob") {
+      polls += 1;
+      return Promise.resolve({ data: { operations: { deadLetters: { requeueAllJob: job } } } });
+    }
+    return execute(request);
+  });
+  const view = render(
+    <ConsoleClientProvider client={client}>
+      <MemoryRouter initialEntries={["/runs/dead-letters"]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </ConsoleClientProvider>,
+  );
+  return { view, polls: () => polls, toasted: () => [...toasted], stop };
+}
+
+async function startRequeueAll() {
+  await groupRow();
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole("button", { name: "Requeue all" }));
+  await vi.advanceTimersByTimeAsync(3000);
+}
+
+afterEach(() => vi.useRealTimers());
+
+test("leaving the page stops following a requeue-all job", async () => {
+  const h = renderEndlessJob();
+  await startRequeueAll();
+  const polled = h.polls();
+  expect(polled).toBeGreaterThan(0);
+  h.view.unmount();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(h.polls()).toBeLessThanOrEqual(polled + 1);
+  expect(h.toasted()).toEqual([]);
+  h.stop();
+});
+
+test("a job that never stops running is followed only so long, then left to the server", async () => {
+  const h = renderEndlessJob();
+  await startRequeueAll();
+  await vi.advanceTimersByTimeAsync(60 * 60_000);
+  const polled = h.polls();
+  await vi.advanceTimersByTimeAsync(60 * 60_000);
+  expect(h.polls()).toBe(polled);
+  expect(polled).toBeLessThan(600);
+  expect(h.toasted()).toContain("Requeuing 40000 dead letters on the server; the list refreshes as it goes.");
+  expect(screen.getByRole("button", { name: "Requeue all" })).toBeEnabled();
+  h.stop();
 });
