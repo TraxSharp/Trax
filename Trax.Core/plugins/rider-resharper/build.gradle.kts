@@ -66,7 +66,8 @@ val setBuildTool by tasks.registering {
         if (isWindows) {
             val stdout = ByteArrayOutputStream()
             exec {
-                executable("${rootDir}\\tools\\vswhere.exe")
+                // vswhere ships with the Visual Studio Installer, so it is not kept in this folder.
+                executable("${System.getenv("ProgramFiles(x86)")}\\Microsoft Visual Studio\\Installer\\vswhere.exe")
                 args("-latest", "-property", "installationPath", "-products", "*")
                 standardOutput = stdout
                 workingDir(rootDir)

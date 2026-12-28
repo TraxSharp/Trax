@@ -2,7 +2,9 @@ $PluginId = "ReSharperPlugin.Trax"
 $SolutionPath = "$PSScriptRoot\ReSharperPlugin.Trax.sln"
 $SourceBasePath = "$PSScriptRoot\src\dotnet"
 
-$VsWhereOutput = [xml] (& "$PSScriptRoot\tools\vswhere.exe" -format xml -products *)
+# vswhere ships with the Visual Studio Installer (VS 2017 15.2 and later), so it is not kept here.
+$VsWherePath = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$VsWhereOutput = [xml] (& $VsWherePath -format xml -products *)
 $VisualStudio = $VsWhereOutput.instances.instance |
     Where-Object { $_.channelId -match "Release" } |
     Sort-Object -Property installationVersion |
@@ -15,7 +17,8 @@ $DevEnvPath = Get-ChildItem "$VisualStudioBaseDirectory\*\IDE\devenv.exe"
 $MSBuildPath = Get-ChildItem "$VisualStudioBaseDirectory\MSBuild\*\Bin\MSBuild.exe"
 
 $OutputDirectory = "$PSScriptRoot\output"
-$NuGetPath = "$PSScriptRoot\tools\nuget.exe"
+# nuget.exe is not kept here: install it from https://www.nuget.org/downloads and put it on PATH.
+$NuGetPath = "nuget.exe"
 
 Function Invoke-Exe {
     param(

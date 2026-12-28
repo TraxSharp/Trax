@@ -71,6 +71,9 @@ folder:
 - `PackageValidationBaselineTests` checks that every folder validates its packages against the same
   release, and that no shipped project turns validation off unless the test lists it as not yet
   released (`docs/0033`).
+- `CommittedBinariesTests` checks that the repository holds no `.exe`, `.dll`, `.jar` or other
+  binary but the ones it lists, each with the SHA-256 its publisher published (today only the Rider
+  plugin's Gradle wrapper JAR).
 - `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
   a rule off only where the root `AGENTS.md` says (`docs/0061`).
 - `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s
