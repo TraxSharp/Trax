@@ -82,7 +82,7 @@ public sealed class RecordingsTests
         }
     }
 
-    // One checkout followed on the customer's laptop and phone, and Cy, another customer, refused
+    // One checkout followed on the customer's laptop and phone, and Grace, another customer, refused
     // when asking for it.
     [Test]
     public async Task Live()
@@ -95,7 +95,7 @@ public sealed class RecordingsTests
             var scenario = new CheckoutScenario(
                 "followed",
                 "Followed on two screens",
-                "She checks out on her laptop and her phone follows. Cy, another customer, asks for her checkout by its id.",
+                "She checks out on her laptop and her phone follows. Grace, another customer, asks for that checkout by its id.",
                 [new("MUG", 1)],
                 CheckoutScenarios.Card,
                 Presses: 1,
@@ -120,7 +120,7 @@ public sealed class RecordingsTests
             Assert.That(
                 outsider?.Select(e => e?["payload"]?.ToJsonString() ?? ""),
                 Has.None.Contains("\"state\":\"Placed\""),
-                "the outsider saw her checkout"
+                "the outsider saw the customer's checkout"
             );
             await Print(
                     "live-recordings.json",

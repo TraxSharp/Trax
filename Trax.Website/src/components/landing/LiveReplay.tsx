@@ -252,7 +252,7 @@ function AdasPhone({ at }: { at: number }) {
   );
 }
 
-/** Cy has her checkout's id and asks for it; the shop answers as if there were none. */
+/** Grace has the id of Ada's checkout and asks for it; the shop answers as if there were none. */
 function BosPhone({ at }: { at: number }) {
   const { asks } = outsiderOf(scenario, at);
   const refused = asks.some((a) => a.answer != null);
@@ -262,7 +262,7 @@ function BosPhone({ at }: { at: number }) {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-bg-primary">
           <div className="border-b border-border px-4 pb-3 pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">A checkout by its id</p>
-            <p className="text-xs text-text-secondary">The shop · signed in as Cy</p>
+            <p className="text-xs text-text-secondary">The shop · signed in as Grace</p>
             <p className="mt-3 text-xl font-semibold" style={{ color: refused ? STAGES.failed.color : "var(--text-muted)" }}>
               {refused ? "No such checkout" : asks.length ? "Asking..." : "Nothing asked yet"}
             </p>
@@ -279,7 +279,7 @@ function BosPhone({ at }: { at: number }) {
           </div>
         </div>
       </PhoneFrame>
-      <p className="mt-2 text-center text-xs text-text-muted">Cy, another customer</p>
+      <p className="mt-2 text-center text-xs text-text-muted">Grace, another customer</p>
     </div>
   );
 }

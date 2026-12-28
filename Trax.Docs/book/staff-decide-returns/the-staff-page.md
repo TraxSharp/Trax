@@ -15,7 +15,7 @@ follows: book/staff-decide-returns/the-approval-train
 The hub serves the returns view twice: as a query, `views { returns }`, and as a push,
 `subscription { returnsViewChanged }`. The push sends the view as it reads now, then again whenever
 a write changes what it shows the person watching. Staff are pushed every customer's returns; Ada is
-pushed her own, and a write to Cy's return sends her nothing.
+pushed her own, and a write to Grace's return sends Ada nothing.
 
 Export the manifest again and generate the client, as in
 [chapter 17](/docs/book/a-generated-client/generate-the-client):

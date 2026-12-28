@@ -1,8 +1,8 @@
 import DemoSection from "./DemoSection";
 import LiveReplay from "./LiveReplay";
 
-// One checkout in the shop, in the ChatService demo's shape: Ada's laptop, her phone, and Cy, another customer, who
-// asks for her checkout by its id and gets nothing. Recorded from the shop, played a move at a time.
+// One checkout in the shop, in the ChatService demo's shape: Ada's laptop, her phone, and Grace, another customer, who
+// asks for that checkout by its id and gets nothing. Recorded from the shop, played a move at a time.
 export default function LiveUpdates() {
   return (
     <DemoSection
@@ -11,8 +11,8 @@ export default function LiveUpdates() {
       intro={
         <p>
           Ada checks out on her laptop with the same checkout open on her phone. Each change she makes is pushed to both
-          screens as it happens. Cy, another customer, has the checkout&apos;s id and asks to follow it and to read it.
-          The shop answers Cy as if there were no such checkout, because it is not Cy&apos;s.
+          screens as it happens. Grace, another customer, has the checkout&apos;s id and asks to follow it and to read it.
+          The shop answers Grace as if there were no such checkout, because it is not Grace&apos;s.
         </p>
       }
       links={[

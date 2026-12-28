@@ -1,6 +1,6 @@
 // Plays back one checkout followed live (src/data/live-recordings.json, written by Trax.Samples/book/ShopfrontRecordings
 // in the test runner): what Ada's laptop sent, what her laptop and her phone were pushed, the order's progress, and
-// what the hub answered Cy, another signed-in customer, who asked to follow and read her checkout by its id.
+// what the hub answered Grace, another signed-in customer, who asked to follow and read Ada's checkout by its id.
 //
 // The home page plays it a move at a time, as the ChatService demo did: each move is one thing a person did, and it
 // plays every event up to the next move at the pace it was recorded.
@@ -66,13 +66,13 @@ export const STATE_LABEL: Record<string, string> = {
 
 const isOutsider = (e: LiveEvent) => e.screen === "outsider" || e.kind === "outsider";
 
-/** The moves a reader steps through: each request Ada's laptop sent, and Cy's attempt (two requests at once). */
+/** The moves a reader steps through: each request Ada's laptop sent, and Grace's attempt (two requests at once). */
 export function movesOf(s: LiveScenario): Move[] {
   const starts: { t: number; label: string }[] = [];
   for (const e of s.events) {
     if (e.kind !== "request") continue;
     if (starts.at(-1)?.t === e.t) continue;
-    starts.push({ t: e.t, label: isOutsider(e) ? "Cy, another customer, asks for her checkout" : (e.label ?? "") });
+    starts.push({ t: e.t, label: isOutsider(e) ? "Grace, another customer, asks for Ada's checkout" : (e.label ?? "") });
   }
   const end = s.events.at(-1)?.t ?? 0;
   return starts.map((m, i) => ({ label: m.label, from: m.t, to: starts[i + 1]?.t ?? end }));
@@ -124,7 +124,7 @@ export interface CheckoutPage {
   action: { label: string; pressed: boolean } | null;
 }
 
-/** What Cy's screen shows: each thing Cy asked for, and the answer once it came. */
+/** What Grace's screen shows: each thing Grace asked for, and the answer once it came. */
 export interface OutsiderPage {
   asks: { key: string; label: string; answer: string | null }[];
 }
@@ -168,7 +168,7 @@ export function pageOf(s: LiveScenario, screen: "laptop" | "phone", at: number):
   return page;
 }
 
-/** What Cy asked for by recording time `at`, each with the hub's answer once it arrived. */
+/** What Grace asked for by recording time `at`, each with the hub's answer once it arrived. */
 export function outsiderOf(s: LiveScenario, at: number): OutsiderPage {
   const asks: (OutsiderPage["asks"][number] & { operation?: string })[] = [];
   s.events.forEach((e, i) => {
@@ -189,12 +189,12 @@ const RUN_STATE: Record<string, string> = {
   FAILED: "failed",
 };
 
-/** The hub's answer to Cy, in words: the problem it sent, or that it sent nothing. */
+/** The hub's answer to Grace, in words: the problem it sent, or that it sent nothing. */
 export function answerText(e: LiveEvent): string {
   const text = JSON.stringify(e.payload ?? null);
   const problem = /"message":"([^"]*)"/.exec(text)?.[1];
   if (problem) return `Refused: "${problem}"`;
-  if (/"state":"[A-Z]/.test(text)) return "Sent her checkout";
+  if (/"state":"[A-Z]/.test(text)) return "Sent Ada's checkout";
   return "Nothing: as if the checkout did not exist";
 }
 
@@ -213,7 +213,7 @@ export interface Described {
   who: string;
 }
 
-const WHO: Record<string, string> = { laptop: "Ada's laptop", phone: "Ada's phone", outsider: "Cy" };
+const WHO: Record<string, string> = { laptop: "Ada's laptop", phone: "Ada's phone", outsider: "Grace" };
 
 /** One event as the log under the demo shows it. */
 export function describe(e: LiveEvent): Described {

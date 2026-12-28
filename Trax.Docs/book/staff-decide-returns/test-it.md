@@ -34,7 +34,7 @@ feature bindings mint each person a token with their actor's role.
 
 Two things the scenarios cannot say are tested against the hub directly, with the tests' generated
 client and the fixture's socket, both sending the documents the storefront's manifest registers. Bo's page is pushed Ada's new return without reading the view again,
-and Cy, another customer, neither reads Ada's return nor accepts it: the hub answers `NOT_FOUND`, as
+and Grace, another customer, neither reads Ada's return nor accepts it: the hub answers `NOT_FOUND`, as
 it would for a return that does not exist.
 
 `tests/Shopfront.Tests/IntegrationTests/StaffPageTests.cs`:
@@ -52,7 +52,7 @@ namespace Shopfront.Tests.IntegrationTests;
 
 // What the staff page and the storefront see of each other's returns, sent as the pages send it:
 // by the persisted ids the hub registered. Bo's page is pushed Ada's new return without reading
-// again; Cy, another customer, gets nothing of Ada's.
+// again; Grace, another customer, gets nothing of Ada's.
 public class StaffPageTests : ShopHubTests
 {
     // As deployed: only registered documents run.
@@ -87,12 +87,12 @@ public class StaffPageTests : ShopHubTests
     public async Task AnotherCustomer_GetsNothingOfAdasReturn_AndCannotDecideIt()
     {
         var adas = await StartReturn("ada");
-        var cy = Shop("cy", Roles.Customer).OrderReturn;
+        var grace = Shop("grace", Roles.Customer).OrderReturn;
 
-        var got = await cy.GetAsync(adas);
+        var got = await grace.GetAsync(adas);
         got.Data.Should().BeNull();
 
-        var accepted = await cy.AcceptAsync(adas, requestId: "a");
+        var accepted = await grace.AcceptAsync(adas, requestId: "a");
         accepted.Data.NotNull().Problem.NotNull().Code.Should().Be(RefusalCode.NotFound);
     }
 

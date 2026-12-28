@@ -10,7 +10,7 @@ using ShopfrontPlain.Returns;
 namespace ShopfrontPlain.Tests.Returns;
 
 // What the staff page and the storefront see of each other's returns. Bo, staff, lists Ada's
-// return, and the read is recorded; Cy, another customer, neither reads nor decides it.
+// return, and the read is recorded; Grace, another customer, neither reads nor decides it.
 [TestFixture]
 public class StaffReturnsTests
 {
@@ -78,11 +78,13 @@ public class StaffReturnsTests
     public async Task AnotherCustomer_NeitherReadsNorDecidesAdasReturn()
     {
         var adas = await AdasReturn();
-        using var cy = SignedIn("cy", Roles.Customer);
+        using var grace = SignedIn("grace", Roles.Customer);
 
-        (await cy.GetAsync($"/api/returns/{adas}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await Read<List<ReturnRow>>(await cy.GetAsync("/api/returns"))).Should().BeEmpty();
-        var accepted = await cy.PostAsync($"/api/staff/returns/{adas}/accept", content: null);
+        (await grace.GetAsync($"/api/returns/{adas}"))
+            .StatusCode.Should()
+            .Be(HttpStatusCode.NotFound);
+        (await Read<List<ReturnRow>>(await grace.GetAsync("/api/returns"))).Should().BeEmpty();
+        var accepted = await grace.PostAsync($"/api/staff/returns/{adas}/accept", content: null);
         accepted.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await accepted.Content.ReadFromJsonAsync<Problem>())?.Code.Should().Be("FORBIDDEN");
     }
