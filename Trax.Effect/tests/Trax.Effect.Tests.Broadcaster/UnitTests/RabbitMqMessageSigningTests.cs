@@ -491,7 +491,7 @@ public class RabbitMqMessageSigningTests
         }
         catch (Exception ex)
         {
-            Assert.Ignore($"RabbitMQ not reachable at {AmqpUri}: {ex.Message}");
+            RabbitMqPrerequisite.Unreachable(AmqpUri, ex);
             return;
         }
 
