@@ -8,9 +8,10 @@ nav_order: 24
 
 # Write machines as features
 
-A team that describes what happens in Gherkin can have Trax derive the machines from it: the states, the moves, the
-guards, the timers, the policies between machines, the views, and who may do what. Nothing is written in C# but the
-trains the machines invoke. Why this is a source of machines, and what it refuses, is
+A team that describes what happens in Gherkin scenarios can have Trax derive the machines from them and a lexicon,
+the short glossary of what the scenarios' words mean: the states, the moves, the guards, the timers, the policies
+between machines, the views, and who may do what. Nothing is written in C# but the trains the machines invoke and any
+lookups their guards read. Why this is a source of machines, and what it refuses, is
 [ADR 0058](https://github.com/TraxSharp/Trax/blob/main/Trax.Docs/adr/0058-features-and-a-glossary-are-a-source-of-machines.md),
 and why the words are written as a lexicon that Trax turns into the glossary is
 [ADR 0059](https://github.com/TraxSharp/Trax/blob/main/Trax.Docs/adr/0059-the-lexicon-is-the-source-and-the-glossary-is-derived.md).
@@ -137,6 +138,75 @@ run with nobody there to run it as, so derivation refuses it, as it refuses a ti
 in a state of the outcome's own and let a trigger the person fires go on from there, or have one train do both steps.
 Only a `system` machine chains runs through outcomes.
 
+**Several guards on one move** are named on one `Guarded by:` line, tried in the order written. Each needs a
+scenario refused because it is the first to fail, with what the person is told, so the order decides which message
+comes first:
+
+```text
+  Trigger: Send "sends {subject} because {reason}"
+    Input: reason is a string
+    Keeps
+    Guarded by: hasReason, shortReason
+
+  Guard: hasReason when input reason is not empty
+    Holds: "gives a reason"
+    Fails: "gives no reason"
+  Guard: shortReason when input reason is at most 200 characters long
+    Holds: "gives a short reason"
+    Fails: "gives a reason that is too long"
+```
+
+`Also guarded by:` on a line of its own says the same as a second name
+([under `Trigger:`](/docs/reference/lexicon#under-trigger)).
+
+**A time guard** compares the age of a date with a length of time, from the moment of the move. The field holds a date
+with a zone, and the rule says `was less than`, `was at most`, `was more than` or `was at least`, in days, hours,
+minutes or seconds:
+
+```text
+  Guard: fresh when openedAt was at most 2 hours ago
+    Holds: "was opened in the last 2 hours"
+    Fails: "was opened more than 2 hours ago"
+```
+
+The server reads the time from its clock. A scenario's clock starts at `2026-01-01T00:00:00Z` and moves with
+`When 2 hours pass`, so `Given Ada's return was opened more than 2 hours ago` sets the field to a date that fails
+([Rules](/docs/reference/lexicon#rules)).
+
+**A lookup** is a value the server fetches for the move rather than one the instance holds: the delivery date of the
+order a return names, say. A guard reads it as `lookup <name>`, and a `Lookup:` line under the machine says where it
+comes from, with the example an in-memory run reads in its place:
+
+```text
+  Context: orderId is a uuid
+
+  Guard: inWindow when lookup orderedAt is absent or was less than 30 days ago
+    Holds: "was ordered less than 30 days ago"
+    Fails: "was ordered 30 days ago or more"
+
+  Lookup: orderedAt from orderId, example "2026-11-20T12:00:00Z"
+```
+
+`from orderId` names the context fields the lookup is given, in order. The host registers a delegate under the same
+name, which is C# beside the trains:
+
+```csharp fragment
+.AddStateMachines(o => o
+    .ServeFeatures("machines", typeof(IssueBoardingPassTrain).Assembly)
+    .Lookup("orderedAt",
+        async (Guid orderId, MachineLookupOwner owner, ShopDb db, CancellationToken ct) =>
+            (await db.Orders.FirstOrDefaultAsync(
+                x => x.Id == orderId && x.UserKey == owner.UserKey, ct))?.PlacedAt))
+```
+
+The delegate runs for the instance's owner, never the caller, so read the owner's data with `owner`. A field that is
+null or does not parse runs no lookup and fails the guard. `Lookup: deliveredAt with Shop.Lookups.DeliveredAt` binds
+a class implementing `IMachineLookup` instead, found in the assemblies given to `ServeFeatures` and created with the
+host's services. A move that reads a lookup the host never registered fails, so register every delegate the lexicon
+names before you serve it ([`Lookup:`](/docs/reference/lexicon#under-machine),
+[lookups in Rules](/docs/sdk-reference/statemachine-api/rules#behavior)). A Given can set up a lookup compared with an
+age, as for a field; any other lookup is reached through its example.
+
 **A timer** is time passing in a scenario. There is no lexicon line:
 
 ```gherkin
@@ -201,6 +271,59 @@ View: "bookings"
 Then Ada's bookings show status "Passport not accepted"
 ```
 
+**A child machine** is a state that starts another machine of the lexicon and waits for it. `Spawns:` names it, and
+the child marks the states it ends in with `ends` or `fails`:
+
+```text
+Machine: order
+  Owned by: customer
+  Started by: "places an order"
+  Context: parcelId is a uuid, may be empty
+
+  State: Placed    "is placed"
+  State: Shipping  "is shipping"
+  State: Delivered "is delivered"
+
+  Spawns: parcel in Shipping
+    Outcome: "the parcel arrives"       when it is done
+    Outcome: "the parcel is lost"       when it fails
+    Outcome: "the parcel is called off" when it is called off
+
+Machine: parcel
+  Owned by: customer
+
+  State: Packed    "is packed"
+  State: InTransit "is in transit"
+  State: Arrived   "has arrived" ends
+  State: Lost      "is lost" fails
+```
+
+Entering `Shipping` starts a parcel owned by the order's owner and writes its id into `parcelId`. The parcel reaching
+`Arrived` gives the order the done outcome, and `Lost` the failed one. A state that spawns runs no train, and the
+child is read by no actor its parent is not ([`Spawns:`](/docs/reference/lexicon#under-machine)).
+
+**Another person's instance** is reached with `Read by:` on the machine and `Moved by:` on a trigger. Without them only
+the owner reads and moves an instance:
+
+```text
+Actor: staff "a staff member"
+  Roles: staff
+
+Machine: return
+  Owned by: customer
+  Read by: staff
+  # its states, and the customer's own triggers
+  Trigger: Accept "accepts {subject}"
+    Moved by: staff
+```
+
+Staff then read every customer's returns, in `get`, the push and views, and fire `Accept` on any of them; each read and
+move is recorded. An actor under `Moved by:` must also be under `Read by:`. A reader who fires a trigger that does not
+name them on someone else's instance is refused `FORBIDDEN`, and a scenario says so with `Then Bo is not allowed`. The
+grants show in `access.txt` like every other ([`Read by:`](/docs/reference/lexicon#under-machine),
+[`Moved by:`](/docs/reference/lexicon#under-trigger)). Chapter 21 of the book,
+[Staff decide returns](/docs/book/staff-decide-returns), builds it.
+
 ## Add a decision
 
 A decision is a question a decider answers when an instance enters a state, with every answer it may give declared.
@@ -264,6 +387,8 @@ derivation read from it, a policy in full among them: run it when a scenario doe
 [how a scenario is read](/docs/reference/feature-files#how-a-scenario-is-read).
 
 ## Serve them
+
+Register any lookup the lexicon names beside `ServeFeatures`, as [above](#add-guards-trains-timers-policies-and-views).
 
 ```csharp fragment
 services.AddTrax(trax => trax
