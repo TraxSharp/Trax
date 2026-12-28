@@ -1,0 +1,26 @@
+{
+  "about": "The spellings of an instant every client takes: a fraction of any length, an offset of exactly 14 hours either way, and -00:00 for UTC.",
+  "machine": "reminder",
+  "instance": "i-1",
+  "documents": {
+    "start": "$requestId: String!",
+    "open": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "approve": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "extend": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "steps": [
+    { "client": "start" },
+    { "subscribe": { "id": "i-1" } },
+    { "request": "get", "answer": { "id": "i-1", "revision": 2, "state": "Review", "context": {}, "dueAt": "2026-10-22T10:10:00.123456789Z" } },
+    { "view": { "status": "ready", "state": "Review", "dueAt": "2026-10-22T10:10:00.123456789Z" } },
+    { "push": { "revision": 3, "state": "Review", "context": {}, "dueAt": "2026-10-23T00:10:00+14:00" } },
+    { "view": { "revision": 3, "dueAt": "2026-10-22T10:10:00Z" } },
+    { "push": { "revision": 4, "state": "Review", "context": {}, "dueAt": "2026-10-21T20:20:00-14:00" } },
+    { "view": { "revision": 4, "dueAt": "2026-10-22T10:20:00Z" } },
+    { "push": { "revision": 5, "state": "Review", "context": {}, "dueAt": "2026-10-22T10:30:00-00:00" } },
+    { "view": { "revision": 5, "dueAt": "2026-10-22T10:30:00Z" } }
+  ]
+}

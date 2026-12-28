@@ -953,7 +953,7 @@ public sealed partial class GraphQLMachineServer : IMachineServer
     private static partial Regex DeclaredVariable { get; }
 
     [GeneratedRegex(
-        @"^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$",
+        @"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})\z",
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000
     )]

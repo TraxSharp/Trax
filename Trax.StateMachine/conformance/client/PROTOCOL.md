@@ -377,6 +377,12 @@ answer or push says `dueAtKnown: true` and carries `dueAt`: one that leaves out 
 does not know it, whatever its `dueAt` says, and the client never reads it as a known null
 (`due-at-without-due-at-known-*`). A `dueAtKnown` that is not a boolean makes it malformed.
 
+A `dueAt` is an instant written as RFC 3339 writes one, narrowed so every client reads the same text the same way:
+`YYYY-MM-DD`, an uppercase `T`, `hh:mm:ss`, an optional `.` and one or more digits, then an uppercase `Z` or an offset
+`+hh:mm` or `-hh:mm` of at most 14 hours. The date is a real one from year 1, the hour at most 23, the minute and
+second at most 59 (no leap second). A lowercase `t` or `z`, an offset past 14 hours, a time without its offset or its
+seconds, and a date that does not exist are not instants (`malformed-*-due-at-spelling`).
+
 A push's `rowId`, the row's incarnation, is a whole JSON number, as a host serves a GraphQL `Long` (`"rowId": 7`),
 or null; a client holds it as its decimal text, so the view's `rowId` is `"7"`. A `rowId` that is anything else (a
 fraction, a string, a boolean) makes the push malformed.

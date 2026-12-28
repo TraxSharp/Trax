@@ -606,8 +606,9 @@ fn snapshot_of(value: &Value) -> Result<ServerSnapshot, TransportError> {
     })
 }
 
-// Whether `text` is an RFC 3339 instant: a date, a time to the second with any fraction, and its offset (`Z` or
-// `+hh:mm`), each field in range. A time without its offset names no instant.
+// Whether `text` is an instant as client/PROTOCOL.md spells one: a date from year 1, an uppercase `T`, a time to the
+// second with any fraction, and its offset (an uppercase `Z`, or `+hh:mm` of at most 14 hours), each field in range.
+// A time without its offset names no instant.
 fn is_instant(text: &str) -> bool {
     let b = text.as_bytes();
     let digits = |from: usize, len: usize| -> Option<u32> {
@@ -616,7 +617,7 @@ fn is_instant(text: &str) -> bool {
             .all(u8::is_ascii_digit)
             .then(|| part.iter().fold(0, |n, d| n * 10 + u32::from(d - b'0')))
     };
-    let at = |i: usize, c: u8| b.get(i).is_some_and(|x| x.eq_ignore_ascii_case(&c));
+    let at = |i: usize, c: u8| b.get(i) == Some(&c);
     let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
         digits(0, 4),
         digits(5, 2),
@@ -638,7 +639,7 @@ fn is_instant(text: &str) -> bool {
         2 => 28,
         _ => return false,
     };
-    if day == 0 || day > days || hour > 23 || minute > 59 || second > 59 {
+    if year == 0 || day == 0 || day > days || hour > 23 || minute > 59 || second > 59 {
         return false;
     }
     let mut i = 19;
@@ -655,7 +656,7 @@ fn is_instant(text: &str) -> bool {
     if !(at(i, b'+') || at(i, b'-')) || !at(i + 3, b':') || i + 6 != b.len() {
         return false;
     }
-    matches!((digits(i + 1, 2), digits(i + 4, 2)), (Some(h), Some(m)) if h <= 23 && m <= 59)
+    matches!((digits(i + 1, 2), digits(i + 4, 2)), (Some(h), Some(m)) if m <= 59 && h * 60 + m <= 14 * 60)
 }
 
 // The largest integer a double holds exactly, 2^53 - 1: past it a revision cannot be told from its neighbours.
@@ -2554,7 +2555,9 @@ mod tests {
             "2026-10-22T10:10:00Z",
             "2026-10-22T12:10:00.000+02:00",
             "2026-10-22T05:20:00-05:00",
-            "2024-02-29T23:59:59.1234567z",
+            "2024-02-29T23:59:59.1234567Z",
+            "2026-10-23T00:10:00+14:00",
+            "2026-10-21T20:20:00-14:00",
         ] {
             assert_eq!(read(&format!("\"{due}\"")), Ok(DueAt::At(due.to_owned())), "{due}");
         }
@@ -2570,6 +2573,11 @@ mod tests {
             "\"2026-10-22T10:10:00+0200\"",
             "\"2026-10-22T10:10:00Z \"",
             "\"2026-10-22T10:10:00+02:00:00\"",
+            "\"2026-10-22t10:10:00Z\"",
+            "\"2026-10-22T10:10:00z\"",
+            "\"2026-10-22T10:10:00+14:01\"",
+            "\"2026-10-22T10:10:00+20:00\"",
+            "\"0000-01-01T00:00:00Z\"",
             "5",
             "true",
             "{}",
