@@ -9,8 +9,13 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # release.yml runs this before it cuts a version. Any event but a pull request runs every
-  # folder, so a release always tests the whole repository.
+  # The stress suites (packages.json, "ci": "weekly"), and nothing else. Their fixtures are
+  # [Explicit] and slow, so no pull request runs them; this run keeps them from rotting, and a
+  # failure shows on main's Actions tab without blocking anyone.
+  schedule:
+    - cron: '17 3 * * 0'
+  # release.yml runs this before it cuts a version. Any event but a pull request or the schedule
+  # runs every folder, so a release always tests the whole repository.
   workflow_call:
     secrets:
       CODECOV_TOKEN:

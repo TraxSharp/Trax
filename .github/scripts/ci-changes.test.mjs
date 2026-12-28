@@ -9,22 +9,24 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const suitesFor = (...changed) => {
+const suitesOn = (event, changed) => {
   const temp = mkdtempSync(join(tmpdir(), 'trax-ci-changes-'));
   const bin = join(temp, 'bin');
   mkdirSync(bin);
   writeFileSync(join(temp, 'changed'), changed.join('\n') + '\n');
   writeFileSync(join(bin, 'git'), `#!/bin/sh\ncat '${join(temp, 'changed')}'\n`);
   chmodSync(join(bin, 'git'), 0o755);
-  const result = spawnSync('bash', ['.github/scripts/ci-changes.sh', 'pull_request'], {
+  const result = spawnSync('bash', ['.github/scripts/ci-changes.sh', event], {
     cwd: root,
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_OUTPUT: join(temp, 'output') },
     encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  const line = readFileSync(join(temp, 'output'), 'utf8').split('\n').find((l) => l.startsWith('suite-names='));
-  return JSON.parse(line.slice('suite-names='.length));
+  const output = readFileSync(join(temp, 'output'), 'utf8').split('\n');
+  const read = (key) => JSON.parse(output.find((l) => l.startsWith(`${key}=`)).slice(key.length + 1));
+  return { suites: read('suite-names'), folders: read('folders') };
 };
+const suitesFor = (...changed) => suitesOn('pull_request', changed).suites;
 
 describe('deploy-cluster', () => {
   // The code its drain proof runs: the drain command and store, the drain table, the deploy
@@ -71,17 +73,36 @@ describe('deploy-cluster, from the trax tool it deploys with', () => {
   });
 });
 
-describe('a suite with "ci": false', () => {
-  // api-stress is a row for trax-test and for running by hand: every fixture is [Explicit], so a CI
-  // job would build it and run nothing.
-  for (const file of ['Trax.Api/tests/Trax.Api.Tests.Stress/Fixture.cs', '.github/workflows/ci.yml'])
-    it(`does not run api-stress when ${file} changes`, () => {
-      assert.ok(!suitesFor(file).includes('api-stress'));
-    });
+describe('a suite that runs only weekly', () => {
+  // The stress suites: every fixture is [Explicit] and slow, so they run on CI's weekly schedule, through
+  // their row's TestCategory=Stress filter, and never on a pull request or a release.
+  for (const file of [
+    'Trax.Api/tests/Trax.Api.Tests.Stress/Fixture.cs',
+    'Trax.Scheduler/tests/Trax.Scheduler.Tests.Stress/Fixture.cs',
+    '.github/workflows/ci.yml',
+  ])
+    for (const suite of ['api-stress', 'scheduler-stress'])
+      it(`does not run ${suite} when ${file} changes`, () => {
+        assert.ok(!suitesFor(file).includes(suite));
+      });
 
-  it('is still a suite in packages.json', () => {
+  it('does not run on a release, which runs every other suite', () => {
+    const { suites } = suitesOn('workflow_dispatch', []);
+    assert.ok(suites.includes('book-sample'));
+    assert.ok(!suites.includes('api-stress'));
+  });
+
+  it('runs alone on the weekly schedule', () => {
+    assert.deepEqual(suitesOn('schedule', []), { suites: ['api-stress', 'scheduler-stress'], folders: [] });
+  });
+
+  it('selects the [Explicit] stress fixtures by their category', () => {
     const config = JSON.parse(readFileSync(join(root, '.github/ci/packages.json'), 'utf8'));
-    assert.equal(config.suites.find((s) => s.name === 'api-stress')?.ci, false);
+    for (const name of ['api-stress', 'scheduler-stress']) {
+      const suite = config.suites.find((s) => s.name === name);
+      assert.equal(suite?.ci, 'weekly');
+      assert.deepEqual(filterTerms(suite.dotnet['test-args']), ['TestCategory=Stress']);
+    }
   });
 });
 

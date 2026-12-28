@@ -11,7 +11,9 @@
 # folder too), when a changed file is under one of its paths, or, as the folders do, when a
 # file outside every folder changed (its own job's definition in ci.yml among them); on any
 # event but a pull request it always runs. A suite with "ci": false never runs here: it is a row
-# for trax-test and for running by hand, such as a stress suite whose fixtures are all [Explicit].
+# for trax-test and for running by hand. A suite with "ci": "weekly" runs only on the weekly
+# schedule (event "schedule"), and that run runs nothing else: the stress suites, whose fixtures
+# are all [Explicit] and too slow for a pull request.
 #
 # Usage, from the repository root: ci-changes.sh <event-name>
 # On a pull request the checkout must be the merge commit with its first parent
@@ -34,6 +36,8 @@ if [ "$event" = pull_request ]; then
     $changed[0] | map(split("/")[0]) | any(. as $t | $all | index($t) | not)')
   selected=$(jq -c --slurpfile changed "$changed" --argjson all "$all" --argjson outside "$outside" -n '
     if $outside then $all else ($changed[0] | map(split("/")[0]) | unique) end')
+elif [ "$event" = schedule ]; then
+  selected='[]'
 else
   selected=$all
 fi
@@ -52,13 +56,17 @@ dotnet=$(jq -c --argjson selected "$selected" \
 adr=$(jq -c --argjson selected "$selected" \
   '[.packages[] | select(.adr and (.folder as $f | $selected | index($f))) | {folder} + .adr]' "$config")
 
-selected_suites=$(jq -c --argjson selected "$selected" --slurpfile changed "$changed" --argjson outside "$outside" '
-  ($changed[0]) as $files |
-  [(.suites // [])[]
-   | select(.ci != false)
-   | select($outside
-       or any(.upstream[]; . as $u | $selected | index($u))
-       or any(.paths[]; . as $p | $files | any(startswith($p))))]' "$config")
+if [ "$event" = schedule ]; then
+  selected_suites=$(jq -c '[(.suites // [])[] | select(.ci == "weekly")]' "$config")
+else
+  selected_suites=$(jq -c --argjson selected "$selected" --slurpfile changed "$changed" --argjson outside "$outside" '
+    ($changed[0]) as $files |
+    [(.suites // [])[]
+     | select(.ci == null or .ci == true)
+     | select($outside
+         or any(.upstream[]; . as $u | $selected | index($u))
+         or any(.paths[]; . as $p | $files | any(startswith($p))))]' "$config")
+fi
 # A suite with a "dotnet" key runs in the suite job; one without (an npm or Cargo folder) has a job of
 # its own, which reads suite-names.
 suites=$(jq -c '[.[] | select(.dotnet) | {name, folder, project} + .dotnet]' <<<"$selected_suites")

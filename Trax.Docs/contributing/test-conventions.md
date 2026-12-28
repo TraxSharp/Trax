@@ -153,11 +153,12 @@ it. Put the attribute on the concrete class, because NUnit does not inherit `[Ex
 `[Ignore]` from a base class.
 
 The Trax.Api stress suite seeds millions of rows before its first test, which takes longer than
-the five minutes the Trax.Api job lets a test go quiet before it ends the run. It has a row of its
-own in `.github/ci/packages.json`, the `api-stress` suite, with a longer hang timeout; run it by
-that name with the Stress filter (`trax-test api-stress -- --filter TestCategory=Stress`). The row
-carries `"ci": false`, so CI's change detector never schedules it: every fixture is `[Explicit]`,
-and a CI job would build it and run nothing.
+the five minutes the Trax.Api job lets a test go quiet before it ends the run. Each stress suite
+has a row of its own in `.github/ci/packages.json` (`api-stress`, `scheduler-stress`) with a longer
+hang timeout and the `TestCategory=Stress` filter that selects the `[Explicit]` fixtures; run it
+by that name (`trax-test api-stress`). The rows carry `"ci": "weekly"`: no pull request or
+release runs them, and CI's weekly scheduled run runs them and nothing else, so a change that
+breaks one shows on `main` within a week.
 
 ## Tests written before their code
 
