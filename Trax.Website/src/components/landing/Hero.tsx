@@ -35,11 +35,6 @@ export default function Hero() {
                 github.com/TraxSharp/Trax &rarr;
               </a>
             </div>
-            <p className="mt-8 font-mono text-xs leading-relaxed text-text-muted">
-              $ dotnet new install Trax.Samples.Templates
-              <br />
-              $ dotnet new trax-hub -n MyApp
-            </p>
           </div>
         </div>
       </div>
