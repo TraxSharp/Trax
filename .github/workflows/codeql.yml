@@ -182,3 +182,24 @@ jobs:
         with:
           sarif_file: ${{ runner.temp }}/sarif
           category: /language:${{ matrix.language }}
+
+  # The check to require: it always runs, and fails when a scan or an upload that ran failed or was
+  # cancelled. An alert a scan finds does not fail it; the ruleset's code scanning rule gates on those.
+  result:
+    name: CodeQL result
+    needs: [languages, analyze, upload]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Check the jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" = failure ] || [ "$result" = cancelled ]; then
+              exit 1
+            fi
+          done
