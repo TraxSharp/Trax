@@ -38,9 +38,22 @@ extension, which the log search migrations install in the first schema on the se
 
 Your own tables are yours. A `DomainDataContext` is a plain EF Core `DbContext` that sets its default schema and stores
 `DateTime` values as UTC; change its base class to `DbContext`, set the schema in `OnModelCreating`, and the tables
-stay where they are. A context whose tables `EnsureSchemaCreatedAsync` made has no migration history yet: [Move a
-domain data context to EF migrations](/docs/effect/move-a-domain-data-context-to-ef-migrations) gives it one, and you
-want that before Trax goes.
+stay where they are. A context that overrides `MigrationsHistoryInSchema` to `true`, as the book's shop does, keeps its
+EF history table in its own schema, and that comes from the base class too. Once it derives `DbContext`, name the table
+in its provider options, or the next `MigrateAsync` looks in `public."__EFMigrationsHistory"`, finds nothing, applies
+every migration again and fails with `42P07`:
+
+```csharp fragment
+options.UseNpgsql(
+    connectionString,
+    npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", "shop")
+);
+```
+
+Use the context's schema in place of `shop`, in the host and in the design-time factory both. A context whose tables
+`EnsureSchemaCreatedAsync` made has no migration history yet: [Move a domain data context to EF
+migrations](/docs/effect/move-a-domain-data-context-to-ef-migrations) gives it one, and says where the history goes.
+You want that before Trax goes.
 
 To keep the run history, dump the schema before you drop it. Stop every host first: a host that still calls
 `UsePostgres` creates the schema again at startup.
@@ -60,8 +73,10 @@ DROP EXTENSION IF EXISTS pg_trgm;
 ## Trains and junctions
 
 A train is a C# class deriving `ServiceTrain<TIn, TOut>` (or `Train<TIn, TOut>` from Trax.Core alone) whose
-`Junctions()` declares a chain of junctions. A junction is a class with one method, `Task<TOut> Run(TIn input)`, and
-its dependencies come in through the constructor. That method is your business logic and it moves over unchanged.
+`Junctions()` declares a chain of steps. A step is either a junction class, whose `Run` method holds the logic and
+whose dependencies come in through the constructor, or an inline step, a lambda written in the chain itself. The
+junction's `Run` is your business logic and it moves over unchanged; an inline step moves out as a plain function (or
+a private method of the service that replaces the train), taking as parameters what Trax passed it.
 
 What you rewrite is the wiring: a service that calls each step in order and passes the values along, plus the
 `Either<Exception, T>` and `Unit` types from `Trax.Core.Functional` wherever your code names them. What you lose is
@@ -89,10 +104,13 @@ machines you serve, by `Trax.Api.GraphQL` on HotChocolate. Remove the package an
 operations console, which is a React app served over it. The replacement is your own HotChocolate types or controllers
 calling the same services.
 
-The client `trax client` writes is TypeScript in your repository (`*.g.ts`, `trax.documents.json`, `schema.graphql`),
-and you can keep it. It imports `@traxsharp/state-machine` and `graphql-ws`, and it sends each request as a document id
-and variables, which only a Trax host that registered `trax.documents.json` understands. Pointed at another server, it
-needs that server to resolve the same ids, or the calls rewritten to send the documents in your `.graphql` files.
+`trax client` writes clients into your repository, and you can keep them. The TypeScript client (`*.g.ts`,
+`trax.documents.json`, `schema.graphql`) imports `@traxsharp/state-machine` and `graphql-ws`. The C# client that
+`trax client --target dotnet` writes (`*.g.cs` and its own `trax.documents.json`) is built on the `Trax.Client`
+package, which has no other Trax dependency, so it can stay after the server packages go. Both send each request as a
+document id and variables, which only a Trax host that registered `trax.documents.json` understands. Pointed at another
+server, a client needs that server to resolve the same ids, or the calls rewritten to send the documents in your
+`.graphql` files.
 
 ## Scheduled jobs
 
@@ -119,10 +137,11 @@ and build:
 
 Each package depends on the layers below it, as [Which packages you need](/docs/reference/packages#which-packages-you-need)
 lays out, so you remove them from the outside in. The operations console (`Trax.Api.Dashboard`) can go on its own. The
-GraphQL packages can go next. `Trax.Scheduler` can go once nothing references `Trax.Api`, which depends on it. The
-mediator and the machine packages each sit on `Trax.Effect` and can go independently of each other once the scheduler
-has. Dropping `Trax.Effect` and its data provider leaves `Trax.Core`: trains that run in process with no database,
-which you can keep for as long as they are useful.
+GraphQL packages can go next, then `Trax.Api`. `Trax.Scheduler` can go once nothing references `Trax.Api`, which
+depends on it. The mediator comes after the scheduler, which depends on it, and before the machines: `Trax.Mediator`
+references `Trax.StateMachine.Persistence`, so machine persistence and `Trax.StateMachine` can go only once the
+mediator has. Dropping `Trax.Effect` and its data provider leaves `Trax.Core`: trains that run in process with no
+database, which you can keep for as long as they are useful.
 
 ## SDK Reference
 
