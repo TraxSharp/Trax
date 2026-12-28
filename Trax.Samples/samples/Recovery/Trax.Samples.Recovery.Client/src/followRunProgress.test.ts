@@ -1,21 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
+import type { SubscriptionSink } from "@traxsharp/state-machine/client";
 
 // The generated followRunProgress over a socket the test hands frames to.
 const socket = vi.hoisted(() => ({
-  sink: null as null | { next: (result: unknown) => void; complete: () => void },
+  sink: null as null | SubscriptionSink,
   disposed: 0,
 }));
-vi.mock("./trax/client.g", async (original) => ({
-  ...(await original<typeof import("./trax/client.g")>()),
-  traxSocket: () => ({
-    subscribe: (_payload: unknown, sink: NonNullable<typeof socket.sink>) => {
+vi.mock("./trax/client.g", async (original) => {
+  const { createTraxClient } = await import("@traxsharp/state-machine/client");
+  const trax = createTraxClient(() => ({
+    subscribe: (_payload, sink) => {
       socket.sink = sink;
       return () => {
         socket.disposed += 1;
       };
     },
-  }),
-}));
+    dispose: () => {},
+  }));
+  trax.configureTrax({ url: "https://host/trax/graphql", socketUrl: "wss://host/trax/graphql" });
+  return { ...(await original<typeof import("./trax/client.g")>()), trax };
+});
 
 const { followRunProgress } = await import("./trax/progress.g");
 const { TraxOperationError } = await import("./trax/client.g");
