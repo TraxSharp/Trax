@@ -152,8 +152,17 @@ impl Surface {
 }
 
 /// Compares the surface of the crate in `crate_dir` with the snapshot at `snapshot` (relative to it), or writes the
-/// snapshot when `TRAX_UPDATE_PUBLIC_API` is set.
+/// snapshot when `TRAX_UPDATE_PUBLIC_API` is set. A mismatch prints the whole difference as a patch between
+/// `--- public-api patch ---` and `--- end of patch ---`, relative to the repository, so a run that cannot write the
+/// tree back (`trax-test rust`) still hands over the new snapshot: `git apply` it from the repository's root.
 pub fn check_snapshot(crate_dir: &str, snapshot: &str, crate_name: &str) {
+    if let Some(mismatch) = mismatch(crate_dir, snapshot, crate_name) {
+        panic!("{mismatch}");
+    }
+}
+
+/// What `check_snapshot` fails with, or none when the snapshot holds (or was written).
+pub fn mismatch(crate_dir: &str, snapshot: &str, crate_name: &str) -> Option<String> {
     let crate_dir = PathBuf::from(crate_dir);
     let current = format!(
         "// The public surface of {crate_name}, as tests/support/surface.rs reads it from the source. A test compares\n\
@@ -163,27 +172,114 @@ pub fn check_snapshot(crate_dir: &str, snapshot: &str, crate_name: &str) {
     let path = crate_dir.join(snapshot);
     if std::env::var_os("TRAX_UPDATE_PUBLIC_API").is_some() {
         std::fs::write(&path, &current).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        return;
+        return None;
     }
     let committed = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
     if committed == current {
-        return;
+        return None;
     }
-    let committed_lines: Vec<&str> = committed.lines().collect();
-    let current_lines: Vec<&str> = current.lines().collect();
-    let at = committed_lines
-        .iter()
-        .zip(&current_lines)
-        .position(|(a, b)| a != b)
-        .unwrap_or(committed_lines.len().min(current_lines.len()));
-    panic!(
+    Some(format!(
         "The public surface of {crate_name} is not the one committed in {snapshot}. Adding, removing or changing a \
-         public item is an API change: if it is deliberate, run `TRAX_UPDATE_PUBLIC_API=1 cargo test --workspace` and \
-         commit the snapshot with it.\nFirst difference, line {}:\n  committed: {}\n  now:       {}",
-        at + 1,
-        committed_lines.get(at).copied().unwrap_or("<end of file>"),
-        current_lines.get(at).copied().unwrap_or("<end of file>"),
-    );
+         public item is an API change: if it is deliberate, apply the patch below from the repository's root \
+         (`git apply`), or run `TRAX_UPDATE_PUBLIC_API=1 cargo test --workspace`, and commit the snapshot with it.\n\
+         --- public-api patch ---\n{}--- end of patch ---",
+        patch(&repository_path(&path), &committed, &current),
+    ))
+}
+
+// The path of `file` from the repository's root, the folder that holds Trax.StateMachine, or as given outside it.
+fn repository_path(file: &Path) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for part in file.components() {
+        let part = part.as_os_str().to_string_lossy().into_owned();
+        if part == "Trax.StateMachine" {
+            parts.clear();
+        }
+        if part != "." {
+            parts.push(part);
+        }
+    }
+    let joined = parts.join("/");
+    if joined.starts_with("Trax.StateMachine/") {
+        joined
+    } else {
+        file.display().to_string()
+    }
+}
+
+/// A unified diff from `old` to `new` of the file at `path`, three lines of context, as `git apply` reads it.
+pub fn patch(path: &str, old: &str, new: &str) -> String {
+    let a: Vec<&str> = old.split_inclusive('\n').collect();
+    let b: Vec<&str> = new.split_inclusive('\n').collect();
+    // The longest common subsequence of lines, from each pair of suffixes.
+    let mut lcs = vec![vec![0u32; b.len() + 1]; a.len() + 1];
+    for i in (0..a.len()).rev() {
+        for j in (0..b.len()).rev() {
+            lcs[i][j] = if a[i] == b[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
+        }
+    }
+    // Each line kept (' '), removed ('-') or added ('+'), with the line numbers it is at in old and new.
+    let mut ops: Vec<(char, usize, usize)> = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() || j < b.len() {
+        if i < a.len() && j < b.len() && a[i] == b[j] {
+            ops.push((' ', i, j));
+            i += 1;
+            j += 1;
+        } else if i < a.len() && (j == b.len() || lcs[i + 1][j] >= lcs[i][j + 1]) {
+            // A removal before the addition that replaces it, as diff writes them.
+            ops.push(('-', i, j));
+            i += 1;
+        } else {
+            ops.push(('+', i, j));
+            j += 1;
+        }
+    }
+    const CONTEXT: usize = 3;
+    let mut out = format!("--- a/{path}\n+++ b/{path}\n");
+    let mut k = 0;
+    while k < ops.len() {
+        if ops[k].0 == ' ' {
+            k += 1;
+            continue;
+        }
+        // A hunk: from CONTEXT kept lines before this change to CONTEXT after the last change within reach of it.
+        let first = k.saturating_sub(CONTEXT);
+        let mut last = k;
+        let mut at = k;
+        while at < ops.len() {
+            if ops[at].0 != ' ' {
+                last = at;
+            } else if at - last > 2 * CONTEXT {
+                break;
+            }
+            at += 1;
+        }
+        let end = (last + CONTEXT + 1).min(ops.len());
+        let hunk = &ops[first..end];
+        let old_len = hunk.iter().filter(|o| o.0 != '+').count();
+        let new_len = hunk.iter().filter(|o| o.0 != '-').count();
+        let start = |n: usize, len: usize| if len == 0 { n } else { n + 1 };
+        out.push_str(&format!(
+            "@@ -{},{old_len} +{},{new_len} @@\n",
+            start(hunk[0].1, old_len),
+            start(hunk[0].2, new_len)
+        ));
+        for &(op, i, j) in hunk {
+            let line = if op == '+' { b[j] } else { a[i] };
+            out.push(op);
+            out.push_str(line);
+            if !line.ends_with('\n') {
+                out.push_str("\n\\ No newline at end of file\n");
+            }
+        }
+        k = end;
+    }
+    out
 }
 
 fn parse(path: &Path) -> syn::File {
