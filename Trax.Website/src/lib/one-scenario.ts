@@ -70,14 +70,14 @@ export const roles: Role[] = [
       names: ['"from":"Draft","guard":{"field":"reason","rule":"nonEmpty"', '"to":"Checking","trigger":"Send"'],
     },
     provides: [
-      "Trax reads the scenarios, with a short glossary of what their words mean, and builds the process from them: the stages a return goes through, the moves between them, and who may make each move.",
+      "Trax reads the scenarios, with a lexicon, the short glossary of what the scenarios' words mean, and builds the process from them: the stages a return goes through, the moves between them, and who may make each move.",
       "The scenarios stay the specification. Change a sentence and regenerate, and the app and its tests change with it.",
       "Developers write code only for the work behind a step, such as checking that the order is the customer's.",
     ],
     quotes: [
       {
         source: `${SHOP}/features/returns.lexicon`,
-        label: "the glossary the returns scenarios use, in",
+        label: "the lexicon the returns scenarios use, in",
         lines: [
           'State: Draft     "is a draft"',
           'State: Checking  "is being checked"',
@@ -157,7 +157,7 @@ export const roles: Role[] = [
     preview: [{ text: "Send a return" }, { text: "customers, support", tone: "muted" }],
     shows: { source: `${SHOP}/machines/from-features/access.txt`, names: ["order-return Send: customer, support"] },
     provides: [
-      "The glossary says who a customer is: anyone signed in with the Customer role. The role comes from the sign-in the app already has; Trax reads the roles ASP.NET Core hands it. Each move goes only to the people the scenarios have make it.",
+      "The lexicon says who a customer is: anyone signed in with the Customer role. The role comes from the sign-in the app already has; Trax reads the roles ASP.NET Core hands it. Each move goes only to the people the scenarios have make it.",
       "Trax writes every grant to a file, one line each, so a change in who may do what shows up in review.",
       "Everyone else is refused on the server before anything changes, and a move nobody was given, nobody may make. Ada sees and sends only her own returns.",
     ],

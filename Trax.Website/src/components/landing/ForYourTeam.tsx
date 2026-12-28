@@ -23,10 +23,10 @@ export default function ForYourTeam() {
         folder: "Shopfront",
         files: [
           { path: "features/returns.feature", label: "the scenarios shown above, and the rest of them" },
-          { path: "features/returns.lexicon", label: "the glossary: what each phrase means" },
+          { path: "features/returns.lexicon", label: "the lexicon, the short glossary of what each phrase means" },
           { path: "machines/from-features/order-return.ir.json", label: "a return's states and moves, derived" },
           { path: "machines/from-features/access.txt", label: "who may do what, derived, one line each" },
-          { path: "machines/from-features/glossary.json", label: "the glossary with what it derived, including the screen labels" },
+          { path: "machines/from-features/glossary.json", label: "what Trax derived from the lexicon, including the screen labels" },
           { path: "Shopfront.Core/Trains/ReturnOrder/Junctions/CheckTheOrderJunction.cs", label: "the order check, the one piece of code behind the returns" },
         ],
         docs: "/docs/book/returns-are-written-as-features",

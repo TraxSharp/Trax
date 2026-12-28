@@ -146,7 +146,7 @@ export const WALK: WalkStep[] = [
     actor: "Ada",
     lit: ["view:returns"],
     ada: c("Checking", true),
-    says: "Her screen shows the state with the label the glossary gives it.",
+    says: "Her screen shows the state with the label the lexicon gives it.",
     derived: { from: "glossary", pick: "view:status" },
   },
   {
