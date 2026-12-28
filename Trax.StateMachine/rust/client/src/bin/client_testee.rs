@@ -292,6 +292,9 @@ fn open(request: &Value, headers_panic: &Arc<AtomicBool>) -> Result<Opened, Stri
         documents,
     );
     server_options.resubscribe_delays = delays("resubscribeDelays");
+    if let Some(codes) = request.get("terminalStreamErrors").and_then(|c| c.as_array()) {
+        server_options.terminal_stream_errors = codes.iter().filter_map(|c| c.as_str()).map(str::to_owned).collect();
+    }
     if let Some(max) = request.get("maxResponseSize").and_then(|v| v.as_f64()) {
         // One limit holds an HTTP answer and a socket message alike.
         server_options.max_message_size = max as usize;

@@ -1,0 +1,25 @@
+{
+  "about": "A code the caller names among its terminal stream errors stops the client for good when the host ends the subscription with it in an error message, with the code as given: nothing is subscribed again, and a later send is answered stopped without reaching the host.",
+  "machine": "turnstile",
+  "instance": "i-1",
+  "open": { "terminalStreamErrors": ["ACCOUNT_CLOSED"] },
+  "documents": {
+    "start": "$requestId: String!",
+    "coin": "$id: UUID!, $input: CoinInput!, $requestId: String!, $clientResult: String",
+    "push": "$id: UUID!, $requestId: String!, $clientResult: String",
+    "get": "$id: UUID!",
+    "discard": "$id: UUID!, $requestId: String!",
+    "changed": "$id: UUID!"
+  },
+  "resubscribeDelays": [10],
+  "steps": [
+    { "client": "start" },
+    { "subscribe": { "id": "i-1" } },
+    { "request": "get", "answer": { "id": "i-1", "revision": 1, "state": "Locked", "context": {} } },
+    { "view": { "status": "ready" } },
+    { "streamError": [{ "message": "The account is closed.", "extensions": { "code": "ACCOUNT_CLOSED" } }] },
+    { "view": { "status": "stopped", "error": "ACCOUNT_CLOSED" } },
+    { "client": "send", "trigger": "Coin", "input": { "coin": "quarter" }, "expect": { "outcome": "stopped", "code": "ACCOUNT_CLOSED" } },
+    { "quiet": 50 }
+  ]
+}

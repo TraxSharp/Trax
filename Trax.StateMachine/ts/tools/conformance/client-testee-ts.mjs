@@ -142,6 +142,7 @@ export function createClientTestee(engine) {
         maxResponseSize: r.maxResponseSize,
         requestTimeout: r.requestTimeout,
         allowInsecureTransport: r.allowInsecureTransport,
+        terminalStreamErrors: r.terminalStreamErrors,
         headers: () => {
           if (headersThrow) throw new Error("the headers provider threw");
           return {};

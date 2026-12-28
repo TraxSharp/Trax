@@ -79,6 +79,9 @@ one.)
   to call lacks it (`change-listener`).
 - Every answer to `open` names its client in `client`: `ts`, `dotnet` or `rust`, or the name a new client is given
   in [the allowlist](#what-a-client-may-lack).
+- `terminalStreamErrors`, when given, is the list of further codes that stop the client when the host refuses its
+  stream with one ([What the host does](#what-the-host-does)): TypeScript's `terminalStreamErrors`, C#'s
+  `TerminalStreamErrors`, Rust's `terminal_stream_errors`.
 - A client that refuses to be built because its endpoint or socket is cleartext to a host that is not this machine
   answers `{ "id": 1, "opened": false, "client": "ts", "code": "INSECURE_TRANSPORT" }`, having sent nothing.
 - `opened` may carry `lacks`, the capabilities named in transcripts' `needs` that this client cannot have. A
