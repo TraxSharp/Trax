@@ -626,6 +626,44 @@ async fn a_sync_whose_minter_panics_fails_as_an_invalid_request_id() {
     assert!(controller.view().unsaved);
 }
 
+// An app's clock that panics (a poisoned lock it reads the time behind) is its bug: the event that reads it is shown
+// unpredicted and sent, and the controller carries on, rather than its task unwinding and every waiter settling as
+// disposed.
+#[tokio::test]
+async fn a_clock_that_panics_leaves_the_event_unpredicted_and_the_controller_running() {
+    let (ir, hash) = ir_of("machines/window/window.ir.json");
+    let (server, mut script) = scripted();
+    let mut options = ServerMachineOptions::new(ir, hash, server);
+    options.id = Some("i-1".into());
+    options.now = Some(Arc::new(|| panic!("the clock's lock is poisoned")));
+    let controller = ServerMachineController::new(options).unwrap();
+    let started = controller.start();
+    let first = script.read().await;
+    let delivered: Map = context_of(r#"{"deliveredAt":"2026-11-20T12:00:00Z"}"#);
+    let _ = first.send(stored(ServerSnapshot {
+        context: delivered.clone(),
+        ..snapshot(None, 1, "Delivered")
+    }));
+    started.await;
+    view_where(&controller, |v| v.revision == Some(1)).await;
+
+    let sent = controller.send("SendReturn", None);
+    let (request, answer) = script.event().await;
+    assert_eq!(request.trigger, "SendReturn");
+    let _ = answer.send(stored(ServerSnapshot {
+        context: delivered,
+        ..snapshot(None, 2, "Returning")
+    }));
+    let outcome = tokio::time::timeout(Duration::from_secs(5), sent)
+        .await
+        .expect("the send never settled");
+
+    assert!(matches!(&outcome, SendOutcome::Confirmed(_)), "{outcome:?}");
+    let view = controller.view();
+    assert_eq!(view.snapshot.as_ref().map(|s| s.state.as_str()), Some("Returning"));
+    assert!(view.error.is_none(), "{:?}", view.error);
+}
+
 #[tokio::test]
 async fn a_sync_over_a_trigger_bound_to_the_effect_is_invalid_and_sends_nothing() {
     let (controller, mut script) = opened_wizard("Review", true).await;

@@ -206,6 +206,11 @@ pub struct ServerMachineOptions<S> {
 /// A clock the controller reads for the time of a move.
 pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
 
+// The time the app's clock reads, or none when it panicked.
+fn read_clock(now: &Clock) -> Option<SystemTime> {
+    std::panic::catch_unwind(AssertUnwindSafe(now.as_ref())).ok()
+}
+
 impl<S> ServerMachineOptions<S> {
     /// Options for the machine `ir`, whose manifest hash is `ir_hash`, served by `server`, with every other choice left
     /// to its default.
@@ -464,8 +469,9 @@ impl ServerMachineController {
                 if self.machine.rests_on_the_clock(&shown.state, trigger)
                     && !self.machine.effect_triggers().iter().any(|t| t == trigger)
                 {
-                    self.machine
-                        .can_fire_with(shown, trigger, input, &Facts::at_time((self.now)()))
+                    // A clock that panics cannot say: the server decides.
+                    read_clock(&self.now)
+                        .is_some_and(|now| self.machine.can_fire_with(shown, trigger, input, &Facts::at_time(now)))
                 } else if self.machine.effect_triggers().iter().any(|t| t == trigger)
                     || self.machine.rests_on_unhandled_rule(&shown.state, trigger)
                 {
@@ -2021,7 +2027,12 @@ impl<S: MachineServer> Actor<S> {
             let facts = if self.is_effect(&queued.trigger) {
                 break;
             } else if self.machine.rests_on_the_clock(&shown.state, &queued.trigger) {
-                Facts::at_time((self.now)())
+                // A clock that panics is the app's bug: the event is shown unpredicted, rather than the panic
+                // unwinding the controller's task.
+                match read_clock(&self.now) {
+                    Some(now) => Facts::at_time(now),
+                    None => break,
+                }
             } else if self.predicts(&shown.state, &queued.trigger) {
                 Facts::default()
             } else {
