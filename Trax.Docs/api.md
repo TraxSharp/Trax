@@ -19,7 +19,7 @@ which a consumer's train and entity code never has to name.
 
 It ships as two packages. `Trax.Api` holds the DTOs, the train authorization enforcer and the
 health check; `Trax.Api.GraphQL` holds the schema and depends on it, so a host references only
-`Trax.Api.GraphQL`. To stand one up, [Getting Started](/docs/getting-started#6-call-it-over-graphql)
+`Trax.Api.GraphQL`. To stand one up, the book's [chapter 7](/docs/book/serve-it-over-graphql)
 adds it to a working server, and [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql)
 lists what it registers and every builder option.
 

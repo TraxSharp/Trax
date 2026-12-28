@@ -74,7 +74,8 @@ Pick the highest layer you need, then one data provider. Each package brings the
 Read these, in order, the first time you work in a Trax app. They are short, and each one decides something the
 code depends on.
 
-1. [Getting started](https://traxsharp.net/docs/getting-started): one train from nothing to GraphQL.
+1. [Getting started](https://traxsharp.net/docs/getting-started): a machine written as scenarios, served, and the train
+   behind one of its moves.
 2. [Project templates](https://traxsharp.net/docs/reference/templates): which template, and what it generates.
 3. [Organize trains in a project](https://traxsharp.net/docs/core/organize-trains): where every file goes.
 4. [Train or machine](https://traxsharp.net/docs/statemachine/train-or-machine), if the work spans more than one

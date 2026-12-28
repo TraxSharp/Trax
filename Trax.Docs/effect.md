@@ -63,7 +63,7 @@ The alternative, junctions writing their own side effects as they go, puts a dat
 
 ## Setting it up
 
-The [Getting Started](/docs/getting-started#4-record-runs-in-postgres) tutorial adds Trax.Effect to a project and records runs in Postgres. [AddTrax and AddEffects](/docs/sdk-reference/configuration) has the registration calls, and each provider's page has its own.
+The book's [chapter 3](/docs/book/every-order-is-recorded) adds Trax.Effect to a project and records runs in Postgres. [AddTrax and AddEffects](/docs/sdk-reference/configuration) has the registration calls, and each provider's page has its own.
 
 When callers should not know which train handles a request, add [Trax.Mediator](/docs/mediator).
 

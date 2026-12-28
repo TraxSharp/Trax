@@ -18,7 +18,7 @@ have not; it holds the rules that hold everywhere.
 |---|---|
 | A new app, no existing API to match | A template: `dotnet new trax-hub` (or `trax-api`, `trax-scheduler`) |
 | A new app that implements an existing GraphQL SDL or OpenAPI 2.0/3.0 document | `trax generate` (below), which scaffolds `trax-hub` plus a trains library |
-| An existing ASP.NET Core app | No template. Add the packages and follow [Getting started](https://traxsharp.net/docs/getting-started) from step 2 |
+| An existing ASP.NET Core app | No template. Add the packages, then follow [Getting started](https://traxsharp.net/docs/getting-started) from step 2 for machines written as scenarios, or [the book's chapter 1](https://traxsharp.net/docs/book/an-order-is-a-train) for a train on its own |
 
 **Which template.** Pick by what the app has to do now, not by what the brief calls it.
 
