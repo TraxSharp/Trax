@@ -238,7 +238,31 @@ An EF entity marked `[TraxQueryModel]` (in `Trax.Effect.Attributes`), which `Add
 
 *Roughly:* a long-lived record that moves between named states.
 
-A machine deriving `Machine<TState, TTrigger>` in `Trax.StateMachine.Persistence`: states, triggers and a context record, stored as a language-neutral snapshot that the C# engine and its TypeScript twin both read. See [State Machines](/docs/statemachine).
+A process the server holds in exactly one state at a time: its states, its moves (triggers in the API), who may make each and the guards each must pass, and a context record. It is written in one of two ways: as [scenarios](#scenario) and a [lexicon](#lexicon), from which `trax machine from-gherkin` derives it, or as a C# class deriving `Machine<TState, TTrigger>` in `Trax.StateMachine.Persistence`. Either way it is stored as a language-neutral snapshot that the C# engine and its TypeScript twin both read. See [State Machines](/docs/statemachine).
+
+### Move
+
+*Roughly:* an action a client asks for, which the server may refuse.
+
+What a client sends to a state machine, such as sending a return or placing an order. The API and the C# builder call it a trigger (`On(CheckoutTrigger.PlaceOrder)`, `Trigger:` in a lexicon). A client sends the move, never the new state, and the server answers with the new state or a typed error such as `NO_TRANSITION`, `FORBIDDEN` or `GUARD_FAILED`. See [Result codes](/docs/sdk-reference/statemachine-api/result-codes).
+
+### Guard
+
+*Roughly:* a validation rule on a move.
+
+A check a move must pass, with the message the caller gets when it fails. In a lexicon it is a `Guard:` line with the phrases that set it up either way, and its message comes from the scenario that shows it failing; in C# it is a `When` with its `Because`. A failed guard changes nothing and returns `GUARD_FAILED` with the message. See [Rules](/docs/sdk-reference/statemachine-api/rules).
+
+### Scenario
+
+*Roughly:* an acceptance test written in plain English.
+
+One Given/When/Then example of what happens, in a [feature file](#feature-file): who is involved and what state things are in, what someone does, and what follows. Trax reads a machine's states, moves, guards, access and views from its scenarios, and runs the same scenarios as the machine's tests. See [Write machines as features](/docs/statemachine/write-machines-as-features) and [Feature files](/docs/reference/feature-files).
+
+### Feature file
+
+*Roughly:* a Gherkin `.feature` file.
+
+A `.feature` file in a features directory, holding the scenarios about one part of the app under a `Feature:` line. The directory's [lexicon](#lexicon) says what their words mean. See [Feature files](/docs/reference/feature-files).
 
 ### Lexicon
 
