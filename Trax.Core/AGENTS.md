@@ -68,6 +68,9 @@ folder:
   `Trax.Docs.Tests` and `Trax.Docs.Snippets.Tests` too), names only guards that exist, and counts
   neither guards nor ADRs; that every relative link in an `AGENTS.md` or an ADR index resolves; and
   that each copy of a hygiene guard calls the checker `HygieneGuards` ships (`docs/0001`).
+- `PackageValidationBaselineTests` checks that every folder validates its packages against the same
+  release, and that no shipped project turns validation off unless the test lists it as not yet
+  released (`docs/0033`).
 - `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
   a rule off only where the root `AGENTS.md` says (`docs/0061`).
 - `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s

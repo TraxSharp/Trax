@@ -65,12 +65,19 @@ Trax.Mediator.Testing), Trax.Scheduler (1.33.0, its four packages by name; nothi
 `tests/` is packed), Trax.Api (1.43.2, every project under
 `src/`) and Trax.Dashboard (1.15.1). Each baseline moves with its repo's releases.
 
-Not covered: Nothing checks that a
-baseline was bumped after a release, or that a new packable project falls under the condition that
-enables validation. Validation compares only against one release, so a break introduced and shipped
+`PackageValidationBaselineTests` in Trax.Core's `Tests.Meta` checks that every folder's baseline is
+the same version and that no shipped project turns validation off unless it is listed as not yet
+released.
+
+Not covered: nothing checks the baseline against the newest `v*` tag (CI checks out no tags), or
+that a new packable project falls under the condition that enables validation. Validation compares only against one release, so a break introduced and shipped
 before the baseline moved is accepted as the new normal.
 
 ## Changelog
+
+- **2026-12-28**: Every folder's baseline moves to 1.74.1 together, Trax.Api.Auth.Tailscale and
+  Trax.Scheduler.Sandbox.Launcher validate now that they have shipped, and
+  `PackageValidationBaselineTests` checks both.
 
 - **2026-09-30**: Trax.Scheduler stops packing `Trax.Scheduler.Tests.ArrayLogger`, so validation covers its four shipped packages.
 - **2026-09-27**: Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api adopt it.
