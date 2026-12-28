@@ -1,6 +1,6 @@
 ---
 name: trax-test-your-app
-description: Use when writing or fixing tests for a .NET app built on Trax, or adding a test project to one. Covers unit-testing a junction, testing a train through ITrainBus with UseInMemory, testing a deciding train with ScriptedDecider, checking a state machine with MachineConformance, end-to-end host tests with WebApplicationFactory on Postgres, testing scheduler retries and dead letters, what the template test projects already do, and adopting the architecture guards (Trax.Core.Testing, Trax.Mediator.Testing, Trax.Effect.Data.Testing, Trax.Api.GraphQL.Testing, TrainGuardFixture, HygieneGuardFixture, TraxInvariants) so project rules fail a test.
+description: Use when writing or fixing tests for a .NET app built on Trax, or adding a test project to one. Covers unit-testing a junction, testing a train with TrainTestHost (Trax.Mediator.Testing) and running it as a caller, testing a deciding train with ScriptedDecider, checking a state machine with MachineConformance, holding committed machines to their features with CommittedMachines, end-to-end host tests with TraxHubTests (Trax.Api.GraphQL.Testing) on Postgres, testing scheduler retries and dead letters, what the template test projects already do, and adopting the architecture guards (Trax.Core.Testing, Trax.Mediator.Testing, Trax.Effect.Data.Testing, Trax.Api.GraphQL.Testing, TrainGuardFixture, HygieneGuardFixture, TraxInvariants) so project rules fail a test.
 metadata:
   internal: true
 ---
@@ -19,12 +19,12 @@ builds a test project step by step.
 | You are testing | Level | Page |
 |---|---|---|
 | What one junction returns or throws | Construct it, call `Run`. No container, no database. | [Unit-test a junction](https://traxsharp.net/docs/cross-cutting/testing) |
-| A train's chain, its output, its failure, its run record | A `ServiceCollection` with the app's `AddTrax` registration on `UseInMemory()`, run through `ITrainBus` | [Test a train with in-memory effects](https://traxsharp.net/docs/cross-cutting/test-a-train) |
+| A train's chain, its output, its failure, its run record | `TrainTestHost.For<ITheTrain>(services => ...)` (`Trax.Mediator.Testing`), run through its `Bus`; `.As(user, roles)` (`Trax.Api.GraphQL.Testing`) for a train that reads its caller | [Trax.Mediator.Testing](https://traxsharp.net/docs/sdk-reference/testing/mediator-testing) |
 | Each track of a train that asks a decider | `ScriptedDecider` (`Trax.Core.Decisions`), plus `ChainVerification.Verify` over `DeclaredChain()` | [Test a train's decisions](https://traxsharp.net/docs/core/test-train-decisions) |
 | A machine's definition against its committed files | `MachineConformance.Check` (`Trax.StateMachine.Testing`) | [Trax.StateMachine.Testing](https://traxsharp.net/docs/sdk-reference/testing/effect-statemachine-testing) |
 | A machine's rules, ownership and refusals as a caller sees them | The host over GraphQL | [12.9 Test it](https://traxsharp.net/docs/book/checkout-is-a-state-machine/test-it) |
-| Machines written as features | The features themselves: `trax machine run` in memory, then `Trax.StateMachine.Gherkin.Reqnroll` against the host (`trax-write-machines-as-features`) | [Write machines as features](https://traxsharp.net/docs/statemachine/write-machines-as-features#run-the-features) |
-| Startup, auth, the Production/Development split, GraphQL, the scheduler | `WebApplicationFactory<Program>` | [Test a host end to end](https://traxsharp.net/docs/cross-cutting/e2e-testing) |
+| Machines written as features | The features themselves: `trax machine run` in memory, then `Trax.StateMachine.Gherkin.Reqnroll` against the host (`trax-write-machines-as-features`); and `CommittedMachines.AssertCurrentAsync` (`Trax.StateMachine.Testing`), so committed `machines/` stay what the features derive | [Write machines as features](https://traxsharp.net/docs/statemachine/write-machines-as-features#run-the-features) |
+| Startup, auth, the Production/Development split, GraphQL, subscriptions, the scheduler | A fixture deriving `TraxHubTests<Program>` (`Trax.Api.GraphQL.Testing`): a fresh `Hub` per test, `Hub.As(user, roles)` for a signed-in client, `Hub.ConnectAsync` for a socket. `WebApplicationFactory<Program>` when the host is not a hub | [Trax.Api.GraphQL.Testing](https://traxsharp.net/docs/sdk-reference/testing/graphql-testing), [Test a host end to end](https://traxsharp.net/docs/cross-cutting/e2e-testing) |
 | Folder and type rules across the project | Guard fixtures, below | [Adopt the architecture guards](https://traxsharp.net/docs/reference/adopt-the-architecture-guards) |
 
 Then pick the data provider by what the code under test runs. `UseInMemory()` runs no SQL and
@@ -51,13 +51,81 @@ add the ones the guards below need.
 
 1. Unit-test each junction that holds logic. Pass fakes for its interfaces; assert the exception
    for each refusal, since a throw is how the train fails.
-2. Add one train test per track: build the container in `[SetUp]` and dispose it in
-   `[TearDown]`, so each test gets an empty store. `RunAsync<TOut>` returns the output, or throws
-   what the failing junction threw.
+2. Add one train test per track, each with its own `TrainTestHost`, so each test gets an empty
+   store. `RunAsync<TOut>` returns the output, or throws what the failing junction threw:
+
+   ```csharp compile=tests
+   using MyApp.Trains.PlaceOrder;
+   using NUnit.Framework;
+   using Trax.Core.Functional;
+   using Trax.Mediator.Testing;
+
+   namespace MyApp.Tests;
+
+   [TestFixture]
+   public class PlaceOrderTrainTests
+   {
+       [Test]
+       public async Task PlaceOrder_Runs()
+       {
+           await using var host = TrainTestHost.For<IPlaceOrderTrain>().Build();
+
+           await host.Bus.RunAsync<Unit>(new PlaceOrderInput());
+       }
+   }
+   ```
+
+   `For`'s argument registers what the trains need (the app's own extension, fakes) before
+   Trax; `Configure(...)` registers after it, so a fake there wins. The default effects are
+   `UseInMemory().SaveTrainParameters()`; `Effects(e => e.UsePostgres(...))` replaces them.
 3. If the train asks a decider, script each answer, and add the `ChainVerification` test so every
    declared track is checked, not only the ones a script took.
 4. If it is exposed over GraphQL, add a host test for the caller's view: who may call it, and the
-   error code a refusal carries.
+   error code a refusal carries. Derive `TraxHubTests<Program>` and override `IssueToken` with the
+   app's issuer (in Development, the `TraxDevTokenIssuer` the host registers):
+
+   ```csharp fragment
+   public class CheckoutTests : TraxHubTests<Program>
+   {
+       protected override string IssueToken(string user, IReadOnlyList<string> roles) =>
+           Hub.Services.GetRequiredService<TraxDevTokenIssuer>().Mint(user, [.. roles]);
+
+       protected override void ConfigureHost(IWebHostBuilder host) =>
+           host.UseEnvironment("Development")
+               .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString);
+
+       [Test]
+       public async Task A_customer_cannot_read_another_customers_order()
+       {
+           var bo = Hub.As("bo", "Customer");
+           // post the query as bo and assert the refusal's error code
+       }
+   }
+   ```
+
+5. If the app's machines are written as features, add the check that keeps `machines/` current:
+
+   ```csharp compile=tests
+   using MyApp.Trains.PlaceOrder;
+   using NUnit.Framework;
+   using Trax.StateMachine.Testing;
+
+   namespace MyApp.Tests;
+
+   [TestFixture]
+   public class CommittedMachinesTests
+   {
+       [Test]
+       public Task TheCommittedMachines_AreWhatTheFeaturesDerive() =>
+           CommittedMachines.AssertCurrentAsync(
+               Path.Combine(AppContext.BaseDirectory, "features"),
+               Path.Combine(AppContext.BaseDirectory, "machines"),
+               [typeof(IPlaceOrderTrain).Assembly]
+           );
+   }
+   ```
+
+   Copy `features/` and `machines/` to the test output for it.
 
 ## Adopt the architecture guards
 
