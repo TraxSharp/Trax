@@ -41,8 +41,10 @@ export const MessageContains: Story = {
     const c = within(canvasElement);
     await waitFor(() => expect(c.getByText("Loading cart")).toBeInTheDocument());
     await userEvent.type(c.getByLabelText("Message contains"), "GATEWAY");
-    await waitFor(() => expect(c.queryByText("Loading cart")).not.toBeInTheDocument());
-    expect(messages(c)).toEqual(["Gateway timed out after 30sTimeoutException", "Gateway slow, retrying"]);
+    // The list empties while the filtered page loads, so wait for the rows, not for the old row to go.
+    await waitFor(() =>
+      expect(messages(c)).toEqual(["Gateway timed out after 30sTimeoutException", "Gateway slow, retrying"]),
+    );
   },
 };
 
