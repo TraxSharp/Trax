@@ -319,6 +319,28 @@ public class ManifestCSharpClientTests
         drift.Should().BeEmpty("the client is regenerated with trax client --target dotnet");
     }
 
+    /// <summary>
+    /// The client the book's tests drive the hub with is what the generator writes today from the shop's committed
+    /// manifest and documents (the book-sample job checks the manifest against the hub). A change to the generator
+    /// regenerates it, from <c>Trax.Samples/book/Shopfront/web</c>, as chapter 17 does: <c>trax client --target dotnet
+    /// --manifest src/trax/manifest.json --documents 'src/graphql/*.graphql' --name Shop --namespace
+    /// Shopfront.Tests.Generated --out ../tests/Shopfront.Tests/Generated</c>.
+    /// </summary>
+    [Test]
+    public async Task The_books_committed_client_is_what_trax_client_generates()
+    {
+        var (options, _) = await ShopAsync().ConfigureAwait(false);
+        var generated = Path.GetFullPath(
+            Path.Combine(ShopWebDirectory(), "..", "tests", "Shopfront.Tests", "Generated")
+        );
+
+        var drift = await ClientGenerator
+            .CheckManifestCSharpAsync(options, "Shopfront.Tests.Generated", generated)
+            .ConfigureAwait(false);
+
+        drift.Should().BeEmpty("the book's client is regenerated with trax client --target dotnet");
+    }
+
     internal const string RecoveryNamespace = "Trax.Samples.Recovery.E2E.Generated";
 
     // The Recovery page's manifest and documents, and the folder the suite's client is committed in.
