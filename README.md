@@ -41,7 +41,7 @@ the server applies and the tests CI runs. Code written in a hurry, by a person o
 out closed instead of open.
 
 <p align="center">
-  <img src="Trax.Docs/images/one-sentence.svg" width="768" alt="One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers and the support agent may send a return, and anyone else is turned away. Operations: each return's history, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.">
+  <img src="Trax.Docs/images/one-sentence.svg" width="768" alt="One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' and her return is still a draft. Each of six people takes words from it and gets one thing back. Product: has no reason becomes the rule that a return goes from Not sent to Being checked only with a reason. Frontend: the message, under the Reason field. QA: the scenario's name, as a passing test. Security: sends becomes who may send a return, customers and the support agent. Operations: is still a draft is the return's status in the console, Not sent. AI agents: an agent that sends it gets the same message.">
 </p>
 
 ## Quick start

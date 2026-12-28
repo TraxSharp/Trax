@@ -10,8 +10,9 @@ export default function OneScenarioSection() {
       intro={
         <p>
           The examples on this page come from one app, an online shop built with Trax. Its customers can send an order
-          back, as long as they say why. This is one of the scenarios for that, and each column shows what Trax gives one
-          person on the team from those five lines. Open a column to see it.
+          back, as long as they say why. This is one of the scenarios for that. Each column takes words from it, lit in the
+          scenario when you point at the column, and shows what Trax makes of them for one person on the team. Open a
+          column to see more.
         </p>
       }
       links={[{ href: "/docs/statemachine/write-machines-as-features", label: "Write the rules as scenarios" }]}

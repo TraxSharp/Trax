@@ -1,11 +1,12 @@
 // One scenario from an online shop's returns, and what Trax gives each person on the team from it: the home page's map
-// (OneScenario), the same picture as Trax.Docs/images/one-sentence.svg. The shop is the one the docs' book builds, but
+// (OneScenario), the same picture as Trax.Docs/images/one-sentence.svg. Each person's box is one line in, one thing out:
+// the words of the scenario it comes from, and what Trax makes of them. The shop is the one the docs' book builds, but
 // the page never assumes the reader knows that. Every line quoted here is checked against the file it is quoted from
 // (tests/one-scenario.test.ts), so the page cannot drift from the shop.
 
 export type HueName = "violet" | "blue" | "green" | "pink" | "teal" | "amber";
 
-/** A line of the scenario, and the words the glossary turns into a check, a move or a message, set apart on it. */
+/** A line of the scenario, and the words on it that a person's box comes from, set apart. */
 export interface ScenarioLine {
   text: string;
   marked?: string;
@@ -32,9 +33,12 @@ export interface Role {
   id: string;
   who: string;
   hue: HueName;
-  /** What the column shows before it is opened. */
+  /** The words of the scenario this box comes from: inside one line's marked span. */
+  from: string;
+  /** What Trax makes from those words, as the box shows it before it is opened. */
   preview: PreviewLine[];
-  caption: string;
+  /** Where the shop holds what the preview shows, and the text there that it is drawn from. */
+  shows: { source: string; names: string[] };
   /** What Trax provides this person, one plain sentence each. */
   provides: string[];
   quotes: Quote[];
@@ -47,7 +51,7 @@ const SHOP = "Trax.Samples/book/Shopfront";
 export const feature = { source: `${SHOP}/features/returns.feature`, label: "returns.feature" };
 
 export const scenario: ScenarioLine[] = [
-  { text: "Scenario: A return with no reason is refused" },
+  { text: "Scenario: A return with no reason is refused", marked: "A return with no reason is refused" },
   { text: "Given Ada's return has no reason", marked: "has no reason" },
   { text: "When Ada sends her return", marked: "sends" },
   { text: 'Then Ada is told "Say why you are sending it back."', marked: '"Say why you are sending it back."' },
@@ -59,8 +63,12 @@ export const roles: Role[] = [
     id: "product",
     who: "Product",
     hue: "violet",
-    preview: [{ text: "Given Ada's return has no reason" }, { text: "Then Ada is told why", tone: "muted" }],
-    caption: "You write the rules in plain English. The app follows them.",
+    from: "has no reason",
+    preview: [{ text: "Not sent → Being checked" }, { text: "needs a reason", tone: "muted" }],
+    shows: {
+      source: `${SHOP}/machines/from-features/order-return.ir.json`,
+      names: ['"from":"Draft","guard":{"field":"reason","rule":"nonEmpty"', '"to":"Checking","trigger":"Send"'],
+    },
     provides: [
       "Trax reads the scenarios, with a short glossary of what their words mean, and builds the process from them: the stages a return goes through, the moves between them, and who may make each move.",
       "The scenarios stay the specification. Change a sentence and regenerate, and the app and its tests change with it.",
@@ -85,8 +93,12 @@ export const roles: Role[] = [
     id: "frontend",
     who: "Frontend",
     hue: "blue",
+    from: '"Say why you are sending it back."',
     preview: [{ text: "Reason", tone: "muted" }, { text: "Say why you are sending it back.", tone: "refused" }],
-    caption: "The code that talks to the server is generated. The page is yours.",
+    shows: {
+      source: `${SHOP}/web/src/trax/order-return/order-return.machine.g.ts`,
+      names: ['"guardMessage":"Say why you are sending it back."'],
+    },
     provides: [
       "trax client generates the TypeScript that talks to the server: a typed call for every move, and a React hook for each process.",
       "The hook knows which moves are allowed right now, so a button can be disabled before anyone clicks it.",
@@ -114,8 +126,9 @@ export const roles: Role[] = [
     id: "qa",
     who: "QA",
     hue: "green",
+    from: "A return with no reason is refused",
     preview: [{ text: "✓ A return with no reason is refused", tone: "passed" }],
-    caption: "The scenario is the test. No test code to write.",
+    shows: { source: `${SHOP}/features/returns.feature`, names: ["Scenario: A return with no reason is refused"] },
     provides: [
       "Trax supplies the code behind every sentence of the scenario, so the scenario runs as a test as written.",
       "It runs against the real server, the one you deploy, on every change.",
@@ -140,8 +153,9 @@ export const roles: Role[] = [
     id: "security",
     who: "Security",
     hue: "pink",
-    preview: [{ text: "Send a return" }, { text: "customers and support", tone: "muted" }],
-    caption: "Anyone else is turned away, by the server.",
+    from: "sends",
+    preview: [{ text: "Send a return" }, { text: "customers, support", tone: "muted" }],
+    shows: { source: `${SHOP}/machines/from-features/access.txt`, names: ["order-return Send: customer, support"] },
     provides: [
       "The glossary says who a customer is: anyone signed in with the Customer role. The role comes from the sign-in the app already has; Trax reads the roles ASP.NET Core hands it. Each move goes only to the people the scenarios have make it.",
       "Trax writes every grant to a file, one line each, so a change in who may do what shows up in review.",
@@ -166,12 +180,12 @@ export const roles: Role[] = [
     id: "operations",
     who: "Operations",
     hue: "teal",
+    from: "is still a draft",
     preview: [
+      { text: "Ada's return", tone: "muted" },
       { text: "Not sent", tone: "dot-grey" },
-      { text: "Being checked", tone: "dot-amber" },
-      { text: "Accepted", tone: "dot-green" },
     ],
-    caption: "Every return's history, in a console Trax ships with.",
+    shows: { source: `${SHOP}/features/returns.lexicon`, names: ['State: Draft     "is a draft"', 'Label: Draft     "Not sent"'] },
     provides: [
       "A return is a state machine: at any moment it is at exactly one stage (not sent, being checked, accepted, refused), and it moves only the ways the scenarios allow. The server keeps that stage, not the browser.",
       "Checking the order is a workflow: steps the server runs in the background, on a separate worker. Each run is recorded, retried if it fails, and set aside for a person if it keeps failing.",
@@ -190,8 +204,9 @@ export const roles: Role[] = [
     id: "agents",
     who: "AI agents",
     hue: "amber",
+    from: '"Say why you are sending it back."',
     preview: [{ text: "agent sends it", tone: "muted" }, { text: "Say why you are sending it back.", tone: "refused" }],
-    caption: "Gets the same answer a person would.",
+    shows: { source: `${SHOP}/web/src/trax/manifest.json`, names: ['"guardMessage":"Say why you are sending it back."'] },
     provides: [
       "An agent uses the same API as the page, signed in as itself, with a role of its own.",
       "It can make only the moves the scenarios declare, and a refusal tells it why, so it can fix its request instead of guessing.",

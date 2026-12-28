@@ -18,7 +18,7 @@ is MIT licensed and targets .NET 10.
 The rules can also be written as plain-English scenarios. One scenario reaches everyone who works
 on the app:
 
-![One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers and the support agent may send a return, and anyone else is turned away. Operations: each return's history, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.](/docs-images/one-sentence.svg)
+![One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' and her return is still a draft. Each of six people takes words from it and gets one thing back. Product: has no reason becomes the rule that a return goes from Not sent to Being checked only with a reason. Frontend: the message, under the Reason field. QA: the scenario's name, as a passing test. Security: sends becomes who may send a return, customers and the support agent. Operations: is still a draft is the return's status in the console, Not sent. AI agents: an agent that sends it gets the same message.](/docs-images/one-sentence.svg)
 
 The book's shop is written twice with the same behaviour and the same tests, once with Trax and once
 by hand in plain ASP.NET Core, and CI builds and tests both. By hand it takes 9356 lines. With Trax it

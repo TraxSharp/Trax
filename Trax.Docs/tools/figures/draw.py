@@ -448,10 +448,13 @@ f.rect(574, 186, 178, 40, fill=STATE_BG, stroke=STATE)
 f.text(590, 211, "the operations console", 14)
 f.write()
 
-# ---------------------------------------------------------------- one sentence, five people
-# One scenario from the book's returns feature, and what each person on the team gets from it.
+# ---------------------------------------------------------------- one scenario, six people
+# One scenario from the book's returns feature, and what each person on the team gets from it: each column is the words
+# of the scenario it comes from (amber, as they are marked in the scenario) and the thing Trax makes of them. The same
+# pairs as the home page's map, Trax.Website/src/lib/one-scenario.ts.
 NO = "#d97a7a"
-ROLE = {"FRONTEND": "#7a9ec2", "QA": "#6cc596", "SECURITY": "#f2a7c3", "OPERATIONS": "#5fb3a6", "AI AGENTS": "#d4a24c"}
+ROLE = {"PRODUCT": "#b4a7f5", "FRONTEND": "#7a9ec2", "QA": "#6cc596", "SECURITY": "#f2a7c3", "OPERATIONS": "#5fb3a6",
+        "AI AGENTS": "#d4a24c"}
 
 
 def rich(f, x, y, parts, size=13, mono=False, anchor="start"):
@@ -462,43 +465,43 @@ def rich(f, x, y, parts, size=13, mono=False, anchor="start"):
     f.add(f'<text x="{x}" y="{y}"{extra} xml:space="preserve" style="font-family:{fam};font-size:{size}px">{spans}</text>')
 
 
-f = Fig("one-sentence", 400, "One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' Five people get something from it. The frontend: the calls to the server are written for you, and the page shows the reason. QA: the scenario runs against the real server on every change. Security: only customers and the support agent may send a return, and anyone else is turned away. Operations: each return's history, Not sent, Being checked, Accepted, in the dashboard Trax ships with. AI agents: an agent that sends it gets the same answer a person would.")
+f = Fig("one-sentence", 388, "One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' and her return is still a draft. Each of six people takes words from it and gets one thing back. Product: has no reason becomes the rule that a return goes from Not sent to Being checked only with a reason. Frontend: the message, under the Reason field. QA: the scenario's name, as a passing test. Security: sends becomes who may send a return, customers and the support agent. Operations: is still a draft is the return's status in the console, Not sent. AI agents: an agent that sends it gets the same message.")
 f.text(134, 24, "returns.feature", 12, MUTED, mono=True)
-f.rect(134, 32, 500, 92, fill="#13241d", stroke=STATE, sw=1.2, rx=10)
-rich(f, 150, 54, [("Scenario: A return with no reason is refused", MUTED)], 12.5, True)
+f.rect(134, 32, 500, 112, fill="#13241d", stroke=STATE, sw=1.2, rx=10)
+rich(f, 150, 54, [("Scenario: ", MUTED), ("A return with no reason is refused", GUARD)], 12.5, True)
 rich(f, 150, 74, [("  Given Ada's return ", TEXT), ("has no reason", GUARD)], 12.5, True)
-rich(f, 150, 94, [("  When Ada ", TEXT), ("sends", MOVE), (" her return", TEXT)], 12.5, True)
+rich(f, 150, 94, [("  When Ada ", TEXT), ("sends", GUARD), (" her return", TEXT)], 12.5, True)
 rich(f, 150, 114, [("  Then Ada is told ", TEXT), ('"Say why you are sending it back."', GUARD)], 12.5, True)
-f.line(384, 124, 384, 146, LINE, 1.5)
-f.line(86, 146, 682, 146, LINE, 1.5)
+rich(f, 150, 134, [("  And Ada's return ", TEXT), ("is still a draft", GUARD)], 12.5, True)
+f.line(384, 144, 384, 164, LINE, 1.5)
+f.line(68, 164, 700, 164, LINE, 1.5)
+SAID = ['"Say why you are', 'sending it back."']
+# (who, the scenario's words, what Trax makes of them: lines of (text, colour) pieces, None for a field's underline)
 cols = [
-    ("FRONTEND", [[("Reason", MUTED)], None, [("Say why you are", NO)], [("sending it back.", NO)]],
-     ["The calls to the", "server are written", "for you. The page", "is yours."]),
-    ("QA", [[("✓ ", STATE), ("A return with no", TEXT)], [("reason is refused", TEXT)]],
-     ["Runs against the", "real server on", "every change."]),
-    ("SECURITY", [[("Send a return", TEXT)], [("customers and support", MUTED)]],
-     ["Anyone else is", "turned away."]),
-    ("OPERATIONS", [[("● ", LINE), ("Not sent", TEXT)], [("● ", "#d4a24c"), ("Being checked", TEXT)], [("● ", STATE), ("Accepted", TEXT)]],
-     ["Each return's", "history, in the", "dashboard Trax", "ships with."]),
-    ("AI AGENTS", [[("agent sends it", MUTED)], [("Say why you are", NO)], [("sending it back.", NO)]],
-     ["Gets the same", "answer a person", "would."]),
+    ("PRODUCT", ["has no reason"], [[("Not sent →", TEXT)], [("Being checked", TEXT)], [("needs a reason", MUTED)]]),
+    ("FRONTEND", SAID, [[("Reason", MUTED)], None, [("Say why you are", NO)], [("sending it back.", NO)]]),
+    ("QA", ["A return with no", "reason is refused"], [[("✓ ", STATE), ("A return with no", TEXT)], [("reason is refused", TEXT)]]),
+    ("SECURITY", ["sends"], [[("Send a return", TEXT)], [("customers,", MUTED)], [("support", MUTED)]]),
+    ("OPERATIONS", ["is still a draft"], [[("Ada's return", MUTED)], [("● ", LINE), ("Not sent", TEXT)]]),
+    ("AI AGENTS", SAID, [[("agent sends it", MUTED)], [("Say why you are", NO)], [("sending it back.", NO)]]),
 ]
-for i, (who, mock, cap) in enumerate(cols):
-    x = 16 + i * 149
+for i, (who, words, mock) in enumerate(cols):
+    x = 8 + i * 126
     col = ROLE[who]
-    f.arrow(f"M{x + 70},146 L{x + 70},166", LINE)
-    f.add(f'<rect x="{x}" y="168" width="140" height="220" rx="10" fill="{col}" fill-opacity="0.06" stroke="{col}" stroke-opacity="0.6" stroke-width="1.2"/>')
-    f.add(f'<rect x="{x + 12}" y="180" width="{len(who) * 8 + 20}" height="20" rx="10" fill="{col}" fill-opacity="0.16" stroke="{col}" stroke-opacity="0.7"/>')
-    f.text(x + 22, 194, who, 10.5, col, 700, spacing=0.6)
-    f.rect(x + 10, 210, 120, 84, fill="#181818", stroke=EDGE, sw=1, rx=6)
-    y = 230
+    f.arrow(f"M{x + 60},164 L{x + 60},184", LINE)
+    f.add(f'<rect x="{x}" y="186" width="120" height="190" rx="10" fill="{col}" fill-opacity="0.06" stroke="{col}" stroke-opacity="0.6" stroke-width="1.2"/>')
+    f.add(f'<rect x="{x + 10}" y="198" width="{len(who) * 8 + 20}" height="20" rx="10" fill="{col}" fill-opacity="0.16" stroke="{col}" stroke-opacity="0.7"/>')
+    f.text(x + 20, 212, who, 10.5, col, 700, spacing=0.6)
+    f.lines(x + 10, 240, words, 10.5, GUARD, 15, mono=True)
+    f.text(x + 10, 240 + 15 * len(words) + 2, "↓", 11, MUTED)
+    f.rect(x + 8, 282, 104, 82, fill="#181818", stroke=EDGE, sw=1, rx=6)
+    y = 302
     for line in mock:
         if line is None:
-            f.line(x + 20, y - 8, x + 112, y - 8, LINE, 1, "3 3")
+            f.line(x + 16, y - 8, x + 102, y - 8, LINE, 1, "3 3")
         else:
-            rich(f, x + 20, y, line, 11.5)
+            rich(f, x + 16, y, line, 11)
         y += 17
-    f.lines(x + 12, 316, cap, 12.5, MUTED, 17)
 f.write()
 
 # ---------------------------------------------------------------- with and without

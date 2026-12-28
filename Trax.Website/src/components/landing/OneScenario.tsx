@@ -5,24 +5,41 @@ import { HUE, alpha } from "@/lib/hue";
 import { feature, roles, scenario, sourceOf, type PreviewLine, type Role, type ScenarioLine } from "@/lib/one-scenario";
 import { useOnScreen } from "./useOnScreen";
 
-// The scenario is read a line at a time the first time it is on screen, then the five columns appear one after
-// another. Under reduced motion everything is shown at once. After that a reader opens a column to see what it is.
+// The scenario is read a line at a time the first time it is on screen, then the columns appear one after another.
+// Under reduced motion everything is shown at once. Each column shows the words of the scenario it comes from and what
+// Trax makes of them; pointing at a column, focusing it or opening it lights those words in the scenario and dims the
+// rest. A reader opens a column to see what it is.
 const LINE_MS = 650;
 const COLUMN_MS = 160;
 const ALL = scenario.length + roles.length;
 
-function Line({ line, lit, read }: { line: ScenarioLine; lit: boolean; read: boolean }) {
-  const indent = line.text.startsWith("Scenario") ? "" : "pl-4";
-  const [before, after] = line.marked ? line.text.split(line.marked) : [line.text, ""];
+// One line of the scenario. focus is the words a column comes from, while one is pointed at or open: they are lit
+// where they fall in this line's marked span, and a line without them is dimmed.
+function Line({ line, lit, read, focus }: { line: ScenarioLine; lit: boolean; read: boolean; focus: string | null }) {
+  const title = line.text.startsWith("Scenario");
+  const marked = line.marked ?? "";
+  const [before, after] = marked ? line.text.split(marked) : [line.text, ""];
+  const here = focus !== null && marked.includes(focus);
+  const [lead, tail] = here ? marked.split(focus) : [marked, ""];
   return (
     <div
-      className={`${indent} rounded px-1 transition-colors duration-300 ${lit ? "bg-bg-tertiary" : ""} ${
-        read ? "text-text-primary" : "text-text-muted"
-      }`}
+      className={`${title ? "" : "pl-4"} rounded px-1 transition-[color,background-color,opacity] duration-300 motion-reduce:transition-none ${
+        lit ? "bg-bg-tertiary" : ""
+      } ${read ? "text-text-primary" : "text-text-muted"} ${focus !== null && !here ? "opacity-40" : ""}`}
     >
-      {line.text.startsWith("Scenario") ? <span className="text-text-muted">{line.text}</span> : before}
-      {line.marked && <span style={{ color: read ? HUE.amber : undefined }}>{line.marked}</span>}
-      {line.marked && after}
+      <span className={title ? "text-text-muted" : undefined}>{before}</span>
+      {marked && (
+        <span style={{ color: read ? HUE.amber : undefined }}>
+          {lead}
+          {here && (
+            <mark className="rounded-sm" style={{ background: alpha(HUE.amber, 22), color: "inherit" }}>
+              {focus}
+            </mark>
+          )}
+          {tail}
+        </span>
+      )}
+      {marked && after}
     </div>
   );
 }
@@ -99,6 +116,7 @@ export default function OneScenario() {
   const [shown, setShown] = useState(ALL);
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [pointed, setPointed] = useState<string | null>(null);
   useOnScreen(root, () => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     setShown(0);
@@ -115,6 +133,7 @@ export default function OneScenario() {
   const linesRead = Math.min(shown, scenario.length);
   const columns = Math.max(shown - scenario.length, 0);
   const opened = roles.find((r) => r.id === open);
+  const focus = roles.find((r) => r.id === (pointed ?? open))?.from ?? null;
 
   return (
     <div ref={root}>
@@ -125,7 +144,13 @@ export default function OneScenario() {
           style={{ borderColor: alpha(HUE.green, 60), background: alpha(HUE.green, 6) }}
         >
           {scenario.map((line, i) => (
-            <Line key={line.text} line={line} read={i < linesRead} lit={reading && i === linesRead - 1} />
+            <Line
+              key={line.text}
+              line={line}
+              read={i < linesRead}
+              lit={reading && i === linesRead - 1}
+              focus={reading ? null : focus}
+            />
           ))}
         </div>
       </div>
@@ -146,6 +171,10 @@ export default function OneScenario() {
                 aria-expanded={isOpen}
                 aria-controls={`for-${role.id}`}
                 onClick={() => setOpen(isOpen ? null : role.id)}
+                onMouseEnter={() => setPointed(role.id)}
+                onMouseLeave={() => setPointed(null)}
+                onFocus={() => setPointed(role.id)}
+                onBlur={() => setPointed(null)}
                 className="flex w-full flex-1 flex-col rounded-lg border p-3 text-left transition-colors"
                 style={{ borderColor: alpha(hue, isOpen ? 90 : 50), background: alpha(hue, isOpen ? 14 : 6) }}
               >
@@ -155,12 +184,19 @@ export default function OneScenario() {
                 >
                   {role.who}
                 </span>
-                <span className="mt-3 block w-full space-y-0.5 rounded-md border border-border bg-bg-primary px-3 py-2 text-xs leading-relaxed">
-                  {role.preview.map((p) => (
-                    <Preview key={p.text} line={p} />
-                  ))}
+                <span className="mt-3 block flex-1">
+                  <span className="block font-mono text-xs" style={{ color: HUE.amber }}>
+                    {role.from}
+                  </span>
+                  <span aria-hidden="true" className="my-1 block text-xs text-text-muted">
+                    ↓
+                  </span>
+                  <span className="block w-full space-y-0.5 rounded-md border border-border bg-bg-primary px-3 py-2 text-xs leading-relaxed">
+                    {role.preview.map((p) => (
+                      <Preview key={p.text} line={p} />
+                    ))}
+                  </span>
                 </span>
-                <span className="mt-3 block flex-1 text-sm text-text-secondary">{role.caption}</span>
                 <span className="mt-3 text-xs font-medium" style={{ color: hue }}>
                   {isOpen ? "Close" : "What it gets"} {isOpen ? "↑" : "↓"}
                 </span>
