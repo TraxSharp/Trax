@@ -19,7 +19,7 @@ import type {
   StreamEndReason,
   StreamMessage,
 } from '../server/serverController';
-import { createMachineExecutor, isContext, isDueAt, isRevision, machineField, withoutNulls, type MachineDocument } from './machines';
+import { createMachineExecutor, isContext, isDueAt, isDueAtKnown, isRevision, knownDueAt, machineField, withoutNulls, type MachineDocument } from './machines';
 import { createSnapshotClient, requireDelays, type HttpExecutorOptions, type SnapshotOutput } from './transport';
 
 /** What a subscription delivers: one GraphQL result per event, as graphql-ws hands it to a sink. */
@@ -207,6 +207,7 @@ interface MachineChange {
   state?: string | null;
   context?: Record<string, unknown> | null;
   dueAt?: string | null;
+  dueAtKnown?: boolean | null;
   gone?: boolean | null;
   reload?: boolean | null;
   problem?: { code: ProblemCode; message: string } | null;
@@ -220,6 +221,7 @@ const isPushedSnapshot = (
   typeof change.state === 'string' &&
   isRevision(change.revision) &&
   isDueAt(change.dueAt) &&
+  isDueAtKnown(change.dueAtKnown) &&
   (change.context == null || isContext(change.context));
 
 const problemOf = (problem: { code: ProblemCode; message: string }): ServerProblem => ({
@@ -487,7 +489,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
                 revision: change.revision,
                 state: change.state,
                 context,
-                dueAt: change.dueAt,
+                dueAt: knownDueAt(change),
               },
             });
           },

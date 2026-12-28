@@ -144,6 +144,17 @@ const stripNulls = (value: unknown, level: number): unknown => {
   );
 };
 
+/** Whether a dueAtKnown is one a host writes: true, false, or absent (not known). */
+export const isDueAtKnown = (value: unknown): value is boolean | null | undefined =>
+  value == null || typeof value === 'boolean';
+
+/**
+ * The due time an answer or a push knows: its `dueAt` (an instant, or null for no timer) only when it says
+ * `dueAtKnown: true` and carries one; undefined, not known, otherwise.
+ */
+export const knownDueAt = (value: { dueAt?: string | null; dueAtKnown?: boolean | null }): string | null | undefined =>
+  value.dueAtKnown === true && value.dueAt !== undefined ? value.dueAt : undefined;
+
 /** Whether a revision is one a store writes: a whole number from zero that a double holds exactly. */
 export const isRevision = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
@@ -294,6 +305,8 @@ export function createMachineExecutor(
         );
       if (!isDueAt(answer.dueAt))
         throw new Error(`The server's answer holds a dueAt that is not an instant: ${JSON.stringify(answer.dueAt)}.`);
+      if (!isDueAtKnown(answer.dueAtKnown))
+        throw new Error(`The server's answer holds a dueAtKnown that is not a boolean: ${JSON.stringify(answer.dueAtKnown)}.`);
       return {
         snapshot: JSON.stringify({
           machine: machineId,
@@ -304,8 +317,9 @@ export function createMachineExecutor(
         problem: null,
         id: answer.id ?? null,
         revision: answer.revision ?? null,
-        // A due time the server says it cannot know is left out, so it is never read as null ("no timer").
-        ...(answer.dueAtKnown === false ? {} : { dueAt: answer.dueAt }),
+        // A due time the server says it cannot know, or does not say it knows, is left out, so it is never read as null
+        // ("no timer"): absent is not null.
+        ...(knownDueAt(answer) === undefined ? {} : { dueAt: knownDueAt(answer) }),
         // Only a start answers it; left out rather than guessed when the server does not say.
         ...(typeof answer.created === 'boolean' ? { created: answer.created } : {}),
       };

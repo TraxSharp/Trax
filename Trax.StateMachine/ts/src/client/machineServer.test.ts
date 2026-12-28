@@ -105,7 +105,7 @@ const refusal = (code: string, message: string) => Object.assign(new Error(messa
 describe('createMachineServer operations', () => {
   it('starts by the start document, and answers the snapshot beside its revision and due time', async () => {
     const { sent, fetch } = http(
-      answer('start', { id: 'i-1', revision: 1, state: 'Locked', context: { paidWith: null }, dueAt: null, problem: null }),
+      answer('start', { id: 'i-1', revision: 1, state: 'Locked', context: { paidWith: null }, dueAt: null, dueAtKnown: true, problem: null }),
     );
     const { server } = serverOver(fetch);
 
@@ -127,6 +127,7 @@ describe('createMachineServer operations', () => {
         state: 'Unlocked',
         context: { paidWith: 'quarter' },
         dueAt: '2026-10-12T10:00:00Z',
+        dueAtKnown: true,
         problem: null,
       }),
     );
@@ -309,7 +310,7 @@ describe('createMachineServer change stream', () => {
   it('delivers each pushed snapshot with its incarnation and revision', () => {
     const { socket, messages } = follow();
 
-    socket.push({ rowId: 7, revision: 3, state: 'Unlocked', context: { paidWith: 'quarter' }, dueAt: null });
+    socket.push({ rowId: 7, revision: 3, state: 'Unlocked', context: { paidWith: 'quarter' }, dueAt: null, dueAtKnown: true });
     socket.push({ rowId: 7, revision: 4, state: 'Locked', context: { paidWith: null } });
 
     expect(messages).toEqual([

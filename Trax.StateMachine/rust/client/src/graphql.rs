@@ -561,23 +561,31 @@ fn snapshot_of(value: &Value) -> Result<ServerSnapshot, TransportError> {
             ))
         }
     };
-    // A due time the server says it cannot know, or does not carry, stays unknown, so it is never read as "no timer".
-    // One it does carry is an instant with its offset, or null for no timer; anything else is not one a host wrote.
-    let due_at = if value.get("dueAtKnown").and_then(|k| k.as_bool()) == Some(false) {
-        DueAt::Unknown
-    } else {
-        match value.get("dueAt") {
-            None => DueAt::Unknown,
-            Some(Value::Null) => DueAt::None,
-            Some(Value::String(s)) if is_instant(&s.to_string_lossy()) => DueAt::At(s.to_string_lossy()),
-            Some(due) => {
-                return Err(TransportError(format!(
-                    "The server answered a dueAt that is not an instant: {}.",
-                    due.to_json()
-                )))
-            }
+    // A due time is known only when the server says so, `dueAtKnown: true`, and carries it: one it says it cannot
+    // know, or does not say it knows, stays unknown, so it is never read as "no timer". A dueAtKnown that is not a
+    // boolean, or a dueAt that is neither an instant with its offset nor null, is not one a host wrote.
+    let known = match value.get("dueAtKnown") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(known)) => *known,
+        Some(other) => {
+            return Err(TransportError(format!(
+                "The server answered a dueAtKnown that is not a boolean: {}.",
+                other.to_json()
+            )))
         }
     };
+    let due_at = match value.get("dueAt") {
+        None => DueAt::Unknown,
+        Some(Value::Null) => DueAt::None,
+        Some(Value::String(s)) if is_instant(&s.to_string_lossy()) => DueAt::At(s.to_string_lossy()),
+        Some(due) => {
+            return Err(TransportError(format!(
+                "The server answered a dueAt that is not an instant: {}.",
+                due.to_json()
+            )))
+        }
+    };
+    let due_at = if known { due_at } else { DueAt::Unknown };
     // A host serves rowId as a GraphQL Long: a whole number, or null. Anything else no host wrote.
     let row_id = match value.get("rowId") {
         None | Some(Value::Null) => None,
@@ -2533,7 +2541,7 @@ mod tests {
     fn a_due_time_is_read_only_as_an_instant_with_its_offset() {
         let read = |due: &str| {
             let answer = Value::parse(&format!(
-                r#"{{"id":"i-1","revision":1,"state":"Locked","context":{{}},"dueAt":{due}}}"#
+                r#"{{"id":"i-1","revision":1,"state":"Locked","context":{{}},"dueAt":{due},"dueAtKnown":true}}"#
             ))
             .unwrap();
             answer_of(&answer).map(|a| match a {
