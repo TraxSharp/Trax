@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 
 namespace Trax.Docs.Tests.Tests;
 
@@ -111,6 +112,98 @@ public partial class ImagesResolveTests
                     + "shows. Unused:\n  "
                     + string.Join("\n  ", unused)
             );
+    }
+
+    // A figure's <title>, which draw.py writes from the same text a page pastes as the alt.
+    [GeneratedRegex(
+        @"<title[^>]*>(?<title>[^<]*)</title>",
+        RegexOptions.None,
+        matchTimeoutMilliseconds: 1000
+    )]
+    private static partial Regex SvgTitle { get; }
+
+    // An <img> tag in the repository's README, and its src and alt attributes.
+    [GeneratedRegex(@"<img\s[^>]*>", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ImgTag { get; }
+
+    [GeneratedRegex(@"\ssrc=""(?<src>[^""]*)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ImgSrc { get; }
+
+    [GeneratedRegex(@"\salt=""(?<alt>[^""]*)""", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex ImgAlt { get; }
+
+    /// <summary>
+    /// A figure's alt text is its svg's <c>&lt;title&gt;</c>, on every page and in the
+    /// repository's README. The alt is pasted by hand, so when a figure is redrawn with new
+    /// numbers or words the alt keeps the old ones, and a reader who cannot see the image is told
+    /// something the image no longer says.
+    /// </summary>
+    [Test]
+    public async Task Every_FigureAltText_IsItsSvgTitle()
+    {
+        var offenders = new List<string>();
+
+        foreach (var page in RepoRoot.PublishedPages())
+        {
+            foreach (
+                var (line, alt, target) in Images(await ReadPageAsync(page).ConfigureAwait(false))
+            )
+            {
+                if (
+                    !target.StartsWith(ImagesPath, StringComparison.Ordinal)
+                    || !target.EndsWith(".svg", StringComparison.Ordinal)
+                )
+                    continue;
+                var title = await TitleOfAsync(target[ImagesPath.Length..]).ConfigureAwait(false);
+                if (title is not null && !string.Equals(alt, title, StringComparison.Ordinal))
+                    offenders.Add(
+                        string.Create(CultureInfo.InvariantCulture, $"{page}:{line} -> {target}")
+                    );
+            }
+        }
+
+        const string readmeImages = "Trax.Docs/images/";
+        var readme = Path.Combine(RepoRoot.Monorepo, "README.md");
+        File.Exists(readme).Should().BeTrue("the repository's README is at {0}", readme);
+        var lines = (await File.ReadAllTextAsync(readme).ConfigureAwait(false))
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            foreach (Match tag in ImgTag.Matches(lines[i]))
+            {
+                var src = ImgSrc.Match(tag.Value).Groups["src"].Value;
+                if (
+                    !src.StartsWith(readmeImages, StringComparison.Ordinal)
+                    || !src.EndsWith(".svg", StringComparison.Ordinal)
+                )
+                    continue;
+                var alt = WebUtility.HtmlDecode(ImgAlt.Match(tag.Value).Groups["alt"].Value);
+                var title = await TitleOfAsync(src[readmeImages.Length..]).ConfigureAwait(false);
+                if (title is not null && !string.Equals(alt, title, StringComparison.Ordinal))
+                    offenders.Add(
+                        string.Create(CultureInfo.InvariantCulture, $"README.md:{i + 1} -> {src}")
+                    );
+            }
+        }
+
+        offenders
+            .Should()
+            .BeEmpty(
+                "a figure's alt text is the <title> draw.py wrote into its svg, pasted as it is; "
+                    + "when a figure is redrawn, paste its new title. Offenders:\n  "
+                    + string.Join("\n  ", offenders)
+            );
+    }
+
+    /// <summary>The <c>&lt;title&gt;</c> of a figure in images/, decoded, or null if it has none.</summary>
+    private static async Task<string?> TitleOfAsync(string file)
+    {
+        var path = RepoRoot.Combine("images", file);
+        if (!File.Exists(path))
+            return null;
+        var match = SvgTitle.Match(await File.ReadAllTextAsync(path).ConfigureAwait(false));
+        return match.Success ? WebUtility.HtmlDecode(match.Groups["title"].Value) : null;
     }
 
     private static Task<string> ReadPageAsync(string page) =>

@@ -47,7 +47,7 @@ for days, or for a person, is a state machine whose state is stored between even
 | Parallel work | `Parallel`: a fixed set of named branches, each in its own scope; one failure cancels the rest by default | `Workflow.WhenAllAsync` over any number of activities, up to 2,000 pending | Fan-out and fan-in over any number of activities |
 | Cancel a running run | From the console, GraphQL or code; it stops at its next junction on any host and is recorded Cancelled | Cancel (an activity sees it only if it heartbeats), or terminate | Terminate, suspend, resume |
 
-![A run's timeline: it starts, PriceCart and ReserveStock finish, a checkpoint is saved, the process crashes, and the run resumes from the checkpoint instead of starting over, then finishes.](/docs-images/run-record.svg)
+![A run's timeline: it starts, PriceCart and ReserveStock finish, a checkpoint is saved, the process crashes, and the run resumes from the checkpoint instead of starting over, then finishes. Every step is recorded in your Postgres and shown in the operations console.](/docs-images/run-record.svg)
 
 Temporal and Durable Functions make every `await` in a workflow durable. Trax makes the points you declare durable:
 checkpoints in a train, and states in a machine. Junctions between a checkpoint and a crash run again, so make the ones

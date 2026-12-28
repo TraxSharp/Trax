@@ -421,7 +421,7 @@ for i, (h, ls) in enumerate([("What is recorded", ["Start, end, input, output, a
 f.write()
 
 # ---------------------------------------------------------------- train callers
-f = Fig("train-callers", 260, "Five callers run the same train: your code, a GraphQL client, the scheduler, a worker process and a state machine. Each run of the train leaves a run record, and the operations console shows the records.")
+f = Fig("train-callers", 260, "Five callers run the same train: your code, a GraphQL client, the scheduler, a worker process and a state machine. Each run leaves a run record (when, how it ended, which step failed and why), and the operations console shows the records.")
 f.label(16, 26, "Callers")
 for i, n in enumerate(["your code", "a GraphQL client", "the scheduler", "a worker process", "a state machine"]):
     y = 36 + i * 42
