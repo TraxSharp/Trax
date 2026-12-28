@@ -91,7 +91,7 @@ internal sealed class CheckoutTake : IAsyncDisposable
             if (scenario.Outsider)
             {
                 take._outsider = await Storefront
-                    .SignIn(shop.Hub, $"outsider-{scenario.Key}")
+                    .SignIn(shop.Hub, $"cy-{scenario.Key}")
                     .ConfigureAwait(false);
                 take._outsiderSocket = await PushSocket
                     .Open(shop.Hub, take._outsider.Token)
@@ -262,8 +262,8 @@ internal sealed class CheckoutTake : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
-    // Another customer, signed in as himself, asks to follow this checkout and to read it, by its
-    // id. Whatever the hub sends him goes on the timeline as it came.
+    // Cy, another customer, signed in as Cy, asks to follow this checkout and to read it, by its
+    // id. Whatever the hub sends Cy goes on the timeline as it came.
     private async Task TryAsAnOutsider(string id)
     {
         if (_outsider is null || _outsiderSocket is null)

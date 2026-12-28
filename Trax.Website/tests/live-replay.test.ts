@@ -20,10 +20,10 @@ const s = recording.scenarios[0];
 const moves = movesOf(s);
 const end = s.events.at(-1)!.t;
 
-test("the moves are Ada's five requests and Bo's attempt, back to back, in order", () => {
+test("the moves are Ada's five requests and Cy's attempt, back to back, in order", () => {
   assert.deepEqual(moves.map((m) => m.label), [
     "Open the checkout",
-    "Bo, another customer, asks for her checkout",
+    "Cy, another customer, asks for her checkout",
     "Put 1 × Mug in the cart",
     "Send it to 1 Main St",
     "Pay by card",
@@ -77,7 +77,7 @@ test("her laptop lights the button she pressed while its request is out, and sho
   assert.equal(pageOf(s, "phone", end).action, null);
 });
 
-test("Bo asks twice and gets nothing of hers", () => {
+test("Cy asks twice and gets nothing of hers", () => {
   const { asks } = outsiderOf(s, end);
   assert.equal(asks.length, 2);
   for (const a of asks) {

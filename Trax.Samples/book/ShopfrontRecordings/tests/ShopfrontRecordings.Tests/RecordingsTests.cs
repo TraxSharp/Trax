@@ -82,8 +82,8 @@ public sealed class RecordingsTests
         }
     }
 
-    // One checkout followed on the customer's laptop and phone, and another customer refused when
-    // he asks for it.
+    // One checkout followed on the customer's laptop and phone, and Cy, another customer, refused
+    // when asking for it.
     [Test]
     public async Task Live()
     {
@@ -95,7 +95,7 @@ public sealed class RecordingsTests
             var scenario = new CheckoutScenario(
                 "followed",
                 "Followed on two screens",
-                "She checks out on her laptop and her phone follows. Another customer asks for her checkout by its id.",
+                "She checks out on her laptop and her phone follows. Cy, another customer, asks for her checkout by its id.",
                 [new("MUG", 1)],
                 CheckoutScenarios.Card,
                 Presses: 1,
