@@ -46,7 +46,7 @@ public class NoLegacyAssertTests
     private static void AssertClean(string root)
     {
         var result = HygieneGuards.NoLegacyAsserts(
-            new ArchitectureGuardOptions { RepoRootOverride = root }
+            new ArchitectureGuardOptions { RepoRootOverride = root, TestScanRoots = TestRoots.All }
         );
 
         result

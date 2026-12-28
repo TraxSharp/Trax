@@ -120,6 +120,13 @@ because its tests log in to Postgres and RabbitMQ as the book does: CI runs it i
 suite (locally `trax-test book-sample`). The folder's own guards do not scan it, and
 `.csharpierignore` leaves it as the book prints it.
 
+`book/ShopfrontPlain/` is the same shop written without Trax, which the book compares against; CI
+runs it in the `book-sample-plain` suite. No page prints its tests, so the folder's test-hygiene
+guards scan them with `tests/` (`TestRoots` in the Meta project). `book/ShopfrontRecordings/`
+records the shop for the website's figures and is run by hand (`trax-test book-recordings`). The
+guards leave it out on purpose: it paces the shop with timed waits so a recording plays at reading
+speed, and it asserts with NUnit's `Assert.That`.
+
 The `Bookworm*Guards.cs` files in `tests/Trax.Samples.Tests.Reflection/` are the consumer adoption
 path for the shipped guard packages, and have no test bodies by design.
 

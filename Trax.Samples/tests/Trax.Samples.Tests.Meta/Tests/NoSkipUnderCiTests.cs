@@ -52,7 +52,7 @@ public class NoSkipUnderCiTests
     private static void AssertClean(string root)
     {
         var result = HygieneGuards.NoSkipUnderCi(
-            new ArchitectureGuardOptions { RepoRootOverride = root }
+            new ArchitectureGuardOptions { RepoRootOverride = root, TestScanRoots = TestRoots.All }
         );
 
         result
