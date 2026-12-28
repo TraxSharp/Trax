@@ -465,7 +465,7 @@ def rich(f, x, y, parts, size=13, mono=False, anchor="start"):
     f.add(f'<text x="{x}" y="{y}"{extra} xml:space="preserve" style="font-family:{fam};font-size:{size}px">{spans}</text>')
 
 
-f = Fig("one-sentence", 388, "One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' and her return is still a draft. Each of six people takes words from it and gets one thing back. Product: has no reason becomes the rule that a return goes from Not sent to Being checked only with a reason. Frontend: the message, under the Reason field. QA: the scenario's name, as a passing test. Security: sends becomes who may send a return, customers and the support agent. Operations: is still a draft is the return's status in the console, Not sent. AI agents: an agent that sends it gets the same message.")
+f = Fig("one-sentence", 388, "One scenario from the returns feature: when Ada sends a return that has no reason, she is told 'Say why you are sending it back.' and her return is still a draft. Each of six people takes words from it and gets one thing back. Product: has no reason becomes the rule that a return goes from Not sent to Being checked only with a reason. Frontend: the message, under the Reason field. QA: the scenario's name, as a passing test. Security: sends becomes who may send a return, customers and the support agent. Operations: is still a draft is the return's state in the console, Draft. AI agents: an agent that sends it gets the same message.")
 f.text(134, 24, "returns.feature", 12, MUTED, mono=True)
 f.rect(134, 32, 500, 112, fill="#13241d", stroke=STATE, sw=1.2, rx=10)
 rich(f, 150, 54, [("Scenario: ", MUTED), ("A return with no reason is refused", GUARD)], 12.5, True)
@@ -482,7 +482,7 @@ cols = [
     ("FRONTEND", SAID, [[("Reason", MUTED)], None, [("Say why you are", NO)], [("sending it back.", NO)]]),
     ("QA", ["A return with no", "reason is refused"], [[("✓ ", STATE), ("A return with no", TEXT)], [("reason is refused", TEXT)]]),
     ("SECURITY", ["sends"], [[("Send a return", TEXT)], [("customers,", MUTED)], [("support", MUTED)]]),
-    ("OPERATIONS", ["is still a draft"], [[("Ada's return", MUTED)], [("● ", LINE), ("Not sent", TEXT)]]),
+    ("OPERATIONS", ["is still a draft"], [[("Ada's return", MUTED)], [("● ", LINE), ("Draft", TEXT)]]),
     ("AI AGENTS", SAID, [[("agent sends it", MUTED)], [("Say why you are", NO)], [("sending it back.", NO)]]),
 ]
 for i, (who, words, mock) in enumerate(cols):

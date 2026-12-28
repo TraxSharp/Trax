@@ -183,19 +183,25 @@ export const roles: Role[] = [
     from: "is still a draft",
     preview: [
       { text: "Ada's return", tone: "muted" },
-      { text: "Not sent", tone: "dot-grey" },
+      { text: "Draft", tone: "dot-grey" },
     ],
-    shows: { source: `${SHOP}/features/returns.lexicon`, names: ['State: Draft     "is a draft"', 'Label: Draft     "Not sent"'] },
+    shows: { source: `${SHOP}/features/returns.lexicon`, names: ['State: Draft     "is a draft"'] },
     provides: [
-      "A return is a state machine: at any moment it is at exactly one stage (not sent, being checked, accepted, refused), and it moves only the ways the scenarios allow. The server keeps that stage, not the browser.",
+      "A return is a state machine: at any moment it is in exactly one state (Draft, Checking, Accepted, Refused), and it moves only the ways the scenarios allow. The server keeps that state, not the browser.",
       "Checking the order is a workflow: steps the server runs in the background, on a separate worker. Each run is recorded, retried if it fails, and set aside for a person if it keeps failing.",
-      "The operations console, which comes with Trax, shows each return's history (what moved it, who, and when) and each workflow run, step by step.",
+      "The operations console, which comes with Trax, shows each return's state and history (what moved it, who, and when) and each workflow run, step by step.",
+      "The console shows each state by its name. Customers and staff see the label the lexicon gives it, such as Not sent for Draft.",
     ],
     quotes: [
       {
         source: `${SHOP}/features/returns.lexicon`,
-        label: "the names the console shows for each stage, from",
-        lines: ['Label: Draft     "Not sent"', 'Label: Checking  "Being checked"', 'Label: Accepted  "Accepted"'],
+        label: "the states the console shows, and the labels customers and staff see, from",
+        lines: [
+          'State: Draft     "is a draft"',
+          'State: Checking  "is being checked"',
+          'Label: Draft     "Not sent"',
+          'Label: Checking  "Being checked"',
+        ],
       },
     ],
     more: { href: "/dashboard", label: "Open the console" },
