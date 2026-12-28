@@ -1,6 +1,6 @@
 ---
 name: trax-troubleshoot
-description: Use when a Trax host will not start, throws at registration or startup, or a Trax run, GraphQL call, scheduled job or state-machine event fails and the cause is unclear. Covers pasted Trax errors such as "registered trains cannot run", "cannot be built", "Could not find train with input type", "Call AddEffects(...) before AddMediator(...)", "AddScheduler() requires a data provider", "exposure authorization check failed", TraxPrincipalNotAvailableException, TRAX_* and PERSISTED_OPERATION_* error codes, Unexpected Execution Error, runs stuck or Failed, jobs that never execute, and database or provider problems with Postgres, SQLite or InMemory. Maps the message to the docs page that fixes it, shows how to read a run's record in trax.metadata, trax.log and the operations console, and lists what to collect before asking the user.
+description: Use when a Trax host will not start, throws at registration or startup, or a Trax run, GraphQL call, scheduled job or state-machine event fails and the cause is unclear. Covers pasted Trax errors such as "registered trains cannot run", "cannot be built", "Could not find train with input type", "Call AddEffects(...) before AddMediator(...)", "AddScheduler() requires a data provider", "exposure authorization check failed", TraxPrincipalNotAvailableException, TRAX_* and PERSISTED_OPERATION_* error codes, Unexpected Execution Error, runs stuck or Failed, jobs that never execute, and database or provider problems with Postgres, SQLite or InMemory. Maps the message to the docs page that fixes it, shows how to read a run's record with trax-console (JSON lines: list, trace, watch, do and bulk with --dry-run), in trax.metadata and trax.log, and in the operations console, and lists what to collect before asking the user.
 metadata:
   internal: true
 ---
@@ -77,6 +77,35 @@ before anything else.
   [Schema migrations](https://traxsharp.net/docs/reference/schema-migrations) and
   [Run migrations outside startup](https://traxsharp.net/docs/effect/run-migrations-outside-startup).
 - Moving a template off InMemory is [Switch a template to Postgres](https://traxsharp.net/docs/reference/switch-a-template-to-postgres).
+
+## Ask the host first, with trax-console
+
+When the host serves the operations console (`ExposeOperationQueries()`, `ExposeOperationMutations()` for actions,
+and `UseTraxApiDashboard(...)` or `UseTraxOperatorConsoleDocuments()`), prefer `trax-console` to SQL or to asking
+the user to open a browser. With a command it prints JSON, one value per line, under a key the operations gate
+checks and the audit names, so what you read and do is what an operator may:
+
+```bash
+dotnet tool install --global Trax.Api.Console.Terminal   # at the host's Trax version
+export TRAX_CONSOLE_HOST=https://ops.example.com           # and TRAX_CONSOLE_API_KEY, from the user
+trax-console check                                           # the host's release, and whether this console serves it
+trax-console list runs --where state=FAILED --take 50        # a row per line; total and next cursor on stderr
+trax-console trace <run-id>                                  # the run's steps, decisions and log
+trax-console list dead-letters --where status=awaiting_intervention --take 100
+trax-console do dead-letters requeue <id> --note "fixed the partner key" --dry-run
+trax-console watch run <run-id>                              # events until Ctrl+C
+```
+
+- Ask the user for the key and where it is kept; never write it into a file or a command line yourself. A file
+  given with `--api-key-file` must be `chmod 600`.
+- Run every `do` and `bulk` with `--dry-run` first and show the user what it would do. Requeueing, cancelling and
+  bulk actions change production; they are the user's to approve, and `bulk` needs `--expect <count>`.
+- Exit 0 is done, 1 the host refused or could not be reached, 2 a wrong command line (an unknown list, filter or
+  action). An unknown filter is refused with the list's filters, so read the message rather than guessing.
+- A host of another Trax release is refused, naming the version to install.
+
+Everything is on [trax-console](https://traxsharp.net/docs/reference/trax-console#json-lines). Without the console,
+read the tables:
 
 ## Read a run's record
 
