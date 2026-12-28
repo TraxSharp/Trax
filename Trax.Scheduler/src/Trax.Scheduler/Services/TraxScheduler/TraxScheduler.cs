@@ -11,6 +11,7 @@ using Trax.Effect.Models.WorkQueue;
 using Trax.Effect.Models.WorkQueue.DTOs;
 using Trax.Effect.Services.ChangeSignal;
 using Trax.Effect.Services.ServiceTrain;
+using Trax.Mediator.Services.TrainAuthorization;
 using Trax.Mediator.Services.TrainDiscovery;
 using Trax.Mediator.Services.TrainRegistry;
 using Trax.Scheduler.Configuration;
@@ -2352,20 +2353,36 @@ public class TraxScheduler(
     /// <summary>
     /// The services a trigger and a dead-letter requeue authorize the caller with, for the
     /// manifest's train, as a queue of it would be (central ADR 0017). Set when the container
-    /// builds the scheduler through <see cref="ITraxScheduler"/>. Without them (a scheduler built
-    /// by hand, or the concrete type resolved directly) there is no caller to ask about. Under a
-    /// captured <see cref="TrainAuthorizationGrant"/> the grant decides every train, and a train
-    /// this scheduler cannot find is refused. Otherwise a train that declares
+    /// builds the scheduler through <see cref="ITraxScheduler"/>. Without them there is no caller
+    /// to ask about: see <see cref="UnknownCaller"/> for the concrete type resolved directly.
+    /// Under a captured <see cref="TrainAuthorizationGrant"/> the grant decides every train, and a
+    /// train this scheduler cannot find is refused. Otherwise a train that declares
     /// <c>[TraxAuthorize]</c> is refused, and every other train, or every train when the
     /// scheduler was built without the discovery service and cannot tell, is not checked.
     /// </summary>
     internal IServiceProvider? CallerServices { get; set; }
 
     /// <summary>
+    /// The host's <see cref="ITrainAuthorizationService"/>, set when the container builds the
+    /// concrete type, so a scheduler resolved as <see cref="TraxScheduler"/> rather than through
+    /// <see cref="ITraxScheduler"/> still asks it about every train, as an unknown caller: no
+    /// trusted scope and no <c>AllowMissingAuthorizationService()</c> opt-out is honoured. Unused
+    /// while <see cref="CallerServices"/> is set, or when the host registers no service.
+    /// </summary>
+    internal ITrainAuthorizationService? UnknownCaller { get; set; }
+
+    /// <summary>
+    /// What a scheduler without <see cref="CallerServices"/> authorizes with: only the host's
+    /// authorization service, when it has one.
+    /// </summary>
+    private IServiceProvider? UnknownCallerServices =>
+        UnknownCaller is { } authorization ? new UnknownCallerProvider(authorization) : null;
+
+    /// <summary>
     /// Authorizes the caller for <paramref name="trainName"/>, throwing when it may not run it.
     /// </summary>
     private Task AuthorizeCallerAsync(string trainName, CancellationToken ct) =>
-        CallerServices is { } services
+        (CallerServices ?? UnknownCallerServices) is { } services
             ? CallerTrainAuthorization.AuthorizeAsync(services, trainDiscovery, trainName, ct)
         : CheckedWithoutCaller(trainName)
             ? CallerTrainAuthorization.AuthorizeAsync(services: null, trainDiscovery, trainName, ct)
@@ -2377,7 +2394,7 @@ public class TraxScheduler(
         CancellationToken ct
     )
     {
-        if (CallerServices is { } services)
+        if ((CallerServices ?? UnknownCallerServices) is { } services)
             return await CallerTrainAuthorization
                 .RefusedAsync(services, trainDiscovery, trainNames, ct)
                 .ConfigureAwait(false);

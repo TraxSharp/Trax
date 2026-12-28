@@ -141,7 +141,7 @@ public partial class SchedulerConfigurationBuilder
         // Register ITraxScheduler. Built by the container, then handed what its dead-letter
         // requeue resumes runs with and what it authorizes callers with, so its public
         // constructors stay as they are.
-        _parentBuilder.ServiceCollection.TryAddScoped<TraxScheduler>();
+        TraxSchedulerRegistration.TryAddConcrete(_parentBuilder.ServiceCollection);
         // A trigger or a dead-letter requeue authorizes its caller for the manifest's train
         // through these (central ADR 0017). AddTraxJobRunner builds it the same way.
         _parentBuilder.ServiceCollection.AddScoped<ITraxScheduler>(
