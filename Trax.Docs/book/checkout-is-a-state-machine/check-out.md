@@ -27,8 +27,44 @@ curl -s $G -H "Authorization: Bearer $ADA" -H 'Content-Type: application/json' \
 ```
 
 The checkout is in `Cart`, and `dueAt` is when the two-hour timer fires. Every write carries a
-`requestId` of the caller's choosing, so a request sent twice is applied once. Try to give an
-address with nothing in the cart:
+`requestId` of the caller's choosing, so a request sent twice is applied once.
+
+## Follow it from a second device
+
+Ada can have the same checkout open on her phone while she fills it in on her laptop. The phone
+subscribes to it, and the server pushes the checkout to it whole each time anything moves it:
+
+```graphql
+subscription($id: UUID!) {
+  checkoutChanged(id: $id) { revision state context { lines { sku quantity } address } problem { code message } }
+}
+```
+
+A subscription runs over a socket, with the token in the socket's `connection_init` payload
+(`authToken`) rather than a header; [How subscriptions work](/docs/api/how-subscriptions-work) has
+the details. Subscribe as `ada` with the checkout's id from any `graphql-ws` client and leave it
+open while you send the moves below. The first event arrives as soon as you subscribe, and each
+move after it arrives as an event with a higher `revision`:
+
+```json
+{"data":{"checkoutChanged":{"revision":1,"state":"Cart","context":{"lines":null,"address":null},"problem":null}}}
+```
+
+Someone else gets nothing. Sign in as `grace`, another customer, and subscribe with the same id:
+the stream sends one event and ends.
+
+```json
+{"data":{"checkoutChanged":{"revision":null,"state":null,"context":null,"problem":{"code":"NOT_FOUND","message":"There is no instance with this id that you may watch."}}}}
+```
+
+Her `get` for that id answers `null`. Both are what she would see for a checkout that does not
+exist: the `Get` and `Watch` rules in 12.5 say `OwnerOnly()`, and a refused read is not told apart
+from a missing one, so the answer does not even confirm the id is real. The storefront follows a
+checkout the same way from chapter 18, with a generated hook.
+
+## Move it through checkout
+
+Try to give an address with nothing in the cart:
 
 ```bash
 ID=<the id>
@@ -62,8 +98,8 @@ send 'placeOrder(id: $id, requestId: \"r-6\")'
 {"data":{"machines":{"checkout":{"placeOrder":{"state":"Placing","context":{"lines":[{"sku":"MUG","quantity":2}],"address":"1 Main St","paymentToken":"tok_visa"},"problem":null}}}}}
 ```
 
-The checkout is in `Placing`, where it waits for the next chapter. As `grace`, the same checkout's
-`get` answers `null`, as for a checkout that does not exist: it is `ada`'s.
+The checkout is in `Placing`, where it waits for the next chapter. The subscription saw each of
+those moves as it was made.
 
 The hub warns once, at start, that persisted operations are not enforced, and logs each inline
 document shadow mode lets through:

@@ -170,9 +170,9 @@ Passed!  - Failed:     0, Passed:    70, Skipped:     0, Total:    70, Duration:
 ## What we have
 
 Checkout is a machine the server applies: each step a typed mutation, refused with its reason when
-it breaks a rule, owned by the customer who started it, cleared by a timer when it is left alone.
-Its definition is exported and checked, so the browser's copy of it can be generated from the same
-source later.
+it breaks a rule, owned by the customer who started it and pushed to every screen they follow it
+on, cleared by a timer when it is left alone. Its definition is exported and checked, so the
+browser's copy of it can be generated from the same source later.
 
 Checkout stops at `Placing`. The next chapter has it place the order.
 
