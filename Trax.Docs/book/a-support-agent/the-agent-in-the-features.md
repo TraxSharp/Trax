@@ -182,7 +182,7 @@ order-return start: customer
 view returns: customer, staff
 ```
 
-The glossary records the same grants on the machine's triggers, along with the actor and the role
+`glossary.json` records the same grants on the machine's triggers, along with the actor and the role
 it holds. This is the whole file as the shop now has it:
 
 `machines/from-features/glossary.json`:

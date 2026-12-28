@@ -1,6 +1,6 @@
 ---
 title: "14. Returns are written as features"
-description: "Chapter 14 of the Trax book: write returns as a Gherkin feature and a lexicon, derive the machine from them, and run the feature as its tests."
+description: "Chapter 14 of the Trax book: write returns as scenarios and a lexicon instead of a class, derive the machine from them, and run the scenarios as its tests."
 type: tutorial
 area: general
 parent: The Trax book
@@ -10,14 +10,38 @@ nav_order: 24
 # 14. Returns are written as features
 
 Checkout and the parcel are classes: their states, events, guards and rules are C# in the
-library. Returns are written another way. A customer sends an order back and says why, and the
-shop checks the order is theirs before it takes the return. That is written as a Gherkin
-**feature**, in plain words, with a **lexicon** that says what the words mean. Trax derives the
-machine from the two: its states and moves, the guard and its message, who may do what, the train
-it runs and a view of a customer's returns. The same feature then runs as the machine's tests.
+library, and their tests are C# written beside them. Returns are written another way, as
+**scenarios**. A scenario is one example of what happens, in plain words, in Given, When and Then
+lines:
 
-The one piece of C# behind returns is the train that checks the order. The hub serves the derived
-machine beside checkout, and nothing about it is written by hand.
+```gherkin
+Scenario: A return with no reason is refused
+  Given Ada's return has no reason
+  When Ada sends her return
+  Then Ada is told "Say why you are sending it back."
+  And Ada's return is still a draft
+```
+
+Scenarios are Gherkin, the format behind Cucumber and Reqnroll, and they live in a **feature
+file**, `features/returns.feature`. Beside it is the **lexicon**, `features/returns.lexicon`, the
+short glossary of what the scenarios' words mean: that `is a draft` is the state `Draft`, that
+`sends her return` is the trigger `Send`, that `has no reason` is a guard on an empty reason, that
+Ada is a customer.
+
+From the two, `trax machine from-gherkin` derives the machine. It reads each When as a move and
+who makes it, each Then as where the move went or the message it was refused with, and each Given
+as how the return was set up, and writes the states and moves, the guard and its message, who may
+do what, the train it runs and a view of a customer's returns. It then replays every scenario on
+what it derived, and the test project runs the same scenarios against the hub. The scenarios are
+the machine's definition and its tests at once.
+
+What changes is only where the machine comes from. What it becomes is what chapter 12 built by
+hand: a machine the hub serves as typed GraphQL beside checkout, applied and stored on the server,
+refused with its reason, followed by its owner. The work behind a move is still a train, written
+in C#: returns run one, `ReturnOrder`, to check the order is the customer's. Checkout stays a
+class. Either way of writing a machine works, and a shop can use both; [Write machines as
+features](/docs/statemachine/write-machines-as-features) says how far the scenarios go and what
+they cannot say yet.
 
 This chapter starts from the end of [chapter 13](/docs/book/the-machine-places-the-order).
 

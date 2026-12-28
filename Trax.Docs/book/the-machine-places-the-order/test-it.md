@@ -396,8 +396,16 @@ checkout's owner, and the run's end moves the checkout, to `Placed` with the ord
 `Failed`, from where the customer retries without being charged twice. A placed order's parcel is
 a machine of its own that the checkout waits on.
 
-The next chapter, the last on machines, writes returns as a Gherkin feature and derives their
-machine from it instead of writing a class.
+Both machines so far are C# classes you wrote by hand: the states and triggers as enums, the
+context as records, and `Configure` saying, move by move, who may make it, the guard and its
+message, what it writes and where it goes. The tests that say what checkout should do are C# too,
+written beside it. Each part of the shop's behaviour is said twice, once in the class and once in
+the tests.
+
+The next chapter, the last on machines, writes returns the other way. The behaviour is written
+once, as scenarios in plain words, and Trax derives the machine from them: the same states, moves,
+guards and grants a class would have given, served the same way. The same scenarios are the
+machine's tests. Checkout stays the class it is; a shop can hold machines of both kinds.
 
 ## SDK Reference
 

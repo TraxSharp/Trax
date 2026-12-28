@@ -29,9 +29,9 @@ return is `Checking`: it runs a train, `ReturnOrder`, on the worker, as checkout
 `PlaceOrder`, and the train's answer moves it on. An order that is the customer's own is accepted.
 One that is not, or an id that names no order, is refused.
 
-Only the customer acts on a return, and only on their own. Staff do nothing to it here: one person
-acting on another's instance is something the features cannot say yet, and the tools refuse a
-feature that tries.
+Only the customer acts on a return, and only on their own. Staff do nothing to it yet: a
+machine's instances are its owner's unless the lexicon grants another actor a read or a move, and
+[chapter 21](/docs/book/staff-decide-returns) adds those grants for staff.
 
 | You write | Trax writes from it |
 |---|---|

@@ -14,9 +14,9 @@ redirect_from:
 
 # 14.2 The lexicon
 
-The lexicon names the words the feature uses: who acts, the machine, its states, its triggers, its
-guard, the train a state runs, and the view. It sits beside the feature, one line per fact, each
-line starting with a keyword. Indentation is for reading only.
+The lexicon is the short glossary of what the scenarios' words mean. It names who acts, the
+machine, its states, its triggers, its guard, the train a state runs, and the view. It sits beside
+the feature file, one line per fact, each line starting with a keyword. Indentation is for reading only.
 
 `features/returns.lexicon`:
 
