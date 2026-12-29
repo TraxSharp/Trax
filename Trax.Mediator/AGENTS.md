@@ -58,6 +58,7 @@ canonical-name rule at registration, `DICompositionSmokeTests`, which fails at t
 registration point rather than at first use downstream when a wiring change drops a
 required service, and `SubjectKeyGoesThroughCreateTests`, which keeps every queue entry's
 subject key going through `WorkQueue.Create` (`docs/0019`).
+`OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator and Trax.Scheduler: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
 
 The census is on: every guard class under that folder is either credited to an ADR or
 carries `Not ADR-enforcing:` with a reason, and the `adr-guard` job checks it. A new guard is
