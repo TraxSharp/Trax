@@ -94,6 +94,7 @@ a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact`, central `docs/0
 `PostgresEnumVocabularyTests`, which checks that the three Postgres enum mappings name the same
 enums and that each enum's members match its migrations (`0006`).
 `OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
+`HostSuppliedServicesAreTryAddedTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: a default for a service the host is documented to supply itself (its clock, principal provider, authorization or health service, and the like) is registered with `TryAdd`, so a host's own registered first is kept; each `Add` or `Replace` that overwrites one on purpose is listed with why.
 Two more test the code Trax.Effect hands to the compiler of every project that references it,
 `src/Trax.Effect.Generators`, packed into Trax.Effect under `analyzers/dotnet/cs`:
 `TrainInterfaceGeneratorTests` (a `partial` train with no interface gets `I<Train>`, same

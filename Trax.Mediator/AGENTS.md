@@ -59,6 +59,7 @@ registration point rather than at first use downstream when a wiring change drop
 required service, and `SubjectKeyGoesThroughCreateTests`, which keeps every queue entry's
 subject key going through `WorkQueue.Create` (`docs/0019`).
 `OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
+`HostSuppliedServicesAreTryAddedTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: a default for a service the host is documented to supply itself (its clock, principal provider, authorization or health service, and the like) is registered with `TryAdd`, so a host's own registered first is kept; each `Add` or `Replace` that overwrites one on purpose is listed with why.
 
 The census is on: every guard class under that folder is either credited to an ADR or
 carries `Not ADR-enforcing:` with a reason, and the `adr-guard` job checks it. A new guard is

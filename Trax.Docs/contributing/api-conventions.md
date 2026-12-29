@@ -210,6 +210,17 @@ use makes the ordering question moot rather than merely detected.
 `NoSilentRegistrationOrderDependenceTests` fails the build on any new introspection site.
 Making one safe and recording why is the way past it; raising its count is not.
 
+### Defaults for a service the host supplies
+
+When a host is documented to register its own implementation of a service (its `TimeProvider`,
+`ICurrentPrincipalProvider`, `ITrainAuthorizationService`, `ITraxHealthService` and the like),
+the default Trax registers for it goes in with `TryAdd`. Registered with `Add` or `Replace`, the
+default is the one resolved and the host's, registered first, is dropped without a word.
+`HostSuppliedServicesAreTryAddedTests`, in the `Tests.Meta` of Trax.Effect, Trax.Mediator,
+Trax.Scheduler and Trax.Api, refuses any other registration of those services and lists the few
+that overwrite on purpose, such as `AddTraxApi` replacing the mediator's null principal provider
+with the request's caller.
+
 ## SDK Reference
 
 > [Configuration](/docs/sdk-reference/configuration) | [AddScheduler](/docs/sdk-reference/scheduler-api/add-scheduler) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [MediatorConfiguration](/docs/sdk-reference/mediator-api/mediator-configuration) | [UseTraxApiDashboard](/docs/sdk-reference/api-dashboard/use-trax-api-dashboard) | [AddTraxGraphQL](/docs/sdk-reference/graphql-api/add-trax-graphql) | [Architecture guards](/docs/reference/architecture-guards)

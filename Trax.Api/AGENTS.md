@@ -95,6 +95,10 @@ not to record. The format is
   `FailureReason`/`StackTrace` is written outside `Metadata` only as a literal, a variable or an
   `AddException`-produced value. Both lists are empty here: run state changes go through
   Trax.Scheduler's `OperationsService`.
+- `HostSuppliedServicesAreTryAddedTests`, shared with Trax.Effect, Trax.Mediator and Trax.Scheduler:
+  a default for a service the host is documented to supply itself is registered with `TryAdd`, so a
+  host's own registered first is kept; `AddTraxApi`'s replacement of the principal provider is the
+  one listed overwrite.
 - `ReplayCacheTwinsTests` keeps `InvalidationReplayCache` the same code as Trax.Effect's
   `BroadcastReplayCache`.
 - `SignatureComparisonTests` requires every file in this folder or upstream that computes an HMAC
