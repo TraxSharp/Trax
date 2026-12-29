@@ -68,10 +68,7 @@ public class CrossEngineCategoryTests
             );
     }
 
-    [TestCase(
-        "public class T { [Test] public void A() { TwinEngine.Run(); } }",
-        "T.A"
-    )]
+    [TestCase("public class T { [Test] public void A() { TwinEngine.Run(); } }", "T.A")]
     [TestCase(
         "public class T { [Test] public void A() => Helper(); private void Helper() { var p = FixturePaths.TypeScriptEngineRoot; } }",
         "T.A"
@@ -80,8 +77,10 @@ public class CrossEngineCategoryTests
         "public class T { [OneTimeSetUp] public void S() { Start(\"node\"); } [Test] public void A() { } }",
         "T"
     )]
-    public void Guard_flags_an_unmarked_test_that_touches_the_engine(string source, string expected) =>
-        Unmarked(source).Should().Equal(expected);
+    public void Guard_flags_an_unmarked_test_that_touches_the_engine(
+        string source,
+        string expected
+    ) => Unmarked(source).Should().Equal(expected);
 
     [TestCase(
         "[Category(Categories.CrossEngine)] public class T { [Test] public void A() { TwinEngine.Run(); } }"
@@ -175,9 +174,7 @@ public class CrossEngineCategoryTests
             .Any(attribute =>
                 string.Equals(Name(attribute), "Category", StringComparison.Ordinal)
                 && attribute.ArgumentList?.Arguments.Any(argument =>
-                    argument.Expression.ToString()
-                        is "Categories.CrossEngine"
-                            or "\"CrossEngine\""
+                    argument.Expression.ToString() is "Categories.CrossEngine" or "\"CrossEngine\""
                 ) == true
             );
 
@@ -185,6 +182,8 @@ public class CrossEngineCategoryTests
     {
         var name = attribute.Name.ToString();
         var last = name[(name.LastIndexOf('.') + 1)..];
-        return last.EndsWith("Attribute", StringComparison.Ordinal) ? last[..^"Attribute".Length] : last;
+        return last.EndsWith("Attribute", StringComparison.Ordinal)
+            ? last[..^"Attribute".Length]
+            : last;
     }
 }
