@@ -58,6 +58,15 @@ starts the application in Development and in Production and checks what each one
 the test that fails when `Program.cs` stops starting. See
 [Testing](https://traxsharp.net/docs/cross-cutting/testing).
 
+To run only the checks the host runs before it serves (every train's chain, its authorization,
+its registrations) without starting it, run it with `--trax-check`. It exits 0 when the host would
+start and prints the refusal otherwise; add `--environment Production` for what only Production
+refuses ([TraxCheck](https://traxsharp.net/docs/sdk-reference/configuration/trax-check)):
+
+```bash
+dotnet run -- --trax-check
+```
+
 ## Add a train
 
 A train is a chain of junctions; each junction takes one input and produces one output. Put each

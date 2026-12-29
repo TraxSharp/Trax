@@ -271,9 +271,12 @@ public static class ServiceExtensions
         // not to; a process started with --trax-migrate always does (TraxMigrate).
         // A process started to export its client manifest opens no database, and refuses to serve if it is not
         // exporting after all (TraxClientExport).
-        // The same holds for a process exporting what it needs from its deployment (TraxDeployExport).
+        // The same holds for a process exporting what it needs from its deployment (TraxDeployExport), and for one
+        // started only to run its startup checks (TraxCheck).
         export =
-            TraxClientExport.SkipsDatabase(services) | TraxDeployExport.SkipsDatabase(services);
+            TraxClientExport.SkipsDatabase(services)
+            | TraxDeployExport.SkipsDatabase(services)
+            | TraxCheck.SkipsDatabase(services);
         DeployFact.Add(services, DeployFact.Database, "postgres");
         DeployFact.Add(
             services,

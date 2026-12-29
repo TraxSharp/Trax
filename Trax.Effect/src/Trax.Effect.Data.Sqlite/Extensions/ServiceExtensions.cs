@@ -50,10 +50,12 @@ public static class ServiceExtensions
     {
         // A process started to export its client manifest opens no database, and refuses to serve if it is not
         // exporting after all (TraxClientExport).
-        // The same holds for a process exporting what it needs from its deployment (TraxDeployExport).
+        // The same holds for a process exporting what it needs from its deployment (TraxDeployExport), and for one
+        // started only to run its startup checks (TraxCheck).
         var export =
             TraxClientExport.SkipsDatabase(configurationBuilder.ServiceCollection)
-            | TraxDeployExport.SkipsDatabase(configurationBuilder.ServiceCollection);
+            | TraxDeployExport.SkipsDatabase(configurationBuilder.ServiceCollection)
+            | TraxCheck.SkipsDatabase(configurationBuilder.ServiceCollection);
         DeployFact.Add(configurationBuilder.ServiceCollection, DeployFact.Database, "sqlite");
         DeployFact.Add(
             configurationBuilder.ServiceCollection,

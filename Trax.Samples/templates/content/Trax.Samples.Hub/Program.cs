@@ -192,5 +192,6 @@ if (app.Environment.IsDevelopment())
     app.UseTraxApiDashboard(dashboard => dashboard.AllowAnonymousShell());
 
 // Serves, or, for a deployment step, migrates the database (--trax-migrate) or reports what the
-// host needs from its deployment (--trax-export-deploy) and exits.
+// host needs from its deployment (--trax-export-deploy) and exits. With --trax-check it runs the
+// checks it would run before serving and exits, non-zero with the reason when one refuses.
 await app.RunTraxAsync(args).ConfigureAwait(false);
