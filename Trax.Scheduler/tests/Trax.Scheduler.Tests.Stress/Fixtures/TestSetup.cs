@@ -212,7 +212,15 @@ public abstract class TestSetup
         await DataContext.SaveChanges(CancellationToken.None).ConfigureAwait(false);
         DataContext.Reset();
 
-        return await DataContext.Manifests.ToListAsync().ConfigureAwait(false);
+        // Untracked, and only this group's: callers read ids and values off these. A tracked list
+        // would sit in the context the scheduler's trains share in these tests, and every save a
+        // train makes would scan all of it (a production cycle's context tracks only its own rows).
+        return await DataContext
+            .Manifests.AsNoTracking()
+            .Where(m => m.ManifestGroupId == groupId)
+            .OrderBy(m => m.Id)
+            .ToListAsync()
+            .ConfigureAwait(false);
     }
 
     protected async Task SeedMetadata(
