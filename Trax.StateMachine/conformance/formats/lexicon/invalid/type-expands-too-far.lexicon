@@ -1,0 +1,70 @@
+# expect 5: 'T0' writes more than
+Version: 1
+Actor: member "a member"
+  Any signed-in
+Type: T0
+  Has: left is a T1, may be empty
+  Has: right is a T1, may be empty
+Type: T1
+  Has: left is a T2, may be empty
+  Has: right is a T2, may be empty
+Type: T2
+  Has: left is a T3, may be empty
+  Has: right is a T3, may be empty
+Type: T3
+  Has: left is a T4, may be empty
+  Has: right is a T4, may be empty
+Type: T4
+  Has: left is a T5, may be empty
+  Has: right is a T5, may be empty
+Type: T5
+  Has: left is a T6, may be empty
+  Has: right is a T6, may be empty
+Type: T6
+  Has: left is a T7, may be empty
+  Has: right is a T7, may be empty
+Type: T7
+  Has: left is a T8, may be empty
+  Has: right is a T8, may be empty
+Type: T8
+  Has: left is a T9, may be empty
+  Has: right is a T9, may be empty
+Type: T9
+  Has: left is a T10, may be empty
+  Has: right is a T10, may be empty
+Type: T10
+  Has: left is a T11, may be empty
+  Has: right is a T11, may be empty
+Type: T11
+  Has: left is a T12, may be empty
+  Has: right is a T12, may be empty
+Type: T12
+  Has: left is a T13, may be empty
+  Has: right is a T13, may be empty
+Type: T13
+  Has: left is a T14, may be empty
+  Has: right is a T14, may be empty
+Type: T14
+  Has: left is a T15, may be empty
+  Has: right is a T15, may be empty
+Type: T15
+  Has: left is a T16, may be empty
+  Has: right is a T16, may be empty
+Type: T16
+  Has: left is a T17, may be empty
+  Has: right is a T17, may be empty
+Type: T17
+  Has: left is a T18, may be empty
+  Has: right is a T18, may be empty
+Type: T18
+  Has: left is a T19, may be empty
+  Has: right is a T19, may be empty
+Type: T19
+  Has: left is a T20, may be empty
+  Has: right is a T20, may be empty
+Type: T20
+  Has: leaf is a string
+Machine: note
+  Owned by: member
+  Context: tree is a T0, may be empty
+  State: Open "is open"

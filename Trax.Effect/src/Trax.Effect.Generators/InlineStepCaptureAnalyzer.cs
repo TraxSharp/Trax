@@ -26,7 +26,8 @@ public sealed class InlineStepCaptureAnalyzer : DiagnosticAnalyzer
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         description: "A chain is read once and run many times, so an inline step reads only "
-            + "what it is handed."
+            + "what it is handed.",
+        helpLinkUri: "https://traxsharp.net/docs/sdk-reference/train-methods/chain#inline-steps"
     );
 
     private static readonly string[] ChainTypes = new[]

@@ -21,9 +21,12 @@ checked at all is in [Trains and junctions](/docs/core/trains-and-junctions#the-
 |---|---|
 | Generic host (`WebApplication`, `Host.CreateApplicationBuilder`) | In `IHostedLifecycleService.StartingAsync`. The host finishes `StartingAsync` for every hosted service before it calls any `StartAsync`, so a refusal stops the host before any worker starts, also under `HostOptions.ServicesStartConcurrently`. |
 | Something that starts hosted services itself and calls only `StartAsync` (a custom `IHost`, a test harness) | In `StartAsync`. |
-| The Lambda runner, a bare `ServiceProvider` | Never. Nothing starts the hosted service. |
+| A process started with `--trax-check` ([TraxCheck](/docs/sdk-reference/configuration/trax-check)) | In `StartingAsync`, with every other startup check, and the process exits without serving. |
+| [`TrainTestHost`](/docs/sdk-reference/testing/mediator-testing) | In `Build()`, for the train under test only, which throws the refusal. |
+| The Lambda runner, a bare `ServiceProvider` | Never, unless the caller runs `TraxCheck.RunAsync(provider)`. Nothing starts the hosted service. |
 
-The `[TraxAuthorize]` registration check runs the same way.
+The `[TraxAuthorize]` registration check runs the same way. To see the refusals without serving, run
+`dotnet run -- --trax-check`, adding `--environment Production` for what only Production refuses.
 
 ## Refusals
 

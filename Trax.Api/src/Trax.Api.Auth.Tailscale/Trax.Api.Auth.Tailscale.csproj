@@ -11,8 +11,6 @@
     <!-- The package README leads with the security disclaimer, then shows usage. -->
     <TraxPackageReadme>$(MSBuildThisFileDirectory)..\AUTH-PACKAGE-README.md</TraxPackageReadme>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- New package: nothing on nuget.org to validate against yet. Remove once it has shipped. -->
-    <EnablePackageValidation>false</EnablePackageValidation>
   </PropertyGroup>
 
   <ItemGroup>

@@ -34,6 +34,18 @@ internal static class DeployAwsCommands
             Required = required,
         };
 
+    /// <summary>
+    /// <c>--json</c> on <c>plan</c> and <c>status</c>: one JSON object on stdout, and everything else on stderr. Exit
+    /// 0 when the command ran, whatever state it found; 1 when it was refused or failed, with nothing on stdout.
+    /// </summary>
+    public static Option<bool> JsonOption() =>
+        new("--json")
+        {
+            Description =
+                "Print one JSON object on stdout, with a fixed shape, and everything else on stderr. Exit 0 when "
+                + "the command ran, 1 when it was refused or failed.",
+        };
+
     public static Option<FileInfo?> FileOption() =>
         new("--file")
         {
@@ -58,6 +70,7 @@ internal static class DeployAwsCommands
     {
         var env = EnvOption(required: true);
         var file = FileOption();
+        var json = JsonOption();
         var command = new Command(
             "plan",
             "Write the environment's two CloudFormation templates, the foundation and the runtime (aws), or its "
@@ -66,6 +79,7 @@ internal static class DeployAwsCommands
         {
             env,
             file,
+            json,
         };
         command.SetAction(
             (r, ct) =>
@@ -75,7 +89,8 @@ internal static class DeployAwsCommands
                     new DotnetHostExporter(ct),
                     r.InvocationConfiguration.Output,
                     r.InvocationConfiguration.Error,
-                    ct
+                    ct,
+                    r.GetValue(json)
                 )
         );
         return command;
@@ -85,6 +100,7 @@ internal static class DeployAwsCommands
     {
         var env = EnvOption(required: true);
         var file = FileOption();
+        var json = JsonOption();
         var command = new Command(
             "status",
             "Show the environment's two stacks (aws) or its namespace (kubernetes), its address and each service."
@@ -92,6 +108,7 @@ internal static class DeployAwsCommands
         {
             env,
             file,
+            json,
         };
         command.SetAction(
             (r, ct) =>
@@ -100,7 +117,8 @@ internal static class DeployAwsCommands
                     r.GetRequiredValue(env),
                     r.InvocationConfiguration.Output,
                     r.InvocationConfiguration.Error,
-                    ct
+                    ct,
+                    r.GetValue(json)
                 )
         );
         return command;
@@ -294,28 +312,36 @@ internal static class DeployAwsCommands
         IHostExporter exporter,
         TextWriter stdout,
         TextWriter stderr,
-        CancellationToken ct
+        CancellationToken ct,
+        bool json = false
     ) =>
         await IsKubernetesAsync(filePath, environment).ConfigureAwait(false)
             ? await DeployKubernetesCommands
-                .PlanAsync(filePath, environment, exporter, stdout, stderr, ct)
+                .PlanAsync(filePath, environment, exporter, stdout, stderr, ct, json)
                 .ConfigureAwait(false)
-            : await AwsPlanAsync(filePath, environment, exporter, stdout, stderr, ct)
+            : await AwsPlanAsync(filePath, environment, exporter, stdout, stderr, ct, json)
                 .ConfigureAwait(false);
 
     private static async Task<int> AwsPlanAsync(
         string filePath,
         string environment,
         IHostExporter exporter,
-        TextWriter stdout,
+        TextWriter output,
         TextWriter stderr,
-        CancellationToken ct
+        CancellationToken ct,
+        bool json
     ) =>
         await GuardAsync(
                 stderr,
                 ct,
                 async () =>
                 {
+                    // With --json the JSON is all stdout holds; the progress goes to stderr.
+                    var stdout = json ? stderr : output;
+                    var report = new DeployPlanReport(environment)
+                    {
+                        Target = DeployEnvironment.Aws,
+                    };
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
                     var env = Aws(file, environment, "plan");
                     var exports = await DeployCommand
@@ -347,9 +373,13 @@ internal static class DeployAwsCommands
                         await File.WriteAllTextAsync(path, AwsStack.Indented(template), ct)
                             .ConfigureAwait(false);
                         await stdout.WriteLineAsync($"Wrote {path}").ConfigureAwait(false);
+                        report.Files.Add(path);
+                        report.Objects.Add(new DeployPlanReport.PlannedObject("Stack", stack));
                     }
                     foreach (var line in AwsPlanSummary.Lines(file, environment, templates))
                         await stdout.WriteLineAsync(line).ConfigureAwait(false);
+                    if (json)
+                        await output.WriteLineAsync(report.ToJson()).ConfigureAwait(false);
                 }
             )
             .ConfigureAwait(false);
@@ -359,26 +389,32 @@ internal static class DeployAwsCommands
         string environment,
         TextWriter stdout,
         TextWriter stderr,
-        CancellationToken ct
+        CancellationToken ct,
+        bool json = false
     ) =>
         await IsKubernetesAsync(filePath, environment).ConfigureAwait(false)
             ? await DeployKubernetesCommands
-                .StatusAsync(filePath, environment, stdout, stderr, ct)
+                .StatusAsync(filePath, environment, stdout, stderr, ct, json)
                 .ConfigureAwait(false)
-            : await AwsStatusAsync(filePath, environment, stdout, stderr, ct).ConfigureAwait(false);
+            : await AwsStatusAsync(filePath, environment, stdout, stderr, ct, json)
+                .ConfigureAwait(false);
 
     private static async Task<int> AwsStatusAsync(
         string filePath,
         string environment,
-        TextWriter stdout,
+        TextWriter output,
         TextWriter stderr,
-        CancellationToken ct
+        CancellationToken ct,
+        bool json
     ) =>
         await GuardAsync(
                 stderr,
                 ct,
                 async () =>
                 {
+                    var report = new DeployStatusReport(environment, DeployEnvironment.Aws);
+                    // With --json the text is not written, and the report is, once it is complete.
+                    var stdout = json ? TextWriter.Null : output;
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
                     var env = Aws(file, environment, "status");
                     var aws = Client(env.Region ?? "");
@@ -387,64 +423,95 @@ internal static class DeployAwsCommands
                             aws,
                             file.FoundationStackName(environment),
                             stdout,
+                            report,
                             ct
                         )
                         .ConfigureAwait(false);
                     var state = await aws.DescribeStackAsync(stack, ct).ConfigureAwait(false);
-                    if (state is null)
-                    {
-                        await stdout
-                            .WriteLineAsync($"{stack} is not deployed.")
-                            .ConfigureAwait(false);
-                        return;
-                    }
-                    await stdout.WriteLineAsync($"{stack}: {state.Status}").ConfigureAwait(false);
-                    if (state.Outputs.TryGetValue("Url", out var url))
-                        await stdout.WriteLineAsync($"  {url}").ConfigureAwait(false);
-                    if (!state.Outputs.TryGetValue("ClusterName", out var cluster))
-                        return;
-                    var names = file
-                        .Services.Keys.Select(s =>
-                            state.Outputs.GetValueOrDefault(AwsStack.ServiceOutput(s))
-                        )
-                        .OfType<string>()
-                        .ToList();
-                    foreach (
-                        var service in await aws.DescribeServicesAsync(cluster, names, ct)
-                            .ConfigureAwait(false)
-                    )
-                        await stdout
-                            .WriteLineAsync(
-                                string.Create(
-                                    CultureInfo.InvariantCulture,
-                                    $"  {service.Name, -16}{service.Running}/{service.Desired} running"
-                                )
-                                    + (
-                                        service.Pending > 0
-                                            ? string.Create(
-                                                CultureInfo.InvariantCulture,
-                                                $", {service.Pending} starting"
-                                            )
-                                            : ""
-                                    )
-                                    + $"  {service.Rollout, -12}{service.TaskDefinition}"
-                            )
-                            .ConfigureAwait(false);
+                    await StatusOfStackAsync(stack, state, file, aws, stdout, report, ct)
+                        .ConfigureAwait(false);
+                    if (json)
+                        await output.WriteLineAsync(report.ToJson()).ConfigureAwait(false);
                 }
             )
             .ConfigureAwait(false);
+
+    // The runtime stack's status, its address and each service, into the text and the report.
+    private static async Task StatusOfStackAsync(
+        string stack,
+        AwsStackState? state,
+        DeployFile file,
+        IAwsDeployClient aws,
+        TextWriter stdout,
+        DeployStatusReport report,
+        CancellationToken ct
+    )
+    {
+        if (state is null)
+        {
+            await stdout.WriteLineAsync($"{stack} is not deployed.").ConfigureAwait(false);
+            return;
+        }
+        report.Deployed = true;
+        report.Stacks.Add(new DeployStatusReport.StackStatus(stack, state.Status));
+        await stdout.WriteLineAsync($"{stack}: {state.Status}").ConfigureAwait(false);
+        if (state.Outputs.TryGetValue("Url", out var url))
+        {
+            report.Url = url;
+            await stdout.WriteLineAsync($"  {url}").ConfigureAwait(false);
+        }
+        if (!state.Outputs.TryGetValue("ClusterName", out var cluster))
+            return;
+        var names = file
+            .Services.Keys.Select(s => state.Outputs.GetValueOrDefault(AwsStack.ServiceOutput(s)))
+            .OfType<string>()
+            .ToList();
+        foreach (
+            var service in await aws.DescribeServicesAsync(cluster, names, ct).ConfigureAwait(false)
+        )
+        {
+            report.Services.Add(
+                new DeployStatusReport.ServiceStatus(
+                    service.Name,
+                    service.Desired,
+                    service.Running,
+                    service.Pending,
+                    service.Rollout,
+                    service.TaskDefinition,
+                    Kind: null,
+                    Image: null
+                )
+            );
+            await stdout.WriteLineAsync(ServiceLine(service)).ConfigureAwait(false);
+        }
+    }
+
+    private static string ServiceLine(AwsServiceState service) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"  {service.Name, -16}{service.Running}/{service.Desired} running"
+        )
+        + (
+            service.Pending > 0
+                ? string.Create(CultureInfo.InvariantCulture, $", {service.Pending} starting")
+                : ""
+        )
+        + $"  {service.Rollout, -12}{service.TaskDefinition}";
 
     // The foundation's status, when it exists: the runtime's line says when nothing is deployed.
     private static async Task FoundationStatusAsync(
         IAwsDeployClient aws,
         string stack,
         TextWriter stdout,
+        DeployStatusReport report,
         CancellationToken ct
     )
     {
         var foundation = await aws.DescribeStackAsync(stack, ct).ConfigureAwait(false);
-        if (foundation is not null)
-            await stdout.WriteLineAsync($"{stack}: {foundation.Status}").ConfigureAwait(false);
+        if (foundation is null)
+            return;
+        report.Stacks.Add(new DeployStatusReport.StackStatus(stack, foundation.Status));
+        await stdout.WriteLineAsync($"{stack}: {foundation.Status}").ConfigureAwait(false);
     }
 
     internal static async Task<int> LogsAsync(

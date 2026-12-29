@@ -2,7 +2,7 @@
 // against the files it counts, and against the docs figure drawn from the same counts. Run with `npm test`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import data from "../src/data/written-twice.json" with { type: "json" };
 import { linesOf, shortPath, totalOf, type WrittenTwice } from "../src/lib/written-twice.ts";
 
@@ -17,6 +17,30 @@ test("every count is the file's own line count, as wc -l gives it", () => {
     if (f.part) assert.ok(f.lines <= lines, `${f.path}: part of a file cannot be longer than the file`);
     else assert.equal(f.lines, lines, `${f.path} changed: run python3 Trax.Docs/tools/figures/draw.py Trax.Docs/images`);
   }
+});
+
+// draw.py's own check, which runs only when draw.py does: every source file of both shops is in a row
+// or written for Trax, so a file added to either shop is counted or the chart's totals leave it out.
+const SHOPS = ["Trax.Samples/book/Shopfront", "Trax.Samples/book/ShopfrontPlain"];
+const SKIPPED = new Set(["bin", "obj", "node_modules"]);
+const isSource = (shop: string, path: string) =>
+  /\.(cs|ts|tsx|sql|graphql)$/.test(path) || (path.startsWith(`${shop}/features/`) && !path.slice(shop.length + 10).includes("/"));
+const shopSources = (shop: string) =>
+  (readdirSync(repo(shop), { recursive: true }) as string[])
+    .map((rel) => rel.replace(/\\/g, "/"))
+    .filter((rel) => !rel.split("/").some((seg) => SKIPPED.has(seg) || seg.startsWith(".")))
+    .filter((rel) => statSync(repo(`${shop}/${rel}`)).isFile())
+    .map((rel) => `${shop}/${rel}`)
+    .filter((p) => isSource(shop, p) && !p.endsWith("vite.config.ts") && !p.endsWith("vite-env.d.ts"));
+
+const uncounted = (counted: Set<string>, sources: string[]) => sources.filter((p) => !counted.has(p));
+
+test("every source file of both shops is in a row or written for Trax", () => {
+  const counted = new Set([...w.rows.flatMap((r) => [...r.plain.files, ...r.trax.files]), ...w.generated].map((f) => f.path));
+  const sources = SHOPS.flatMap(shopSources);
+  assert.ok(sources.includes("Trax.Samples/book/Shopfront/features/returns.feature"), "the walk finds the features");
+  assert.ok(sources.includes("Trax.Samples/book/ShopfrontPlain/web/src/api/returns.ts"), "the walk finds the plain shop's calls");
+  assert.deepEqual(uncounted(counted, sources), [], "a shop file is in no row: place it in draw.py and run it again");
 });
 
 test("every row counts files on both sides, and no file is counted twice", () => {

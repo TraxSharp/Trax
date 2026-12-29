@@ -27,7 +27,11 @@ public class DeployKubernetesCommandsTests
             Directory.CreateDirectory(Path.GetDirectoryName(project) ?? _dir);
             await File.WriteAllTextAsync(project, "<Project />").ConfigureAwait(false);
         }
-        file.Environments["local"] = new DeployEnvironment { Target = DeployEnvironment.Compose };
+        file.Environments["local"] = new DeployEnvironment
+        {
+            Target = DeployEnvironment.Compose,
+            Profile = DeployEnvironment.Try,
+        };
         _path = Path.Combine(_dir, DeployFile.FileName);
         await File.WriteAllTextAsync(_path, file.Write()).ConfigureAwait(false);
         _cluster = new KubernetesDeployerTests.FakeCluster

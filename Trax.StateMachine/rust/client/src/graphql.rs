@@ -561,27 +561,38 @@ fn snapshot_of(value: &Value) -> Result<ServerSnapshot, TransportError> {
             ))
         }
     };
-    // A due time the server says it cannot know, or does not carry, stays unknown, so it is never read as "no timer".
-    // One it does carry is an instant with its offset, or null for no timer; anything else is not one a host wrote.
-    let due_at = if value.get("dueAtKnown").and_then(|k| k.as_bool()) == Some(false) {
-        DueAt::Unknown
-    } else {
-        match value.get("dueAt") {
-            None => DueAt::Unknown,
-            Some(Value::Null) => DueAt::None,
-            Some(Value::String(s)) if is_instant(&s.to_string_lossy()) => DueAt::At(s.to_string_lossy()),
-            Some(due) => {
-                return Err(TransportError(format!(
-                    "The server answered a dueAt that is not an instant: {}.",
-                    due.to_json()
-                )))
-            }
+    // A due time is known only when the server says so, `dueAtKnown: true`, and carries it: one it says it cannot
+    // know, or does not say it knows, stays unknown, so it is never read as "no timer". A dueAtKnown that is not a
+    // boolean, or a dueAt that is neither an instant with its offset nor null, is not one a host wrote.
+    let known = match value.get("dueAtKnown") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(known)) => *known,
+        Some(other) => {
+            return Err(TransportError(format!(
+                "The server answered a dueAtKnown that is not a boolean: {}.",
+                other.to_json()
+            )))
         }
     };
-    // A host serves rowId as a GraphQL Long: a whole number, or null. Anything else no host wrote.
+    let due_at = match value.get("dueAt") {
+        None => DueAt::Unknown,
+        Some(Value::Null) => DueAt::None,
+        Some(Value::String(s)) if is_instant(&s.to_string_lossy()) => DueAt::At(s.to_string_lossy()),
+        Some(due) => {
+            return Err(TransportError(format!(
+                "The server answered a dueAt that is not an instant: {}.",
+                due.to_json()
+            )))
+        }
+    };
+    let due_at = if known { due_at } else { DueAt::Unknown };
+    // A host serves rowId as a GraphQL Long: a whole number, or null. Anything else no host wrote, and neither did one
+    // past 2^53 - 1, which a double does not tell from its neighbours.
     let row_id = match value.get("rowId") {
         None | Some(Value::Null) => None,
-        Some(Value::Number(n)) if n.fract() == 0.0 && n.is_finite() => Some(trax_state_machine::number_text(*n)),
+        Some(Value::Number(n)) if n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER => {
+            Some(trax_state_machine::number_text(*n))
+        }
         Some(row) => {
             return Err(TransportError(format!(
                 "The server answered a rowId that is not a whole number: {}.",
@@ -598,8 +609,9 @@ fn snapshot_of(value: &Value) -> Result<ServerSnapshot, TransportError> {
     })
 }
 
-// Whether `text` is an RFC 3339 instant: a date, a time to the second with any fraction, and its offset (`Z` or
-// `+hh:mm`), each field in range. A time without its offset names no instant.
+// Whether `text` is an instant as client/PROTOCOL.md spells one: a date from year 1, an uppercase `T`, a time to the
+// second with any fraction, and its offset (an uppercase `Z`, or `+hh:mm` of at most 14 hours), each field in range.
+// A time without its offset names no instant.
 fn is_instant(text: &str) -> bool {
     let b = text.as_bytes();
     let digits = |from: usize, len: usize| -> Option<u32> {
@@ -608,7 +620,7 @@ fn is_instant(text: &str) -> bool {
             .all(u8::is_ascii_digit)
             .then(|| part.iter().fold(0, |n, d| n * 10 + u32::from(d - b'0')))
     };
-    let at = |i: usize, c: u8| b.get(i).is_some_and(|x| x.eq_ignore_ascii_case(&c));
+    let at = |i: usize, c: u8| b.get(i) == Some(&c);
     let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
         digits(0, 4),
         digits(5, 2),
@@ -630,7 +642,7 @@ fn is_instant(text: &str) -> bool {
         2 => 28,
         _ => return false,
     };
-    if day == 0 || day > days || hour > 23 || minute > 59 || second > 59 {
+    if year == 0 || day == 0 || day > days || hour > 23 || minute > 59 || second > 59 {
         return false;
     }
     let mut i = 19;
@@ -647,7 +659,7 @@ fn is_instant(text: &str) -> bool {
     if !(at(i, b'+') || at(i, b'-')) || !at(i + 3, b':') || i + 6 != b.len() {
         return false;
     }
-    matches!((digits(i + 1, 2), digits(i + 4, 2)), (Some(h), Some(m)) if h <= 23 && m <= 59)
+    matches!((digits(i + 1, 2), digits(i + 4, 2)), (Some(h), Some(m)) if m <= 59 && h * 60 + m <= 14 * 60)
 }
 
 // The largest integer a double holds exactly, 2^53 - 1: past it a revision cannot be told from its neighbours.
@@ -1152,7 +1164,7 @@ fn refusal_code(status: u16, unauthorized: u16, forbidden: u16) -> Option<&'stat
     }
 }
 
-// An endpoint must be over TLS unless its host is this machine (localhost, 127.0.0.0/8, ::1) or the caller accepts
+// An endpoint must be over TLS unless it is cleartext to this machine written plainly, or the caller accepts
 // cleartext. The error names the scheme and host only, never the path or the query.
 fn require_secure(endpoint: &str, secure_scheme: &str, allow_insecure: bool) -> Result<(), ConfigError> {
     let url =
@@ -1160,17 +1172,11 @@ fn require_secure(endpoint: &str, secure_scheme: &str, allow_insecure: bool) -> 
     if allow_insecure || url.scheme() == secure_scheme {
         return Ok(());
     }
-    let host = url.host_str().unwrap_or("");
-    let loopback = host.eq_ignore_ascii_case("localhost")
-        || host.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.is_loopback())
-        || host
-            .strip_prefix('[')
-            .and_then(|h| h.strip_suffix(']'))
-            .and_then(|h| h.parse::<std::net::Ipv6Addr>().ok())
-            .is_some_and(|ip| ip.is_loopback());
-    if loopback {
+    let cleartext = if secure_scheme == "https" { "http" } else { "ws" };
+    if url.scheme() == cleartext && names_loopback(endpoint, cleartext) {
         return Ok(());
     }
+    let host = url.host_str().unwrap_or("");
     let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();
     Err(ConfigError(format!(
         "The endpoint {}://{host}{port} is not over TLS, so whatever authenticates the client would travel in \
@@ -1178,6 +1184,57 @@ fn require_secure(endpoint: &str, secure_scheme: &str, allow_insecure: bool) -> 
          trusted.",
         url.scheme()
     )))
+}
+
+// Whether `endpoint`, as written, is `<scheme>://` and a loopback host spelled plainly (client/PROTOCOL.md): `localhost`,
+// `127.a.b.c` with each octet 0 to 255 and no leading zero, or `[::1]`, then an optional port of up to five digits and
+// nothing, a path, a query or a fragment. It reads the text, not the parsed URL, which reads `127.1`, `0x7f.0.0.1`,
+// `[0:0:0:0:0:0:0:1]` and `user@localhost` as loopback too: the three clients take the same spellings. The tabs,
+// newlines and leading spaces a URL parser drops are dropped first, as the TypeScript clients drop them.
+fn names_loopback(endpoint: &str, scheme: &str) -> bool {
+    let bare: String = endpoint
+        .trim_start_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect();
+    let Some(rest) = bare
+        .get(..scheme.len() + 3)
+        .filter(|head| head.eq_ignore_ascii_case(&format!("{scheme}://")))
+        .map(|_| &bare[scheme.len() + 3..])
+    else {
+        return false;
+    };
+    let octet = |o: &str| {
+        !o.is_empty()
+            && o.len() <= 3
+            && o.bytes().all(|b| b.is_ascii_digit())
+            && (o == "0" || !o.starts_with('0'))
+            && o.parse::<u16>().is_ok_and(|n| n <= 255)
+    };
+    let host_len = if rest.get(..9).is_some_and(|h| h.eq_ignore_ascii_case("localhost")) {
+        9
+    } else if let Some(v6) = rest.strip_prefix("[::1]") {
+        rest.len() - v6.len()
+    } else {
+        let end = rest
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(rest.len());
+        let parts: Vec<&str> = rest[..end].split('.').collect();
+        if parts.len() == 4 && parts[0] == "127" && parts.iter().all(|p| octet(p)) {
+            end
+        } else {
+            return false;
+        }
+    };
+    let mut after = &rest[host_len..];
+    if let Some(port) = after.strip_prefix(':') {
+        let digits = port.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 || digits > 5 {
+            return false;
+        }
+        after = &port[digits..];
+    }
+    after.is_empty() || after.starts_with(['/', '?', '#'])
 }
 
 /// The variables a document declares (`$id: UUID!` declares `id`).
@@ -1426,12 +1483,38 @@ mod tests {
             ("http://127.0.0.1:5000/graphql", "ws://127.0.0.1:5000/graphql"),
             ("http://127.4.5.6/graphql", "ws://127.4.5.6/graphql"),
             ("http://[::1]:5000/graphql", "ws://[::1]:5000/graphql"),
+            ("HTTP://LOCALHOST/graphql?x#y", "WS://LocalHost"),
         ] {
             assert!(
                 GraphQLMachineServer::new(options(endpoint, socket)).is_ok(),
                 "{endpoint} {socket}"
             );
         }
+    }
+
+    // The spellings a URL parser reads as loopback and the plain rule does not (client/PROTOCOL.md): each is refused,
+    // as the TypeScript clients refuse it, and so is a loopback host after a scheme that is neither http nor ws.
+    #[test]
+    fn a_loopback_host_written_any_other_way_is_cleartext_to_another_host() {
+        for endpoint in [
+            "http://127.1/graphql",
+            "http://0x7f.0.0.1/graphql",
+            "http://127.0.0.01/graphql",
+            "http://127.0.0.256/graphql",
+            "http://[0:0:0:0:0:0:0:1]/graphql",
+            "http://user@localhost/graphql",
+            "http://localhost@example.test/graphql",
+            "http://localhost./graphql",
+            "http://localhost:/graphql",
+            "http://localhost:123456/graphql",
+            "ftp://localhost/graphql",
+        ] {
+            assert!(
+                GraphQLMachineServer::new(options(endpoint, "wss://api.example.com/graphql")).is_err(),
+                "{endpoint}"
+            );
+        }
+        assert!(GraphQLMachineServer::new(options("https://api.example.com/graphql", "ws://127.1/graphql")).is_err());
     }
 
     #[test]
@@ -2533,7 +2616,7 @@ mod tests {
     fn a_due_time_is_read_only_as_an_instant_with_its_offset() {
         let read = |due: &str| {
             let answer = Value::parse(&format!(
-                r#"{{"id":"i-1","revision":1,"state":"Locked","context":{{}},"dueAt":{due}}}"#
+                r#"{{"id":"i-1","revision":1,"state":"Locked","context":{{}},"dueAt":{due},"dueAtKnown":true}}"#
             ))
             .unwrap();
             answer_of(&answer).map(|a| match a {
@@ -2546,7 +2629,9 @@ mod tests {
             "2026-10-22T10:10:00Z",
             "2026-10-22T12:10:00.000+02:00",
             "2026-10-22T05:20:00-05:00",
-            "2024-02-29T23:59:59.1234567z",
+            "2024-02-29T23:59:59.1234567Z",
+            "2026-10-23T00:10:00+14:00",
+            "2026-10-21T20:20:00-14:00",
         ] {
             assert_eq!(read(&format!("\"{due}\"")), Ok(DueAt::At(due.to_owned())), "{due}");
         }
@@ -2562,6 +2647,11 @@ mod tests {
             "\"2026-10-22T10:10:00+0200\"",
             "\"2026-10-22T10:10:00Z \"",
             "\"2026-10-22T10:10:00+02:00:00\"",
+            "\"2026-10-22t10:10:00Z\"",
+            "\"2026-10-22T10:10:00z\"",
+            "\"2026-10-22T10:10:00+14:01\"",
+            "\"2026-10-22T10:10:00+20:00\"",
+            "\"0000-01-01T00:00:00Z\"",
             "5",
             "true",
             "{}",

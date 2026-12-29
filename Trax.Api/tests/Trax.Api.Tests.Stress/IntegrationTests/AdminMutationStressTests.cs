@@ -6,7 +6,9 @@ using Trax.Api.GraphQL.Mutations;
 using Trax.Api.Tests.Stress.Fakes.Trains;
 using Trax.Api.Tests.Stress.Fixtures;
 using Trax.Core.Extensions;
+using Trax.Core.Functional;
 using Trax.Effect.Services.EffectRegistry;
+using Trax.Effect.Services.ServiceTrain;
 using Trax.Scheduler.Services.Operations;
 
 namespace Trax.Api.Tests.Stress.IntegrationTests;
@@ -53,6 +55,17 @@ public class AdminMutationStressTests : StressTestSetup
     private const long QueuedWorkQueueId = 750_003;
 
     private static readonly string ProbeTrainName = typeof(IStressProbeTrain).FullName.NotNull();
+
+    /// <summary>
+    /// Budget for <c>cancelGroup</c>, which flags the group's 3,333 live runs. The bulk seed fills
+    /// the metadata pages, so no flag is a HOT update and each writes an entry in all 21 of the
+    /// table's indexes, about 70,000 index writes. Measured in the runner VM (2026-12-28, 128 MB
+    /// of shared buffers): the update alone takes 160 to 290 ms, the higher when it is the first
+    /// write after a checkpoint and logs about 13,000 full-page images; the mutation took up to
+    /// 633 ms over four full suite runs, against the list budget of 300 ms set on a faster
+    /// machine. What it costs is the index count, so a new metadata index shows here.
+    /// </summary>
+    private static readonly TimeSpan CancelGroupBudget = TimeSpan.FromMilliseconds(800);
 
     private static IOperationsService Operations(IServiceProvider sp) =>
         sp.GetRequiredService<IOperationsService>();
@@ -350,7 +363,7 @@ public class AdminMutationStressTests : StressTestSetup
         // Joins metadata to the group's manifests: the widest of the cancel paths.
         await MeasureWriteAsync(
             "operations.cancelGroup",
-            ListBudget,
+            CancelGroupBudget,
             () =>
                 ExecSqlAsync(
                     "UPDATE trax.metadata SET cancel_requested = false WHERE cancel_requested "
@@ -450,6 +463,69 @@ public class AdminMutationStressTests : StressTestSetup
                         + string.Create(CultureInfo.InvariantCulture, $"WHERE id = {executionId}")
                 )
         );
+    }
+
+    [Test]
+    public async Task ResumeExecution_AtScale_WithinBudget()
+    {
+        // A seeded run has no checkpoint, so one real run of a checkpointing train fails after
+        // its checkpoint, among the seeded millions, and is resumed after it.
+        var trainName = typeof(IStressResumableTrain).FullName.NotNull();
+        var executionId = await FailedResumableRunAsync().ConfigureAwait(false);
+        var clearQueued =
+            $"DELETE FROM trax.work_queue WHERE status = 'queued' AND train_name = '{trainName}'";
+
+        await MeasureWriteAsync(
+                "operations.resumeExecution",
+                ListBudget,
+                () => ExecSqlAsync(clearQueued),
+                async (_, ct) =>
+                {
+                    var payload = await Mutate(
+                            string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"resumeExecution(id: {executionId}) {{ success message id }}"
+                            ),
+                            ct
+                        )
+                        .ConfigureAwait(false);
+                    Success(payload).Should().BeTrue(Message(payload));
+                },
+                restore: () =>
+                    ExecSqlAsync(
+                        clearQueued
+                            + string.Create(
+                                CultureInfo.InvariantCulture,
+                                $"; DELETE FROM trax.metadata WHERE id = {executionId}"
+                            )
+                    )
+            )
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Runs <see cref="StressResumableTrain"/> once, failing after its checkpoint, and returns the run's id.</summary>
+    private async Task<long> FailedResumableRunAsync()
+    {
+        StressFinish.Fail = true;
+        try
+        {
+            var scope = Services.CreateAsyncScope();
+            await using var scopeDisposal = scope.ConfigureAwait(false);
+            var train = scope.ServiceProvider.GetRequiredService<IStressResumableTrain>();
+            try
+            {
+                await train.Run(new StressProbeInput { Value = "stress" }).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // The run fails where it was told to.
+            }
+            return ((ServiceTrain<StressProbeInput, Unit>)(object)train).Metadata.NotNull().Id;
+        }
+        finally
+        {
+            StressFinish.Fail = false;
+        }
     }
 
     /// <summary>A GraphQL string literal holding <paramref name="value"/>.</summary>

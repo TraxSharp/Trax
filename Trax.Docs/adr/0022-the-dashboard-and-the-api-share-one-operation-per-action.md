@@ -97,13 +97,18 @@ interface themselves, so a new member has a default implementation that throws
 **Enforced elsewhere:** `OperationsServiceRunTests` in Trax.Scheduler pins the run path the two
 surfaces share, and `OperationsServiceEnqueueTests` the queue path. `WorkQueueCreationSitesTests`
 in Trax.Dashboard and Trax.Api allows neither surface to build a work queue row itself.
+`ConsoleMutationsAreStressTestedTests` in Trax.Api reads every mutation the console's documents
+send and fails on one that no file of `Trax.Api.Tests.Stress` measures.
 
-Not covered: nothing checks that a dashboard page calls the operations service rather than a
-data context or a job submitter, and nothing checks that each dashboard action has a GraphQL
-field. Parity is held by review and by the audit list, not by a guard.
+Not covered: the console reaches the host only through GraphQL, so each of its actions is a
+field, but nothing checks that the field's resolver calls the operations service rather than a
+data context or a job submitter. That half is held by review and by the audit list, not by a guard.
 
 ## Changelog
 
+- **2026-12-28**: Named `ConsoleMutationsAreStressTestedTests`, which holds every console mutation to a stress
+  test, and dropped the claim that nothing checks a console action has a GraphQL field: the console has no
+  other way to the host.
 - **2026-10-18**: A new action's control lands in the React console only; the Blazor dashboard is frozen and
   removed ([0055](./0055-the-react-console-is-the-operator-dashboard-and-the-blazor-one-is-removed.md)).
 - **2026-10-08**: Listed the state-machine instance reads and the instance cancel as met

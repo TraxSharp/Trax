@@ -1476,6 +1476,10 @@ public partial class ClientDocumentsGeneratorTests
                 )
                 .ToList();
         }
+        if (Environment.GetEnvironmentVariable("CI") is not null)
+            Assert.Fail(
+                "Trax.Api's client-document-ids.json not found, and CI always checks it out."
+            );
         Assert.Ignore("Trax.Api's client-document-ids.json not found (isolated build).");
         return [];
     }

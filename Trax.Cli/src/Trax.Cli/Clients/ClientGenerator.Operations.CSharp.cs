@@ -806,25 +806,8 @@ internal sealed partial class ClientGenerator
             return char.ToUpperInvariant(clean[0]) + clean[1..];
         }
 
-        // The members a record declares or inherits whatever its fields are: a property of one of these names would
-        // clash with it (CS0102) or hide it (CS0108).
-        private static readonly HashSet<string> RecordMembers = new(StringComparer.Ordinal)
-        {
-            "Clone",
-            "Deconstruct",
-            "EqualityContract",
-            "Equals",
-            "Finalize",
-            "GetHashCode",
-            "GetType",
-            "MemberwiseClone",
-            "PrintMembers",
-            "ReferenceEquals",
-            "ToString",
-        };
-
         // The members a sealed record without a primary constructor declares itself (CS0542 refuses a record of one of
-        // their names). The rest of RecordMembers it inherits, or declares under another name, so a record may take them.
+        // their names). The rest of RecordMembers.Names it inherits, or declares under another name, so a record may take them.
         private static readonly HashSet<string> DeclaredRecordMembers = new(StringComparer.Ordinal)
         {
             "EqualityContract",
@@ -844,7 +827,7 @@ internal sealed partial class ClientGenerator
             var name = TypeName(key);
             return
                 string.Equals(name, record, StringComparison.Ordinal)
-                || RecordMembers.Contains(name)
+                || RecordMembers.Names.Contains(name)
                 ? name + "Value"
                 : name;
         }

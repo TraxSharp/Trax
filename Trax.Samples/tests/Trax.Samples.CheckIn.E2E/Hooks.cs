@@ -52,6 +52,7 @@ public sealed class Hooks
     /// </summary>
     [BeforeScenario("in-memory")]
     public void InMemoryOnly() =>
+        // ci-skip-allowed: an @in-memory scenario runs in InMemoryRunTests, not here.
         Assert.Ignore(
             "Runs in memory only: the host's boarding pass train neither fails nor is called off by itself."
         );

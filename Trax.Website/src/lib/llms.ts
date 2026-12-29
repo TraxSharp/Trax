@@ -1,7 +1,7 @@
 import { getAllDocs, getDocBySlug, markdownUrl, type DocPage } from "./docs";
 import { getDocsSections as navSections, type DocsSection } from "./nav-tree";
 import { TYPE_LABELS } from "./doc-meta";
-import { SITE_DESCRIPTION, SITE_URL } from "./site";
+import { LLMS_PREAMBLE, SITE_DESCRIPTION, SITE_URL } from "./site";
 
 export type { DocsSection };
 
@@ -125,7 +125,7 @@ export function buildLlmsTxt(): string {
   const lines: string[] = [
     "# Trax .NET",
     "",
-    `> ${SITE_DESCRIPTION} Logic is written as typed pipelines ("trains") of single-purpose steps ("junctions") in which a failure short-circuits the rest; Core, Effect, Mediator, Scheduler, API and Dashboard are separate NuGet packages, each adding one layer.`,
+    `> ${SITE_DESCRIPTION} ${LLMS_PREAMBLE}`,
     "",
     `Every page below links to its raw Markdown: append \`.md\` to any docs URL (the docs home is ${markdownUrl("")}). The HTML pages are at the same path without \`.md\`. There is no single llms-full.txt, because the whole corpus is too large for most fetch limits; the full text is split into per-section bundles of at most ~90 KB, listed under "Full text".`,
     "",

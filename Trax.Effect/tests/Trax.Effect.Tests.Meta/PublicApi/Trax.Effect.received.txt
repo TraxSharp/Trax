@@ -195,6 +195,13 @@ namespace Trax.Effect.Configuration.Deploy
         public string Write() { }
         public static Trax.Effect.Configuration.Deploy.DeployManifest Read(string json) { }
     }
+    public static class TraxCheck
+    {
+        public const string Argument = "--trax-check";
+        public static bool Requested { get; }
+        public static bool RequestedIn(System.Collections.Generic.IReadOnlyList<string> args) { }
+        public static System.Threading.Tasks.Task RunAsync(System.IServiceProvider services, System.Threading.CancellationToken cancellationToken = default) { }
+    }
     public static class TraxDeployExport
     {
         public const string Argument = "--trax-export-deploy";

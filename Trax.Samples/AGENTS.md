@@ -22,7 +22,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `docker-compose.yml` | [0005](./docs/adr/0005-sample-infrastructure-listens-on-loopback-only.md), every published port binds `127.0.0.1` because the credentials sit beside it |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Twenty-three name `samples`, three of them superseded: executable guards, the
+index lists them by folder. Those that name `samples` include executable guards, the
 dependency direction, the three test conventions, the canonical train name, the documentation
 lints, test frameworks staying out of shipped libraries, property tests using CsCheck in test projects only (`0044`), exemplars declared by attribute, Trax
 owning its vocabulary, tests owning their timeouts, every `PackageVersion` naming a referenced
@@ -49,7 +49,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards
 
@@ -78,6 +78,8 @@ uses. `SamplePortsTests` keeps every sample port in 5200-5299 or 5310-5319 and o
 Playwright, so the browser tests and the script download one browser build (central ADR `0049`).
 `SuitesRunOnceTests` keeps every project CI runs in a job of its own (a suite in
 `.github/ci/packages.json`) out of this folder's job, so its tests run once.
+`BookPackagePinsTests` checks that the book's shops pin the root's versions, the recorder pins what
+Shopfront's tests resolve, and each book fails its restore on an advisory.
 `LexiconsAreCheckedTests` requires every `.lexicon` to have a test that checks every file derived
 into `machines/`, `access.txt` included: a sample's calls `CommittedMachines.AssertCurrentAsync`
 (Trax.StateMachine.Testing), and the book's Shopfront calls it too or reads each file itself.
@@ -119,6 +121,13 @@ change a page and this folder together. It has a solution of its own, outside `T
 because its tests log in to Postgres and RabbitMQ as the book does: CI runs it in the `book-sample`
 suite (locally `trax-test book-sample`). The folder's own guards do not scan it, and
 `.csharpierignore` leaves it as the book prints it.
+
+`book/ShopfrontPlain/` is the same shop written without Trax, which the book compares against; CI
+runs it in the `book-sample-plain` suite. No page prints its tests, so the folder's test-hygiene
+guards scan them with `tests/` (`TestRoots` in the Meta project). `book/ShopfrontRecordings/`
+records the shop for the website's figures and is run by hand (`trax-test book-recordings`). The
+guards leave it out on purpose: it paces the shop with timed waits so a recording plays at reading
+speed, and it asserts with NUnit's `Assert.That`.
 
 The `Bookworm*Guards.cs` files in `tests/Trax.Samples.Tests.Reflection/` are the consumer adoption
 path for the shipped guard packages, and have no test bodies by design.

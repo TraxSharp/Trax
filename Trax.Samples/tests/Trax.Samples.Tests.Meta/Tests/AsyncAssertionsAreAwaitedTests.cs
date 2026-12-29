@@ -23,7 +23,7 @@ public partial class AsyncAssertionsAreAwaitedTests
     {
         var offenders = new List<string>();
 
-        foreach (var file in SourceFiles.CSharp("tests"))
+        foreach (var file in SourceFiles.CSharp(TestRoots.All))
         {
             if (file.EndsWith("AsyncAssertionsAreAwaitedTests.cs", StringComparison.Ordinal))
                 continue;

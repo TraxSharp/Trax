@@ -1,6 +1,6 @@
 ---
 title: Test a host end to end
-description: "Start a Trax host in a test with WebApplicationFactory on its own Postgres database, drive the scheduler, read Trax tables and call GraphQL."
+description: "Start a Trax host in a test with TraxHubTests or WebApplicationFactory on its own Postgres database, drive the scheduler, read Trax tables and call GraphQL."
 type: how-to
 area: testing
 nav_order: 3
@@ -49,6 +49,45 @@ refuses to start outside Development without a database, so its tests set `Trax:
 The `trax-hub` template's `tests/<Name>.Tests/IntegrationTests/HostTests.cs` is the complete set:
 the host starts in both environments, the dashboard is served only in Development, and the demo
 API key works only in Development.
+
+## Sign callers in with TraxHubTests
+
+A host whose callers sign in with bearer tokens is tested through
+[`TraxHubTests<Program>`](/docs/sdk-reference/testing/graphql-testing) (package
+`Trax.Api.GraphQL.Testing`, with `Microsoft.AspNetCore.Mvc.Testing` beside it). It starts the
+host for each test and stops it after, and hands out clients: `Hub.As(user, roles)` signed in
+with a token from the app's own issuer, `Hub.Anonymous()` signed in as no one, and
+`Hub.ConnectAsync(user, roles)` for a `graphql-transport-ws` socket. The fixture says where the
+tokens come from and how the host starts. The book's shop mints them with its Development issuer
+and starts in Development on the tests' database
+([6.9 Test it](/docs/book/customers-and-staff/test-it)):
+
+```csharp fragment
+public abstract class ShopHubTests : TraxHubTests<Program>
+{
+    [SetUp]
+    public Task ResetTheDatabase() => TestDatabase.Reset();
+
+    protected override string IssueToken(string user, IReadOnlyList<string> roles) =>
+        Hub.Services.GetRequiredService<TraxDevTokenIssuer>().Mint(user, [.. roles]);
+
+    protected override void ConfigureHost(IWebHostBuilder host) =>
+        host.UseEnvironment("Development")
+            .UseSetting("ConnectionStrings:Shopfront", TestDatabase.ConnectionString);
+}
+```
+
+The hub starts on first use, so the subclass's own `[SetUp]`, which NUnit runs after the base
+class's, resets the database before the host reads it. A test then asserts what each caller may do:
+
+```csharp fragment
+var response = await Hub.As("lin", Roles.Staff).PostAsJsonAsync("/orders", Order("MUG"));
+response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+```
+
+The host's own authentication reads the token: the hub adds no scheme of its own and accepts
+nothing the host would not. A host that signs callers in with API keys, as the templates do, uses
+`WebApplicationFactory<Program>` as above and sends the key's header.
 
 ## Name each host when the project tests two
 
@@ -378,6 +417,11 @@ together. A host that serves both the scheduler and the API needs one factory an
 
 ## Testing subscriptions
 
+Under `TraxHubTests`, `Hub.ConnectAsync(user, roles)` returns a `TraxHubSocket` that has done the
+handshake below with the user's token; `SubscribeAsync` or `SubscribePersistedAsync` starts an
+operation and `NextDataAsync` reads its next payload, every wait bounded
+([TraxHubSocket](/docs/sdk-reference/testing/graphql-testing#traxhubsocket)). By hand:
+
 `WebApplicationFactory` serves WebSockets through its test server. Open a socket with
 `Factory.Server.CreateWebSocketClient()`, ask for the `graphql-transport-ws` subprotocol, send
 `connection_init` with the credential in its payload (`apiKey`, `authToken`, `bearer`, or `authorization` as `"Bearer …"`, not the
@@ -408,4 +452,4 @@ connection), and `ChatApiTests/LifecycleSubscriptionTests.cs` next to it uses it
 
 ## SDK Reference
 
-> [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [AddScheduler](/docs/sdk-reference/scheduler-api/add-scheduler) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [RunAsync](/docs/sdk-reference/mediator-api/i-train-bus) | [IWorkQueuePromotion](/docs/sdk-reference/scheduler-api/i-work-queue-promotion)
+> [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [AddScheduler](/docs/sdk-reference/scheduler-api/add-scheduler) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [RunAsync](/docs/sdk-reference/mediator-api/i-train-bus) | [IWorkQueuePromotion](/docs/sdk-reference/scheduler-api/i-work-queue-promotion) | [TraxHubTests](/docs/sdk-reference/testing/graphql-testing)

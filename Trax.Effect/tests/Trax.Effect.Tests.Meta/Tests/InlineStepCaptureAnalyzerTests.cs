@@ -1,3 +1,5 @@
+using Microsoft.CodeAnalysis.Diagnostics;
+using Trax.Core.Extensions;
 using Trax.Effect.Generators;
 
 namespace Trax.Effect.Tests.Meta.Tests;
@@ -73,6 +75,32 @@ public class InlineStepCaptureAnalyzerTests
         var diagnostics = await Analyze(step).ConfigureAwait(false);
 
         diagnostics.Should().BeEmpty();
+    }
+
+    [Test]
+    public void EveryRule_LinksToThePageThatExplainsIt()
+    {
+        // An IDE shows the help link beside the error; without one the reader has only the
+        // message. CodeLinksToDocsResolveTests in Trax.Docs checks the page and anchor exist.
+        var rules = typeof(InlineStepCaptureAnalyzer)
+            .Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && typeof(DiagnosticAnalyzer).IsAssignableFrom(t))
+            .SelectMany(t =>
+                ((DiagnosticAnalyzer)Activator.CreateInstance(t).NotNull()).SupportedDiagnostics
+            )
+            .ToList();
+
+        rules.Should().NotBeEmpty();
+        rules
+            .Where(r =>
+                !r.HelpLinkUri.StartsWith("https://traxsharp.net/docs/", StringComparison.Ordinal)
+            )
+            .Select(r => r.Id)
+            .Should()
+            .BeEmpty("each rule Trax.Effect ships links to the docs page that explains it");
+        InlineStepCaptureAnalyzer
+            .CapturesState.HelpLinkUri.Should()
+            .Be("https://traxsharp.net/docs/sdk-reference/train-methods/chain#inline-steps");
     }
 
     private static async Task<List<string>> Analyze(string step)

@@ -121,6 +121,7 @@ public class TimerWakeTests(StoreProvider provider)
     [Test]
     public async Task A_timer_armed_on_another_host_fires_when_it_is_due()
     {
+        // ci-skip-allowed: the case does not exist for SQLite.
         if (provider != StoreProvider.Postgres)
             Assert.Ignore("SQLite has no notices: another host's timer waits for the sweep.");
 

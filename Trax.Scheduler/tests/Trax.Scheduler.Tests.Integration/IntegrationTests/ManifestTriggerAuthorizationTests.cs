@@ -78,6 +78,7 @@ public class ManifestTriggerAuthorizationTests
     public async Task TestSetUp()
     {
         _authorization.AllowGuarded = false;
+        _authorization.RefuseEverything = false;
         _scope = _serviceProvider.NotNull().CreateAsyncScope();
         await TestSetup.CleanupDatabase(Db);
     }
@@ -172,12 +173,57 @@ public class ManifestTriggerAuthorizationTests
     }
 
     [Test]
-    public async Task A_scheduler_resolved_as_its_concrete_type_refuses_a_guarded_train()
+    public async Task A_scheduler_resolved_as_its_concrete_type_asks_the_authorization_service_about_every_train()
     {
         var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
         var open = await SeedManifestAsync(typeof(IOpenTrain));
-        _authorization.AllowGuarded = true;
         var scope = _serviceProvider.NotNull().CreateAsyncScope();
+        await using var scopeDisposal = scope.ConfigureAwait(false);
+        var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
+
+        var guardedTrigger = () =>
+            scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+        await guardedTrigger.Should().ThrowAsync<UnauthorizedAccessException>();
+        (await QueuedForAsync(guarded.Id)).Should().Be(0, "a refused trigger queues nothing");
+
+        _authorization.RefuseEverything = true;
+        var openTrigger = () => scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
+        await openTrigger
+            .Should()
+            .ThrowAsync<UnauthorizedAccessException>(
+                "the service is asked about a train with no [TraxAuthorize] as well"
+            );
+        (await QueuedForAsync(open.Id)).Should().Be(0);
+
+        _authorization.RefuseEverything = false;
+        _authorization.AllowGuarded = true;
+        await scheduler.TriggerAsync(guarded.ExternalId, CancellationToken.None);
+        await scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
+        (await QueuedForAsync(guarded.Id)).Should().Be(1);
+        (await QueuedForAsync(open.Id)).Should().Be(1);
+    }
+
+    [Test]
+    public async Task A_scheduler_resolved_as_its_concrete_type_on_a_host_with_no_authorization_service_refuses_a_guarded_train()
+    {
+        var guarded = await SeedManifestAsync(typeof(IGuardedTrain));
+        var open = await SeedManifestAsync(typeof(IOpenTrain));
+        await using var host = new ServiceCollection()
+            .AddLogging(x => x.SetMinimumLevel(LogLevel.Warning))
+            .AddTrax(trax =>
+                trax.AddEffects(effects => effects.UsePostgres(TestPostgres.ConnectionString))
+                    .AddMediator(mediator =>
+                        mediator
+                            .ScanAssemblies(
+                                typeof(AssemblyMarker).Assembly,
+                                typeof(JobRunnerTrain).Assembly
+                            )
+                            .AllowMissingAuthorizationService()
+                    )
+                    .AddScheduler(scheduler => scheduler.UseInMemoryWorkers())
+            )
+            .BuildServiceProvider();
+        var scope = host.CreateAsyncScope();
         await using var scopeDisposal = scope.ConfigureAwait(false);
         var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
 
@@ -185,14 +231,12 @@ public class ManifestTriggerAuthorizationTests
 
         await act.Should()
             .ThrowAsync<TrainAuthorizationNotConfiguredException>(
-                "without the services ITraxScheduler hands it, there is no caller to authorize"
+                "an unknown caller is not let past [TraxAuthorize] by the host's opt-out"
             );
         (await QueuedForAsync(guarded.Id)).Should().Be(0, "a refused trigger queues nothing");
 
         await scheduler.TriggerAsync(open.ExternalId, CancellationToken.None);
-        (await QueuedForAsync(open.Id))
-            .Should()
-            .Be(1, "a train with no [TraxAuthorize] is not checked");
+        (await QueuedForAsync(open.Id)).Should().Be(1, "nothing on the host refuses it");
     }
 
     [Test]
@@ -201,7 +245,6 @@ public class ManifestTriggerAuthorizationTests
         var group = await SeedGroupAsync();
         var guarded = await SeedManifestAsync(typeof(IGuardedTrain), group);
         var open = await SeedManifestAsync(typeof(IOpenTrain), group);
-        _authorization.AllowGuarded = true;
         var scope = _serviceProvider.NotNull().CreateAsyncScope();
         await using var scopeDisposal = scope.ConfigureAwait(false);
         var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
@@ -209,6 +252,11 @@ public class ManifestTriggerAuthorizationTests
         (await scheduler.TriggerGroupAsync(group.Id, CancellationToken.None)).Should().Be(1);
         (await QueuedForAsync(guarded.Id)).Should().Be(0);
         (await QueuedForAsync(open.Id)).Should().Be(1);
+
+        await ClearQueueAsync();
+        _authorization.RefuseEverything = true;
+        (await scheduler.TriggerGroupAsync(group.Id, CancellationToken.None)).Should().Be(0);
+        (await QueuedForAsync(open.Id)).Should().Be(0, "the service refused the open train too");
     }
 
     [Test]
@@ -219,13 +267,12 @@ public class ManifestTriggerAuthorizationTests
         var single = await SeedDeadLetterAsync(guarded);
         var refused = await SeedDeadLetterAsync(guarded);
         var requeued = await SeedDeadLetterAsync(open);
-        _authorization.AllowGuarded = true;
         var scope = _serviceProvider.NotNull().CreateAsyncScope();
         await using var scopeDisposal = scope.ConfigureAwait(false);
         var scheduler = scope.ServiceProvider.GetRequiredService<TraxScheduler>();
 
         var act = () => scheduler.RequeueDeadLetterAsync(single, CancellationToken.None);
-        await act.Should().ThrowAsync<TrainAuthorizationNotConfiguredException>();
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
         (await StatusOfAsync(single)).Should().Be(DeadLetterStatus.AwaitingIntervention);
 
         var result = await scheduler.RequeueDeadLettersAsync(
@@ -503,7 +550,8 @@ public class ManifestTriggerAuthorizationTests
     }
 
     /// <summary>
-    /// Refuses a train with <c>[TraxAuthorize]</c> unless <see cref="AllowGuarded"/> is set, and
+    /// Refuses a train with <c>[TraxAuthorize]</c> unless <see cref="AllowGuarded"/> is set, every
+    /// train while <see cref="RefuseEverything"/> is, and
     /// honours a trusted scope only when <see cref="HonourTrust"/> is, as Trax.Api's does.
     /// </summary>
     public sealed class SwitchableAuthorization : ITrainAuthorizationService
@@ -511,8 +559,13 @@ public class ManifestTriggerAuthorizationTests
         public bool AllowGuarded { get; set; }
         public bool HonourTrust { get; set; }
 
+        /// <summary>Refuses every train, with <c>[TraxAuthorize]</c> or not.</summary>
+        public bool RefuseEverything { get; set; }
+
         public Task AuthorizeAsync(TrainRegistration registration, CancellationToken ct = default)
         {
+            if (RefuseEverything)
+                throw new UnauthorizedAccessException("Not authorized.");
             if (!registration.HasAuthorizeAttribute || AllowGuarded)
                 return Task.CompletedTask;
             if (HonourTrust && new TrustedExecutionScope().IsTrusted)

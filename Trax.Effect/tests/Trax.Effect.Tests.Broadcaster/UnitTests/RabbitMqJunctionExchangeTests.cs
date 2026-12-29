@@ -119,7 +119,7 @@ public class RabbitMqJunctionExchangeTests
         }
         catch (Exception ex)
         {
-            Assert.Ignore($"RabbitMQ not reachable at {AmqpUri}: {ex.Message}");
+            RabbitMqPrerequisite.Unreachable(AmqpUri, ex);
             throw;
         }
     }
@@ -240,7 +240,7 @@ public class RabbitMqJunctionExchangeTests
         }
         catch (Exception ex)
         {
-            Assert.Ignore($"RabbitMQ not reachable at {AmqpUri}: {ex.Message}");
+            RabbitMqPrerequisite.Unreachable(AmqpUri, ex);
             throw;
         }
     }

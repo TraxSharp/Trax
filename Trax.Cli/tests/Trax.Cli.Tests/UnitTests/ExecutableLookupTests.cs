@@ -321,6 +321,7 @@ public class ExecutableLookupTests
 
     private static void IgnoreOnWindows()
     {
+        // ci-skip-allowed: a shell script is Unix-only; CI runs Linux, so it runs there.
         if (OperatingSystem.IsWindows())
             Assert.Ignore("Plants a shell script; the Windows rules are pinned without one below.");
     }

@@ -36,8 +36,7 @@ public class PersistedOperationContractSchemaTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable; skipping integration tests.");
+        PostgresFixture.RequireReachable();
 
         TrackerAnswers.Set<TrackerNothing, TrackerServer>(_ => new TrackerServer(
             "Widgets",

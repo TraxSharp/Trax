@@ -53,6 +53,9 @@ its own copy of the shared convention guards; the `Shared` list in Trax.Core's
 `SharedGuardsTests` names them. The copies are near-identical rather than identical: each carries its own namespace,
 and some have diverged further (Trax.Samples adds `KnownExceptions_AreNotStale` to its
 `NoIgnoreAttributeTests`). That is the accepted cost of each repo checking itself alone.
+Where a shared guard's check ships in `Trax.Core.Testing`'s `HygieneGuards` (the `[Ignore]`,
+legacy-assert, skip-under-CI and assert-after-start rules), every copy calls it instead of
+keeping its own patterns, so a pattern added there reaches every folder at once.
 
 **A shared copy must cite a path that resolves in every repo holding it.** A citation of
 `docs/adr/0003-x.md` would have to exist eight times over; one of `Trax.Docs/adr/0003-x.md`
@@ -69,7 +72,8 @@ guards cite their own repo's path instead.
 **Enforced elsewhere:** `SharedGuardsTests` in Trax.Core's Tests.Meta project keeps the guards
 themselves covered: every .NET folder CI builds has a `Tests.Meta` with the shared guards or an
 exemption with its reason, every `Trax.*` folder has a CI entry, and each folder's `AGENTS.md`
-names its own guards, names only guards that exist, and counts none of them. Beside it, each repo's `Tests.Meta` project, plus `HygieneGuards` and
+names its own guards, names only guards that exist, and counts none of them, and each copy of a
+hygiene guard calls the shipped checker. Beside it, each repo's `Tests.Meta` project, plus `HygieneGuards` and
 `RepoConventionGuards` shipped from `Trax.Core.Testing`. Those live in the repos they
 govern, which this corpus cannot see, so they are recorded here rather than verified here.
 
@@ -77,6 +81,9 @@ Not covered: nothing checks that a rule which *should* have a guard has one. Tha
 human step, and no test can detect a decision somebody chose not to record.
 
 ## Changelog
+
+- **2026-12-28**: The copies of the hygiene guards call `HygieneGuards`; Trax.Core's and
+  Trax.Docs' kept their own regexes until now.
 
 - **2026-12-08**: Replaced the guard counts with `SharedGuardsTests`, which checks the shared
   set is in every .NET folder and that the prose about guards names real ones.

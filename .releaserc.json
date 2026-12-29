@@ -4,6 +4,7 @@
   ],
   "plugins": [
     "@semantic-release/commit-analyzer",
+    "./.github/release/refuse-major.mjs",
     "./.github/release/pr-release-notes.mjs",
     [
       "@semantic-release/exec",

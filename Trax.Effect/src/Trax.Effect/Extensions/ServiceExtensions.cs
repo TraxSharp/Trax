@@ -75,8 +75,21 @@ public static class ServiceExtensions
             TraxDeployExport.Requested,
             TraxMigrate.Requested,
             TraxClientExport.Requested,
-            TraxDrain.Requested
+            TraxDrain.Requested,
+            TraxCheck.Requested
         );
+
+    private static void AddServeGate<
+        [System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(
+            System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicConstructors
+        )]
+            TGate
+    >(IServiceCollection services, bool requested)
+        where TGate : class, IHostedService
+    {
+        if (requested)
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TGate>());
+    }
 
     /// <param name="services">The service collection.</param>
     /// <param name="configure">Configures the Trax builder.</param>
@@ -84,13 +97,15 @@ public static class ServiceExtensions
     /// <param name="migrates">Whether the process was started with <c>--trax-migrate</c>.</param>
     /// <param name="exportsClient">Whether the process was started with <c>--trax-export-client</c>.</param>
     /// <param name="drains">Whether the process was started with <c>--trax-drain</c> or <c>--trax-resume</c>.</param>
+    /// <param name="checks">Whether the process was started with <c>--trax-check</c>.</param>
     internal static IServiceCollection AddTrax(
         this IServiceCollection services,
         Action<TraxBuilder> configure,
         bool exportsDeploy,
         bool migrates,
         bool exportsClient,
-        bool drains = false
+        bool drains = false,
+        bool checks = false
     )
     {
         var registry = new EffectRegistry();
@@ -105,24 +120,13 @@ public static class ServiceExtensions
             builder.EffectConfiguration
             ?? new Trax.Effect.Configuration.TraxEffectConfiguration.TraxEffectConfiguration();
 
-        // A process started to export its deploy or client manifest, to migrate, or to drain, exits through RunTraxAsync. The
-        // gates that refuse to serve otherwise go in whatever its data provider, including none.
-        if (exportsDeploy)
-            services.TryAddEnumerable(
-                ServiceDescriptor.Singleton<IHostedService, DeployExportServeGate>()
-            );
-        if (migrates)
-            services.TryAddEnumerable(
-                ServiceDescriptor.Singleton<IHostedService, MigrateServeGate>()
-            );
-        if (exportsClient)
-            services.TryAddEnumerable(
-                ServiceDescriptor.Singleton<IHostedService, ClientExportServeGate>()
-            );
-        if (drains)
-            services.TryAddEnumerable(
-                ServiceDescriptor.Singleton<IHostedService, DrainServeGate>()
-            );
+        // A process started to export its deploy or client manifest, to migrate, to drain, or to check, exits through
+        // RunTraxAsync. The gates that refuse to serve otherwise go in whatever its data provider, including none.
+        AddServeGate<DeployExportServeGate>(services, exportsDeploy);
+        AddServeGate<MigrateServeGate>(services, migrates);
+        AddServeGate<ClientExportServeGate>(services, exportsClient);
+        AddServeGate<DrainServeGate>(services, drains);
+        AddServeGate<CheckServeGate>(services, checks);
 
         // Marker so AddTraxGraphQL() can verify AddTrax() was called
         services.AddSingleton<TraxMarker>();

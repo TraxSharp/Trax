@@ -7,10 +7,11 @@ namespace Trax.Mediator.Services.Principal;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>AddMediator</c> registers a default that always returns <see langword="null"/>, so the per-principal
-/// limit does nothing until a real provider replaces it. Trax.Api's <c>AddTraxApi</c> replaces it
-/// with one that reads the id from the current <c>HttpContext</c>. A host outside ASP.NET Core that
-/// wants the per-principal limit registers its own as a singleton after <c>AddMediator</c>.
+/// <c>AddMediator</c> registers a default that always returns <see langword="null"/>, unless a provider
+/// is already registered, so the per-principal limit does nothing until a real provider is.
+/// Trax.Api's <c>AddTraxApi</c> replaces it with one that reads the id from the current
+/// <c>HttpContext</c>. A host outside ASP.NET Core that wants the per-principal limit registers its
+/// own as a singleton, before or after <c>AddMediator</c>.
 /// </para>
 /// <para>
 /// The provider is resolved once by the singleton concurrency limiter, so it must be safe to call

@@ -20,7 +20,11 @@ public class NoUnsynchronisedAssertAfterStartTests
     public void TestSources_DoNotCheckASubstituteBeforeTheStartedWorkRan()
     {
         var result = HygieneGuards.NoUnsynchronisedAssertAfterStart(
-            new ArchitectureGuardOptions { RepoRootOverride = RepoRoot.Path }
+            new ArchitectureGuardOptions
+            {
+                RepoRootOverride = RepoRoot.Path,
+                TestScanRoots = TestRoots.All,
+            }
         );
 
         result

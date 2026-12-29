@@ -22,7 +22,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `TrainChainStartupValidator`, or `SkipChainVerification()` | central `docs/0016`, a chain is a declaration the host reads at startup |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Thirty name `mediator`, three of them superseded. Besides the repository-wide conventions, the
+index lists them by folder. Of those that name `mediator`, besides the repository-wide conventions, the
 ones most likely to reach a change here are `0016` to `0019` (routed above) and `0007`, the canonical train name being the interface FullName, which
 `InterfaceFullNameInvariantTests` in this folder enforces at the point of registration, and `0040`/`0041`,
 which a train's decision steps and a requeue's replay link follow. `0042` covers how this
@@ -46,7 +46,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards
 
@@ -58,6 +58,8 @@ canonical-name rule at registration, `DICompositionSmokeTests`, which fails at t
 registration point rather than at first use downstream when a wiring change drops a
 required service, and `SubjectKeyGoesThroughCreateTests`, which keeps every queue entry's
 subject key going through `WorkQueue.Create` (`docs/0019`).
+`OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
+`HostSuppliedServicesAreTryAddedTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: a default for a service the host is documented to supply itself (its clock, principal provider, authorization or health service, and the like) is registered with `TryAdd`, so a host's own registered first is kept; each `Add` or `Replace` that overwrites one on purpose is listed with why.
 
 The census is on: every guard class under that folder is either credited to an ADR or
 carries `Not ADR-enforcing:` with a reason, and the `adr-guard` job checks it. A new guard is

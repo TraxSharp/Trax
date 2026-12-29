@@ -8,6 +8,49 @@ namespace Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder;
 public partial class TraxGraphQLBuilder
 {
     /// <summary>
+    /// The answers one caller may have kept at a time by the default idempotency store unless the
+    /// host changes it.
+    /// </summary>
+    public const int DefaultMaxIdempotentAnswersPerCaller =
+        InMemoryContractIdempotencyStore.DefaultMaxAnswersPerCaller;
+
+    /// <summary>
+    /// The answers the default idempotency store keeps at a time, across every caller, unless the
+    /// host changes it.
+    /// </summary>
+    public const int DefaultMaxIdempotentAnswers =
+        InMemoryContractIdempotencyStore.DefaultMaxAnswers;
+
+    internal int MaxIdempotentAnswersPerCallerValue { get; private set; } =
+        DefaultMaxIdempotentAnswersPerCaller;
+
+    internal int MaxIdempotentAnswersValue { get; private set; } = DefaultMaxIdempotentAnswers;
+
+    /// <summary>
+    /// Sets how many answers of idempotent contract mutations the default store keeps at a time:
+    /// <paramref name="perCaller"/> for one caller (<see cref="DefaultMaxIdempotentAnswersPerCaller"/>
+    /// by default) and <paramref name="total"/> across every caller
+    /// (<see cref="DefaultMaxIdempotentAnswers"/> by default). An answer is kept for 24 hours. A call
+    /// with a new key past either limit runs nothing and is refused with
+    /// <c>TRAX_IDEMPOTENCY_LIMIT</c>, carrying <c>extensions.limit</c>; a repeated key is still
+    /// answered. No kept answer is dropped to make room, since its key would then run again. A
+    /// host that registers its own <see cref="IContractIdempotencyStore"/> sets its own limits.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="perCaller"/> or <paramref name="total"/> is less than 1, or
+    /// <paramref name="perCaller"/> is more than <paramref name="total"/>.
+    /// </exception>
+    public TraxGraphQLBuilder MaxIdempotentAnswers(int perCaller, int total)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(perCaller, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(total, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(perCaller, total);
+        MaxIdempotentAnswersPerCallerValue = perCaller;
+        MaxIdempotentAnswersValue = total;
+        return this;
+    }
+
+    /// <summary>
     /// Serves a GraphQL schema file another party wrote and owns, at its own path beside the trax
     /// schema, each of its root fields answered by one train, under every protection the trax
     /// schema has.
@@ -65,7 +108,11 @@ public partial class TraxGraphQLBuilder
         if (contract.InlineOperationsAllowed)
             Services.AddSingleton(new InlineOperationsSchema(name));
         Services.TryAddSingleton<IContractIdempotencyStore>(
-            sp => new InMemoryContractIdempotencyStore(sp.GetRequiredService<TimeProvider>())
+            sp => new InMemoryContractIdempotencyStore(
+                sp.GetRequiredService<TimeProvider>(),
+                MaxIdempotentAnswersPerCallerValue,
+                MaxIdempotentAnswersValue
+            )
         );
 
         return AddBuiltSchema(

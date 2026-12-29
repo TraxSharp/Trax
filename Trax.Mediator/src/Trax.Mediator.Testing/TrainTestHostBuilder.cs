@@ -1,9 +1,10 @@
-using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
+using Trax.Effect.Configuration.Deploy;
 using Trax.Effect.Configuration.TraxEffectBuilder;
 using Trax.Effect.Data.InMemory.Extensions;
 using Trax.Effect.Extensions;
 using Trax.Effect.Provider.Parameter.Extensions;
+using Trax.Mediator.Configuration;
 using Trax.Mediator.Extensions;
 
 namespace Trax.Mediator.Testing;
@@ -16,16 +17,16 @@ namespace Trax.Mediator.Testing;
 /// <seealso href="https://traxsharp.net/docs/sdk-reference/testing/mediator-testing">SDK reference</seealso>
 public sealed class TrainTestHostBuilder
 {
-    private readonly Assembly _trains;
+    private readonly Type _train;
     private readonly Action<IServiceCollection>? _services;
     private readonly List<Action<IServiceCollection>> _after = [];
     private Func<TraxEffectBuilder, TraxEffectBuilder> _effects = effects =>
         effects.UseInMemory().SaveTrainParameters();
     private bool _built;
 
-    internal TrainTestHostBuilder(Assembly trains, Action<IServiceCollection>? services)
+    internal TrainTestHostBuilder(Type train, Action<IServiceCollection>? services)
     {
-        _trains = trains;
+        _train = train;
         _services = services;
     }
 
@@ -50,8 +51,23 @@ public sealed class TrainTestHostBuilder
         return this;
     }
 
-    /// <summary>Builds the container. A builder builds once.</summary>
+    /// <summary>
+    /// Builds the container and runs the startup checks a host runs before it serves, so what the host would refuse
+    /// to start this refuses too, with the host's message: a chain of the train under test that cannot run, a junction
+    /// of it whose dependency is registered nowhere, an <c>[Inject]</c> property the container cannot fill, and the
+    /// checks of whatever else the test registers. The other trains of its assembly are not read: the container is
+    /// wired for this one, and the host's own start checks them all. The container validates scopes and every registration as it is built, as a Development host's
+    /// does, so a singleton that captures a scoped service fails here. A builder builds once.
+    /// </summary>
+    /// <remarks>
+    /// The bus authorizes nothing, and the API host that authorizes registers its own
+    /// <c>ITrainAuthorizationService</c>, so a <c>[TraxAuthorize]</c> train runs here with no API registered; the
+    /// mediator is added with <c>AllowMissingAuthorizationService()</c>. A test that registers an authorization service
+    /// gets it enforced as usual.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">It was built already.</exception>
+    /// <exception cref="AggregateException">A registration cannot be built, or captures a shorter-lived one.</exception>
+    /// <exception cref="Trax.Core.Exceptions.TrainException">A train's chain cannot run.</exception>
     public TrainTestHost Build()
     {
         if (_built)
@@ -62,9 +78,32 @@ public sealed class TrainTestHostBuilder
         var services = new ServiceCollection();
         services.AddLogging();
         _services?.Invoke(services);
-        services.AddTrax(trax => trax.AddEffects(_effects).AddMediator(_trains));
+        services.AddTrax(trax =>
+            trax.AddEffects(_effects)
+                .AddMediator(mediator =>
+                    mediator.ScanAssemblies(_train.Assembly).AllowMissingAuthorizationService()
+                )
+        );
         foreach (var after in _after)
             after(services);
-        return new TrainTestHost(services.BuildServiceProvider());
+        var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }
+        );
+        // The container is wired for the train under test, so the chain check reads its chain and not those of the
+        // other trains in its assembly, which the host's own start, or --trax-check, reads.
+        provider.GetRequiredService<MediatorConfiguration>().ChainVerificationOnly =
+            new HashSet<Type> { _train };
+        try
+        {
+            // The checks only read the registrations and the trains' types; none of them waits on anything.
+            TraxCheck.RunAsync(provider).GetAwaiter().GetResult();
+        }
+        catch
+        {
+            // Asynchronously, as the host disposes, since a service may be disposable only that way.
+            provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            throw;
+        }
+        return new TrainTestHost(provider);
     }
 }

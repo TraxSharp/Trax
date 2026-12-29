@@ -293,6 +293,10 @@ internal static class DeployCommand
                 );
             var file = DeployInit.Create(directory, app);
             if (string.Equals(target, "aws", StringComparison.Ordinal))
+            {
+                // ECS Fargate refuses egress, even an empty list: it cannot hold a task to one.
+                foreach (var service in file.Services.Values)
+                    service.Egress = null;
                 file.Environments["production"] = new DeployEnvironment
                 {
                     Target = DeployEnvironment.Aws,
@@ -301,6 +305,7 @@ internal static class DeployCommand
                     Domain = domain ?? $"{file.App}.example.com",
                     Auth = new DeployAuth(),
                 };
+            }
             if (string.Equals(target, "kubernetes", StringComparison.Ordinal))
                 file.Environments["staging"] = new DeployEnvironment
                 {
@@ -314,20 +319,7 @@ internal static class DeployCommand
                 await stdout
                     .WriteLineAsync($"  {name, -12}{service.Project}")
                     .ConfigureAwait(false);
-            await stdout
-                .WriteLineAsync(
-                    target switch
-                    {
-                        "aws" =>
-                            "Check the production environment's region, domain and hostedZoneId, name the settings "
-                                + "and secrets the hosts read, then run 'trax deploy plan --env production'.",
-                        "kubernetes" =>
-                            "Name the settings and secrets the hosts read, then run 'trax deploy plan --env staging'.",
-                        _ =>
-                            "Name the settings and secrets the hosts read, then run 'trax deploy --target compose'.",
-                    }
-                )
-                .ConfigureAwait(false);
+            await stdout.WriteLineAsync(InitNextSteps(target)).ConfigureAwait(false);
             return 0;
         }
         catch (Exception ex) when (Reported(ex))
@@ -336,6 +328,23 @@ internal static class DeployCommand
             return 1;
         }
     }
+
+    // What to fill in after init, and the command to run then.
+    private static string InitNextSteps(string target) =>
+        target switch
+        {
+            "aws" =>
+                "Check the production environment's region, domain and hostedZoneId, name the settings and "
+                    + "secrets the hosts read and each service's secrets, then run 'trax deploy plan --env "
+                    + "production'. ECS cannot limit a service's egress: production refuses that until the "
+                    + "environment lists \"egress\" under \"acceptUnenforced\".",
+            "kubernetes" =>
+                "Name the settings and secrets the hosts read, each service's secrets and the domains it "
+                    + "reaches (egress), then run 'trax deploy plan --env staging'.",
+            _ =>
+                "Name the settings and secrets the hosts read, each service's secrets and the domains it "
+                    + "reaches (egress), then run 'trax deploy --target compose'.",
+        };
 
     internal static async Task<int> RunAsync(
         string target,

@@ -50,9 +50,13 @@ public class MetricSeriesStressTests : StressTestSetup
                    now() - ((g % 43200) * interval '1 minute') + ((1 + g % 600) * interval '1 second'),
                    (SELECT id FROM trax.manifest WHERE external_id = 'series-stress-manifest')
             FROM generate_series(1, {Runs}) g;
-            ANALYZE trax.metadata;
             """
         );
+        // Vacuumed as the bulk seed is, not only analyzed: until the visibility map covers the new
+        // rows, the index-only scans the series reads with fetch every one of them from the heap
+        // (a million heap fetches, about 69,000 pages, measured at 340-380 ms in the runner VM).
+        // Autovacuum gives a production table the same map. VACUUM cannot run in the batch above.
+        await ExecSqlAsync("VACUUM (ANALYZE) trax.metadata");
         _manifestId = await ScalarAsync<long>(
             "SELECT id FROM trax.manifest WHERE external_id = 'series-stress-manifest'"
         );
@@ -62,7 +66,13 @@ public class MetricSeriesStressTests : StressTestSetup
     }
 
     [OneTimeTearDown]
-    public async Task RemoveSeries() => await ExecSqlAsync(DeleteSql);
+    public async Task RemoveSeries()
+    {
+        await ExecSqlAsync(DeleteSql);
+        // A million dead rows at the top of the id range would be read by every newest-first scan
+        // of the fixtures after this one, until autovacuum got to them.
+        await ExecSqlAsync("VACUUM (ANALYZE) trax.metadata");
+    }
 
     private const string DeleteSql = $"""
         DELETE FROM trax.metadata WHERE name = '{Train}';

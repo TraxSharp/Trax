@@ -421,7 +421,18 @@ export function useTraxSubscription<V, R, T = R>(
   const variables = (options as { variables?: V } | undefined)?.variables;
   const key = keyOf(document, variables);
   const pause = options?.pause ?? false;
-  const [state, setState] = useState<SubscriptionState<T>>({ fetching: !pause });
+  // The state belongs to the stream it came from: another key or client starts over, so a page that follows another
+  // document or variables never shows a frame of the last one.
+  const [held, setHeld] = useState<{ key: string; client: ConsoleClient; state: SubscriptionState<T> }>(() => ({
+    key,
+    client,
+    state: { fetching: !pause },
+  }));
+  let state = held.state;
+  if (held.key !== key || held.client !== client) {
+    state = { fetching: !pause };
+    setHeld({ key, client, state });
+  }
   const latest = useRef({ document, variables, reducer });
   useEffect(() => {
     latest.current = { document, variables, reducer };
@@ -430,15 +441,20 @@ export function useTraxSubscription<V, R, T = R>(
   useEffect(() => {
     if (pause) return;
     const { document: d, variables: v } = latest.current;
+    // A frame of this stream that arrives after the page moved to another is dropped.
+    const update = (next: (previous: SubscriptionState<T>) => SubscriptionState<T>) =>
+      setHeld((previous) =>
+        previous.key === key && previous.client === client ? { ...previous, state: next(previous.state) } : previous,
+      );
     return client.subscribe(
       d,
       v,
       (frame) =>
-        setState((previous) => {
+        update((previous) => {
           const reduce = latest.current.reducer;
           return { fetching: true, data: reduce ? reduce(previous.data, frame) : (frame as unknown as T) };
         }),
-      (error) => setState((previous) => ({ ...previous, fetching: false, error })),
+      (error) => update((previous) => ({ ...previous, fetching: false, error })),
     );
   }, [client, key, pause]);
 

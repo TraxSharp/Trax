@@ -1,6 +1,6 @@
 ---
 title: Test a train with in-memory effects
-description: "Run a train in a test through ITrainBus on a container with the in-memory data provider, assert its output or exception, and read the run's Metadata row."
+description: "Run a train in a test through TrainTestHost, or a container of your own on the in-memory provider, assert its output or exception, and read its Metadata row."
 type: how-to
 area: testing
 nav_order: 2
@@ -10,16 +10,40 @@ source:
 
 # Test a train with in-memory effects
 
-A train test builds a container with the same Trax registration as `Program.cs`, swaps the data
-provider for `UseInMemory()` and the application's outside dependencies for fakes, and runs the
-train through `ITrainBus` the way the application does. The junctions run for real. For a test
-of one junction on its own, see [Unit-test a junction](/docs/cross-cutting/testing).
+A train test runs the train through `ITrainBus` the way the application does, on a container with
+the in-memory data provider and fakes for the application's outside dependencies. The junctions
+run for real. For a test of one junction on its own, see [Unit-test a junction](/docs/cross-cutting/testing).
 
-## Build the container
+## Build the host
 
-Register logging, the fakes, and Trax with the in-memory provider (package
-`Trax.Effect.Data.InMemory`). `AddMediator` takes the assembly that holds the trains, as in
-`Program.cs`:
+[`TrainTestHost`](/docs/sdk-reference/testing/mediator-testing) (package `Trax.Mediator.Testing`)
+builds the container in one statement: logging, what the junctions need, registered by the test,
+then Trax with `UseInMemory().SaveTrainParameters()` and the mediator over the assembly that holds
+the train's interface. `Build()` runs the checks the host runs before it serves, so a train the
+host would refuse to start fails here with the host's message:
+
+```csharp compile
+using Microsoft.Extensions.DependencyInjection;
+using Trax.Mediator.Testing;
+
+await using var host = TrainTestHost
+    .For<ICreateUserTrain>(services =>
+        services.AddSingleton<IUserRepository, FakeUserRepository>()
+    )
+    .Build();
+
+var user = await host.Bus.RunAsync<User>(new CreateUserRequest { Email = "test@example.com" });
+```
+
+In an NUnit fixture, build the host in `[SetUp]` and dispose it in `[TearDown]`, so each test
+starts on an empty store, as [2.4 Test the train](/docs/book/testing-place-order/test-the-train)
+does. `Effects(e => e.UsePostgres(...))` replaces the effects, and `Configure(...)` registers
+after Trax, so a fake there wins over Trax's own registration.
+
+### By hand
+
+A test that needs the container `Program.cs` builds registers the same Trax as `Program.cs`, with
+the data provider swapped for `UseInMemory()` (package `Trax.Effect.Data.InMemory`):
 
 ```csharp compile
 using Microsoft.Extensions.DependencyInjection;
@@ -42,9 +66,9 @@ var bus = provider.GetRequiredService<ITrainBus>();
 var user = await bus.RunAsync<User>(new CreateUserRequest { Email = "test@example.com" });
 ```
 
-In an NUnit fixture, build the container in `[SetUp]` and dispose it in `[TearDown]`, so each test
-starts on an empty store: every `UseInMemory()` call creates its own, which every scope of that
-container shares.
+Every `UseInMemory()` call creates its own store, which every scope of that container shares. A
+container built this way runs none of the host's startup checks until the test calls
+`TraxCheck.RunAsync` ([below](#check-what-the-host-would-refuse)).
 
 ## Assert the output or the exception
 
@@ -53,7 +77,7 @@ container shares.
 
 ```csharp fragment
 Assert.ThrowsAsync<ValidationException>(
-    () => bus.RunAsync<User>(new CreateUserRequest { Email = "taken@example.com" })
+    () => host.Bus.RunAsync<User>(new CreateUserRequest { Email = "taken@example.com" })
 );
 ```
 
@@ -63,7 +87,8 @@ Every run writes a `Metadata` row, which a test reads through the scoped `IDataC
 `Metadata.Name` is the full name of the train's interface. With
 [`SaveTrainParameters()`](/docs/sdk-reference/configuration/save-train-parameters),
 `Metadata.Input` holds the input as JSON, so a unique value in the input finds the run among any
-others in the same container. The `trax-hub` template's train test does both:
+others in the same container. The `trax-hub` template's train test, which builds its container by
+hand, does both:
 
 ```csharp from=Trax.Samples/templates/content/Trax.Samples.Hub/tests/Trax.Samples.Hub.Tests/IntegrationTests/HelloWorldTrainTests.cs
     [SetUp]
@@ -111,6 +136,26 @@ A failed run's row has `TrainState.Failed`, and its `FailureJunction`, `FailureE
 `FailureReason` say which junction threw and why. The columns are in
 [Metadata](/docs/effect/metadata).
 
+## Check what the host would refuse
+
+A container built with `BuildServiceProvider()` starts no hosted service, so the checks the host
+runs before it serves never run in it: a train whose chain cannot run passes its test and then
+stops the app from starting. `TrainTestHost` runs them in `Build()`, reading the chain of the train
+under test, and validates scopes as a Development host does. A container built by hand runs them with
+[`TraxCheck.RunAsync`](/docs/sdk-reference/configuration/trax-check):
+
+```csharp fragment
+await using var provider = services.BuildServiceProvider();
+await TraxCheck.RunAsync(provider);
+```
+
+A hand-built container with `[TraxAuthorize]` trains and no API registered fails the
+authorization registration check there, as a host with no API would; `TrainTestHost` adds the
+mediator with `AllowMissingAuthorizationService()`, since the bus authorizes nothing.
+
+For the whole app, `dotnet run -- --trax-check` runs every check the host runs and exits without
+serving, non-zero with the refusal when there is one.
+
 ## Pick the data provider
 
 The in-memory provider runs no SQL. When the code under test does, run the test on a provider
@@ -128,4 +173,4 @@ sets one up.
 
 ## SDK Reference
 
-> [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory) | [UseSqlite](/docs/sdk-reference/configuration/use-sqlite) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [RunAsync](/docs/sdk-reference/mediator-api/i-train-bus) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters)
+> [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory) | [UseSqlite](/docs/sdk-reference/configuration/use-sqlite) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [RunAsync](/docs/sdk-reference/mediator-api/i-train-bus) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters) | [TraxCheck](/docs/sdk-reference/configuration/trax-check) | [TrainTestHost](/docs/sdk-reference/testing/mediator-testing)

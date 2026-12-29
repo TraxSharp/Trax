@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text.Json;
 using HotChocolate;
@@ -117,7 +118,27 @@ internal static class ContractResolvers
         {
             throw new GraphQLException(Unauthenticated(), ex);
         }
+        catch (ContractIdempotencyLimitException ex)
+        {
+            throw new GraphQLException(
+                ErrorBuilder
+                    .New()
+                    .SetMessage(
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"No new idempotency key is taken while {ex.Limit} answers are kept. Send a key already used, or retry once an answer expires."
+                        )
+                    )
+                    .SetCode(IdempotencyLimitCode)
+                    .SetExtension("limit", ex.Limit)
+                    .Build(),
+                ex
+            );
+        }
     }
+
+    /// <summary>The code of a call refused because the idempotency store has no room for its key.</summary>
+    public const string IdempotencyLimitCode = "TRAX_IDEMPOTENCY_LIMIT";
 
     /// <summary>
     /// Runs <paramref name="train"/> with the field's arguments as its input, for the caller, and

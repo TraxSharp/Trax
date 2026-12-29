@@ -12,7 +12,8 @@ namespace Trax.Effect.Data.Services.DeployMigration;
 /// hosted service starts, the way <c>--trax-migrate</c> does. Registered by
 /// <c>Migrate&lt;TContext&gt;(atStartInDevelopment: true)</c>. Outside Development, or with no host
 /// environment, it does nothing: a deployment's migrate step does it there. A process exporting its
-/// client manifest or its deploy manifest opens no database, so it does nothing there either.
+/// client manifest or its deploy manifest, or running its startup checks, opens no database, so it
+/// does nothing there either.
 /// </summary>
 internal sealed class DevelopmentMigration<TContext>(IServiceProvider services)
     : IHostedLifecycleService
@@ -28,6 +29,7 @@ internal sealed class DevelopmentMigration<TContext>(IServiceProvider services)
             services.GetService<IHostEnvironment>()?.IsDevelopment() != true
             || TraxClientExport.Requested
             || TraxDeployExport.Requested
+            || TraxCheck.Requested
         )
             return;
 

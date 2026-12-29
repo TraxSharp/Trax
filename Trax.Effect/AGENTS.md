@@ -44,7 +44,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `UsePostgres`'s connection string, `AllowInsecurePostgresTransport`, or `TRAX_POSTGRES_INSECURE_TRANSPORT` | [0024](./docs/adr/0024-a-postgres-server-off-this-machine-is-reached-over-verified-tls.md), a server off this machine is reached with `SSL Mode=VerifyCA` or `VerifyFull`, and a host that reaches one otherwise does not start unless it opts out by name |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Thirty-one name `effect`, three of them superseded: executable guards, the
+index lists them by folder. Those that name `effect` include executable guards, the
 dependency direction, the three test conventions (AwesomeAssertions, no `[Ignore]`, no fixed
 delays), the canonical train name being the interface FullName, the documentation lints,
 feature-package tables shipping in the core provider migration set, the public API baseline,
@@ -76,7 +76,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards
 
@@ -87,10 +87,14 @@ builder call in the wrong order fails to compile with an error naming the call t
 These are this folder's own: `MigrationsIntegrityTests`, `ModelPersistentPairingTests`,
 `PostgresMigrationRerunTests`, `ServiceTrainRunIsSealedTests` (`0009`),
 `NoDictionaryKeyPolicyTests` (no source sets `DictionaryKeyPolicy`, central `docs/0023`),
+`FeatureTablesShipInTheProviderSetTests` (no shipped project but the two providers embeds a `.sql`
+file, central `docs/0009`),
 `InfrastructureRecordsADeployFactTests` (shared with Trax.Scheduler and Trax.Api: a project that references
 a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact`, central `docs/0060`), and
 `PostgresEnumVocabularyTests`, which checks that the three Postgres enum mappings name the same
 enums and that each enum's members match its migrations (`0006`).
+`OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
+`HostSuppliedServicesAreTryAddedTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: a default for a service the host is documented to supply itself (its clock, principal provider, authorization or health service, and the like) is registered with `TryAdd`, so a host's own registered first is kept; each `Add` or `Replace` that overwrites one on purpose is listed with why.
 Two more test the code Trax.Effect hands to the compiler of every project that references it,
 `src/Trax.Effect.Generators`, packed into Trax.Effect under `analyzers/dotnet/cs`:
 `TrainInterfaceGeneratorTests` (a `partial` train with no interface gets `I<Train>`, same

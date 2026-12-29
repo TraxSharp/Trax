@@ -27,8 +27,7 @@ public class PersistedOperationsDbContextTests
     [SetUp]
     public async Task SetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable.");
+        PostgresFixture.RequireReachable();
 
         await PostgresFixture.ClearAsync();
 

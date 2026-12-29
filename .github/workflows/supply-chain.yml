@@ -4,41 +4,73 @@ name: Supply Chain
 # when any action in it is not allowed, so an action the org has not allowed yet fails this
 # workflow on its own and never stops the tests from running.
 #
-# It runs only when a pull request changes what it inspects: dependency-review reads the
-# dependency graph (manifests and lockfiles, workflow actions, images), and zizmor reads
-# .github. A pull request that changes only code has nothing here to check.
+# It runs on every pull request, so its result can be a required check, and its first job decides
+# whether the change touches what the checks inspect: dependency-review reads the dependency graph
+# (manifests and lockfiles, workflow actions, images), and zizmor reads .github. A pull request that
+# changes only code skips both, and "Supply chain result" passes. A required check on a workflow
+# filtered by paths would wait for ever on such a pull request.
 on:
   pull_request:
     branches: [main]
-    paths:
-      - '.github/**'
-      - 'Directory.Packages.props'
-      - '**/*.csproj'
-      - '**/packages.lock.json'
-      - '**/.config/dotnet-tools.json'
-      - '**/package.json'
-      - '**/package-lock.json'
-      - '**/Cargo.toml'
-      - '**/Cargo.lock'
-      - '**/Dockerfile'
-      - '**/docker-compose*.yml'
-      - 'global.json'
 
 # Default to no permissions; each job widens only what it needs.
 permissions: {}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      dependencies: ${{ steps.pick.outputs.dependencies }}
+      workflows: ${{ steps.pick.outputs.workflows }}
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its first parent, the base it merges into.
+          fetch-depth: 2
+      - name: Pick the checks
+        id: pick
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          dependencies=false
+          workflows=false
+          if grep -qE '^\.github/|(^|/)(Directory\.Packages\.props|[^/]+\.csproj|packages\.lock\.json|package(-lock)?\.json|Cargo\.(toml|lock)|Dockerfile|Containerfile|docker-compose[^/]*\.yml|global\.json)$|(^|/)\.config/dotnet-tools\.json$' <<<"$changed"; then
+            dependencies=true
+          fi
+          if grep -qE '^\.github/' <<<"$changed"; then
+            workflows=true
+          fi
+          echo "dependencies=$dependencies workflows=$workflows"
+          echo "dependencies=$dependencies" >> "$GITHUB_OUTPUT"
+          echo "workflows=$workflows" >> "$GITHUB_OUTPUT"
+
   # Fails a pull request that adds a dependency with a known advisory. It reads the
   # dependency graph GitHub builds from the manifests and lockfiles, so it runs no
   # project code.
   dependency-review:
+    needs: changes
+    if: needs.changes.outputs.dependencies == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -58,13 +90,15 @@ jobs:
   # Static analysis of the workflows and of the adr-guard composite action: template
   # injection, credential persistence, unpinned actions, dangerous triggers.
   zizmor:
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -89,3 +123,23 @@ jobs:
           # Report in the log and fail the job, rather than upload to code scanning,
           # which would need security-events: write.
           advanced-security: false
+
+  # The check to require: it always runs, and fails when a check that ran failed or was cancelled.
+  result:
+    name: Supply chain result
+    needs: [changes, dependency-review, zizmor]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Check the jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" = failure ] || [ "$result" = cancelled ]; then
+              exit 1
+            fi
+          done

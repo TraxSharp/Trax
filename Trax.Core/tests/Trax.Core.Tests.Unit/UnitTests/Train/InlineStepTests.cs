@@ -162,6 +162,30 @@ public class InlineStepTests : TestSetup
     }
 
     [Test]
+    public async Task AStepWhoseOutputIsNullable_MayAnswerNull()
+    {
+        var result = await new NullableAnswersTrain().RunEither(new Order("o-1", 1m, 1));
+
+        (result.IsLeft ? result.Swap().ValueUnsafe().Message : "")
+            .Should()
+            .BeEmpty("every step declares a nullable output");
+        result.ValueUnsafe().Should().Be(new Order("o-1", 1m, 1));
+    }
+
+    [Test]
+    public async Task AStepReturningAListOfNullables_StillMayNotAnswerNull()
+    {
+        var result = await new NullListTrain().RunEither(new Order("o-1", 1m, 1));
+
+        result.IsLeft.Should().BeTrue();
+        result
+            .Swap()
+            .ValueUnsafe()
+            .Message.Should()
+            .Contain("answered null", "List<Receipt?> is not a nullable output, its elements are");
+    }
+
+    [Test]
     public async Task AStepReturningNothing_RunsAndLeavesMemoryAsItWas()
     {
         AsyncNothingTrain.Seen = null;
@@ -271,6 +295,43 @@ public class InlineStepTests : TestSetup
             Chain("Nothing", Nothing).Resolve();
 
         private static Receipt Nothing(Order order) => Null.Of<Receipt>();
+    }
+
+    private sealed class NullableAnswersTrain : Train<Order, Order>
+    {
+        protected override Task<Either<Exception, Order>> Junctions() =>
+            Chain("Maybe", Maybe)
+                .Chain("MaybeLater", MaybeLater)
+                .Chain("MaybeValue", MaybeValue)
+                .Chain("MaybeList", MaybeList)
+                .Chain("MaybeListLater", MaybeListLater)
+                .Chain<MaybeReceipt>()
+                .Resolve();
+
+        private static Receipt? Maybe(Order order) => null;
+
+        private static Task<Receipt?> MaybeLater(Order order) => Task.FromResult<Receipt?>(null);
+
+        private static ValueTask<Receipt?> MaybeValue(Order order) =>
+            ValueTask.FromResult<Receipt?>(null);
+
+        private static List<Receipt>? MaybeList(Order order) => null;
+
+        private static Task<List<Receipt>?> MaybeListLater(Order order) =>
+            Task.FromResult<List<Receipt>?>(null);
+    }
+
+    private sealed class MaybeReceipt
+    {
+        public Receipt? Run(Order order) => null;
+    }
+
+    private sealed class NullListTrain : Train<Order, Order>
+    {
+        protected override Task<Either<Exception, Order>> Junctions() =>
+            Chain("Receipts", Receipts).Resolve();
+
+        private static List<Receipt?> Receipts(Order order) => Null.Of<List<Receipt?>>();
     }
 
     private sealed class AsyncNothingTrain : Train<Order, Order>

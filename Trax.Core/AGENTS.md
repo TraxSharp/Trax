@@ -25,7 +25,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `Decide`, `Switch`, `Gate` or `Scale`, `IDecider`, or how `ChainVerification` replays tracks | central `docs/0040`, a chain declares every track and a decider chooses one per run; the tracks are part of the declaration `docs/0016` describes |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Twenty-five name `core`, three of them superseded: executable guards, the
+index lists them by folder. Those that name `core` include executable guards, the
 dependency direction, the three test conventions (AwesomeAssertions, no `[Ignore]`, no fixed
 delays), the documentation lints, the public API baseline, test frameworks staying out of shipped
 libraries, property tests using CsCheck in test projects only (`0044`), exemplars declared by attribute, Trax owning its vocabulary, tests owning their
@@ -53,7 +53,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards
 
@@ -64,8 +64,21 @@ folder:
 
 - `SharedGuardsTests` checks that every .NET folder CI builds (`.github/ci/packages.json`) has a
   `Tests.Meta` with the shared guards, or an exemption with its reason; that every `Trax.*` folder
-  has a CI entry; and that each folder's `AGENTS.md` names the guards that are its own, names only
-  guards that exist, and counts none of them (`docs/0001`).
+  has a CI entry; that each folder's `AGENTS.md` names the guards that are its own (Trax.Docs' in
+  `Trax.Docs.Tests` and `Trax.Docs.Snippets.Tests` too), names only guards that exist, and counts
+  neither guards nor ADRs; that every relative link in an `AGENTS.md` or an ADR index resolves; and
+  that each copy of a hygiene guard calls the checker `HygieneGuards` ships (`docs/0001`).
+- `PackageValidationBaselineTests` checks that every folder validates its packages against the same
+  release, and that no shipped project turns validation off unless the test lists it as not yet
+  released (`docs/0033`).
+- `CommittedBinariesTests` checks that the repository holds no `.exe`, `.dll`, `.jar` or other
+  binary but the ones it lists, each with the SHA-256 its publisher published (today only the Rider
+  plugin's Gradle wrapper JAR).
+- `ClockIsInjectableTests` checks that shipped code writes `TimeProvider.System` only as a
+  default: a type that reads it also takes a `TimeProvider`, apart from the two members it lists
+  with their reasons.
+- `DevcontainerTests` checks that the devcontainer mounts the repository root, restores
+  `Trax.Effect.slnx`, and runs the exact SDK `global.json` pins.
 - `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
   a rule off only where the root `AGENTS.md` says (`docs/0061`).
 - `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s

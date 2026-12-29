@@ -45,7 +45,7 @@ public class NoIgnoreAttributeTests
     private static void AssertClean(string root)
     {
         var result = HygieneGuards.NoIgnoreAttribute(
-            new ArchitectureGuardOptions { RepoRootOverride = root }
+            new ArchitectureGuardOptions { RepoRootOverride = root, TestScanRoots = TestRoots.All }
         );
 
         result

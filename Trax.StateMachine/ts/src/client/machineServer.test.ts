@@ -105,7 +105,7 @@ const refusal = (code: string, message: string) => Object.assign(new Error(messa
 describe('createMachineServer operations', () => {
   it('starts by the start document, and answers the snapshot beside its revision and due time', async () => {
     const { sent, fetch } = http(
-      answer('start', { id: 'i-1', revision: 1, state: 'Locked', context: { paidWith: null }, dueAt: null, problem: null }),
+      answer('start', { id: 'i-1', revision: 1, state: 'Locked', context: { paidWith: null }, dueAt: null, dueAtKnown: true, problem: null }),
     );
     const { server } = serverOver(fetch);
 
@@ -127,6 +127,7 @@ describe('createMachineServer operations', () => {
         state: 'Unlocked',
         context: { paidWith: 'quarter' },
         dueAt: '2026-10-12T10:00:00Z',
+        dueAtKnown: true,
         problem: null,
       }),
     );
@@ -309,7 +310,7 @@ describe('createMachineServer change stream', () => {
   it('delivers each pushed snapshot with its incarnation and revision', () => {
     const { socket, messages } = follow();
 
-    socket.push({ rowId: 7, revision: 3, state: 'Unlocked', context: { paidWith: 'quarter' }, dueAt: null });
+    socket.push({ rowId: 7, revision: 3, state: 'Unlocked', context: { paidWith: 'quarter' }, dueAt: null, dueAtKnown: true });
     socket.push({ rowId: 7, revision: 4, state: 'Locked', context: { paidWith: null } });
 
     expect(messages).toEqual([
@@ -744,6 +745,31 @@ describe('why a change stream ended', () => {
     ]);
   });
 
+  it('ends a stream whose socket throws when it is first subscribed as failed, without throwing', () => {
+    const socket = new FakeSocket();
+    socket.subscribe = () => {
+      throw new Error('The socket was disposed.');
+    };
+    const server = createMachineServer('/graphql', {
+      fetch: http().fetch,
+      machine: turnstile,
+      documents: DOCUMENTS,
+      socket,
+      resubscribeDelays: [100],
+    });
+    const messages: StreamMessage[] = [];
+
+    expect(() => server.subscribe('i-1', (m) => messages.push(m))).not.toThrow();
+    expect(messages).toEqual([
+      {
+        type: 'ended',
+        code: 'TRANSPORT_ERROR',
+        message: "The stream could not be subscribed: the socket's subscribe threw: The socket was disposed.",
+        reason: 'failed',
+      },
+    ]);
+  });
+
   it('stops the controller on a lost stream with its own code, STREAM_LOST, and its message', async () => {
     vi.useFakeTimers();
     const socket = new FakeSocket();
@@ -806,6 +832,7 @@ describe('retryClosedSocket', () => {
   });
 
   it('lets a graphql-ws client retrying forever end a 4403 close, so the stream stops FORBIDDEN', async () => {
+    vi.useFakeTimers();
     // A socket the host refuses as soon as it is opened.
     let opened = 0;
     class RefusingSocket {
@@ -841,8 +868,9 @@ describe('retryClosedSocket', () => {
     const messages: StreamMessage[] = [];
     server.subscribe('i-1', (m) => messages.push(m));
 
-    await vi.waitFor(() => expect(messages).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Every timer the sockets and the stream set runs to the end: what the stream delivers after that is all it ever
+    // will, so the count below proves there is no second message or socket, not only none within a window.
+    await vi.runAllTimersAsync();
 
     expect(messages).toEqual([{ type: 'ended', code: 'FORBIDDEN', message: 'The host refused the socket: 4403 Forbidden.', reason: 'refused' }]);
     expect(opened).toBe(1);
@@ -910,12 +938,14 @@ describe('a stream over a graphql-ws client that retries by itself', () => {
   });
 
   it('ends as lost once the socket closed past the most attempts in a row, though graphql-ws never told the sink', async () => {
+    vi.useFakeTimers();
     // 1006 is a close graphql-ws retries with retryClosedSocket: the sink hears nothing.
     const { socket, counter } = closingAt(1006);
     const { messages } = followOver(socket, 2);
 
-    await vi.waitFor(() => expect(messages).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Every timer the sockets and the stream set runs to the end: what the stream delivers after that is all it ever
+    // will, so the count below proves there is no second message or socket, not only none within a window.
+    await vi.runAllTimersAsync();
 
     expect(messages).toEqual([LOST(2)]);
     // The first socket, then one per attempt; none after the stream was lost.
@@ -924,12 +954,14 @@ describe('a stream over a graphql-ws client that retries by itself', () => {
   });
 
   it('counts a close graphql-ws hands the sink once, not once as a close and again as an error', async () => {
+    vi.useFakeTimers();
     // 4500 is a close graphql-ws does not retry: it hands the sink the close event, and the stream subscribes again.
     const { socket, counter } = closingAt(4500);
     const { messages } = followOver(socket, 2);
 
-    await vi.waitFor(() => expect(messages).toHaveLength(1));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Every timer the sockets and the stream set runs to the end: what the stream delivers after that is all it ever
+    // will, so the count below proves there is no second message or socket, not only none within a window.
+    await vi.runAllTimersAsync();
 
     expect(messages).toEqual([LOST(2)]);
     expect(counter.opened).toBe(3);

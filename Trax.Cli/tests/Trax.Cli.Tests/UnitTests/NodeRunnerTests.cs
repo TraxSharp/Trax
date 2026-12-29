@@ -45,6 +45,7 @@ public class NodeRunnerTests
     [Test]
     public void Run_returns_when_the_child_writes_more_than_a_pipe_buffer_to_stderr()
     {
+        // ci-skip-allowed: sh is Unix-only; CI runs Linux, so it runs there.
         if (OperatingSystem.IsWindows())
             Assert.Ignore(
                 "Uses sh to write to stderr; the runner's code path is the same on every OS."

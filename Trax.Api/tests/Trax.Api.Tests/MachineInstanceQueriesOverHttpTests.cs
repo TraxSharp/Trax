@@ -315,6 +315,31 @@ public class MachineInstanceQueriesOverHttpTests
     }
 
     [Test]
+    public async Task Transitions_first_above_the_cap_reaches_the_service_as_the_cap()
+    {
+        var instance = Operations(
+            await PostAsync(
+                "{ operations { machineInstance(machine: \"Acme.Fulfilment\", ownerKind: USER, "
+                    + "id: \"6f9619ff-8b86-d011-b42d-00c04fc964ff\", rowId: 42) "
+                    + "{ transitions(first: 100000) { nextCursor } } } }",
+                OperatorKey
+            ),
+            "machineInstance"
+        );
+
+        instance.GetProperty("transitions").ValueKind.Should().Be(JsonValueKind.Object);
+        await _operations
+            .NotNull()
+            .Received()
+            .GetMachineInstanceTransitionsAsync(
+                new MachineInstanceKey(Machine, SnapshotOwnerKind.User, InstanceId, 42),
+                beforeRevision: null,
+                take: Trax.Api.GraphQL.Queries.OperationsPageBounds.MaxPageSize,
+                Arg.Any<CancellationToken>()
+            );
+    }
+
+    [Test]
     public async Task An_operators_cancel_is_the_services_result_for_the_system_instance()
     {
         var doc = await PostAsync(Cancel, OperatorKey);

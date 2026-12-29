@@ -306,6 +306,39 @@ public class ContractGeneratorTests
         act.Should().Throw<InvalidOperationException>().WithMessage($"*{named}*");
     }
 
+    /// <summary>
+    /// The file's name goes into the hub's csproj, so one whose extension is not .graphql or .graphqls, which could
+    /// carry XML or MSBuild metacharacters, is refused before anything is written.
+    /// </summary>
+    [TestCase("tracker.gr\"aph<ql")]
+    [TestCase("tracker.txt")]
+    [TestCase("tracker")]
+    [TestCase("tra<ck>er.graphql")]
+    public async Task A_contract_file_that_is_not_graphql_is_refused_before_anything_is_written(
+        string fileName
+    )
+    {
+        var output = Path.Combine(Path.GetTempPath(), $"trax-contract-name-{Guid.NewGuid():N}");
+        var contract = ContractSchema.Read(
+            fileName,
+            await File.ReadAllBytesAsync(Fixture("Contracts", "tracker.graphql"))
+                .ConfigureAwait(false)
+        );
+
+        var act = () =>
+            new TraxProjectGenerator((_, _) => Task.CompletedTask).GenerateContractAsync(
+                contract,
+                output,
+                Project,
+                force: false
+            );
+
+        (
+            await act.Should().ThrowAsync<InvalidOperationException>().ConfigureAwait(false)
+        ).WithMessage("*ending in .graphql or .graphqls*");
+        Directory.Exists(output).Should().BeFalse();
+    }
+
     [Test]
     public async Task The_hub_serves_the_file_and_calls_the_registration_from_AddTraxGraphQL()
     {

@@ -424,6 +424,7 @@ public class GenerateForceTests
     {
         if (OperatingSystem.IsWindows())
         {
+            // ci-skip-allowed: Unix file modes only; CI runs Linux, so it runs there.
             Assert.Ignore("file modes are Unix-only");
             return;
         }

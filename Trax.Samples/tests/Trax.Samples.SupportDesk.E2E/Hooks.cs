@@ -51,6 +51,7 @@ public sealed class Hooks
     /// </summary>
     [BeforeScenario("in-memory")]
     public void InMemoryOnly() =>
+        // ci-skip-allowed: an @in-memory scenario runs in InMemoryRunTests, not here.
         Assert.Ignore(
             "Runs in memory only: a decision is called off only when the host cancels its run."
         );

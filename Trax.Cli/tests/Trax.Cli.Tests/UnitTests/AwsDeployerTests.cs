@@ -90,6 +90,7 @@ public class AwsDeployerTests
         {
             Project = "Orders.Reports/Orders.Reports.csproj",
             Count = 2,
+            Secrets = [],
         };
         var exports = AwsStackTemplateTests.Exports();
         exports["reports"] = new DeployManifest
@@ -1347,7 +1348,10 @@ public class AwsDeployerTests
             string cluster,
             IReadOnlyList<string> services,
             CancellationToken ct
-        ) => System.Threading.Tasks.Task.FromResult<IReadOnlyList<AwsServiceState>>([]);
+        ) => System.Threading.Tasks.Task.FromResult<IReadOnlyList<AwsServiceState>>(Services);
+
+        /// <summary>What <see cref="DescribeServicesAsync"/> answers.</summary>
+        public List<AwsServiceState> Services { get; } = [];
 
         public async IAsyncEnumerable<string> LogsAsync(
             string group,

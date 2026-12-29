@@ -1,0 +1,61 @@
+name: PR lint
+
+# Checks a pull request's title, description and commits against what the release reads from them
+# (.github/release/pr-lint.mjs): the title is the squash commit's subject, so its type decides the
+# release; the squash commit's body is the branch's commit messages; the description's release
+# notes are published as written. Runs again when the title or description is edited.
+#
+# Apart from ci.yml so an edit to the description does not rerun the build. It runs no project
+# code and installs nothing: the script reads only node's own modules and the release-notes plugin.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-lint-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: PR lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read    # the pull request's commits
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+      - name: Checkout the checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '22'
+      - name: Read the commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/commits" \
+            --jq '.[] | .commit.message + "\u0000"' > "$RUNNER_TEMP/commits"
+      - name: Check the title, description and commits
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node .github/release/pr-lint.mjs "$RUNNER_TEMP/commits"

@@ -70,7 +70,11 @@ export function StateMachineInstancePage() {
       return { live: ours ? e : (prev?.live ?? null), seen: (prev?.seen ?? 0) + 1 };
     },
   );
-  const live = feed?.live ?? null;
+  // The feed's state outlives a move to another instance of the same machine (one stream per machine), so its last
+  // event counts only while it names the instance the route does.
+  const fed = feed?.live ?? null;
+  const live =
+    fed != null && fed.id === id && fed.ownerKind === ownerKind && (rowId == null || fed.rowId === rowId) ? fed : null;
   const refetchRef = useRef(refetch);
   useEffect(() => {
     refetchRef.current = refetch;

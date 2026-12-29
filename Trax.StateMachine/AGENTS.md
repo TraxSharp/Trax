@@ -147,7 +147,9 @@ table, as `ts/src/clientSurface.test.ts` and `rust/client/tests/client_surface.r
 
 A C# test that runs or reads the TypeScript engine is marked `[Category(Categories.CrossEngine)]`.
 CI runs those apart from the rest (below), so mark any new one, or a change to the TypeScript engine
-alone will not run it.
+alone will not run it. `CrossEngineCategoryTests` in the Meta project fails on one that is not
+marked: a test (or a fixture's set-up) that names `TwinEngine` or `TypeScriptEngineRoot`, or starts
+`"node"`, itself or through a member of its class it calls.
 
 ## Running the tests
 

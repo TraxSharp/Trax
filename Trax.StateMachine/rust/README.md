@@ -95,8 +95,12 @@ podman run --rm -v "$PWD/..":/src:Z -w /src docker.io/library/node:24-bookworm \
 Run them from this directory. The testee speaks `../conformance/PROTOCOL.md` through the crate's public API only.
 
 Each crate's public surface is committed (`tests/public-api.txt`, `client/tests/public-api.txt`) and a test compares
-it; after a deliberate change, run the tests with `-e TRAX_UPDATE_PUBLIC_API=1` and commit the new snapshot with the
-change. A new client member also gets its row in the table under "The client surface" in
+it. When they differ, the test prints the whole difference as a patch between `--- public-api patch ---` and
+`--- end of patch ---`; after a deliberate change, save that patch and `git apply` it from the repository's root, then
+commit the new snapshot with the change. In this workspace that is
+`trax-test rust -- --test public_api 2>&1 | sed -n '/^--- public-api patch ---$/,/^--- end of patch ---$/{//!p}' | git apply`
+(once per crate that changed). A checkout with cargo can instead run the tests with `TRAX_UPDATE_PUBLIC_API=1`, which
+writes the snapshots in place. A new client member also gets its row in the table under "The client surface" in
 `../conformance/client/PROTOCOL.md`.
 
 ## License

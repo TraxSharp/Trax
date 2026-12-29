@@ -1,0 +1,19 @@
+{
+  "_comment": "The machine ids every validator takes and refuses: lowercase letters and digits in words joined by '-', starting with a letter. The C# builder (MachineBuilder.Id), the feature names (Features/Names.cs) and the TypeScript generators (codegen/model.ts checkNames) each read this file in their tests, so one cannot take an id another refuses.",
+  "accepted": ["turnstile", "ship-to-store", "a", "a1", "turnstile-two", "v2-checkout", "x-1-y"],
+  "refused": [
+    "ship_to_store",
+    "ship-to_store",
+    "Ship-to-store",
+    "shipToStore",
+    "1st",
+    "-lead",
+    "trail-",
+    "two--hyphens",
+    "",
+    "has space",
+    "ünicode",
+    "../escaped",
+    "line\nbreak"
+  ]
+}

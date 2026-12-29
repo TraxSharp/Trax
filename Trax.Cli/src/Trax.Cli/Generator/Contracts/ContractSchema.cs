@@ -165,17 +165,7 @@ internal sealed class ContractSchema
         var name = NamingConventions.ToPascalCase(wire);
         return
             string.Equals(name, record, StringComparison.Ordinal)
-            || name
-                is "Clone"
-                    or "Deconstruct"
-                    or "EqualityContract"
-                    or "Equals"
-                    or "GetHashCode"
-                    or "GetType"
-                    or "MemberwiseClone"
-                    or "PrintMembers"
-                    or "ReferenceEquals"
-                    or "ToString"
+            || RecordMembers.Names.Contains(name)
             ? name + "Value"
             : name;
     }

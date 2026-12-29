@@ -6,7 +6,8 @@ namespace Trax.Cli.Deploy;
 
 /// <summary>
 /// Writes a first <c>trax.deploy.json</c> from the projects under a directory: every runnable project that references
-/// a Trax package, outside tests, becomes a service.
+/// a Trax package, outside tests, becomes a service. Each service names its <c>egress</c> and <c>secrets</c> as empty
+/// lists, so it reaches only the deployment's own services and reads no secret until the file says otherwise.
 /// </summary>
 internal static partial class DeployInit
 {
@@ -40,6 +41,8 @@ internal static partial class DeployInit
             file.Services[name] = new DeployService
             {
                 Project = Path.GetRelativePath(directory, project).Replace('\\', '/'),
+                Egress = [],
+                Secrets = [],
             };
         }
         return file;

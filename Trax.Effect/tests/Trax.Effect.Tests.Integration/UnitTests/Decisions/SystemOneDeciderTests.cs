@@ -594,6 +594,30 @@ public class SystemOneDeciderTests
         model.Requests.Should().ContainSingle();
     }
 
+    [Test]
+    public void Constructing_WithAnAttemptTimeoutLongerThanADay_IsRefused()
+    {
+        foreach (
+            var attemptTimeout in new[]
+            {
+                TimeSpan.FromDays(1) + TimeSpan.FromTicks(1),
+                TimeSpan.FromDays(60),
+                TimeSpan.MaxValue,
+            }
+        )
+        {
+            var construct = () =>
+                new SystemOneDecider(Options(o => o.AttemptTimeout = attemptTimeout));
+
+            construct
+                .Should()
+                .Throw<ArgumentException>(
+                    "a timeout the runtime cannot schedule would fail every decision"
+                )
+                .WithMessage("*AttemptTimeout*");
+        }
+    }
+
     [TestCase(null, "jev-1.13.0", "Endpoint is required")]
     [TestCase("http://models.example.test/v1/systemone", "jev-1.13.0", "is not HTTPS")]
     [TestCase("https://api.example.test/v1/systemone", null, "Model is required")]

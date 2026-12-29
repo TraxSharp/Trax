@@ -109,7 +109,7 @@ function refuseAnotherMachinesView(outDir, file, id) {
 // The view's file name: the id in PascalCase, as its types are named (`ship-to-store` is `ShipToStore.g.cs`).
 const pascalOf = (id) =>
   String(id)
-    .split(/[-_]+/)
+    .split("-")
     .filter((s) => s.length > 0)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
     .join("");

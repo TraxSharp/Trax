@@ -112,10 +112,21 @@ public class GroupFairBatchingStressTests : TestSetup
 
         try
         {
-            // Act — must complete within 5 seconds
+            // Act — one cycle the way ManifestManagerPollingService runs it on Postgres: inside
+            // the leader transaction, committed at the end. Run bare, each of the 500 entry saves
+            // is its own commit and the test times the database's fsync, not the batching.
+            // Measured in the CI-pinned Postgres in the test runner VM: about 2.3 s for the whole
+            // cycle (0.6 s loading the 10,000 manifests, 1.4 s writing the 500 entries, one save
+            // each). The 5 s budget leaves room for a slower runner; a per-manifest query or
+            // anything quadratic in the manifests lands past it.
             await AssertCompletesWithin(async () =>
-                await _train.NotNull().Run(Unit.Default).ConfigureAwait(false)
-            );
+            {
+                using var transaction = await DataContext
+                    .BeginTransaction(CancellationToken.None)
+                    .ConfigureAwait(false);
+                await _train.NotNull().Run(Unit.Default).ConfigureAwait(false);
+                await DataContext.CommitTransaction().ConfigureAwait(false);
+            });
 
             // Assert — each group gets exactly 50 entries (500 / 10)
             DataContext.Reset();

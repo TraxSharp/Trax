@@ -35,6 +35,8 @@ namespace Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder
 {
     public class TraxGraphQLBuilder
     {
+        public const int DefaultMaxIdempotentAnswers = 100000;
+        public const int DefaultMaxIdempotentAnswersPerCaller = 1000;
         public const int DefaultMaxOffsetSkip = 10000;
         public TraxGraphQLBuilder(Microsoft.Extensions.DependencyInjection.IServiceCollection services) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder AddContractSchema(string name, System.Func<Trax.Api.GraphQL.Contracts.ContractSchemaBuilder, Trax.Api.GraphQL.Contracts.ContractSchemaBuilder> configure) { }
@@ -68,6 +70,7 @@ namespace Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder GateOperationsToAuthenticatedUsers() { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder MaxConnectionLifetime(System.TimeSpan lifetime) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder MaxExecutionDepth(int depth) { }
+        public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder MaxIdempotentAnswers(int perCaller, int total) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder MaxOffsetSkip(int maxSkip) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder MaxOperationsPerConnection(int maxOperations) { }
         public Trax.Api.GraphQL.Configuration.TraxGraphQLBuilder.TraxGraphQLBuilder MaxOperationsPerRequest(int maxOperations) { }

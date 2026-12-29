@@ -45,6 +45,7 @@ public partial class TestFolderLayoutTests
         var offenders = new List<string>();
 
         var testsRoot = RepoRoot.Combine("tests");
+        // ci-skip-allowed: a folder with no tests/ has no layout to check.
         if (!Directory.Exists(testsRoot))
             Assert.Inconclusive("No tests/ directory in this repo.");
 
@@ -73,6 +74,7 @@ public partial class TestFolderLayoutTests
         var offenders = new List<string>();
 
         var testsRoot = RepoRoot.Combine("tests");
+        // ci-skip-allowed: a folder with no tests/ has no layout to check.
         if (!Directory.Exists(testsRoot))
             Assert.Inconclusive("No tests/ directory in this repo.");
 

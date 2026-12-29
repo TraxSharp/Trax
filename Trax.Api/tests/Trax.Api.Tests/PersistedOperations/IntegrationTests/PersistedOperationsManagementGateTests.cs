@@ -72,8 +72,7 @@ public class PersistedOperationsManagementGateTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable; skipping integration tests.");
+        PostgresFixture.RequireReachable();
 
         await DatabaseMigrator.Migrate(PostgresFixture.ConnectionString);
     }

@@ -31,6 +31,12 @@ setup in one `Program.cs`. Read that page before writing the host.
    an identity provider (`Trax.Api.Auth.Jwt`), interactive browser sign-in with a cookie
    (`Trax.Api.Auth.Oidc`). Which provider, issuer and audience production uses is the user's to
    say; never invent production credentials.
+   `AddTraxJwtAuth(builder.Configuration, builder.Environment)` reads `Auth:Authority` and
+   `Auth:Audience` outside Development, and in Development accepts only tokens from its own
+   `TraxDevTokenIssuer`, whose key is made at random each start. `app.MapTraxDevTokens()` then
+   serves `POST /dev/token` (`{ "name": "ada", "roles": ["staff"] }`) in Development and maps
+   nothing elsewhere, so call it unconditionally; a test mints through the issuer instead
+   ([AddTraxJwtAuth](https://traxsharp.net/docs/sdk-reference/api-auth/add-trax-jwt-auth#from-configuration)).
 4. **Run or queue.** `GraphQLOperation.Run` answers with the output. `Queue` writes a work queue
    entry for a scheduler, which needs a database the scheduler shares; on the in-memory provider a
    queue is refused. See [Queue or run](https://traxsharp.net/docs/api#queue-or-run).

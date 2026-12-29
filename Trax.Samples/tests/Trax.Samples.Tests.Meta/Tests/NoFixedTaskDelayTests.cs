@@ -37,7 +37,7 @@ public partial class NoFixedTaskDelayTests
         var newOffenders = new List<string>();
         var fileOffenderCounts = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        foreach (var file in SourceFiles.CSharp("tests"))
+        foreach (var file in SourceFiles.CSharp(TestRoots.All))
         {
             if (file.EndsWith("NoFixedTaskDelayTests.cs", StringComparison.Ordinal))
                 continue;

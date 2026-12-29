@@ -2,8 +2,9 @@ namespace Trax.Core.Tests.Meta.Tests;
 
 /// <summary>
 /// Every container image the repository builds from or runs locally is pinned by digest, and the local stacks run the
-/// broker and database CI runs. Every <c>FROM</c> in every <c>Dockerfile</c> names an image by
-/// <c>@sha256:&lt;64 hex&gt;</c>, so a pull cannot change what is built; every folder holding a <c>Dockerfile</c> has
+/// broker and database CI runs. Every <c>FROM</c> in every <c>Dockerfile</c>, <c>Containerfile</c> and
+/// <c>*.Dockerfile</c> names an image by
+/// <c>@sha256:&lt;64 hex&gt;</c>, so a pull cannot change what is built; every folder holding one has
 /// a <c>docker</c> entry in <c>.github/dependabot.yml</c>, so the pins move; and every Postgres and RabbitMQ image in
 /// a compose file is the one <c>.github/ci/services/Dockerfile</c> pins for CI, so a local run tests against the
 /// same broker and database CI does.
@@ -47,9 +48,7 @@ public partial class ImagePinsTests
     public async Task Every_FROM_is_pinned_by_digest()
     {
         var unpinned = new List<string>();
-        foreach (
-            var file in Files(name => string.Equals(name, "Dockerfile", StringComparison.Ordinal))
-        )
+        foreach (var file in Files(IsImageFile))
         {
             var stages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var line in await File.ReadAllLinesAsync(file).ConfigureAwait(false))
@@ -89,7 +88,7 @@ public partial class ImagePinsTests
             .Select(m => m.Groups["dir"].Value.Trim('/'))
             .ToHashSet(StringComparer.Ordinal);
 
-        Files(name => string.Equals(name, "Dockerfile", StringComparison.Ordinal))
+        Files(IsImageFile)
             .Select(f => Relative(Path.GetDirectoryName(f) ?? ""))
             .Where(dir => !covered.Contains(dir))
             .Should()
@@ -152,6 +151,12 @@ public partial class ImagePinsTests
                     + "copy its reference into the compose file"
             );
     }
+
+    /// <summary>A file an image is built from: <c>Dockerfile</c>, <c>Containerfile</c> (podman's name) or <c>*.Dockerfile</c>.</summary>
+    private static bool IsImageFile(string name) =>
+        string.Equals(name, "Dockerfile", StringComparison.Ordinal)
+        || string.Equals(name, "Containerfile", StringComparison.Ordinal)
+        || name.EndsWith(".Dockerfile", StringComparison.Ordinal);
 
     private static IEnumerable<string> Files(Func<string, bool> named)
     {

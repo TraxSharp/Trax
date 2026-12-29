@@ -28,9 +28,9 @@ public class TrainGuardsTests
         result
             .Inspected.Should()
             .Be(
-                4,
-                "GoodTrain, DifferentlyNamedTrain, DirectTrain and the hosted tests' GreetTrain are all "
-                    + "trains the registry scans"
+                5,
+                "GoodTrain, DifferentlyNamedTrain, DirectTrain and the hosted tests' GreetTrain and "
+                    + "FarewellTrain are all trains the registry scans"
             );
         result.Offenders.Should().BeEmpty();
     }

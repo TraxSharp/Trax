@@ -24,13 +24,7 @@ internal static class DeployManifestExport
     )
     {
         var services = host.Services;
-        foreach (var check in services.GetServices<IHostedService>().OfType<ITraxStartupCheck>())
-        {
-            if (check is IHostedLifecycleService lifecycle)
-                await lifecycle.StartingAsync(cancellationToken).ConfigureAwait(false);
-            else
-                await ((IHostedService)check).StartAsync(cancellationToken).ConfigureAwait(false);
-        }
+        await TraxCheck.RunAsync(services, cancellationToken).ConfigureAwait(false);
 
         var manifest = await BuildAsync(services, host, cancellationToken).ConfigureAwait(false);
 

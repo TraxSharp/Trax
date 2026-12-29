@@ -226,4 +226,90 @@ public class HygieneGuardsTests
     }
 
     #endregion
+
+    #region NoSkipUnderCi
+
+    [TestCase("if (!reachable)\n            Assert.Ignore(\"RabbitMQ not reachable.\");")]
+    [TestCase("if (!reachable)\n            Assert.Inconclusive(\"Postgres not reachable.\");")]
+    public void NoSkipUnderCi_FlagsASkipThatNeverReadsCi(string skip)
+    {
+        using var repo = new TempRepo().Write(
+            "tests/Sample/FooTests.cs",
+            "public class FooTests {\n    public void A() {\n        " + skip + "\n    }\n}"
+        );
+
+        var result = HygieneGuards.NoSkipUnderCi(OptionsFor(repo));
+
+        result.Passed.Should().BeFalse("the skip reports green in CI when the service is gone");
+        result.Offenders.Should().ContainSingle(o => o.Contains("tests/Sample/FooTests.cs:4"));
+    }
+
+    [Test]
+    public void NoSkipUnderCi_AllowsASkipInAMethodThatFailsUnderCi()
+    {
+        using var repo = new TempRepo().Write(
+            "tests/Sample/FooTests.cs",
+            "public class FooTests {\n"
+                + "    private static void Unavailable(string why) {\n"
+                + "        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(\"CI\")))\n"
+                + "            Assert.Fail(why);\n"
+                + "        Assert.Ignore(why);\n"
+                + "    }\n"
+                + "}"
+        );
+
+        HygieneGuards.NoSkipUnderCi(OptionsFor(repo)).Passed.Should().BeTrue();
+    }
+
+    [Test]
+    public void NoSkipUnderCi_DoesNotCarryACiCheckIntoTheNextMethod()
+    {
+        using var repo = new TempRepo().Write(
+            "tests/Sample/FooTests.cs",
+            "public class FooTests {\n"
+                + "    private static bool OnCi() => Environment.GetEnvironmentVariable(\"CI\") is not null;\n"
+                + "    public void A() {\n"
+                + "        Assert.Ignore(\"not reachable\");\n"
+                + "    }\n"
+                + "}"
+        );
+
+        HygieneGuards
+            .NoSkipUnderCi(OptionsFor(repo))
+            .Offenders.Should()
+            .ContainSingle(o => o.Contains("FooTests.cs:4"));
+    }
+
+    [Test]
+    public void NoSkipUnderCi_AllowsAMarkedSkip()
+    {
+        using var repo = new TempRepo().Write(
+            "tests/Sample/FooTests.cs",
+            "public class FooTests {\n"
+                + "    public void A() {\n"
+                + "        // ci-skip-allowed: file modes are Unix-only, and CI runs Linux.\n"
+                + "        if (OperatingSystem.IsWindows())\n"
+                + "            Assert.Ignore(\"file modes are Unix-only\");\n"
+                + "    }\n"
+                + "}"
+        );
+
+        HygieneGuards.NoSkipUnderCi(OptionsFor(repo)).Passed.Should().BeTrue();
+    }
+
+    [Test]
+    public void NoSkipUnderCi_IgnoresASkipInACommentOrString()
+    {
+        using var repo = new TempRepo().Write(
+            "tests/Sample/FooTests.cs",
+            "public class FooTests {\n"
+                + "    // Assert.Ignore(\"x\") is how a skip is written.\n"
+                + "    private const string Hint = \"use Assert.Ignore(reason)\";\n"
+                + "}"
+        );
+
+        HygieneGuards.NoSkipUnderCi(OptionsFor(repo)).Passed.Should().BeTrue();
+    }
+
+    #endregion
 }

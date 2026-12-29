@@ -123,7 +123,7 @@ public class MachineEventStressTests
             })
             .Build();
         await _host.NotNull().StartAsync();
-        await ClearToggleDraftsAsync(ConnectionString);
+        await ClearTogglesAndTheirRunsAsync(ConnectionString);
         _executor = await _host
             .NotNull()
             .Services.GetRequiredService<IRequestExecutorProvider>()
@@ -135,6 +135,7 @@ public class MachineEventStressTests
     {
         await _host.NotNull().StopAsync();
         _host?.Dispose();
+        await ClearTogglesAndTheirRunsAsync(ConnectionString);
     }
 
     [Test]
@@ -384,15 +385,23 @@ public class MachineEventStressTests
         return response.GetProperty("data");
     }
 
-    /// <summary>Deletes the toggles an earlier run left in the stress database, so every run starts from none.</summary>
-    internal static async Task ClearToggleDraftsAsync(string connectionString)
+    /// <summary>
+    /// Deletes the toggles and the runs of the machine trains that moved them, so every run starts
+    /// from none and the fixtures after this one see the seed. Ten thousand runs left at the top of
+    /// the id range are the newest the newest-first reads find: a failure-text search that reads
+    /// the newest ten thousand ids first found none of the seed's failures there and sorted all of
+    /// its 600,000 matches instead, 340 ms for that sort alone in the runner VM against a 300 ms
+    /// budget.
+    /// </summary>
+    internal static async Task ClearTogglesAndTheirRunsAsync(string connectionString)
     {
         var connection = new NpgsqlConnection(connectionString);
         await using (connection.ConfigureAwait(false))
         {
             await connection.OpenAsync().ConfigureAwait(false);
             var command = new NpgsqlCommand(
-                "DELETE FROM trax.snapshot_draft WHERE machine = 'stress-toggle'",
+                "DELETE FROM trax.snapshot_draft WHERE machine = 'stress-toggle'; "
+                    + "DELETE FROM trax.metadata WHERE name LIKE 'Trax.StateMachine.%'",
                 connection
             );
             await using (command.ConfigureAwait(false))

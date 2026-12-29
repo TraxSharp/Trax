@@ -70,7 +70,7 @@ builder.Services.AddSingleton(_ => new TraxClient(
         })));
 ```
 
-An `http` endpoint is refused unless its host is loopback or `AllowInsecureTransport` is set.
+An `http` endpoint is refused unless `AllowInsecureTransport` is set or its host is loopback written plainly: `localhost`, `127.a.b.c` or `[::1]`, with no user before it. A spelling a URL parser also reads as loopback, such as `127.1`, is refused, as the TypeScript clients refuse it.
 
 ## 5. Send a document
 

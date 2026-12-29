@@ -1,90 +1,65 @@
-using System.Globalization;
+using Trax.Core.Testing;
+using Trax.Core.Testing.Guards;
 
 namespace Trax.Docs.Tests.Meta.Tests;
 
 /// <summary>
 /// A skip is a runtime decision with a reason in the output, not an attribute that hides.
+/// The check is the shipped <see cref="HygieneGuards.NoIgnoreAttribute"/>, which also sees an
+/// <c>Ignore</c> combined with other attributes, a qualified or suffixed name, and a per-case
+/// <c>Ignore =</c> or <c>IgnoreReason =</c>.
 ///
 /// <para>Enforces <c>Trax.Docs/adr/0005-a-skipped-test-is-a-runtime-decision.md</c>.</para>
 /// </summary>
 [Property("adr", "Trax.Docs/adr/0005-a-skipped-test-is-a-runtime-decision.md")]
 [TestFixture]
-public partial class NoIgnoreAttributeTests
+public class NoIgnoreAttributeTests
 {
-    // The same two patterns as Trax.Core.Testing's HygieneGuards.NoIgnoreAttribute: an [Ignore]
-    // anywhere in an attribute list (qualified, suffixed, or on a later line), and a per-case
-    // Ignore = or IgnoreReason = on a case or fixture attribute. Matched over the whole file.
-    private static readonly Regex[] IgnorePatterns = [IgnoreAttribute, IgnoreNamedArgument];
-
-    [GeneratedRegex(
-        @"(?:\[|,)\s*(?:[\w.]+\.)?Ignore(?:Attribute)?(?=\s*(?:\(|\]|,))",
-        RegexOptions.None,
-        matchTimeoutMilliseconds: 5_000
-    )]
-    private static partial Regex IgnoreAttribute { get; }
-
-    [GeneratedRegex(
-        @"\[[^\]]*?\b(?:TestCase|TestCaseSource|TestFixture|TestFixtureSource)(?:Attribute)?\b[^\]]*?\b(?:Ignore|IgnoreReason)\s*=(?!=)",
-        RegexOptions.None,
-        matchTimeoutMilliseconds: 5_000
-    )]
-    private static partial Regex IgnoreNamedArgument { get; }
-
     [Test]
-    public void TestSources_DoNotUse_IgnoreAttribute()
+    public void TestSources_DoNotUse_IgnoreAttribute() => AssertClean(RepoRoot.Path);
+
+    [TestCase("[Test, Ignore(\"later\")] public void T() { }")]
+    [TestCase("[TestCase(1, Ignore = \"later\")] public void T(int i) { }")]
+    [TestCase("[NUnit.Framework.IgnoreAttribute(\"later\")] public void T() { }")]
+    public async Task Guard_fails_on_a_skip_attribute(string member)
     {
-        var offenders = new List<string>();
+        using var repo = await new SyntheticRepo()
+            .WriteAsync("tests/Sample/SampleTests.cs", $"public class SampleTests {{ {member} }}")
+            .ConfigureAwait(false);
 
-        foreach (var file in SourceFiles.CSharp("tests"))
-        {
-            // self-skip; this file mentions [Ignore] in a string literal
-            if (file.EndsWith("NoIgnoreAttributeTests.cs", StringComparison.Ordinal))
-                continue;
+        var act = () => AssertClean(repo.Root);
 
-            foreach (var line in OffendingLines(File.ReadAllText(file)))
-                offenders.Add(
-                    string.Create(CultureInfo.InvariantCulture, $"{RepoRoot.Relative(file)}:{line}")
-                );
-        }
-
-        offenders
-            .Should()
-            .BeEmpty(
-                "[Ignore] silently hides failing tests. Trax.Docs/contributing/test-conventions.md > Skipping requires either "
-                    + "fixing the underlying code, fixing the test premise, or using Assert.Ignore(\"reason\") "
-                    + "at runtime with an explicit reachability check. Offenders:\n  "
-                    + string.Join("\n  ", offenders)
-            );
+        act.Should().Throw<AssertionException>().WithMessage("*SampleTests.cs:1*");
     }
 
-    // The patterns themselves, against each form a declaration-time skip takes, so a copy of this
-    // guard that falls behind the shipped one fails here rather than passing a repo it cannot see.
-    [TestCase("[Ignore(\"x\")] public void A() {}")]
-    [TestCase("[Test, Ignore(\"x\")] public void A() {}")]
-    [TestCase("[Test,\n Ignore(\"x\")] public void A() {}")]
-    [TestCase("[NUnit.Framework.Ignore(\"x\")] public void A() {}")]
-    [TestCase("[IgnoreAttribute(\"x\")] public void A() {}")]
-    [TestCase("[TestCase(1, Ignore = \"x\")] public void A(int n) {}")]
-    [TestCase("[TestCase(1, IgnoreReason = \"x\")] public void A(int n) {}")]
-    public void Patterns_FlagEveryDeclarationTimeSkip(string member) =>
-        OffendingLines("public class FooTests { " + member + " }")
-            .Should()
-            .NotBeEmpty("every one of these skips a test when it is declared");
-
-    [TestCase("/* [Ignore] */ public void A() {}")]
-    [TestCase("public void A() { Assert.Ignore(\"not reachable\"); }")]
-    [TestCase("public void A() { var ignore = options.Ignore == true; }")]
-    public void Patterns_LeaveRuntimeSkipsAndCommentsAlone(string member) =>
-        OffendingLines("public class FooTests { " + member + " }").Should().BeEmpty();
-
-    private static SortedSet<int> OffendingLines(string source)
+    [Test]
+    public void Guard_fails_when_it_finds_no_test_source()
     {
-        var stripped = SourceText.StripCommentsAndStrings(source);
-        var lines = new SortedSet<int>();
-        foreach (var pattern in IgnorePatterns)
-        foreach (Match match in pattern.Matches(stripped))
-            lines.Add(stripped.Take(match.Index).Count(c => c == '\n') + 1);
+        using var repo = new SyntheticRepo();
 
-        return lines;
+        var act = () => AssertClean(repo.Root);
+
+        act.Should().Throw<AssertionException>().WithMessage("*inspected no*");
+    }
+
+    private static void AssertClean(string root)
+    {
+        var result = HygieneGuards.NoIgnoreAttribute(
+            new ArchitectureGuardOptions { RepoRootOverride = root }
+        );
+
+        result
+            .Inspected.Should()
+            .BeGreaterThan(
+                0,
+                "the guard inspected no test sources under tests/, so it checked nothing"
+            );
+        result
+            .Offenders.Should()
+            .BeEmpty(
+                "Trax.Docs/adr/0005-a-skipped-test-is-a-runtime-decision.md: a skip is "
+                    + "Assert.Ignore(\"reason\") at runtime, never an attribute. "
+                    + result.FailureMessage
+            );
     }
 }

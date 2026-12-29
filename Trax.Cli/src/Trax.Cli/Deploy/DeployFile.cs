@@ -100,6 +100,7 @@ internal sealed partial class DeployFile
             if (CheckEgress(service, entry) is { } egress)
                 throw new InvalidOperationException(Problem(egress));
         CheckTarget(name, env, Problem);
+        CheckProductionScopes(env, Problem);
         try
         {
             env.DrainTimeoutValue();
@@ -123,19 +124,77 @@ internal sealed partial class DeployFile
     private static void CheckAcceptUnenforced(DeployEnvironment env, Func<string, string> problem)
     {
         foreach (var accepted in env.AcceptUnenforced)
+        {
             if (
-                !string.Equals(
-                    accepted,
-                    DeployEnvironment.NetworkIsolation,
-                    StringComparison.Ordinal
-                )
+                accepted
+                is not (DeployEnvironment.NetworkIsolation or DeployEnvironment.EgressLimit)
             )
                 throw new InvalidOperationException(
                     problem(
                         $"acceptUnenforced names '{accepted}', which is not a protection trax knows. It takes "
-                            + $"'{DeployEnvironment.NetworkIsolation}'."
+                            + $"'{DeployEnvironment.NetworkIsolation}' or '{DeployEnvironment.EgressLimit}'."
                     )
                 );
+            if (
+                accepted is DeployEnvironment.EgressLimit
+                && !string.Equals(env.Target, DeployEnvironment.Aws, StringComparison.Ordinal)
+            )
+                throw new InvalidOperationException(
+                    problem(
+                        $"acceptUnenforced names '{DeployEnvironment.EgressLimit}', which only aws (ECS Fargate) "
+                            + $"cannot enforce. A {env.Target} environment holds a service to its \"egress\": "
+                            + "name it on each service instead."
+                    )
+                );
+        }
+    }
+
+    /// <summary>
+    /// Under the production profile, refuses a service that leaves out <c>egress</c>, whose egress would be open, or
+    /// leaves out <c>secrets</c> in a file that lists secrets, which would give it every one. Aws (ECS Fargate) cannot
+    /// limit egress at all, so there a service without it needs <c>"egress"</c> under <c>acceptUnenforced</c>.
+    /// </summary>
+    private void CheckProductionScopes(DeployEnvironment env, Func<string, string> problem)
+    {
+        if (!string.Equals(env.Profile, DeployEnvironment.Production, StringComparison.Ordinal))
+            return;
+        var ecs = string.Equals(env.Target, DeployEnvironment.Aws, StringComparison.Ordinal);
+        foreach (var (service, entry) in Services)
+        {
+            if (
+                entry.Egress is null
+                && ecs
+                && !env.AcceptUnenforced.Contains(
+                    DeployEnvironment.EgressLimit,
+                    StringComparer.Ordinal
+                )
+            )
+                throw new InvalidOperationException(
+                    problem(
+                        $"service '{service}' can reach any host, and aws (ECS Fargate) cannot limit a service's "
+                            + "egress. The production profile refuses that. List "
+                            + $"\"{DeployEnvironment.EgressLimit}\" under the environment's \"acceptUnenforced\" to "
+                            + "deploy it open, or deploy it with \"target\": \"kubernetes\" on EKS and give it "
+                            + "\"egress\"."
+                    )
+                );
+            if (entry.Egress is null && !ecs)
+                throw new InvalidOperationException(
+                    problem(
+                        $"service '{service}' names no egress, so it could reach any host. The production profile "
+                            + "refuses that. Give it \"egress\": [] to allow only the deployment's own database "
+                            + "and broker, or list the domains it reaches."
+                    )
+                );
+            if (entry.Secrets is null && Secrets.Count > 0)
+                throw new InvalidOperationException(
+                    problem(
+                        $"service '{service}' names no secrets, so it would be given every secret the file lists. "
+                            + "The production profile refuses that. Give it \"secrets\" with the names it reads, "
+                            + "or [] for none."
+                    )
+                );
+        }
     }
 
     private void CheckSettings(DeployEnvironment env, Func<string, string> problem)

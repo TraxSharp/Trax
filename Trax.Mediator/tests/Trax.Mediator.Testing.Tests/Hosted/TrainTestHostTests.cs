@@ -7,7 +7,8 @@ using Trax.Effect.Enums;
 
 /// <summary>
 /// A train's container built in one statement: the test's registrations reach the train, a configuration after Trax
-/// replaces what came before it, each run is recorded with its input, and a builder builds once.
+/// replaces what came before it, each run is recorded with its input, a builder builds once, and what the host refuses
+/// at startup the builder refuses too.
 /// </summary>
 [TestFixture]
 public class TrainTestHostTests
@@ -60,5 +61,68 @@ public class TrainTestHostTests
         await using var host = builder.Build();
 
         FluentActions.Invoking(builder.Build).Should().Throw<InvalidOperationException>();
+    }
+
+    [Test]
+    public void A_train_the_host_refuses_at_startup_is_refused_when_built()
+    {
+        // GreetJunction needs a Greeter, and nothing registers one: the host's chain check refuses this at startup.
+        var build = () => TrainTestHost.For<IGreetTrain>().Build();
+
+        build
+            .Should()
+            .Throw<Trax.Core.Exceptions.TrainException>()
+            .WithMessage("*registered trains cannot run*GreetJunction*Greeter*");
+    }
+
+    [Test]
+    public async Task Another_train_of_the_assembly_that_the_test_does_not_wire_is_not_checked()
+    {
+        // FarewellTrain needs a Farewell, which this test does not register: the host's start checks it, not this test.
+        var build = () =>
+            TrainTestHost.For<IGreetTrain>(s => s.AddSingleton(new Greeter("Hello"))).Build();
+
+        await using var host = build.Should().NotThrow().Subject;
+        FluentActions
+            .Invoking(() => TrainTestHost.For<IFarewellTrain>().Build())
+            .Should()
+            .Throw<Trax.Core.Exceptions.TrainException>()
+            .WithMessage("*FarewellJunction*Farewell*");
+    }
+
+    [Test]
+    public void A_singleton_that_captures_a_scoped_service_is_refused_when_built()
+    {
+        var build = () =>
+            TrainTestHost
+                .For<IGreetTrain>(s =>
+                {
+                    s.AddSingleton(new Greeter("Hello"));
+                    s.AddScoped<ScopedClock>();
+                    s.AddSingleton<CapturesTheClock>();
+                })
+                .Build();
+
+        build.Should().Throw<AggregateException>().WithMessage("*Cannot consume scoped service*");
+    }
+
+    [Test]
+    public async Task An_authorized_train_runs_through_the_bus_without_an_authorization_service()
+    {
+        // The bus authorizes nothing; the API host that does registers its own service. The test host has no API.
+        await using var host = TrainTestHost
+            .For<IGreetTrain>(s => s.AddSingleton(new Greeter("Hello")))
+            .Build();
+
+        var output = await host.Bus.RunAsync<GreetOutput>(new GreetInput("Ada"));
+
+        output.Greeting.Should().Be("Hello, Ada");
+    }
+
+    private sealed class ScopedClock;
+
+    private sealed class CapturesTheClock(ScopedClock clock)
+    {
+        public ScopedClock Clock { get; } = clock;
     }
 }

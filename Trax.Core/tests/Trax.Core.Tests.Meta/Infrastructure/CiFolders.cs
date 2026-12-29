@@ -35,6 +35,20 @@ internal static class CiFolders
             .Order(StringComparer.Ordinal)
             .ToList();
 
+    /// <summary>
+    /// Each folder whose entry has an <c>adr</c> block, with the corpus it names
+    /// (<c>adr-root</c>, relative to the folder): the corpora CI's <c>adr-guard</c> job checks.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> AdrRoots =>
+        Entries("packages")
+            .Where(entry => entry.TryGetProperty("adr", out _))
+            .ToDictionary(
+                Folder,
+                entry =>
+                    entry.GetProperty("adr").GetProperty("adr-root").GetString() ?? string.Empty,
+                StringComparer.Ordinal
+            );
+
     private static IEnumerable<JsonElement> Entries(string key) =>
         Packages.RootElement.GetProperty(key).EnumerateArray();
 

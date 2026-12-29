@@ -40,6 +40,11 @@ internal static class RepoRoot
     /// </summary>
     public static bool IsPublished(string relative) =>
         !string.Equals(System.IO.Path.GetFileName(relative), "README.md", StringComparison.Ordinal)
+        && !string.Equals(
+            System.IO.Path.GetFileName(relative),
+            "AGENTS.md",
+            StringComparison.Ordinal
+        )
         && !relative.StartsWith("adr/", StringComparison.Ordinal)
         && !relative.StartsWith(".claude/", StringComparison.Ordinal)
         && !relative.StartsWith("skills/", StringComparison.Ordinal)

@@ -40,7 +40,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `subjectKey` or `confirmedAt` on work queue reads | central `docs/0019` and `docs/0018` |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Thirty-seven name `api`, three of them superseded. Among them: executable guards, the
+index lists them by folder. Among those that name `api`: executable guards, the
 dependency direction, the three test conventions, the canonical train name being the
 interface FullName, the documentation lints, feature-package tables shipping in the core
 provider migration set, the public API baseline, test frameworks staying out of shipped
@@ -68,7 +68,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards and validators
 
@@ -90,6 +90,15 @@ not to record. The format is
   `TraxSchemaHardening.Apply`.
 - `HttpContextAssignmentSitesTests` refuses any assignment to `IHttpContextAccessor.HttpContext`
   outside `DetachedTrainRun.cs`: the holder is shared by every operation on a socket.
+- `OutOfTrainTerminalWritesTests`, shared with Trax.Effect, Trax.Mediator and Trax.Scheduler:
+  every Failed/Cancelled write outside a train is listed with the file that publishes it, and
+  `FailureReason`/`StackTrace` is written outside `Metadata` only as a literal, a variable or an
+  `AddException`-produced value. Both lists are empty here: run state changes go through
+  Trax.Scheduler's `OperationsService`.
+- `HostSuppliedServicesAreTryAddedTests`, shared with Trax.Effect, Trax.Mediator and Trax.Scheduler:
+  a default for a service the host is documented to supply itself is registered with `TryAdd`, so a
+  host's own registered first is kept; `AddTraxApi`'s replacement of the principal provider is the
+  one listed overwrite.
 - `ReplayCacheTwinsTests` keeps `InvalidationReplayCache` the same code as Trax.Effect's
   `BroadcastReplayCache`.
 - `SignatureComparisonTests` requires every file in this folder or upstream that computes an HMAC

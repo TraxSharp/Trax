@@ -61,6 +61,7 @@ public class KubernetesSandboxBackendTests
     /// <summary>Root removes a read-only directory anyway; CI runs the tests as a normal user.</summary>
     private static void AsANormalUser()
     {
+        // ci-skip-allowed: CI runs the tests as a normal user on Linux, so it runs there.
         if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
             Assert.Ignore(
                 "Only a process without root's override can find a directory it cannot empty."

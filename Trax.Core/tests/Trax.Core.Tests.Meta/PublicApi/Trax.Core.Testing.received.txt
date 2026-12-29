@@ -62,6 +62,7 @@ namespace Trax.Core.Testing.Guards
         public static Trax.Core.Testing.GuardResult NoFixedDelays(Trax.Core.Testing.ArchitectureGuardOptions options) { }
         public static Trax.Core.Testing.GuardResult NoIgnoreAttribute(Trax.Core.Testing.ArchitectureGuardOptions options) { }
         public static Trax.Core.Testing.GuardResult NoLegacyAsserts(Trax.Core.Testing.ArchitectureGuardOptions options) { }
+        public static Trax.Core.Testing.GuardResult NoSkipUnderCi(Trax.Core.Testing.ArchitectureGuardOptions options) { }
         public static Trax.Core.Testing.GuardResult NoUnsynchronisedAssertAfterStart(Trax.Core.Testing.ArchitectureGuardOptions options) { }
     }
     public static class RepoConventionGuards

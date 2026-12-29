@@ -42,7 +42,7 @@ maps each lexicon line to the builder call it stands for.
 3. **Does a state run work.** A state that invokes a train needs Postgres or SQLite (not InMemory),
    `AddJunctionProgress()`, `AddMediator(...)`, and a scheduler on this host or one sharing the database. Without a
    scheduler the run stays queued and no outcome arrives; the host does not check. Neither template is ready as
-   generated. Start from `trax-hub`, which has the mediator, the scheduler and `AddJunctionProgress()`; add
+   generated. Start from `trax-hub`, which has the mediator, the scheduler and `RecordRuns()` (junction progress included); add
    `Trax.StateMachine.Persistence` and `AddStateMachines(...)` before `AddMediator(...)`, and swap `UseInMemory()`
    for `UsePostgres(...)` or `UseSqlite(...)` (`Trax.Effect.Data.Postgres` or `.Sqlite`). The host refuses to start
    a machine that invokes trains on InMemory. `trax-api` has the mediator but no scheduler and no junction progress,
@@ -254,6 +254,9 @@ solution root, written one machine per run:
 trax machine generate --assembly <dll> --machine <Namespace.RunMachine> --ir-out machines/run --corpus-out machines/run
 ```
 
+`trax machine new <id> --output Machines/<Name> --namespace <App>.Machines` scaffolds a first machine file to start
+from. `trax machine show --assembly <dll> --machine <Namespace.RunMachine>` prints its states and edges, with
+`--format mermaid` for a diagram; show it to the user when they review the design.
 `--machine` takes the machine's full type name. It may be left out only while the assembly holds one machine; with
 two or more the command names them and exits 1. Commit what it writes, embed the corpus, and run `trax machine
 check` with the same arguments in CI, once per machine. The frontend's twin comes from

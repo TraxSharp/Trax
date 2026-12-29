@@ -19,7 +19,7 @@ import type {
   StreamEndReason,
   StreamMessage,
 } from '../server/serverController';
-import { createMachineExecutor, isContext, isDueAt, isRevision, machineField, withoutNulls, type MachineDocument } from './machines';
+import { createMachineExecutor, isContext, isDueAt, isDueAtKnown, isRevision, knownDueAt, machineField, withoutNulls, type MachineDocument } from './machines';
 import { createSnapshotClient, requireDelays, type HttpExecutorOptions, type SnapshotOutput } from './transport';
 
 /** What a subscription delivers: one GraphQL result per event, as graphql-ws hands it to a sink. */
@@ -207,6 +207,7 @@ interface MachineChange {
   state?: string | null;
   context?: Record<string, unknown> | null;
   dueAt?: string | null;
+  dueAtKnown?: boolean | null;
   gone?: boolean | null;
   reload?: boolean | null;
   problem?: { code: ProblemCode; message: string } | null;
@@ -220,6 +221,7 @@ const isPushedSnapshot = (
   typeof change.state === 'string' &&
   isRevision(change.revision) &&
   isDueAt(change.dueAt) &&
+  isDueAtKnown(change.dueAtKnown) &&
   (change.context == null || isContext(change.context));
 
 const problemOf = (problem: { code: ProblemCode; message: string }): ServerProblem => ({
@@ -460,8 +462,9 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
             const problem: unknown = change.problem;
             if (problem != null && (!isContext(problem) || typeof problem.code !== 'string'))
               return deliver({ type: 'reconnected' });
-            // A rowId is a whole number, as a host serves a GraphQL Long, or null.
-            if (change.rowId != null && !Number.isInteger(change.rowId)) return deliver({ type: 'reconnected' });
+            // A rowId is a whole number, as a host serves a GraphQL Long, or null; past 2^53 - 1 a double does not
+            // tell it from its neighbours, so no host's rowId reads as one.
+            if (change.rowId != null && !Number.isSafeInteger(change.rowId)) return deliver({ type: 'reconnected' });
             if (change.problem) {
               if (change.problem.code === CLIENT_OUTDATED) deliver(OUTDATED);
               else if (change.problem.code === NOT_FOUND) deliver({ type: 'gone', notFound: true, reason: 'completed' });
@@ -487,7 +490,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
                 revision: change.revision,
                 state: change.state,
                 context,
-                dueAt: change.dueAt,
+                dueAt: knownDueAt(change),
               },
             });
           },
@@ -506,7 +509,7 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
 
     // Subscribes again after a delay. A socket whose subscribe throws (one the page disposed) has no stream to follow:
     // the stream ends as failed rather than throwing from a timer.
-    const reopen = () => {
+    const guarded = (again: boolean) => {
       try {
         open();
       } catch (error) {
@@ -516,13 +519,15 @@ export function createMachineServer(endpoint: string, options: MachineServerOpti
         onMessage({
           type: 'ended',
           code: ClientProblemCode.TransportError,
-          message: `The stream could not be subscribed again: the socket's subscribe threw: ${said}`,
+          message: `The stream could not be subscribed${again ? ' again' : ''}: the socket's subscribe threw: ${said}`,
           reason: 'failed',
         });
       }
     };
+    const reopen = () => guarded(true);
 
-    open();
+    // The first subscribe is guarded as each later one is: a socket that throws ends the stream as failed.
+    guarded(false);
     return () => {
       wanted = false;
       for (const stop of listening) stop?.();

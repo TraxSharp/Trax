@@ -45,9 +45,10 @@ for project in Trax.Cli/src/Trax.Cli/Trax.Cli.csproj \
 done
 
 # The sample's file with a compose environment for this engine, and without its services' egress: a development
-# build of trax names no egress image. The cluster script proves the egress.
+# build of trax names no egress image. The cluster script proves the egress. The try profile, since production
+# refuses a service that names no egress.
 jq --arg engine "$ENGINE" 'del(.services[].egress)
-  | .environments = { compose: { target: "compose", engine: $engine, drainTimeout: "00:05:00" } }' \
+  | .environments = { compose: { target: "compose", engine: $engine, profile: "try", drainTimeout: "00:05:00" } }' \
   "$DIR/trax.deploy.json" > "$FILE"
 
 deploy() {

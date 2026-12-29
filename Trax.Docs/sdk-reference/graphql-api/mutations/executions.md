@@ -156,6 +156,7 @@ It is refused with `success: false`, the reason as the message, and nothing queu
 - a state machine's step started it, since only that step receives its outcome;
 - its saved input is missing, a placeholder or masked, for the reasons `requeueExecution` gives;
 - a resume of it is already queued (`"A resume of execution 100 is already queued (WorkQueue 7); a run is resumed once at a time. Nothing was queued."`);
+- a resume of it was dispatched and has not ended (`"A resume of execution 100 is already running (execution 101); a run is resumed once at a time. Nothing was queued."`);
 - a resume of it already completed, so its work is done (`"Execution 100 cannot be resumed: a resume of run 100 already completed, so its work is done. Requeue it to run it again from the top. Nothing was queued."`);
 - its train is no longer registered here, or its chain cannot be read;
 - no checkpoint it wrote lets it resume at that step: none comes before it, a step from the point

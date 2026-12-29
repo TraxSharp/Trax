@@ -9,8 +9,13 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # release.yml runs this before it cuts a version. Any event but a pull request runs every
-  # folder, so a release always tests the whole repository.
+  # The stress suites (packages.json, "ci": "weekly"), and nothing else. Their fixtures are
+  # [Explicit] and slow, so no pull request runs them; this run keeps them from rotting, and a
+  # failure shows on main's Actions tab without blocking anyone.
+  schedule:
+    - cron: '17 3 * * 0'
+  # release.yml runs this before it cuts a version. Any event but a pull request or the schedule
+  # runs every folder, so a release always tests the whole repository.
   workflow_call:
     secrets:
       CODECOV_TOKEN:
@@ -45,7 +50,7 @@ jobs:
       coverage: ${{ steps.changes.outputs.coverage }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -116,7 +121,7 @@ jobs:
       SOLUTION: ${{ matrix.package.solution }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -288,10 +293,12 @@ jobs:
           args+=($TEST_ARGS)
           if [ "$COVERAGE" = true ]; then
             include=$(cd .. && .github/scripts/coverage-include.sh "$FOLDER")
-            args+=(--collect:"XPlat Code Coverage" --results-directory ./TestResults
+            args+=(--collect:"XPlat Code Coverage"
               -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=$include")
           fi
-          dotnet test "$SOLUTION" "${args[@]}"
+          # One results directory for coverage and the TRX files the count below reads.
+          dotnet test "$SOLUTION" --logger trx --results-directory ./TestResults "${args[@]}"
+          "$GITHUB_WORKSPACE/.github/scripts/count-tests.sh" ./TestResults "$FOLDER"
       - name: Setup the current Node
         # The tests a folder's "current-node-tests" filter names drive node, and a consumer may run a newer one
         # than the build's: they run again on the newest release line, after the run on Node 24 above.
@@ -310,11 +317,7 @@ jobs:
           results="$RUNNER_TEMP/current-node-tests"
           dotnet test "$SOLUTION" --configuration Release --no-build --filter "$FILTER" \
             --logger trx --results-directory "$results"
-          ran=$(find "$results" -name '*.trx' -exec cat {} + | { grep -o '<UnitTestResult ' || true; } | wc -l)
-          if [ "$ran" -eq 0 ]; then
-            echo "::error::The current-node-tests filter '$FILTER' matched no test."
-            exit 1
-          fi
+          "$GITHUB_WORKSPACE/.github/scripts/count-tests.sh" "$results" "The current-node-tests filter '$FILTER'"
           echo "$ran test(s) ran on the current Node."
       - name: Upload coverage results
         if: matrix.package.coverage
@@ -383,7 +386,7 @@ jobs:
       - name: Harden runner
         # The dotnet job's list, less what only another folder's tests reach. chromium and the
         # system libraries it needs come from Playwright's CDN and the Ubuntu archive.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -482,6 +485,7 @@ jobs:
         env:
           COVERAGE: ${{ matrix.suite.coverage }}
           TEST_ARGS: ${{ matrix.suite['test-args'] }}
+          SUITE: ${{ matrix.suite.name }}
         run: |
           args=(--configuration Release --no-build)
           # Word splitting is the point: TEST_ARGS is a list of flags from packages.json.
@@ -489,10 +493,12 @@ jobs:
           args+=($TEST_ARGS)
           if [ "$COVERAGE" = true ]; then
             include=$(cd "$GITHUB_WORKSPACE" && .github/scripts/coverage-include.sh "$FOLDER")
-            args+=(--collect:"XPlat Code Coverage" --results-directory ./TestResults
+            args+=(--collect:"XPlat Code Coverage"
               -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=$include")
           fi
-          dotnet test "$PROJECT" "${args[@]}"
+          # One results directory for coverage and the TRX files the count below reads.
+          dotnet test "$PROJECT" --logger trx --results-directory ./TestResults "${args[@]}"
+          "$GITHUB_WORKSPACE/.github/scripts/count-tests.sh" ./TestResults "$SUITE"
       - name: Upload coverage results
         if: matrix.suite.coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -554,7 +560,7 @@ jobs:
         package: ${{ fromJSON(needs.changes.outputs.coverage) }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -602,7 +608,7 @@ jobs:
         package: ${{ fromJSON(needs.changes.outputs.adr) }}
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -651,7 +657,7 @@ jobs:
         working-directory: Trax.Website
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -702,7 +708,7 @@ jobs:
         working-directory: Trax.Api/src/Trax.Api.Dashboard/ClientApp
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -781,7 +787,7 @@ jobs:
       CLIENT: Trax.Samples/samples/Recovery/Trax.Samples.Recovery.Client
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -872,6 +878,84 @@ jobs:
             --tools-dir "$RUNNER_TEMP/engine" --documents 'src/graphql/*.graphql' --check) \
             || { echo "::error::The Recovery page's generated client is out of date. Regenerate it with the commands in Trax.Samples/samples/Recovery/README.md and commit the result."; exit 1; }
 
+  # The ChatService sample's page, its own npm project: typechecked and built. It has no lint or
+  # test scripts of its own; Dependabot bumps it with the other npm projects, so this is what
+  # catches a bump that breaks it.
+  chatservice-client:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.folders), 'Trax.Samples')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      CLIENT: Trax.Samples/samples/ChatService/Trax.Samples.ChatService.Client
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            registry.npmjs.org:443
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install (locked, no install scripts)
+        working-directory: ${{ env.CLIENT }}
+        run: npm ci --ignore-scripts
+      - name: Build
+        # tsc -b typechecks it, then vite builds it.
+        working-directory: ${{ env.CLIENT }}
+        run: npm run build
+
+  # The trax-hints VS Code extension in Trax.Core/plugins/vscode, compiled. It is not published from
+  # here; this keeps a Dependabot bump of its TypeScript or VS Code types from breaking it unseen.
+  trax-hints:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.folders), 'Trax.Core')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PLUGIN: Trax.Core/plugins/vscode/trax-hints
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
+        with:
+          egress-policy: block
+          disable-telemetry: true
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            release-assets.githubusercontent.com:443
+            objects.githubusercontent.com:443
+            registry.npmjs.org:443
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install (locked, no install scripts)
+        working-directory: ${{ env.PLUGIN }}
+        run: npm ci --ignore-scripts
+      - name: Compile
+        working-directory: ${{ env.PLUGIN }}
+        run: npm run compile
+
   # The StateMachine sample's page (Trax.Samples/samples/StateMachine/web), its own npm project on
   # the client `trax client` generated from the host. It builds the engine from
   # Trax.StateMachine/ts/src, as the Recovery page does. Besides its build, it exports the host's
@@ -888,7 +972,7 @@ jobs:
       WEB: Trax.Samples/samples/StateMachine/web
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -968,7 +1052,7 @@ jobs:
       WEB: Trax.Samples/samples/CheckIn/Trax.Samples.CheckIn.Web
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1056,7 +1140,7 @@ jobs:
       WEB: Trax.Samples/samples/Board/Trax.Samples.Board.Client
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1153,7 +1237,7 @@ jobs:
         working-directory: Trax.StateMachine/ts
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1213,7 +1297,7 @@ jobs:
         working-directory: Trax.StateMachine/rust
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1305,7 +1389,7 @@ jobs:
         # The suite job's .NET list; the k3s installer and binary from GitHub; the registries the images come
         # from: Docker Hub for k3s's own images, Postgres, RabbitMQ and the local registry, MCR for the ASP.NET base image;
         # Alpine's packages for the egress image, and api.github.com, the domain the held hub is let reach.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1332,6 +1416,7 @@ jobs:
             mcr.microsoft.com:443
             *.data.mcr.microsoft.com:443
             dl-cdn.alpinelinux.org:443
+            cdn.alpinelinux.org:443
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -1381,7 +1466,7 @@ jobs:
         working-directory: Trax.Egress
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1397,6 +1482,7 @@ jobs:
             docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             dl-cdn.alpinelinux.org:443
+            cdn.alpinelinux.org:443
             azure.archive.ubuntu.com:80
             azure.archive.ubuntu.com:443
             *.ec2.archive.ubuntu.com:80
@@ -1513,7 +1599,7 @@ jobs:
     steps:
       - name: Harden runner
         # The .NET install and NuGet, and MCR for the ASP.NET image the escape image and the holder use.
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1569,7 +1655,9 @@ jobs:
           digest() { podman image inspect --format '{{.Digest}}' "$1"; }
           {
             echo "TRAX_SANDBOX_IMAGE=localhost/trax-sandbox-escape@$(digest localhost/trax-sandbox-escape:test)"
-            echo "TRAX_SANDBOX_HOLDER_IMAGE=mcr.microsoft.com/dotnet/aspnet@$(digest mcr.microsoft.com/dotnet/aspnet:10.0)"
+            # The holder is the image the escape image builds on, by the digest its Containerfile pins.
+            base=$(sed -n 's/^FROM //p' Trax.Scheduler/tests/Trax.Scheduler.Sandbox.Image/Containerfile)
+            echo "TRAX_SANDBOX_HOLDER_IMAGE=${base%%:*}@${base##*@}"
           } >>"$GITHUB_ENV"
       - name: Run the escape suite under crun
         env:
@@ -1593,7 +1681,7 @@ jobs:
       contents: read
     steps:
       - name: Harden runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab  # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c  # v2.24.1
         with:
           egress-policy: block
           disable-telemetry: true
@@ -1622,7 +1710,7 @@ jobs:
   # The coverage upload is not among them: it is information, and it never fails a run.
   result:
     name: CI result
-    needs: [changes, dotnet, suite, adr-guard, website, api-dashboard, recovery-client, statemachine-client, checkin-web, board-client, state-machine, state-machine-rust, deploy-cluster, egress, sandbox-escape, release-tooling]
+    needs: [changes, dotnet, suite, adr-guard, website, api-dashboard, recovery-client, chatservice-client, trax-hints, statemachine-client, checkin-web, board-client, state-machine, state-machine-rust, deploy-cluster, egress, sandbox-escape, release-tooling]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2

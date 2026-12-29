@@ -72,7 +72,7 @@ public partial class DeployPodmanTests
 
     private static DeployFile Production(params string[] accepted)
     {
-        var file = File_();
+        var file = DeployProductionScopesTests.Scoped(File_());
         var env = file.Environments["home"];
         env.Profile = DeployEnvironment.Production;
         env.Database = new DeployEnvironmentDatabase { Secret = "orders-db", Key = "OrdersDb" };

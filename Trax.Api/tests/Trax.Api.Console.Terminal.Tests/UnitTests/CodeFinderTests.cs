@@ -219,6 +219,7 @@ public class CodeFinderTests
     {
         if (OperatingSystem.IsWindows())
         {
+            // ci-skip-allowed: Unix file modes only; CI runs Linux, so it runs there.
             Assert.Ignore("Unix file modes.");
             return;
         }
@@ -253,6 +254,7 @@ public class CodeFinderTests
     {
         if (OperatingSystem.IsWindows())
         {
+            // ci-skip-allowed: Unix file modes only; CI runs Linux, so it runs there.
             Assert.Ignore("Unix file modes.");
             return;
         }

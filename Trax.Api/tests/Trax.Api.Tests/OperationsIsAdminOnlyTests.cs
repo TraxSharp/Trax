@@ -366,7 +366,7 @@ public class OperationsIsAdminOnlyTests
     }
 
     // The documents in the dashboard's graphql folder, one operation per file, which its generated client sends.
-    private static IEnumerable<string> DashboardDocuments()
+    internal static IEnumerable<string> DashboardDocuments()
     {
         var folder = System.IO.Path.Combine(
             RepoFolder("Trax.Api"),
@@ -386,7 +386,7 @@ public class OperationsIsAdminOnlyTests
 
     // The whole operations surface: both halves of the namespace, the machine instance feed it carries, and the
     // persisted-operation package, so a field it grafted onto operations would be caught.
-    private static async Task<ISchemaDefinition> FullSchemaAsync()
+    internal static async Task<ISchemaDefinition> FullSchemaAsync()
     {
         var services = new ServiceCollection();
         services.AddSingleton<TraxMarker>();
@@ -414,7 +414,7 @@ public class OperationsIsAdminOnlyTests
         }
     }
 
-    private static string RepoFolder(string name)
+    internal static string RepoFolder(string name)
     {
         for (
             var dir = new DirectoryInfo(AppContext.BaseDirectory);

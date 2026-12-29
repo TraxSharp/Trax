@@ -195,6 +195,7 @@ public class CheckpointWriteTests(CheckpointStoreKind store)
         DirtyMode dirty
     )
     {
+        // ci-skip-allowed: the case does not exist for the InMemory store.
         if (dirty == DirtyMode.OpenTransaction && store == CheckpointStoreKind.InMemory)
             Assert.Ignore("The InMemory provider has no transactions to leave open.");
 

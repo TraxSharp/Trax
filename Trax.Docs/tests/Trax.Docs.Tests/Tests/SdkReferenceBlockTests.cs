@@ -43,6 +43,8 @@ public partial class SdkReferenceBlockTests
     private static readonly HashSet<string> ExemptFiles = new(StringComparer.Ordinal)
     {
         "README.md",
+        // The folder's entry point for contributors and their agents, not a published page.
+        "AGENTS.md",
         "index.md",
         "sdk-reference.md",
         "reference.md",

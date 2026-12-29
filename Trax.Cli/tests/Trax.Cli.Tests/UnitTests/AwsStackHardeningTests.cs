@@ -247,7 +247,8 @@ public class AwsStackHardeningTests
     [Test]
     public void A_task_role_is_assumed_only_by_ecs_for_this_account_and_the_execution_role_keeps_its_documented_trust()
     {
-        var runtime = Templates().Runtime;
+        // The shared execution role exists only while a service names no secrets, which production refuses.
+        var runtime = Try().Runtime;
 
         var trust = Properties(runtime, "HubTaskRole")["AssumeRolePolicyDocument"]
             .NotNull()["Statement"]

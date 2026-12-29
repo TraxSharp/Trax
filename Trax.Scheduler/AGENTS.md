@@ -42,7 +42,7 @@ if your work contradicts one, say so rather than silently overriding it.
 | `SandboxRuntime`, the startup canary, or the escape suite | [0022](./docs/adr/0022-a-sandbox-runs-in-a-kata-microvm-proved-by-a-startup-canary.md), Kata by default, gVisor only by name, and the launcher does not start until a canary proves isolation |
 
 Decisions binding more than one folder live in the central corpus at `Trax.Docs/adr/`, whose
-index lists them by folder. Forty-four name `scheduler`, three of them superseded. Besides the repository-wide conventions and
+index lists them by folder. Of those that name `scheduler`, besides the repository-wide conventions and
 `0016` to `0020`, `0022` and `0041` (routed above), `0007` (the canonical train name is the
 interface FullName) is the one this folder touches most, since it is the string stored in
 `work_queue.train_name` and the one a remote run puts on the wire. The wire is lenient about
@@ -66,7 +66,7 @@ request that changes it or a folder upstream of it.
 
 Step 1 is the only one you have to remember, because no test can detect a decision you chose
 not to record. The format is
-[`.claude/skills/recording-decisions/ADR-FORMAT.md`](./.claude/skills/recording-decisions/ADR-FORMAT.md).
+[`.claude/skills/recording-decisions/ADR-FORMAT.md`](../.claude/skills/recording-decisions/ADR-FORMAT.md).
 
 ## Guards
 
@@ -85,6 +85,8 @@ not to record. The format is
   Trax.Scheduler to the last two to check it authorizes the caller per train (`docs/0017`).
 - `InfrastructureRecordsADeployFactTests`, shared with Trax.Effect and Trax.Api: a project that
   references a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact` (`docs/0060`).
+- `OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
+- `HostSuppliedServicesAreTryAddedTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: a default for a service the host is documented to supply itself (its clock, principal provider, authorization or health service, and the like) is registered with `TryAdd`, so a host's own registered first is kept; each `Add` or `Replace` that overwrites one on purpose is listed with why.
 - `TestProjectsAreNotPackedTests` keeps every project under `tests/` unpackable, since the helper
   library `Trax.Scheduler.Tests.ArrayLogger` once reached nuget.org. The guards this folder's own ADRs name live with the suites they
 belong to rather than in `Tests.Meta`: `RemoteRunContractTests`, `HttpRunExecutorTests` and

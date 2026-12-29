@@ -77,17 +77,24 @@ project would drift from its own packages after the first bump. Templates point 
   skill, since an agent reaches a skill through that skill's table.
 - `SkillsCoverMigrationGuidesTests` holds `trax-upgrade` to every page under `migration-guides/`: a guide the skill
   does not link fails, naming the guide.
+- `SkillsMatchTheShippedSurfaceTests` holds the skills and pages to what the code ships: every `trax` command and
+  option, read from the tool's own parser, is in `reference/cli.md`; every `trax ...` line in a skill's or a page's
+  code parses against it; every command is named in some skill or listed with its reason; and every lexicon keyword,
+  read from the lexicon reader, is named in `trax-write-machines-as-features` and `reference/lexicon.md`.
 - `Trax.Docs/tools/Trax.Skills.Publish` is the stage the `Skills` workflow runs; it applies the same rules and refuses to
   write a tree that breaks one. Its tests are in `StagerTests.cs` and `SkillRulesTests.cs`.
 - `CompiledSnippetsTests.cs` and `EveryCSharpFenceIsMarkedTests.cs` in Trax.Docs.Snippets.Tests cover a skill's
   fences as they cover a page's.
 
-Not covered: nothing checks a skill's advice is right, only that its code builds and its links land, and nothing here
+Not covered: nothing checks a skill's advice is right, only that its code builds, its links land and the commands and
+keywords it names exist, and nothing here
 checks that only the approved deploy moves the `skills` branch; that is its ruleset and the `skills-deploy`
 environment.
 
 ## Changelog
 
+- **2026-12-28**: `SkillsMatchTheShippedSurfaceTests` holds the skills to the CLI's commands and options and the
+  lexicon's keywords.
 - **2026-12-08**: `SkillsAreWellFormedTests` requires the `trax` skill to route to every skill.
 - **2026-10-22**: The branch's protections are stated as settings the decision requires, not as facts, and point at
   where they are set up.

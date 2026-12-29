@@ -80,6 +80,8 @@ public partial class DeployKubernetesTests
             Settings = { ["Auth__Authority"] = "https://issuer.example.com" },
             Counts = { ["worker"] = 3 },
         };
+        if (string.Equals(profile, DeployEnvironment.Production, StringComparison.Ordinal))
+            DeployProductionScopesTests.Scoped(file);
         return file;
     }
 
@@ -594,7 +596,8 @@ public partial class DeployKubernetesTests
             """
             { "version": 1, "app": "orders",
               "services": { "hub": { "project": "Orders/Orders.csproj" } },
-              "environments": { "production": { "region": "us-west-2", "domain": "orders.example.com" } } }
+              "environments": { "production": { "region": "us-west-2", "domain": "orders.example.com",
+                "acceptUnenforced": ["egress"] } } }
             """
         );
 
@@ -610,9 +613,12 @@ public partial class DeployKubernetesTests
     {
         var file = File_();
         file.Environments["production"] = AwsStackTemplateTests.File_().Environments["production"];
+        foreach (var service in file.Services.Values)
+            service.Secrets = [.. file.Secrets];
         file.Environments["local"] = new DeployEnvironment
         {
             Target = DeployEnvironment.Compose,
+            Profile = DeployEnvironment.Try,
             Engine = DeployEnvironment.Docker,
         };
         file.Environments["staging"].Registry = "ghcr.io/acme";
@@ -713,6 +719,7 @@ public partial class DeployKubernetesTests
         file.Environments["local"] = new DeployEnvironment
         {
             Target = DeployEnvironment.Compose,
+            Profile = DeployEnvironment.Try,
             Engine = DeployEnvironment.Docker,
         };
         var path = await WriteAsync(file);

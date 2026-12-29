@@ -71,7 +71,9 @@ public static class TraxDeployExtensions
     /// <summary>
     /// Runs the host, as <c>host.RunAsync()</c> does, unless the process was started with
     /// <c>--trax-export-deploy &lt;path&gt;</c>, which runs the host's startup checks, writes its
-    /// <see cref="DeployManifest"/> to the path and returns without serving; with <c>--trax-drain [timeout]</c>, which
+    /// <see cref="DeployManifest"/> to the path and returns without serving; with <c>--trax-check</c>, which runs the
+    /// same checks and returns without serving, so a refusal ends the process non-zero with its message (see
+    /// <see cref="TraxCheck"/>); with <c>--trax-drain [timeout]</c>, which
     /// stops every host sharing the database from starting new work and waits for what is busy (see
     /// <see cref="TraxDrain"/>), or <c>--trax-resume</c>, which ends that (a drain that refuses logs why, disposes the
     /// host and throws, so the process ends non-zero whatever <c>Main</c> returns); or with <c>--trax-migrate</c>. Then
@@ -100,7 +102,8 @@ public static class TraxDeployExtensions
                 cancellationToken,
                 Environment.GetCommandLineArgs(),
                 Environment.GetEnvironmentVariable(TraxDrain.ForceVariable),
-                Environment.GetEnvironmentVariable(TraxDrain.HoldVariable)
+                Environment.GetEnvironmentVariable(TraxDrain.HoldVariable),
+                TraxCheck.Requested
             )
             .ConfigureAwait(false);
     }
@@ -113,6 +116,7 @@ public static class TraxDeployExtensions
     /// <param name="processArgs">The process's own command line, read for <c>--trax-drain</c> and <c>--trax-resume</c>.</param>
     /// <param name="forceVariable">The value of <c>TRAX_DRAIN_FORCE</c>.</param>
     /// <param name="holdVariable">The value of <c>TRAX_DRAIN_HOLD</c>.</param>
+    /// <param name="processChecks">Whether the process was started with <c>--trax-check</c>.</param>
     internal static async Task RunTraxAsync(
         this IHost host,
         string[]? args,
@@ -121,7 +125,8 @@ public static class TraxDeployExtensions
         CancellationToken cancellationToken,
         IReadOnlyList<string>? processArgs = null,
         string? forceVariable = null,
-        string? holdVariable = null
+        string? holdVariable = null,
+        bool processChecks = false
     )
     {
         var exportPath = (args is null ? null : TraxDeployExport.PathIn(args)) ?? processExportPath;
@@ -136,6 +141,12 @@ public static class TraxDeployExtensions
                     "Wrote the deploy manifest to {Path}.",
                     Path.GetFullPath(exportPath)
                 );
+            return;
+        }
+
+        if (processChecks || (args is not null && TraxCheck.RequestedIn(args)))
+        {
+            await CheckAsync(host, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -174,6 +185,18 @@ public static class TraxDeployExtensions
             logger?.LogInformation("{Context}: {Result}.", migration.ContextName, result);
         }
         logger?.LogInformation("Migration finished; this process does not serve.");
+    }
+
+    /// <summary>
+    /// Runs the startup checks of a process started with <c>--trax-check</c>. A refusal escapes, so the process ends
+    /// non-zero with its message; the host is never started.
+    /// </summary>
+    private static async Task CheckAsync(IHost host, CancellationToken cancellationToken)
+    {
+        await TraxCheck.RunAsync(host.Services, cancellationToken).ConfigureAwait(false);
+        host.Services.GetService<ILoggerFactory>()
+            ?.CreateLogger(typeof(TraxDeployExtensions))
+            .LogInformation("Every startup check passed; this process does not serve.");
     }
 
     /// <summary>

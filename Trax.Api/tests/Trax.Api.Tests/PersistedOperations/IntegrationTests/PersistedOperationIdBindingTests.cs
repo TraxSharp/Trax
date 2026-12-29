@@ -49,8 +49,7 @@ public class PersistedOperationIdBindingTests
     [OneTimeSetUp]
     public async Task OneTimeSetUp()
     {
-        if (!PostgresFixture.IsPostgresReachable())
-            Assert.Ignore("Postgres not reachable; skipping integration tests.");
+        PostgresFixture.RequireReachable();
 
         await DatabaseMigrator.Migrate(PostgresFixture.ConnectionString);
         (_host, _client, _store) = await StartAsync(requirePersisted: false);

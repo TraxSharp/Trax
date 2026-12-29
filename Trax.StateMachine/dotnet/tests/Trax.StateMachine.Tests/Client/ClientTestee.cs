@@ -333,6 +333,10 @@ public sealed class ClientTestee : IAsyncDisposable
             Machine = machine,
             Socket = socket,
             ResubscribeDelays = Delays(request["resubscribeDelays"]),
+            TerminalStreamErrors = request["terminalStreamErrors"]
+                ?.AsArray()
+                .Select(code => code.NotNull().GetValue<string>())
+                .ToList(),
         };
         if (maxResponseSize is { } max)
             serverOptions = serverOptions with { MaxResponseSize = max };

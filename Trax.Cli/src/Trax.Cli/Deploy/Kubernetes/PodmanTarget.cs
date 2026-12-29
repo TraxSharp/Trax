@@ -80,6 +80,31 @@ internal static class PodmanTarget
     public static string PlaySecret(string file, string secretPath) =>
         $"{Flock} {SecretLockPath(secretPath)} {Podman} kube play --replace {file}";
 
+    /// <summary>
+    /// Refuses a path the units and the printed install commands could not hold as written. Both put it unquoted on a
+    /// systemd command line and a shell one, where whitespace splits it and a quote, <c>$</c>, <c>%</c> or <c>\</c>
+    /// changes what it says.
+    /// </summary>
+    internal static void RefuseUnsafePaths(string directory, string secretPath)
+    {
+        RefuseUnsafePath(directory, "deploy directory");
+        RefuseUnsafePath(secretPath, "Secrets file (under XDG_CONFIG_HOME, or ~/.config)");
+    }
+
+    private static void RefuseUnsafePath(string path, string what)
+    {
+        var bad = path.FirstOrDefault(c =>
+            !(char.IsAsciiLetterOrDigit(c) || "/._-+@,:=~".Contains(c, StringComparison.Ordinal))
+        );
+        if (bad != default)
+            throw new InvalidOperationException(
+                $"The podman runtime puts its {what}, {path}, unquoted on systemd and shell command lines, so it "
+                    + "may hold only letters, digits and / . _ - + @ , : = ~. It has "
+                    + (char.IsWhiteSpace(bad) ? "whitespace" : $"'{bad}'")
+                    + ". Move the project, or set XDG_CONFIG_HOME, to a path without it."
+            );
+    }
+
     public static PodmanStack Render(
         DeployFile file,
         string environment,
@@ -91,6 +116,7 @@ internal static class PodmanTarget
         string isolate = StrictIsolation
     )
     {
+        RefuseUnsafePaths(directory, secretPath);
         var env = PodmanEnvironment(file, environment);
         var cluster = KubernetesTarget.Render(file, environment, exports, tag, eks: null, force);
         var stack = file.StackName(environment);

@@ -29,6 +29,7 @@ public class KubernetesEscapeTests : EscapeSuite
 
     protected override Task StartLauncherAsync()
     {
+        // ci-skip-allowed: CI has no cluster; the suite runs by hand against one.
         if (string.IsNullOrEmpty(Url) || string.IsNullOrEmpty(KeyText))
             Assert.Ignore(
                 "The cluster escape suite needs a launcher on a cluster: set TRAX_SANDBOX_LAUNCHER_URL "

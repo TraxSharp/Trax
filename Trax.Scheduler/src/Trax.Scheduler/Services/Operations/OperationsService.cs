@@ -581,6 +581,25 @@ public partial class OperationsService : IOperationsService
                 Message: QueuedResumeRefusal(metadataId, entry)
             );
 
+        // A resume that was dispatched and has not ended is doing the run's remaining work now.
+        // The resumed run refuses to carry on beside one in progress as it starts, which decides
+        // a race with this check (Trax.Docs/adr/0047).
+        var running = await db
+            .Metadatas.AsNoTracking()
+            .Where(m =>
+                m.ResumeFrom == metadataId
+                && (m.TrainState == TrainState.Pending || m.TrainState == TrainState.InProgress)
+            )
+            .Select(m => (long?)m.Id)
+            .FirstOrDefaultAsync(ct)
+            .ConfigureAwait(false);
+
+        if (running is { } run)
+            return new OperationResult(
+                Success: false,
+                Message: RunningResumeRefusal(metadataId, run)
+            );
+
         // A resume that completed did the run's remaining work; resuming it again would do it
         // twice. The resumed run checks this too as it starts (Trax.Docs/adr/0047).
         if (
@@ -656,6 +675,13 @@ public partial class OperationsService : IOperationsService
         )
         + (entry is { } id ? string.Create(CultureInfo.InvariantCulture, $" (WorkQueue {id})") : "")
         + "; a run is resumed once at a time. Nothing was queued.";
+
+    /// <summary>The reason a second resume of one run is refused while the first is running.</summary>
+    internal static string RunningResumeRefusal(long metadataId, long run) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"A resume of execution {metadataId} is already running (execution {run}); a run is "
+        ) + "resumed once at a time. Nothing was queued.";
 
     /// <summary>The reason a run whose resume already completed is refused another.</summary>
     internal static string CompletedResumeRefusal(long metadataId) =>

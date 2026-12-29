@@ -1,6 +1,6 @@
 ---
 name: trax-deploy
-description: Use when deploying or running a Trax app anywhere but a developer's machine, or preparing one to be. Covers trax deploy (init, plan, secret, status, logs, destroy), trax.deploy.json (services, count, settings, secrets, environments), the compose, aws and kubernetes targets (podman, docker, ECS, EKS, Quadlet), container images without a Dockerfile, --trax-export-deploy and the DeployManifest, RunTraxAsync, --trax-migrate, TRAX_MIGRATIONS=skip and MigrateOnDeploy, the drain before a rollout and --force, per-service egress lists, health probes, scaling hubs and workers, secrets and signing keys, proxies and load balancers, serving the operations console in production, and the startup refusals a host meets outside Development.
+description: Use when deploying or running a Trax app anywhere but a developer's machine, or preparing one to be. Covers trax deploy (init, plan, secret, status, logs, destroy, and --json for plan and status), trax.deploy.json (services, count, settings, secrets, each service's egress and secrets, acceptUnenforced, environments), the compose, aws and kubernetes targets (podman, docker, ECS, EKS, Quadlet), container images without a Dockerfile, --trax-export-deploy and the DeployManifest, RunTraxAsync, --trax-check before a deploy, --trax-migrate, TRAX_MIGRATIONS=skip and MigrateOnDeploy, the drain before a rollout and --force, per-service egress lists, health probes, scaling hubs and workers, secrets and signing keys, proxies and load balancers, serving the operations console in production, and the startup refusals a host meets outside Development.
 metadata:
   internal: true
 ---
@@ -63,23 +63,31 @@ the honest fix is to open something, ask the user.
 
 3. **What each service may reach.** A service's `egress` lists the domains it may call; with it, the service
    reaches those, the deployment's own Postgres and RabbitMQ, and nothing else (no instance metadata, no LAN). A
-   service without `egress` is left open, so ask the user for each service's list rather than leaving it out:
+   service without `egress` is left open under the `try` profile and refused under `production`, naming the
+   service. `trax deploy init` writes `"egress": []` for each service; ask the user for each service's list rather
+   than deleting the key:
 
    ```json
    "services": {
-     "hub": { "project": "Orders/Orders.csproj", "egress": ["login.example.com"] },
-     "worker": { "project": "Orders.Worker/Orders.Worker.csproj", "egress": [] }
+     "hub": { "project": "Orders/Orders.csproj", "egress": ["login.example.com"], "secrets": ["Auth__ClientSecret"] },
+     "worker": { "project": "Orders.Worker/Orders.Worker.csproj", "egress": [], "secrets": [] }
    }
    ```
 
    A hub that checks JWTs lists the host in its `Auth__Authority`, where its signing keys come from. An empty list
    allows only the deployment's own services. Entries are domains, reached over TLS on 443 or on the port after
-   them; no wildcard, scheme, path or address. The `aws` target refuses `egress` (Fargate gives a task no
-   `NET_ADMIN`); use `kubernetes` on EKS for a held service. Under `compose` a held service runs one copy, so a
+   them; no wildcard, scheme, path or address. The `aws` target refuses `egress`, even `[]` (Fargate gives a task no
+   `NET_ADMIN`), so `init` writes none there, and a `production` aws environment is refused until it lists
+   `"acceptUnenforced": ["egress"]`, which says in the file that its services can reach any host. Ask the user
+   before adding it; use `kubernetes` on EKS for a held service. Under `compose` a held service runs one copy, so a
    `count` above 1 on it is refused. The app must not run as uid 61000, which the rules let out: give its image a
    numeric `ContainerUser` other than that.
    [Egress](https://traxsharp.net/docs/reference/cli#egress) has every rule and
    [the egress image](https://traxsharp.net/docs/reference/egress-image) what holds it.
+4. **Which secrets each service reads.** A service's `secrets` names the entries of the top-level `secrets` it is
+   given (`[]` for none). Without it the service gets every one, so under `production` a service with no `secrets`
+   key is refused whenever the file lists any secrets. `init` writes `[]` for each service; add only what the host
+   reads.
 
 ## Get the host ready
 
@@ -88,8 +96,9 @@ Do these before the first `trax deploy`. Each one is a refusal or a ten-minute t
 1. **End every host with `RunTraxAsync`**, workers included:
 
    ```csharp fragment
+   builder.Services.AddTraxHealthChecks().AddTraxHealthCheck(tags: "ready");
    var app = builder.Build();
-   app.MapHealthChecks("/trax/health");
+   app.MapTraxHealthChecks();
    await app.RunTraxAsync(args);
    ```
 
@@ -102,11 +111,13 @@ Do these before the first `trax deploy`. Each one is a refusal or a ten-minute t
 2. **Keep runs in Postgres** when `ConnectionStrings:Trax` is set
    ([Switch a template to Postgres](https://traxsharp.net/docs/reference/switch-a-template-to-postgres)). Every
    target refuses a host on SQLite or in memory.
-3. **Map a health check on the API host.** AWS refuses an API without one. Kubernetes gives a service readiness and
-   liveness probes on the **first** endpoint `MapHealthChecks` mapped under its default name, the same path for
-   both, so map the one an orchestrator should restart on first. A renamed endpoint is not reported, and gets no
-   probes. A scheduler host also adds `AddTraxSchedulerLiveness()`
-   ([Scheduler liveness](https://traxsharp.net/docs/scheduler/health-and-liveness)).
+3. **Map a health check on the API host.** AWS refuses an API without one. `AddTraxHealthChecks()` and
+   `MapTraxHealthChecks()`, on the hub and on a worker, serve `/health/live` (the scheduler's liveness on a hub, the
+   process answering on a worker) and `/health/ready` (what is tagged `ready`), anonymous and status only
+   ([AddTraxHealthChecks](https://traxsharp.net/docs/sdk-reference/scheduler-api/add-trax-health-checks)).
+   Kubernetes gives a service readiness and liveness probes on the **first** endpoint `MapHealthChecks` mapped under
+   its default name, the same path for both, which with `MapTraxHealthChecks()` is `/health/live`. A renamed endpoint
+   is not reported, and gets no probes.
 4. **Replace the demo credentials and the console's posture** as
    [Prepare a template for deployment](https://traxsharp.net/docs/reference/prepare-a-template-for-deployment)
    says: register real keys or JWT auth first, then remove the `IsDevelopment()` check with the demo keys gone
@@ -115,7 +126,11 @@ Do these before the first `trax deploy`. Each one is a refusal or a ten-minute t
    Production with a placeholder for each listed name and nothing else, so an unlisted value the host requires
    makes the export fail. Startup code of your own that opens a database or calls out must skip when
    `TraxDeployExport.Requested` is true; the export connects to nothing.
-6. **Migrate in a deploy step, not at every start.** The CLI runs the API service's image once with
+6. **Run the startup checks in Production.** `dotnet run --no-launch-profile -- --trax-check --environment Production`
+   runs every check the host runs before it serves and exits, non-zero with the refusal when there is one. Nothing
+   listens and no database is opened, so it needs no services beside it. A refusal here is one the deploy meets too
+   ([TraxCheck](https://traxsharp.net/docs/sdk-reference/configuration/trax-check)).
+7. **Migrate in a deploy step, not at every start.** The CLI runs the API service's image once with
    `--trax-migrate`, then every service with `TRAX_MIGRATIONS=skip` (any other value refuses to start). Name the
    app's own contexts with `MigrateOnDeploy<TContext>()` so that step migrates them too, rather than calling
    `MigrateAsync()` in `Program.cs`, which every replica would run
@@ -130,6 +145,8 @@ trax deploy plan --env staging                   # writes templates or manifests
 trax deploy --target compose --build             # compose.yaml, .env.example, and each service's image
 trax deploy --env staging                        # one environment, to the target it names
 trax deploy status --env staging
+trax deploy plan --env staging --json            # one JSON object on stdout: environment, target, files, objects
+trax deploy status --env staging --json          # environment, target, deployed, url, stacks, services
 trax deploy logs hub --env staging --follow      # or migrate
 ```
 
@@ -139,7 +156,13 @@ trax deploy logs hub --env staging --follow      # or migrate
 2. Fill in `settings` and `secrets`, as environment names with `__` for `:` (`Auth__Authority`). Every listed name
    is required. **Secrets never go under `settings`**: on Kubernetes, setting values are written into the
    manifests in plain text.
-3. Run `plan`, show the user what it writes, then deploy.
+3. Fill in each service's `egress` and `secrets` (Decide first, 3 and 4). `init` writes both as `[]`.
+4. Run the startup checks in Production, run `plan`, show the user what it writes, then deploy.
+
+Read `plan` and `status` with `--json` rather than parsing their text. Every key is always present, `null` where
+the target has none; the exit code is 0 when the command ran, whatever it found, and 1 when it was refused, with an
+empty stdout and the reason on stderr
+([Machine-readable output](https://traxsharp.net/docs/reference/cli#machine-readable-output)).
 
 Images need no Dockerfile: `--build` and the AWS and Kubernetes targets run `dotnet publish -t:PublishContainer`.
 
@@ -155,7 +178,8 @@ Images need no Dockerfile: `--build` and the AWS and Kubernetes targets run `dot
   is published on `127.0.0.1` only, and a `port` on any other service is refused. Nothing is reachable from other
   machines until a reverse proxy or similar sits in front: do not widen the binding.
 - **aws.** Credentials come from the standard AWS chain; trax stores none. Set each secret with
-  `trax deploy secret set <NAME> --env <env>` (from standard input). `try` is for throwaway environments: CloudFront
+  `trax deploy secret set <NAME> --env <env>` (from standard input); `trax deploy secret list --env <env>` shows
+  which are set and when each changed, never a value. `try` is for throwaway environments: CloudFront
   reaches the load balancer over plain HTTP. `production` needs `domain` (and `hostedZoneId` to validate the
   certificate without a manual record). With `"auth": { "kind": "cognito" }`, invite the first user in the Cognito
   console and put operators in its `Operator` group. A production user pool survives `destroy` unless
@@ -220,6 +244,8 @@ Keys every process must share are secrets: list them under `secrets` so each ser
   mapped under its default name: with `/health/live` mapped before `/health/ready`, readiness is the liveness
   check too. Map first the check whose failure a restart fixes; a database check there restarts pods whenever
   the database is slow.
+- **Deleting `egress` or `secrets` from a service** to get past a production refusal. Without them the service
+  reaches any host and reads every secret. Give the list it needs; `[]` when it needs none.
 - **A setting the host reads at startup, not listed.** The export fails with the host's own error about it.
 - **Running `destroy` to "start clean"** without asking. It is the only command here that deletes data.
 

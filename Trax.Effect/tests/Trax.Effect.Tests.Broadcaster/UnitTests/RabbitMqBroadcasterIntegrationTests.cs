@@ -127,8 +127,8 @@ public class RabbitMqBroadcasterIntegrationTests
 
         var received = new TaskCompletionSource<TrainLifecycleEventMessage>();
 
-        // Reachability guard: skip at runtime when no broker is reachable rather than hard-fail
-        // (CLAUDE.md). A connection failure throws here, before any assertion.
+        // Reachability guard: with no broker, skip on a developer's machine and fail under CI
+        // (RabbitMqPrerequisite). A connection failure throws here, before any assertion.
         try
         {
             await receiver.StartAsync(
@@ -142,7 +142,7 @@ public class RabbitMqBroadcasterIntegrationTests
         }
         catch (Exception ex)
         {
-            Assert.Ignore($"RabbitMQ not reachable at {AmqpUri}: {ex.Message}");
+            RabbitMqPrerequisite.Unreachable(AmqpUri, ex);
             return;
         }
 

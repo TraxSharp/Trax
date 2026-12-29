@@ -1917,12 +1917,49 @@ internal sealed class LexiconElaborator
             );
             return new JsonObject { ["type"] = "object" };
         }
+        var record = RecordShape(named);
+        _expanding.Remove(named.Name);
+        return record;
+    }
+
+    // A record is written out in place wherever it is named, so types that each hold the next twice write a number
+    // of fields that doubles with every type. The fields one outermost record writes are counted, and past the cap
+    // the record is a problem at its own line rather than a glossary too large to hold.
+    private JsonObject RecordShape(LxType named)
+    {
+        var outermost = _expanding.Count == 1;
+        if (outermost)
+        {
+            _outermost = named;
+            _fieldsWritten = 0;
+        }
         var fields = new JsonArray();
         foreach (var field in named.Has)
+        {
+            if (++_fieldsWritten > MaxFieldsWritten)
+            {
+                var top = _outermost.NotNull();
+                if (_tooLarge.Add(top.Name))
+                    Problem(
+                        top.Line,
+                        $"'{top.Name}' writes more than {MaxFieldsWritten} fields when its types are written out in place: hold an id in place of a type it repeats."
+                    );
+                break;
+            }
             fields.Add(Field(field, "input"));
-        _expanding.Remove(named.Name);
+        }
         return new JsonObject { ["type"] = "object", ["fields"] = fields };
     }
+
+    // The most fields one record writes, every record it holds counted, before it is a problem.
+    internal const int MaxFieldsWritten = 10_000;
+
+    // The outermost record being written out, and the fields it has written so far.
+    private LxType? _outermost;
+    private int _fieldsWritten;
+
+    // The records already reported as too large, each reported once however often it is named.
+    private readonly HashSet<string> _tooLarge = new(StringComparer.Ordinal);
 
     private JsonObject MapShape(LxTypeRef type, int line)
     {

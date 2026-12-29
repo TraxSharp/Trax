@@ -119,6 +119,10 @@ internal static partial class SchemaNames
                 problems.Add(
                     $"property '{field.Name}' of '{type.Name}' (a property cannot have its type's name)"
                 );
+            if (RecordMembers.Names.Contains(field.Name))
+                problems.Add(
+                    $"property '{field.Name}' of '{type.Name}' (every record has a member of that name)"
+                );
             if (!IsTypeExpression(field.TypeName))
                 problems.Add(
                     $"type of property '{field.Name}' of '{type.Name}': '{field.TypeName}'"

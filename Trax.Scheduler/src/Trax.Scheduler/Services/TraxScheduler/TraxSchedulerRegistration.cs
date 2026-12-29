@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Trax.Mediator.Services.TrainAuthorization;
 using Trax.Scheduler.Trains.ManifestManager.Utilities;
 
 namespace Trax.Scheduler.Services.TraxScheduler;
@@ -17,6 +18,26 @@ internal static class TraxSchedulerRegistration
     /// a scheduler resolved there always comes through the factory <see cref="TryAdd"/> registers.
     /// </summary>
     private static readonly object RunnerKey = new();
+
+    /// <summary>The key <see cref="TryAddConcrete"/> builds the host's <see cref="TraxScheduler"/> under.</summary>
+    private static readonly object HostKey = new();
+
+    /// <summary>
+    /// Registers <see cref="TraxScheduler"/> for <c>AddScheduler</c>, unless the host registered
+    /// one. A scheduler resolved as the concrete type, in a scope where <see cref="ITraxScheduler"/>
+    /// was never resolved, has no caller; it is handed the host's authorization service, which it
+    /// asks about every train as an unknown caller.
+    /// </summary>
+    public static void TryAddConcrete(IServiceCollection services)
+    {
+        services.TryAddKeyedScoped<TraxScheduler>(HostKey);
+        services.TryAddScoped(sp =>
+        {
+            var scheduler = sp.GetRequiredKeyedService<TraxScheduler>(HostKey);
+            scheduler.UnknownCaller ??= sp.GetService<ITrainAuthorizationService>();
+            return scheduler;
+        });
+    }
 
     /// <summary>
     /// Registers <see cref="ITraxScheduler"/> unless one is already registered, so a train on a

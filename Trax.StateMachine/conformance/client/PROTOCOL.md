@@ -79,8 +79,19 @@ one.)
   to call lacks it (`change-listener`).
 - Every answer to `open` names its client in `client`: `ts`, `dotnet` or `rust`, or the name a new client is given
   in [the allowlist](#what-a-client-may-lack).
+- `terminalStreamErrors`, when given, is the list of further codes that stop the client when the host refuses its
+  stream with one ([What the host does](#what-the-host-does)): TypeScript's `terminalStreamErrors`, C#'s
+  `TerminalStreamErrors`, Rust's `terminal_stream_errors`.
 - A client that refuses to be built because its endpoint or socket is cleartext to a host that is not this machine
   answers `{ "id": 1, "opened": false, "client": "ts", "code": "INSECURE_TRANSPORT" }`, having sent nothing.
+  Cleartext (`http://` for the endpoint, `ws://` for the socket) is to this machine only when the address, as
+  written, names a loopback host plainly: the scheme, `://`, then `localhost`, `127.a.b.c` with each octet 0 to 255
+  and no leading zero, or `[::1]` (any case), then an optional `:port` of one to five digits, then nothing, a path, a
+  query or a fragment. The tabs and newlines in it, and the spaces and controls in front of it, are dropped first, as
+  a URL parser drops them. Any other spelling is cleartext to another host, even one a URL parser reads as loopback
+  (`127.1`, `0x7f.0.0.1`, `127.0.0.01`, `[0:0:0:0:0:0:0:1]`, a user before the host, `localhost.`): the TypeScript
+  clients read the text, since React Native has no URL parser to read it with, and the other two read it the same
+  way (`cleartext-refused-*`).
 - `opened` may carry `lacks`, the capabilities named in transcripts' `needs` that this client cannot have. A
   transcript that needs one is skipped, and reported as skipped. A client may lack only what
   [the allowlist](#what-a-client-may-lack) grants it: an answer that names no client, or lacks anything else, fails
@@ -368,11 +379,24 @@ in the same four reasons: `completed` (the instance is gone), `refused` (the hos
 An answer is wrapped the way a host serves it, `{ "data": { "machines": { "<machine>": { "<operation>": … } } } }`,
 and a push as `{ "data": { "<machine>Changed": … } }`, with the fields a host selects that the step does not give
 filled in: `dueAt: null`, `dueAtKnown: true`, `problem: null` on an answer (and `id`, `revision`, `state`, `context`
-null beside a `problem`), and `rowId: null`, `gone: false`, `reload: false` on a push. A step with `"bare": true` sends its answer or push as
-given, without them. An answer or push that leaves out `dueAtKnown` or `dueAt` does not know the due time: the
-client reads it as `dueAtKnown: false`, never as a known null. A push's `rowId`, the row's incarnation, is a whole JSON
-number, as a host serves a GraphQL `Long` (`"rowId": 7`), or null; a client holds it as its decimal text, so the
-view's `rowId` is `"7"`. A `rowId` that is anything else (a fraction, a string, a boolean) makes the push malformed.
+null beside a `problem`), and `rowId: null`, `dueAt: null`, `dueAtKnown: true`, `gone: false`, `reload: false` on a
+push. A step with `"bare": true` sends its answer or push as given, without them. The due time is known only when an
+answer or push says `dueAtKnown: true` and carries `dueAt`: one that leaves out either, or says `dueAtKnown: false`,
+does not know it, whatever its `dueAt` says, and the client never reads it as a known null
+(`due-at-without-due-at-known-*`). A `dueAtKnown` that is not a boolean makes it malformed.
+
+A `dueAt` is an instant written as RFC 3339 writes one, narrowed so every client reads the same text the same way:
+`YYYY-MM-DD`, an uppercase `T`, `hh:mm:ss`, an optional `.` and one or more digits, then an uppercase `Z` or an offset
+`+hh:mm` or `-hh:mm` of at most 14 hours. The date is a real one from year 1, the hour at most 23, the minute and
+second at most 59 (no leap second). A lowercase `t` or `z`, an offset past 14 hours, a time without its offset or its
+seconds, and a date that does not exist are not instants (`malformed-*-due-at-spelling`).
+
+A `revision` and a push's `rowId` are whole JSON numbers of at most 2^53 - 1 (9007199254740991) either way, the
+largest a double holds exactly: past it the TypeScript and Rust clients, which read a number as a double, cannot tell
+one from its neighbours, so no client takes one, however it is written (`2^53`, `2^53 + 1`, `1e19`). A push's `rowId`,
+the row's incarnation, is one such number, as a host serves a GraphQL `Long` (`"rowId": 7`), or null; a client holds
+it as its decimal text, so the view's `rowId` is `"7"`. A `rowId` that is anything else (a fraction, a string, a
+boolean, a number past the bound) makes the push malformed.
 
 A context nests at most 64 levels, the snapshot that holds it counting as one: no store writes a snapshot deeper,
 and every engine refuses to read one. One that deep is read, however deep the answer or socket message around it, so
@@ -380,7 +404,8 @@ a client's JSON reader takes the whole envelope; one deeper is not one a store w
 
 **Malformed answers and pushes.** An answer the client cannot take as one a host wrote fails its request
 `TRANSPORT_ERROR` and changes nothing: one that is not an object, or whose `revision` is not a whole number from zero
-(a fraction, a string, a negative), whose `dueAt` is not an instant, whose `state` is not a string or is missing
+to 2^53 - 1 (a fraction, a string, a negative, a larger one), whose `dueAt` is not an instant, whose `dueAtKnown` is
+not a boolean, whose `state` is not a string or is missing
 beside no problem, or whose context is not an object or nests too deep. A push like that, or one whose `gone` is not
 a boolean, whose `problem` is neither null nor an object with a code, or whose `next` carries no `data` object with
 the push's field in it, is dropped and the instance read again. Neither stops the client, and neither is taken unchecked.

@@ -56,6 +56,7 @@ public class TailnetProbeScriptTests
         string[]? unresolved = null
     )
     {
+        // ci-skip-allowed: a POSIX shell is Unix-only; CI runs Linux, so it runs there.
         if (OperatingSystem.IsWindows() || !File.Exists("/bin/sh"))
             Assert.Ignore("needs a POSIX shell");
         var stubs = Directory.CreateTempSubdirectory("trax-probe-");

@@ -326,6 +326,36 @@ public class ServiceTrainResumeTests(CheckpointStoreKind store)
     }
 
     [Test]
+    public async Task A_resume_while_another_resume_of_the_run_is_in_progress_is_refused()
+    {
+        var failed = await Crash(nameof(Summarize));
+        CheckpointProbe.FailIn = nameof(Summarize);
+        var running = await Run(resumeFrom: failed.Id);
+        CheckpointProbe.Reset();
+        await _host.NotNull().SetState(running.Id, TrainState.InProgress);
+
+        var second = await Run(resumeFrom: failed.Id);
+
+        second.TrainState.Should().Be(TrainState.Failed);
+        second.FailureException.Should().Be(nameof(ResumeRefusedException));
+        second
+            .FailureReason.Should()
+            .Contain(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"run {running.Id} is already resuming run {failed.Id}"
+                )
+            );
+        CheckpointProbe.Ran.Should().BeEmpty("the steps after the checkpoint are the first's");
+
+        await _host.NotNull().SetState(running.Id, TrainState.Failed);
+        var third = await Run(resumeFrom: failed.Id);
+        third
+            .TrainState.Should()
+            .Be(TrainState.Completed, "once the first resume ended, the run may be resumed again");
+    }
+
+    [Test]
     public async Task A_resume_past_a_step_reading_a_withheld_route_is_refused_before_it_runs()
     {
         // The checkpoint keeps no route of the sensitive vault, so a step after it that reads
