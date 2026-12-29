@@ -52,7 +52,7 @@ in `tests/Trax.Docs.Tests` (the pages) and `tests/Trax.Docs.Snippets.Tests` (the
 - SDK reference pages: `SdkReferenceFrontMatterTests`, `SdkReferenceSignatureTests`,
   `SdkReferenceBlockTests`.
 - Facts a page states: `ApiDashboardPageTests`, `StateMachinePagesTests`.
-- Skills: `SkillsAreWellFormedTests`, `SkillsCoverMigrationGuidesTests`.
+- Skills: `SkillsAreWellFormedTests`, `SkillsCoverMigrationGuidesTests`, `SkillsMatchTheShippedSurfaceTests` (every `trax` command and option a skill names ships, and every command and lexicon keyword is named in one).
 - CI: `DocsRunOnEveryFolderTheyReadTests`, the docs tests run whenever a folder they read changes.
 - Code on the pages: `EveryCSharpFenceIsMarkedTests`, `CompiledSnippetsTests`, `FollowedPagesTests`,
   `SampleExcerptsMatchSourceTests`, `ExcerptsTests`, `SnippetCompilerTests`,
