@@ -141,6 +141,46 @@ public partial class AddContractSchemaTests
     }
 
     [Test]
+    public async Task A_new_idempotency_key_past_the_callers_limit_is_refused_and_runs_nothing()
+    {
+        await using var host = await StartAsync(Full, graphql: g => g.MaxIdempotentAnswers(1, 10));
+        const string first = """
+            mutation { fileWork(input: { idempotencyKey: "limit-1", title: "restock", kind: ISSUE }) { url runs } }
+            """;
+        const string second = """
+            mutation { fileWork(input: { idempotencyKey: "limit-2", title: "restock", kind: ISSUE }) { url runs } }
+            """;
+
+        var answered = await PostAsync(host, first, Key);
+        var runs = TrackerAnswers.RunsOf<TrackerFileWork>();
+        var refused = await PostAsync(host, second, Key);
+        var repeated = await PostAsync(host, first, Key);
+
+        TrackerAnswers.RunsOf<TrackerFileWork>().Should().Be(runs, "a refused key runs nothing");
+        var error = refused.GetProperty("errors")[0].GetProperty("extensions");
+        error.GetProperty("code").GetString().Should().Be("TRAX_IDEMPOTENCY_LIMIT");
+        error.GetProperty("limit").GetInt32().Should().Be(1);
+        repeated
+            .GetProperty("data")
+            .GetRawText()
+            .Should()
+            .Be(
+                answered.GetProperty("data").GetRawText(),
+                "a key already answered is answered again"
+            );
+    }
+
+    [TestCase(0, 10)]
+    [TestCase(1, 0)]
+    [TestCase(11, 10)]
+    public void Idempotency_limits_below_one_or_out_of_order_are_refused(int perCaller, int total)
+    {
+        var builder = new TraxGraphQLBuilder(new ServiceCollection());
+        var act = () => builder.MaxIdempotentAnswers(perCaller, total);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public async Task A_root_field_with_no_train_refuses_the_host_and_names_it()
     {
         var act = () =>

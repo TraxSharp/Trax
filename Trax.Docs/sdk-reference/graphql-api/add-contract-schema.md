@@ -160,8 +160,12 @@ Where an idempotent mutation's answers are kept. `AnswerOnceAsync` runs `run` on
 every later call with that key; a run that throws is forgotten, so the key can be tried again. `run` does not depend
 on the request that started it: it runs as that caller in a service scope of its own, so a caller who goes away
 mid-run leaves the run going, and a retry with the key is answered by it. The key joins the
-caller, the schema, the field and the key the caller sent. The default keeps answers in memory for 24 hours, which
-holds on one node and is lost on restart; register your own before `AddTraxGraphQL` for more.
+caller, the schema, the field and the key the caller sent, in that order, joined by `U+001F`. The default keeps
+answers in memory for 24 hours, which holds on one node and is lost on restart; register your own before
+`AddTraxGraphQL` for more. It keeps at most 1,000 answers per caller and 100,000 in all, which
+[`MaxIdempotentAnswers`](/docs/sdk-reference/graphql-api/add-trax-graphql#builder-methods) changes. A new key past
+either limit runs nothing and is refused with `TRAX_IDEMPOTENCY_LIMIT`; no kept answer is dropped to make room, since
+its key would then run the train again. A repeated key is still answered.
 
 ## Errors
 
@@ -171,6 +175,7 @@ holds on one node and is lost on restart; register your own before `AddTraxGraph
 | `TRAX_AUTHORIZATION` | A signed-in caller is refused, or a subscription's re-check no longer admits its subscriber; the stream ends. |
 | `TRAX_INVALID_INPUT` | The arguments do not read as the train's input. |
 | `TRAX_TRAIN_ERROR` | The train failed, or a topic train answered no topic. |
+| `TRAX_IDEMPOTENCY_LIMIT` | An idempotent mutation sent a new key while the default store keeps as many answers as it may, for the caller or in all; `extensions.limit` is the limit reached. Nothing ran. Send again once an answer expires. |
 
 ## See also
 
