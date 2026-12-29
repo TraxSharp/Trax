@@ -90,6 +90,11 @@ not to record. The format is
   `TraxSchemaHardening.Apply`.
 - `HttpContextAssignmentSitesTests` refuses any assignment to `IHttpContextAccessor.HttpContext`
   outside `DetachedTrainRun.cs`: the holder is shared by every operation on a socket.
+- `OutOfTrainTerminalWritesTests`, shared with Trax.Effect, Trax.Mediator and Trax.Scheduler:
+  every Failed/Cancelled write outside a train is listed with the file that publishes it, and
+  `FailureReason`/`StackTrace` is written outside `Metadata` only as a literal, a variable or an
+  `AddException`-produced value. Both lists are empty here: run state changes go through
+  Trax.Scheduler's `OperationsService`.
 - `ReplayCacheTwinsTests` keeps `InvalidationReplayCache` the same code as Trax.Effect's
   `BroadcastReplayCache`.
 - `SignatureComparisonTests` requires every file in this folder or upstream that computes an HMAC

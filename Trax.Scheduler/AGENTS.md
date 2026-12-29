@@ -85,7 +85,7 @@ not to record. The format is
   Trax.Scheduler to the last two to check it authorizes the caller per train (`docs/0017`).
 - `InfrastructureRecordsADeployFactTests`, shared with Trax.Effect and Trax.Api: a project that
   references a RabbitMQ, SQS, Lambda or Npgsql client records a `DeployFact` (`docs/0060`).
-- `OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator and Trax.Scheduler: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
+- `OutOfTrainTerminalWritesTests`, shared by Trax.Effect, Trax.Mediator, Trax.Scheduler and Trax.Api: every Failed/Cancelled write outside a train is listed with the file that publishes it through `OutOfTrainOutcomes`/`DeferredOutcomeEvents`, and `FailureReason`/`StackTrace` written outside `Metadata` only as a literal, a variable or an `AddException`-produced value.
 - `TestProjectsAreNotPackedTests` keeps every project under `tests/` unpackable, since the helper
   library `Trax.Scheduler.Tests.ArrayLogger` once reached nuget.org. The guards this folder's own ADRs name live with the suites they
 belong to rather than in `Tests.Meta`: `RemoteRunContractTests`, `HttpRunExecutorTests` and
