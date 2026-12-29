@@ -6,11 +6,11 @@ using HotChocolate.Execution;
 using HotChocolate.Language;
 using HotChocolate.Types;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Trax.Api.GraphQL.Configuration;
 using Trax.Api.GraphQL.TypeModules;
 using Trax.Core.Extensions;
 using Trax.Effect.Configuration.ClientExport;
+using Trax.Effect.Configuration.Deploy;
 using Trax.Mediator.Services.TrainDiscovery;
 using Trax.StateMachine;
 using Trax.StateMachine.Persistence;
@@ -44,13 +44,7 @@ internal static class ClientManifestExport
                     + "are written from its schema file."
             );
 
-        foreach (var check in services.GetServices<IHostedService>().OfType<ITraxStartupCheck>())
-        {
-            if (check is IHostedLifecycleService lifecycle)
-                await lifecycle.StartingAsync(cancellationToken).ConfigureAwait(false);
-            else
-                await ((IHostedService)check).StartAsync(cancellationToken).ConfigureAwait(false);
-        }
+        await TraxCheck.RunAsync(services, cancellationToken).ConfigureAwait(false);
 
         var executor = await services
             .GetRequiredService<IRequestExecutorProvider>()
