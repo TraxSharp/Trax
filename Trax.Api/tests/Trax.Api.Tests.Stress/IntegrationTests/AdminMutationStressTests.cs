@@ -56,6 +56,17 @@ public class AdminMutationStressTests : StressTestSetup
 
     private static readonly string ProbeTrainName = typeof(IStressProbeTrain).FullName.NotNull();
 
+    /// <summary>
+    /// Budget for <c>cancelGroup</c>, which flags the group's 3,333 live runs. The bulk seed fills
+    /// the metadata pages, so no flag is a HOT update and each writes an entry in all 21 of the
+    /// table's indexes, about 70,000 index writes. Measured in the runner VM (2026-12-28, 128 MB
+    /// of shared buffers): the update alone takes 160 to 290 ms, the higher when it is the first
+    /// write after a checkpoint and logs about 13,000 full-page images; the mutation took up to
+    /// 633 ms over four full suite runs, against the list budget of 300 ms set on a faster
+    /// machine. What it costs is the index count, so a new metadata index shows here.
+    /// </summary>
+    private static readonly TimeSpan CancelGroupBudget = TimeSpan.FromMilliseconds(800);
+
     private static IOperationsService Operations(IServiceProvider sp) =>
         sp.GetRequiredService<IOperationsService>();
 
@@ -352,7 +363,7 @@ public class AdminMutationStressTests : StressTestSetup
         // Joins metadata to the group's manifests: the widest of the cancel paths.
         await MeasureWriteAsync(
             "operations.cancelGroup",
-            ListBudget,
+            CancelGroupBudget,
             () =>
                 ExecSqlAsync(
                     "UPDATE trax.metadata SET cancel_requested = false WHERE cancel_requested "
