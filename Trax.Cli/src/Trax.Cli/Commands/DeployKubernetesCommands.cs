@@ -4,6 +4,7 @@ using Trax.Cli.Deploy;
 using Trax.Cli.Deploy.Aws;
 using Trax.Cli.Deploy.Kubernetes;
 using Trax.Core.Extensions;
+using Trax.Effect.Configuration.Deploy;
 
 namespace Trax.Cli.Commands;
 
@@ -148,15 +149,19 @@ internal static class DeployKubernetesCommands
         string filePath,
         string environment,
         IHostExporter exporter,
-        TextWriter stdout,
+        TextWriter output,
         TextWriter stderr,
-        CancellationToken ct
+        CancellationToken ct,
+        bool json = false
     ) =>
         await GuardAsync(
                 stderr,
                 ct,
                 async () =>
                 {
+                    // With --json the JSON is all stdout holds; the progress goes to stderr.
+                    var stdout = json ? stderr : output;
+                    var report = new DeployPlanReport(environment);
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
                     file.Environment(environment);
                     var exports = await DeployCommand
@@ -167,48 +172,99 @@ internal static class DeployKubernetesCommands
                         .CreateAsync(root, Clock.GetUtcNow().UtcDateTime)
                         .ConfigureAwait(false);
                     if (OnPodman(file, environment))
-                    {
-                        // The plan writes where a deploy does, so it renders the network the deploy would.
-                        var isolate = await PodmanIsolationAsync(file, environment, stdout)
-                            .ConfigureAwait(false);
-                        await WritePodmanAsync(
-                                PodmanTarget.Render(
-                                    file,
-                                    environment,
-                                    exports,
-                                    tag,
-                                    PodmanTarget.DeployDirectory(root, file.StackName(environment)),
-                                    PodmanTarget.SecretPath(
-                                        ConfigHome(),
-                                        file.StackName(environment)
-                                    ),
-                                    isolate: isolate
-                                ),
-                                PodmanTarget.DeployDirectory(root, file.StackName(environment)),
-                                secretYaml: null,
-                                secretPath: null,
+                        await PlanPodmanAsync(
+                                file,
+                                environment,
+                                exports,
+                                tag,
+                                root,
                                 stdout,
+                                report,
                                 ct
                             )
                             .ConfigureAwait(false);
-                        return;
-                    }
-                    var dir = Path.Combine(
-                        root,
-                        ".trax",
-                        "deploy",
-                        "kubernetes",
-                        file.StackName(environment)
-                    );
-                    var eks = PlannedEks(file, environment, tag);
-                    var manifests = KubernetesTarget.Render(file, environment, exports, tag, eks);
-                    await WritePlanAsync(dir, manifests, stdout, ct).ConfigureAwait(false);
-                    if (eks is not null)
-                        await WriteEksFoundationPlanAsync(file, environment, dir, stdout, ct)
+                    else
+                        await PlanClusterAsync(
+                                file,
+                                environment,
+                                exports,
+                                tag,
+                                root,
+                                stdout,
+                                report,
+                                ct
+                            )
                             .ConfigureAwait(false);
+                    if (json)
+                        await output.WriteLineAsync(report.ToJson()).ConfigureAwait(false);
                 }
             )
             .ConfigureAwait(false);
+
+    // The plan writes where a deploy does, so it renders the network the deploy would.
+    private static async Task PlanPodmanAsync(
+        DeployFile file,
+        string environment,
+        IReadOnlyDictionary<string, DeployManifest> exports,
+        string tag,
+        string root,
+        TextWriter stdout,
+        DeployPlanReport report,
+        CancellationToken ct
+    )
+    {
+        var isolate = await PodmanIsolationAsync(file, environment, stdout).ConfigureAwait(false);
+        var dir = PodmanTarget.DeployDirectory(root, file.StackName(environment));
+        var stack = PodmanTarget.Render(
+            file,
+            environment,
+            exports,
+            tag,
+            dir,
+            PodmanTarget.SecretPath(ConfigHome(), file.StackName(environment)),
+            isolate: isolate
+        );
+        await WritePodmanAsync(stack, dir, secretYaml: null, secretPath: null, stdout, ct)
+            .ConfigureAwait(false);
+        report.Target = DeployEnvironment.Podman;
+        report.Files.AddRange(stack.Files.Select(f => Path.Combine(dir, f.Path)));
+    }
+
+    private static async Task PlanClusterAsync(
+        DeployFile file,
+        string environment,
+        IReadOnlyDictionary<string, DeployManifest> exports,
+        string tag,
+        string root,
+        TextWriter stdout,
+        DeployPlanReport report,
+        CancellationToken ct
+    )
+    {
+        var dir = Path.Combine(root, ".trax", "deploy", "kubernetes", file.StackName(environment));
+        var eks = PlannedEks(file, environment, tag);
+        var manifests = KubernetesTarget.Render(file, environment, exports, tag, eks);
+        await WritePlanAsync(dir, manifests, stdout, ct).ConfigureAwait(false);
+        report.Target = DeployEnvironment.Kubernetes;
+        report.Files.AddRange(
+            KubernetesTarget.Yaml(manifests).Select(y => Path.Combine(dir, y.Path))
+        );
+        report.Objects.AddRange(
+            manifests.All.Select(o => new DeployPlanReport.PlannedObject(
+                o.Kind ?? "",
+                o.Metadata.Name
+            ))
+        );
+        if (eks is null)
+            return;
+        report.Files.Add(
+            await WriteEksFoundationPlanAsync(file, environment, dir, stdout, ct)
+                .ConfigureAwait(false)
+        );
+        report.Objects.Add(
+            new DeployPlanReport.PlannedObject("Stack", file.FoundationStackName(environment))
+        );
+    }
 
     /// <summary>
     /// What an EKS plan renders the manifests with, before the foundation exists: each value a deploy reads from AWS
@@ -241,8 +297,8 @@ internal static class DeployKubernetesCommands
         );
     }
 
-    /// <summary>The foundation an EKS deploy creates or updates, beside the manifests.</summary>
-    private static async Task WriteEksFoundationPlanAsync(
+    /// <summary>The foundation an EKS deploy creates or updates, beside the manifests. Returns the file's path.</summary>
+    private static async Task<string> WriteEksFoundationPlanAsync(
         DeployFile file,
         string environment,
         string dir,
@@ -262,6 +318,7 @@ internal static class DeployKubernetesCommands
         var path = Path.Combine(dir, $"{file.FoundationStackName(environment)}.template.json");
         await File.WriteAllTextAsync(path, AwsStack.Indented(template), ct).ConfigureAwait(false);
         await stdout.WriteLineAsync($"Wrote {path}").ConfigureAwait(false);
+        return path;
     }
 
     private static async Task WritePlanAsync(
@@ -299,47 +356,78 @@ internal static class DeployKubernetesCommands
     internal static async Task<int> StatusAsync(
         string filePath,
         string environment,
-        TextWriter stdout,
+        TextWriter output,
         TextWriter stderr,
-        CancellationToken ct
+        CancellationToken ct,
+        bool json = false
     ) =>
         await GuardAsync(
                 stderr,
                 ct,
                 async () =>
                 {
+                    // With --json the text is not written, and the report is, once it is complete.
+                    var stdout = json ? TextWriter.Null : output;
                     var file = await DeployFile.ReadAsync(filePath).ConfigureAwait(false);
                     NotOnPodman(file, environment);
                     var ns = Namespace(file, environment);
                     var cluster = Client();
-                    if (await cluster.NamespaceLabelsAsync(ns, ct).ConfigureAwait(false) is null)
+                    var report = new DeployStatusReport(environment, DeployEnvironment.Kubernetes)
                     {
-                        await stdout
-                            .WriteLineAsync(
-                                $"Namespace {ns} does not exist in context {cluster.Context}."
-                            )
-                            .ConfigureAwait(false);
-                        return;
-                    }
-                    await stdout
-                        .WriteLineAsync($"{ns} in context {cluster.Context}:")
+                        Namespace = ns,
+                        Context = cluster.Context,
+                    };
+                    await StatusOfNamespaceAsync(file, ns, cluster, stdout, report, ct)
                         .ConfigureAwait(false);
-                    foreach (
-                        var w in await cluster
-                            .WorkloadsAsync(ns, file.App, ct)
-                            .ConfigureAwait(false)
-                    )
-                        await stdout
-                            .WriteLineAsync(
-                                string.Create(
-                                    CultureInfo.InvariantCulture,
-                                    $"  {w.Name, -16}{w.Ready}/{w.Desired} ready  {w.Image}"
-                                )
-                            )
-                            .ConfigureAwait(false);
+                    if (json)
+                        await output.WriteLineAsync(report.ToJson()).ConfigureAwait(false);
                 }
             )
             .ConfigureAwait(false);
+
+    // The namespace and each of the app's workloads, into the text and the report.
+    private static async Task StatusOfNamespaceAsync(
+        DeployFile file,
+        string ns,
+        IKubernetesDeployClient cluster,
+        TextWriter stdout,
+        DeployStatusReport report,
+        CancellationToken ct
+    )
+    {
+        if (await cluster.NamespaceLabelsAsync(ns, ct).ConfigureAwait(false) is null)
+        {
+            await stdout
+                .WriteLineAsync($"Namespace {ns} does not exist in context {cluster.Context}.")
+                .ConfigureAwait(false);
+            return;
+        }
+        report.Deployed = true;
+        await stdout.WriteLineAsync($"{ns} in context {cluster.Context}:").ConfigureAwait(false);
+        foreach (var w in await cluster.WorkloadsAsync(ns, file.App, ct).ConfigureAwait(false))
+        {
+            report.Services.Add(
+                new DeployStatusReport.ServiceStatus(
+                    w.Name,
+                    w.Desired,
+                    w.Ready,
+                    Pending: null,
+                    Rollout: null,
+                    TaskDefinition: null,
+                    w.Kind,
+                    w.Image
+                )
+            );
+            await stdout
+                .WriteLineAsync(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"  {w.Name, -16}{w.Ready}/{w.Desired} ready  {w.Image}"
+                    )
+                )
+                .ConfigureAwait(false);
+        }
+    }
 
     internal static async Task<int> LogsAsync(
         string filePath,

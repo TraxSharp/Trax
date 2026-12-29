@@ -910,8 +910,8 @@ trax deploy --env staging
 |---|---|
 | `trax deploy` | `--env <name>`: the environment to deploy. `--target compose\|aws\|kubernetes`: without `--env`, `compose` (the default); with it, must match the environment's target. `--out <dir>`: where compose writes `compose.yaml` and `.env.example` (default: beside the file). `--build`: also build each service's image, tagged `latest`. `--force`: replace the hosts even when work is still busy at the end of the drain (see [Drain before a rollout](#drain-before-a-rollout)). |
 | `trax deploy init` | `--app <name>` (default: this directory's name, lower-cased), `--target compose\|aws\|kubernetes` (the environment it adds, below), `--region` and `--domain` (the `production` environment's, with `--target aws`), `--force` to replace an existing file. It writes `trax.deploy.json` in the current directory. |
-| `trax deploy plan` | `--env <name>`. Writes what a deploy would apply under `.trax/deploy/` and changes nothing. |
-| `trax deploy status` | `--env <name>`. |
+| `trax deploy plan` | `--env <name>`. Writes what a deploy would apply under `.trax/deploy/` and changes nothing. `--json`: [below](#machine-readable-output). |
+| `trax deploy status` | `--env <name>`. `--json`: [below](#machine-readable-output). |
 | `trax deploy logs <service>` | `--env <name>`, `--follow` to keep printing new lines, `--since <minutes>`: how far back to start, 60 when left out. |
 | `trax deploy destroy` | `--env <name>`, `--delete-data` (below, per target), `--yes` to skip typing the stack's or namespace's name back. |
 | `trax deploy secret set <name>`, `trax deploy secret list` | `--env <name>`. The aws target, and the kubernetes target on EKS. |
@@ -920,6 +920,59 @@ Every command but `init` takes `--file <path>`, the `trax.deploy.json` to read (
 directory); paths in it, and the `.env` and `.trax/deploy/` it uses, are relative to that file. `--out` and `--build`
 apply only to compose: a deploy whose environment targets aws or kubernetes ignores both, since those targets build
 and push their images themselves and write nothing for you to run.
+
+### Machine-readable output
+
+With `--json`, `plan` and `status` print one JSON object on stdout and everything else (the hosts' exports, what
+was written) on stderr. Every key is always present, `null` where the target has no such value. The exit code is 0
+when the command ran, whatever state it found, and 1 when it was refused or failed; then stdout is empty and stderr
+says why.
+
+`plan --json`:
+
+```json
+{
+  "environment": "staging",
+  "target": "kubernetes",
+  "files": ["/src/orders/.trax/deploy/kubernetes/orders-staging/08-deployment-hub.yaml"],
+  "objects": [{ "kind": "Deployment", "name": "hub" }]
+}
+```
+
+`target` is `aws`, `kubernetes` or `podman`. `files` is every file the plan wrote. `objects` is what they create: a
+Kubernetes object by kind and name, or a CloudFormation stack as `{ "kind": "Stack", "name": "orders-production" }`.
+Under podman it is empty.
+
+`status --json`:
+
+```json
+{
+  "environment": "production",
+  "target": "aws",
+  "deployed": true,
+  "url": "https://orders.example.com",
+  "namespace": null,
+  "context": null,
+  "stacks": [{ "name": "orders-production-base", "status": "UPDATE_COMPLETE" }],
+  "services": [
+    {
+      "name": "orders-hub",
+      "desired": 1,
+      "ready": 1,
+      "pending": 0,
+      "rollout": "COMPLETED",
+      "taskDefinition": "arn:aws:ecs:...:task-definition/orders-production-hub:4",
+      "kind": null,
+      "image": null
+    }
+  ]
+}
+```
+
+`deployed` is false when the runtime stack (aws) or the namespace (kubernetes) does not exist. On aws, `stacks` lists
+the foundation and the runtime that exist, and each service has `pending`, `rollout` (the ECS deployment's rollout
+state) and `taskDefinition`. On kubernetes, `namespace` and `context` are set, `url` is null and `stacks` empty, and each
+Deployment or StatefulSet has `kind` and `image`.
 
 The AWS permissions and Kubernetes RBAC a deploy needs are in [Deploy permissions](/docs/reference/deploy-permissions).
 
