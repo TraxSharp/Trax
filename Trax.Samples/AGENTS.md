@@ -78,6 +78,8 @@ uses. `SamplePortsTests` keeps every sample port in 5200-5299 or 5310-5319 and o
 Playwright, so the browser tests and the script download one browser build (central ADR `0049`).
 `SuitesRunOnceTests` keeps every project CI runs in a job of its own (a suite in
 `.github/ci/packages.json`) out of this folder's job, so its tests run once.
+`BookPackagePinsTests` checks that the book's shops pin the root's versions, the recorder pins what
+Shopfront's tests resolve, and each book fails its restore on an advisory.
 `LexiconsAreCheckedTests` requires every `.lexicon` to have a test that checks every file derived
 into `machines/`, `access.txt` included: a sample's calls `CommittedMachines.AssertCurrentAsync`
 (Trax.StateMachine.Testing), and the book's Shopfront calls it too or reads each file itself.

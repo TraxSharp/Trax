@@ -36,7 +36,8 @@ the page under `Trax.Docs/sdk-reference/` changes with it, and a new migration g
 what an app's code looks like (a new API, a lexicon line, a test helper, a CLI command) also
 updates the agent skill that teaches it, under `Trax.Docs/skills/`: the router in
 `Trax.Docs/skills/trax/SKILL.md` ("Which skill next") says which skill owns which area. No test
-notices a skill that still teaches the old way. The site is published from releases, not from
+notices a skill that still teaches the old way. A host's startup checks run without serving with
+`dotnet run -- --trax-check`. The site is published from releases, not from
 `main` (`Trax.Docs/adr/0043`).
 
 ## Layout
@@ -281,7 +282,9 @@ to the version just released, so package validation compares against it.
 ## Pull requests
 
 Title: a conventional-commit subject whose scope names the layers it touches (`fix(dispatch):
-refuse …`, `feat(machines,data): add …`; see Layers). A scope that is not a layer, such as
-`chore(deps):`, is left as written. Body: what changed and why, how it was tested, and anything it
+refuse …`, `feat(data,machines): add …`; see Layers). A scope that is not a layer, such as
+`chore(deps):`, is left as written. `.github/workflows/pr-lint.yml` checks the title: a
+conventional type, layer scopes inner to outer, no `!` or `BREAKING CHANGE`, and no work-item ids
+or co-author trailers. Body: what changed and why, how it was tested, and anything it
 must merge after. Commit messages and PR descriptions read as though a developer wrote them for
 other developers: direct, specific, no hedging.

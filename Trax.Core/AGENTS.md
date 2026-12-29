@@ -77,6 +77,8 @@ folder:
 - `ClockIsInjectableTests` checks that shipped code writes `TimeProvider.System` only as a
   default: a type that reads it also takes a `TimeProvider`, apart from the two members it lists
   with their reasons.
+- `DevcontainerTests` checks that the devcontainer mounts the repository root, restores
+  `Trax.Effect.slnx`, and runs the exact SDK `global.json` pins.
 - `AnalyzerProfileTests` checks that every .NET folder builds under the analyzer profile and turns
   a rule off only where the root `AGENTS.md` says (`docs/0061`).
 - `ImagePinsTests` checks that every `FROM` in every `Dockerfile` names its image by digest (k3s
