@@ -370,7 +370,7 @@ public partial class DeployPodmanTests
     [Test]
     public void An_existing_database_is_read_from_a_secret_of_its_own_and_no_Postgres_runs()
     {
-        var file = File_();
+        var file = DeployProductionScopesTests.Scoped(File_());
         file.Environments["home"].Profile = DeployEnvironment.Production;
         file.Environments["home"].Database = new DeployEnvironmentDatabase
         {
@@ -385,7 +385,10 @@ public partial class DeployPodmanTests
         stack.SecretKeys.Should().Contain("OrdersDb");
         ExecStartPre(Files(stack)["orders-home-hub.kube"])
             .Should()
-            .HaveCount(3, "no database to wait for");
+            .HaveCount(
+                4,
+                "no database to wait for, and the migration's egress sidecar is stopped after it"
+            );
     }
 
     [TestCase("namespace", "*namespace is for a cluster*")]

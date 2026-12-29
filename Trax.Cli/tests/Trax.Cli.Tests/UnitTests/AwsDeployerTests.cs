@@ -90,6 +90,7 @@ public class AwsDeployerTests
         {
             Project = "Orders.Reports/Orders.Reports.csproj",
             Count = 2,
+            Secrets = [],
         };
         var exports = AwsStackTemplateTests.Exports();
         exports["reports"] = new DeployManifest

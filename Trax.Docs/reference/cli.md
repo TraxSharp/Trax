@@ -970,7 +970,7 @@ lockfile pins.
 | `services` | Each deployed project, relative to the file, under its service name. `port` is the loopback port compose publishes a hub's HTTP on. `count` is how many copies run; a service whose host runs the `api` or `scheduler` role runs one. `memory` is the memory each copy may use, in MiB, at least 128; with none a copy has no memory limit (on aws a Fargate task needs one, so it gets 1024). `cpus` is the CPU each copy may use (`1.5`), from 0.1 to 16; with none, no limit (on aws, half a vCPU). `pids` is how many processes and threads a copy may run, at least 64; 512 when left out. Only compose applies it: Kubernetes and Fargate have no per-container process limit, so an aws or kubernetes environment refuses a file whose services name `pids`. Set `memory` in production: a copy with no limit that leaks can take the memory Postgres and its neighbours need, and on Kubernetes a pod with no request or limit is the first evicted when its node runs short. `init` names a lone project `hub` and several by the last part of their names. |
 | `connectionStrings` | The name under `ConnectionStrings:` the hosts read Postgres from, and the name they read RabbitMQ's settings under. Default `Trax` and `RabbitMq`. |
 | `settings`, `secrets` | Configuration the deployment must supply, as environment names (`__` for `:`). Every one is required. |
-| `services.<name>.secrets` | The secrets, of those listed under `secrets`, this service reads. Without it the service is given every one, as before; with it only those (`[]` for none). On aws each such service, and the migrate task when the migrator names them, gets an ECS execution role of its own allowed only its secrets; on EKS a pod role of its own; on any cluster and under the podman runtime its containers reference only those keys of the Secret. Compose gives every service the whole `.env`. A name not listed under `secrets` is refused. Set it in production, so a compromised worker cannot read the API's keys. |
+| `services.<name>.secrets` | The secrets, of those listed under `secrets`, this service reads. Without it the service is given every one, as before; with it only those (`[]` for none). On aws each such service, and the migrate task when the migrator names them, gets an ECS execution role of its own allowed only its secrets; on EKS a pod role of its own; on any cluster and under the podman runtime its containers reference only those keys of the Secret. Compose gives every service the whole `.env`. A name not listed under `secrets` is refused. Under the `production` profile, on every target, a service without it is refused when the file lists any secrets, so a compromised worker cannot read the API's keys; `init` writes `[]` for each service. |
 | `environments` | Each environment by name (lower-case letters and digits), with its `target` and that target's keys below. |
 | `egressImage` | The egress image to run beside a service that names `egress`, by digest (`ghcr.io/traxsharp/trax-egress@sha256:...`). Without it, the one this trax was released with. A development build of trax has none, and refuses `egress` until the file names one. |
 
@@ -990,7 +990,9 @@ database and broker, and nothing else:
 
 Each entry is a domain, reached over TLS on 443, or on the port after it. Lower case, at least two labels, no
 wildcard, scheme, path or address, at most 64 entries, each named once; anything else is refused when the file is
-read. An empty list allows only the deployment's own services. A service without `egress` is left open, as before.
+read. An empty list allows only the deployment's own services. A service without `egress` is left open under the
+`try` profile, and under `production` it is refused, naming the service: give it `[]` or the domains it reaches.
+`init` writes `[]` for each service (but on aws, below). Without `--env`, compose has no profile and leaves it open.
 
 It is held by [the egress image](/docs/reference/egress-image), run beside the service:
 
@@ -1176,7 +1178,9 @@ and so is a `compose.yaml` trax did not write.
 
 An aws environment refuses a file in which any service names `egress`, even an empty list: Fargate gives a task no
 `NET_ADMIN`, so the egress rules cannot be applied, and a security group filters by address, not by name. Deploy a
-service that needs egress control to the kubernetes target on EKS.
+service that needs egress control to the kubernetes target on EKS. So a `production` aws environment, where every
+service is otherwise held to its `egress`, is refused until it lists `"egress"` under `acceptUnenforced`, which says
+in the file that its services can reach any host.
 
 `trax deploy --env <name>` deploys one environment of `trax.deploy.json` to AWS, as two CloudFormation stacks: the
 foundation `<app>-<name>-base` (the network, security groups, the database and its secret, the Cognito pool) and the
@@ -1351,7 +1355,7 @@ kubeconfig context names, with the Kubernetes .NET client: no `kubectl`, no Helm
 | `counts` | Copies per service here, over the file's `count`. |
 | `exposure` | What reaches the hub from outside the cluster. Left out, nothing does. `tailnet`: only the people and devices on your tailnet, through the Tailscale operator, below. `public` is not offered yet and is refused, as is any other value. Refused on `aws` and `compose` environments, which serve through their own load balancer and loopback port. |
 | `tailnet` | With `"exposure": "tailnet"` only. `hostname`: the hub's machine name on the tailnet, `<app>-<env>` when left out. `operatorNamespace`: the namespace the Tailscale operator runs its proxies in, `tailscale` when left out; refused under podman. |
-| `acceptUnenforced` | Protections this environment's target cannot enforce that a `production` deploy goes ahead without, by name. Without the name such a deploy refuses; a `try` deploy goes ahead and says what it leaves open. One name is taken today, `network-isolation`: under podman on netavark before 1.7, where the app's network is kept apart from other Trax stacks only (below). Any other name is refused. |
+| `acceptUnenforced` | Protections this environment's target cannot enforce that a `production` deploy goes ahead without, by name. Without the name such a deploy refuses; a `try` deploy goes ahead and says what it leaves open. Two names are taken: `network-isolation`, under podman on netavark before 1.7, where the app's network is kept apart from other Trax stacks only (below), and `egress`, on an aws environment only, whose services ECS cannot hold to an `egress` list. Any other name is refused, and so is `egress` off aws. |
 
 What it applies, in this order:
 

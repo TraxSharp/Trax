@@ -52,7 +52,12 @@ public class AwsStackTemplateTests
             Auth = new DeployAuth(),
             Settings = { ["Storefront__Origin"] = "https://shop.example.com" },
             Counts = { ["worker"] = 3 },
+            // ECS cannot hold a service to an egress list, so production deploys it open only by saying so.
+            AcceptUnenforced = { DeployEnvironment.EgressLimit },
         };
+        if (string.Equals(profile, DeployEnvironment.Production, StringComparison.Ordinal))
+            foreach (var service in file.Services.Values)
+                service.Secrets = [.. file.Secrets];
         return file;
     }
 
@@ -657,7 +662,7 @@ public class AwsStackTemplateTests
     public void A_contract_host_beside_a_trax_host_is_refused_naming_its_contracts()
     {
         var file = File_();
-        file.Services["desk"] = new DeployService { Project = "Desk/Desk.csproj" };
+        file.Services["desk"] = new DeployService { Project = "Desk/Desk.csproj", Secrets = [] };
         var exports = Exports();
         exports["desk"] = new DeployManifest
         {
@@ -839,7 +844,7 @@ public class AwsStackTemplateTests
             .GetValue<string>()
             .Should()
             .Be("orders-production/database");
-        AwsStack.Compact(templates.Runtime).Should().Contain("secret:orders-production/app/*");
+        AwsStack.Compact(templates.Runtime).Should().Contain("secret:orders-production/app/");
     }
 
     [Test]

@@ -142,10 +142,16 @@ internal sealed class DeployEnvironment
     }
 
     /// <summary>
-    /// The one protection <see cref="AcceptUnenforced"/> may name today: the app's network kept apart from every other
-    /// container on the host, which a podman host with netavark before 1.7 cannot do.
+    /// A protection <see cref="AcceptUnenforced"/> may name: the app's network kept apart from every other container on
+    /// the host, which a podman host with netavark before 1.7 cannot do.
     /// </summary>
     public const string NetworkIsolation = "network-isolation";
+
+    /// <summary>
+    /// A service's egress held to the domains it names, which aws (ECS Fargate) cannot do. A production aws
+    /// environment refuses a service with open egress unless <see cref="AcceptUnenforced"/> names this.
+    /// </summary>
+    public const string EgressLimit = "egress";
 
     /// <summary>
     /// Protections this environment's target cannot enforce that a production deploy goes ahead without, by name.

@@ -10,8 +10,8 @@ namespace Trax.Cli.Tests.UnitTests;
 
 /// <summary>
 /// A service that names its <c>secrets</c> is given only those, and on AWS reads them with a role of its own allowed
-/// only those: its ECS execution role, or its EKS pod role. A file in which no service names any keeps one shared role
-/// allowed every secret, as before. The EKS pod roles are assumed only through Pod Identity for their own service
+/// only those: its ECS execution role, or its EKS pod role. A file in which no service names any, which only the try
+/// profile allows, keeps one shared role allowed every secret. The EKS pod roles are assumed only through Pod Identity for their own service
 /// accounts in the environment's namespace on its cluster.
 /// <para>Enforces <c>docs/adr/0008-deploy-hardening-never-stops-a-running-app.md</c>.</para>
 /// </summary>
@@ -25,7 +25,10 @@ public class DeployScopedSecretsTests
 
     private static DeployFile AwsFile(bool scoped)
     {
-        var file = AwsStackTemplateTests.File_();
+        // Production refuses a service that names no secrets, so a file that leaves some unscoped is a try one.
+        var file = AwsStackTemplateTests.File_(
+            scoped ? DeployEnvironment.Production : DeployEnvironment.Try
+        );
         file.Secrets = ["Stripe__ApiKey", "Smtp__Password"];
         if (scoped)
         {

@@ -17,7 +17,8 @@ public class DeployTargetRefusalTests
         return file;
     }
 
-    private static DeployEnvironment Compose() => new() { Target = DeployEnvironment.Compose };
+    private static DeployEnvironment Compose() =>
+        new() { Target = DeployEnvironment.Compose, Profile = DeployEnvironment.Try };
 
     private static DeployEnvironment Aws() =>
         new()
