@@ -55,6 +55,15 @@ public static partial class BulkSeeder
             // Already exists — idempotent no-op.
         }
 
+        // The budgets measure what a read or write costs the server as the tables grow, not how
+        // fast the disk flushes. With the default synchronous_commit every commit waits for an
+        // fsync, 12 ms per single-row commit measured in the runner VM, so a write path of a
+        // thousand commits (a batch trigger) took four times the budget set on a faster disk,
+        // and nothing about its queries had changed. The database is
+        // throwaway, so it may lose its last commits on a crash. New sessions pick this up, and
+        // every fixture calls this before it opens one.
+        command.CommandText = $"ALTER DATABASE \"{database}\" SET synchronous_commit = off";
+        command.ExecuteNonQuery();
     }
 
     /// <summary>
