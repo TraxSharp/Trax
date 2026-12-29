@@ -19,12 +19,12 @@ FROM docker.io/library/alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e09018
 RUN apk add --no-cache \
       ca-certificates=20261020-r0 \
       gmp=6.3.0-r4 \
-      jansson=2.15.0-r0 \
+      jansson=2.15.1-r0 \
       libmnl=1.0.5-r2 \
-      libncursesw=6.6_p20260516-r0 \
-      libnftnl=1.3.1-r0 \
-      ncurses-terminfo-base=6.6_p20260516-r0 \
-      nftables=1.1.6-r1 \
+      libncursesw=6.6_p20261114-r0 \
+      libnftnl=1.3.2-r0 \
+      ncurses-terminfo-base=6.6_p20261114-r0 \
+      nftables=1.1.7-r1 \
       readline=8.3.3-r1 \
  && addgroup -S -g 61000 egress \
  && adduser -S -D -H -u 61000 -G egress -s /sbin/nologin egress
