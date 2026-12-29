@@ -101,7 +101,7 @@ describe('a suite that runs only weekly', () => {
     for (const name of ['api-stress', 'scheduler-stress']) {
       const suite = config.suites.find((s) => s.name === name);
       assert.equal(suite?.ci, 'weekly');
-      assert.deepEqual(filterTerms(suite.dotnet['test-args']), ['TestCategory=Stress', 'TestCategory!=Timing']);
+      assert.deepEqual(filterTerms(suite.dotnet['test-args']), ['TestCategory=Stress']);
     }
   });
 });
@@ -135,11 +135,19 @@ const splitProblems = (config) => {
   }
   // Every row with a filter, a folder's or a suite's: a filter selects the [Explicit] tests it matches,
   // so each leaves those categories out unless it is the row that runs them.
+  // The row that runs an [Explicit] category names it alone: NUnit selects [Explicit] tests only through
+  // a filter with no negated term, so `TestCategory=Stress&TestCategory!=Timing` selects none and passes.
   for (const row of [...config.packages, ...config.suites]) {
     const terms = filterTerms(row.dotnet?.['test-args']);
     if (terms.length === 0) continue;
+    const runs = ['Stress', 'Timing'].filter((category) => terms.includes(`TestCategory=${category}`));
+    if (runs.length > 0) {
+      for (const term of terms.filter((t) => t.includes('!')))
+        problems.push(`${row.name ?? row.folder} runs [Explicit] TestCategory=${runs[0]} tests, but ${term} makes NUnit select none of them`);
+      continue;
+    }
     for (const category of ['Stress', 'Timing'])
-      if (!terms.includes(`TestCategory!=${category}`) && !terms.includes(`TestCategory=${category}`))
+      if (!terms.includes(`TestCategory!=${category}`))
         problems.push(`${row.name ?? row.folder} has a filter, which selects the [Explicit] tests it matches, but does not leave out TestCategory!=${category}`);
   }
   // And the other way: a folder job that leaves tests out names a suite that runs them, by the same
@@ -202,6 +210,15 @@ describe('a suite carved out of a folder job', () => {
     suite.dotnet['test-args'] = suite.dotnet['test-args'].replace('&TestCategory!=Stress', '');
     assert.deepEqual(splitProblems(broken), [
       'scheduler-integration-a-l has a filter, which selects the [Explicit] tests it matches, but does not leave out TestCategory!=Stress',
+    ]);
+  });
+
+  it('is reported when the row that runs [Explicit] stress tests also negates a term', () => {
+    const broken = structuredClone(config);
+    const suite = broken.suites.find((s) => s.name === 'scheduler-stress');
+    suite.dotnet['test-args'] += '&TestCategory!=Timing';
+    assert.deepEqual(splitProblems(broken), [
+      'scheduler-stress runs [Explicit] TestCategory=Stress tests, but TestCategory!=Timing makes NUnit select none of them',
     ]);
   });
 

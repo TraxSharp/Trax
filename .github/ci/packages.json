@@ -70,7 +70,7 @@
       "project": "tests/Trax.Api.Tests.Stress",
       "upstream": [],
       "paths": [],
-      "dotnet": { "postgres": "trax", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress&TestCategory!=Timing" }
+      "dotnet": { "postgres": "trax", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress" }
     },
     {
       "name": "scheduler-stress",
@@ -79,7 +79,7 @@
       "project": "tests/Trax.Scheduler.Tests.Stress",
       "upstream": [],
       "paths": [],
-      "dotnet": { "postgres": "trax_scheduler_stress", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress&TestCategory!=Timing" }
+      "dotnet": { "postgres": "trax_scheduler_stress", "rabbitmq": false, "databases": [], "timeout": 120, "test-args": "--blame-hang-timeout 90m --blame-hang-dump-type none --filter TestCategory=Stress" }
     },
     {
       "name": "console-browser",
