@@ -65,7 +65,7 @@ Trax.Mediator.Testing), Trax.Scheduler (1.33.0, its four packages by name; nothi
 `tests/` is packed), Trax.Api (1.43.2, every project under
 `src/`) and Trax.Dashboard (1.15.1). Each baseline moves with its repo's releases.
 
-`PackageValidationBaselineTests` in Trax.Core's `Tests.Meta` checks that every folder's baseline is
+`Trax.Core/tests/Trax.Core.Tests.Meta/Tests/PackageValidationBaselineTests.cs` checks that every folder's baseline is
 the same version and that no shipped project turns validation off unless it is listed as not yet
 released.
 
