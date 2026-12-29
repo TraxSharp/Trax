@@ -42,7 +42,7 @@ const dependabotNpm = (config) =>
 const builtInCi = (ciText, packages) => {
   const rows = [...packages.packages, ...packages.suites].filter((r) => r.ci === undefined || r.ci === true);
   const fromRows = rows.flatMap((r) => [r.dotnet?.web, ...(r.dotnet?.npm ?? [])].filter(Boolean).map((d) => `${r.folder}/${d}`));
-  return (dir) => dir === '.' || fromRows.includes(dir) || new RegExp(`(^|[\\s:'"])${dir.replace(/[.]/g, '\\.')}(/|['"\\s]|$)`, 'm').test(ciText);
+  return (dir) => dir === '.' || fromRows.includes(dir) || new RegExp(`(^|[\\s:'"])${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/|['"\\s]|$)`, 'm').test(ciText);
 };
 
 const problems = ({ projects, dependabot, ciText, packages }) => {
