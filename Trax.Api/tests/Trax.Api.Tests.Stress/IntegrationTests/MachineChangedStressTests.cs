@@ -89,7 +89,7 @@ public class MachineChangedStressTests
     {
         BulkSeeder.EnsureDatabaseExists(ConnectionString);
         _writer = await StartAsync(counter: null);
-        await MachineEventStressTests.ClearToggleDraftsAsync(ConnectionString);
+        await MachineEventStressTests.ClearTogglesAndTheirRunsAsync(ConnectionString);
         _reads = new ReadCounter();
         _subscriber = await StartAsync(_reads.NotNull());
         _writes = await ExecutorAsync(_writer.NotNull());
@@ -105,7 +105,7 @@ public class MachineChangedStressTests
             await host.StopAsync(stopping.Token);
             host.Dispose();
         }
-        await MachineEventStressTests.ClearToggleDraftsAsync(ConnectionString);
+        await MachineEventStressTests.ClearTogglesAndTheirRunsAsync(ConnectionString);
     }
 
     [Test]
