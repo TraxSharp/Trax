@@ -352,6 +352,9 @@ This structure separates infrastructure from domain logic. The trains library ca
 
 A type with a field of its own name (`type Status { status: String! }`) is refused, because C# does not let
 a member share its type's name.
+A field named like a member every C# record has (`equals`, `toString`, `getHashCode`, `equalityContract`,
+`printMembers`, `clone`, `deconstruct`, `getType`, `memberwiseClone`, `finalize`, `referenceEquals`) is refused too:
+the generated record would declare it twice, or hide the one it inherits.
 
 ### OpenAPI to C#
 

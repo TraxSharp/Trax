@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using CsCheck;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Trax.Cli.Generator;
@@ -139,6 +140,75 @@ public class ScaffoldFromSchemaCompilesTests
             .Throw<InvalidOperationException>()
             .WithMessage("*property 'Notification' of 'Notification'*cannot have its type's name*");
     }
+
+    [Test]
+    public async Task A_field_named_like_a_member_every_record_has_is_refused()
+    {
+        var schema = await ParseGraphQLAsync(
+                """
+                input TextFilter { equals: String contains: String }
+                type Query { search(filter: TextFilter): [String!]! }
+                """
+            )
+            .ConfigureAwait(false);
+
+        var act = () => SchemaNames.Validate(schema, "Api");
+
+        act.Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage("*property 'Equals' of 'TextFilter'*every record has*");
+    }
+
+    // The members every C# record declares or inherits, in the casings a schema might write them, beside plain names.
+    private static readonly Gen<string> FieldName = Gen.Frequency(
+        (
+            3,
+            Gen.OneOfConst(
+                "equals",
+                "toString",
+                "getHashCode",
+                "equalityContract",
+                "printMembers",
+                "clone",
+                "deconstruct",
+                "getType",
+                "memberwiseClone",
+                "finalize",
+                "referenceEquals"
+            )
+        ),
+        (1, Gen.OneOfConst("name", "value", "contains", "id"))
+    );
+
+    [Test]
+    public Task A_record_field_is_refused_or_the_library_compiles() =>
+        Gen.Select(FieldName, FieldName)
+            .Where(p => !string.Equals(p.Item1, p.Item2, StringComparison.Ordinal))
+            .SampleAsync(
+                async pair =>
+                {
+                    var schema = await ParseGraphQLAsync(
+                            $$"""
+                            type Hit { {{pair.Item1}}: String {{pair.Item2}}: String }
+                            type Query { hits: [Hit!]! }
+                            """
+                        )
+                        .ConfigureAwait(false);
+                    try
+                    {
+                        SchemaNames.Validate(schema, "Api");
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        return;
+                    }
+                    if (Directory.Exists(Path.Combine(_dir, "Api.Trains")))
+                        Directory.Delete(Path.Combine(_dir, "Api.Trains"), recursive: true);
+                    await AssertCompilesAsync(schema).ConfigureAwait(false);
+                },
+                iter: 40,
+                threads: 1
+            );
 
     [Test]
     public async Task An_OpenApi_map_of_an_empty_component_generates_a_library_that_compiles()
