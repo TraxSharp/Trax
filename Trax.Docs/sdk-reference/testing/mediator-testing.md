@@ -62,10 +62,24 @@ public abstract class TrainGuardFixture
 | `TrainTestHost.For<TTrain>(services)` | Starts a host for the train whose interface is `TTrain`. The mediator scans `TTrain`'s assembly for trains. `services` registers what the trains need (the app's own extension, fakes) before Trax is added. |
 | `Effects(effects)` | Replaces the effects, which are `UseInMemory().SaveTrainParameters()` by default: in-memory data, with each run's input and output saved, so a test can read the run back. |
 | `Configure(services)` | Registers more after Trax, so these registrations win over Trax's. Each call adds one, and they run in the order they were added. |
-| `Build()` | Builds the container: logging, `services`, `AddTrax(trax => trax.AddEffects(effects).AddMediator(assembly))`, then each `Configure`. A second `Build()` throws `InvalidOperationException`. |
-| `Bus` | The container's `ITrainBus`. |
-| `Services` | The container. |
-| `DisposeAsync()` | Disposes the container. |
+| `Build()` | Builds the container: logging, `services`, `AddTrax(trax => trax.AddEffects(effects).AddMediator(m => m.ScanAssemblies(assembly).AllowMissingAuthorizationService()))`, then each `Configure`. Then it runs the host's startup checks, so what the host would refuse to start fails here with the host's message. A second `Build()` throws `InvalidOperationException`. |
+| `Bus` | The container's `ITrainBus`, from one scope the host keeps until it is disposed, since the bus is scoped. |
+| `Services` | The container. It validates scopes, so a scoped service is read from a scope the test creates with `CreateAsyncScope()`. |
+| `DisposeAsync()` | Disposes the bus's scope, then the container. |
+
+`Build()` refuses what the host refuses at startup:
+
+| Wrong | `Build()` throws |
+|---|---|
+| The chain of `TTrain` cannot run: a junction needs something neither Memory nor the container holds, a step names a type that is not a junction, and the rest of the [startup chain check](/docs/core/startup-chain-check) | `TrainException`, `1 of 1 registered trains cannot run:` and a line per fault |
+| A registration cannot be built, or a singleton captures a scoped service | `AggregateException`, from the container, which validates scopes and every registration as a Development host's does |
+| Any other `ITraxStartupCheck` the test's registrations add | that check's refusal, as [`TraxCheck.RunAsync`](/docs/sdk-reference/configuration/trax-check) runs them |
+
+The chain check reads `TTrain`'s chain only. The container is wired for the train under test, and the other trains
+of its assembly need what their own tests register; the host's start, or `--trax-check`, reads them all.
+
+The bus authorizes nothing, and the API host that authorizes registers its own `ITrainAuthorizationService`, so a
+`[TraxAuthorize]` train runs here with no API registered. A test that registers one gets it enforced.
 
 A caller for the run, the signed-in user a train reads through `TraxPrincipal` or `TraxCaller`, comes from `As(user, roles)` in [Trax.Api.GraphQL.Testing](/docs/sdk-reference/testing/graphql-testing#a-trains-caller), which registers it once, as an authenticated request would carry it.
 
@@ -120,4 +134,5 @@ public sealed class TrainGuards : TrainGuardFixture
 ## See also
 
 - [Architecture Guards](/docs/reference/architecture-guards)
+- [TraxCheck](/docs/sdk-reference/configuration/trax-check), the same checks for the whole host, from the command line
 - [ServiceTrain](/docs/sdk-reference/trains-and-junctions/service-train), and why a train is resolved through its interface

@@ -111,6 +111,27 @@ A failed run's row has `TrainState.Failed`, and its `FailureJunction`, `FailureE
 `FailureReason` say which junction threw and why. The columns are in
 [Metadata](/docs/effect/metadata).
 
+## Check what the host would refuse
+
+A container built with `BuildServiceProvider()` starts no hosted service, so the checks the host
+runs before it serves never run in it: a train whose chain cannot run passes its test and then
+stops the app from starting. [`TrainTestHost`](/docs/sdk-reference/testing/mediator-testing)
+(package `Trax.Mediator.Testing`) runs them in `Build()`, reading the chain of the train under
+test, and validates scopes as a Development host does. A container built by hand runs them with
+[`TraxCheck.RunAsync`](/docs/sdk-reference/configuration/trax-check):
+
+```csharp fragment
+await using var provider = services.BuildServiceProvider();
+await TraxCheck.RunAsync(provider);
+```
+
+A hand-built container with `[TraxAuthorize]` trains and no API registered fails the
+authorization registration check there, as a host with no API would; `TrainTestHost` adds the
+mediator with `AllowMissingAuthorizationService()`, since the bus authorizes nothing.
+
+For the whole app, `dotnet run -- --trax-check` runs every check the host runs and exits without
+serving, non-zero with the refusal when there is one.
+
 ## Pick the data provider
 
 The in-memory provider runs no SQL. When the code under test does, run the test on a provider
@@ -128,4 +149,4 @@ sets one up.
 
 ## SDK Reference
 
-> [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory) | [UseSqlite](/docs/sdk-reference/configuration/use-sqlite) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [RunAsync](/docs/sdk-reference/mediator-api/i-train-bus) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters)
+> [AddTrax / AddEffects](/docs/sdk-reference/configuration) | [UseInMemory](/docs/sdk-reference/configuration/use-in-memory) | [UseSqlite](/docs/sdk-reference/configuration/use-sqlite) | [AddMediator](/docs/sdk-reference/configuration/add-mediator) | [RunAsync](/docs/sdk-reference/mediator-api/i-train-bus) | [SaveTrainParameters](/docs/sdk-reference/configuration/save-train-parameters) | [TraxCheck](/docs/sdk-reference/configuration/trax-check) | [TrainTestHost](/docs/sdk-reference/testing/mediator-testing)

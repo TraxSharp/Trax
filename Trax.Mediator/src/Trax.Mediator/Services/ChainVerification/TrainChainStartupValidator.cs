@@ -88,7 +88,7 @@ internal sealed class TrainChainStartupValidator(
             var failedTrains = 0;
             var checkedTrains = 0;
 
-            foreach (var registration in discoveryService.DiscoverTrains())
+            foreach (var registration in TrainsToVerify())
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -127,6 +127,12 @@ internal sealed class TrainChainStartupValidator(
             logger?.LogDebug("Verified the chains of {TrainCount} trains.", checkedTrains);
         }
     }
+
+    // Every registered train, or the ones MediatorConfiguration.ChainVerificationOnly names.
+    private IEnumerable<TrainRegistration> TrainsToVerify() =>
+        configuration.ChainVerificationOnly is { } only
+            ? discoveryService.DiscoverTrains().Where(r => only.Contains(r.ServiceType))
+            : discoveryService.DiscoverTrains();
 
     private void LogVerificationOff() =>
         logger?.LogWarning(

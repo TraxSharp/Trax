@@ -56,6 +56,13 @@ public class MediatorConfiguration
     public bool SkipChainVerification { get; internal set; }
 
     /// <summary>
+    /// The trains whose chains the startup check reads, by service type; null reads every registered train's. Set by
+    /// <c>TrainTestHost</c>, whose container is wired for the train under test and not for the others in its assembly,
+    /// which the host's own start checks.
+    /// </summary>
+    internal IReadOnlySet<Type>? ChainVerificationOnly { get; set; }
+
+    /// <summary>
     /// Maximum UTF-8 byte length for caller-supplied train input JSON in
     /// <c>ITrainExecutionService.RunAsync</c> / <c>QueueAsync</c>. Defaults to
     /// 256 KiB. Override via <c>TraxMediatorBuilder.WithMaxInputJsonBytes(int)</c>.
