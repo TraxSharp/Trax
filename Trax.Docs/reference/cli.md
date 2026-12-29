@@ -89,7 +89,7 @@ trax generate --schema <file.graphql> --output <dir> --name <project-name> --che
 | `--name` | Yes | Project name (used for namespace and `.csproj`) |
 | `--type` | No | Force schema type: `graphql` or `openapi`. Auto-detected from file extension if omitted. |
 | `--force` | No | Replace the output directory if it already exists, once generation has succeeded |
-| `--contract` | No | Serve the GraphQL file as a contract schema, as written. See [A contract schema](#a-contract-schema). |
+| `--contract` | No | Serve the GraphQL file as a contract schema, as written. The file's name is letters, digits, dashes, dots and underscores ending in `.graphql` or `.graphqls`. See [A contract schema](#a-contract-schema). |
 | `--path` | No | With `--contract`: the path the hub serves the file at, such as `/ollo/graphql`. It starts with `/`. Default `/<file name without extension, in kebab case>/graphql` (`TrackerSchema.graphql` → `/tracker-schema/graphql`). Refused without `--contract`. |
 | `--check` | No | Implies `--contract`. Write nothing: exit 1 when the file changed since the hub in `--output` was generated and a field has no train, or a mapping names a field the file no longer declares. |
 

@@ -24,6 +24,12 @@ public partial class TraxProjectGenerator
             throw new InvalidOperationException(
                 $"The project name '{projectName}' is not a C# namespace (dotted identifiers, such as Acme.Tracker)."
             );
+        // The file's name is written into the hub's csproj, so it may hold no XML or MSBuild metacharacter.
+        if (!ContractFileName.IsMatch(contract.FileName))
+            throw new InvalidOperationException(
+                $"The contract schema's file name '{contract.FileName}' is not letters, digits, dashes, dots and "
+                    + "underscores ending in .graphql or .graphqls: rename the file (tracker.graphql)."
+            );
         if (
             string.Equals(contract.Name, "trax", StringComparison.Ordinal)
             || !SchemaNames.IsIdentifier(contract.Pascal)
@@ -163,4 +169,11 @@ public partial class TraxProjectGenerator
         matchTimeoutMilliseconds: 1000
     )]
     private static partial Regex GraphQLCall { get; }
+
+    [GeneratedRegex(
+        @"^[A-Za-z0-9_.-]+\.graphqls?$",
+        RegexOptions.None,
+        matchTimeoutMilliseconds: 1000
+    )]
+    private static partial Regex ContractFileName { get; }
 }
