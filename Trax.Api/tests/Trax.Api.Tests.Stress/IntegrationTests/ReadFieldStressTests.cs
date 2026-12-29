@@ -38,6 +38,8 @@ public class ReadFieldStressTests : StressTestSetup
     private const int Subjects = 1_000;
 
     private static long _subjectRows;
+
+    private static long SubjectRowsTarget => Math.Max(10_000, Profile.WorkQueue / 10);
     private static readonly SemaphoreSlim SeedLock = new(1, 1);
 
     private static IDataContextProviderFactory Factory(IServiceProvider sp) =>
@@ -53,8 +55,17 @@ public class ReadFieldStressTests : StressTestSetup
     // estimate stands in for an exact count of an unfiltered table.
     private static ISqlDialect Dialect(IServiceProvider sp) => sp.GetRequiredService<ISqlDialect>();
 
+    /// <summary>
+    /// Adds the subject-keyed work queue rows once per run. The reads that need them call this
+    /// inside their timed action, so once the warm-up has seeded them it returns without a query:
+    /// each count it makes reads the whole work queue, which would otherwise be timed with the
+    /// read under test.
+    /// </summary>
     internal static async Task EnsureSubjectRowsAsync(IServiceProvider sp, CancellationToken ct)
     {
+        if (Volatile.Read(ref _subjectRows) >= SubjectRowsTarget)
+            return;
+
         await SeedLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -64,7 +75,7 @@ public class ReadFieldStressTests : StressTestSetup
             var existing = await db
                 .WorkQueues.CountAsync(q => q.SubjectKey != null, ct)
                 .ConfigureAwait(false);
-            var target = Math.Max(10_000, Profile.WorkQueue / 10);
+            var target = SubjectRowsTarget;
             if (existing < target)
             {
                 ctx.Database.SetCommandTimeout(TimeSpan.FromMinutes(10));
@@ -90,9 +101,10 @@ public class ReadFieldStressTests : StressTestSetup
                     .Database.ExecuteSqlRawAsync("ANALYZE trax.work_queue", ct)
                     .ConfigureAwait(false);
             }
-            _subjectRows = await db
-                .WorkQueues.CountAsync(q => q.SubjectKey != null, ct)
-                .ConfigureAwait(false);
+            Volatile.Write(
+                ref _subjectRows,
+                await db.WorkQueues.CountAsync(q => q.SubjectKey != null, ct).ConfigureAwait(false)
+            );
         }
         finally
         {
