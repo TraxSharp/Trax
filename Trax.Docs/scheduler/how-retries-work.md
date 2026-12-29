@@ -227,7 +227,11 @@ A run has at most one queued resume (the unique index `ix_work_queue_unique_queu
 operator's [`resumeExecution`](/docs/sdk-reference/scheduler-api/i-operations-service#resumeexecutionasync)
 and a retry of the same run are queued in the same instant, one of them carries the resume: a retry
 that loses is queued without it and reruns from the top, and an operator's resume that loses is
-refused. `requeueExecution` always reruns from the top.
+refused. An operator's resume is refused too while another resume of the run is dispatched and
+has not ended, and a resumed run that starts while another resume of the same run is in progress
+does not carry on beside it: a retry reruns from the top, an operator's resume fails. Each run
+claims its row before it checks, so two that start together never both carry on.
+`requeueExecution` always reruns from the top.
 
 ## On InMemory
 

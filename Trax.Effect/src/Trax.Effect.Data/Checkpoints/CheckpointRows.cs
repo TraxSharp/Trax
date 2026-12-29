@@ -114,19 +114,41 @@ internal sealed class CheckpointRows(IDataContextProviderFactory contexts) : ICh
         var context = await contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         await using var contextDisposal = context.ConfigureAwait(false);
 
-        return await context
+        var source = await context
             .Metadatas.AsNoTracking()
             .Where(m => m.Id == runId)
-            .Select(m => new ResumeSource(
+            .Select(m => new
+            {
                 m.Name,
                 m.Input,
                 m.TrainState,
-                context.Metadatas.Any(r =>
+                ResumedToCompletion = context.Metadatas.Any(r =>
                     r.ResumeFrom == runId && r.TrainState == Enums.TrainState.Completed
-                )
-            ))
+                ),
+            })
             .SingleOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        if (source is null)
+            return null;
+
+        // Two at most: the run asking may be one of them, and any other is enough to refuse.
+        var inProgress = await context
+            .Metadatas.AsNoTracking()
+            .Where(r => r.ResumeFrom == runId && r.TrainState == Enums.TrainState.InProgress)
+            .OrderBy(r => r.Id)
+            .Select(r => r.Id)
+            .Take(2)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new ResumeSource(
+            source.Name,
+            source.Input,
+            source.TrainState,
+            source.ResumedToCompletion,
+            inProgress
+        );
     }
 
     public async Task DeleteFor(long runId, CancellationToken cancellationToken)

@@ -11,6 +11,7 @@ using Trax.Effect.Data.Postgres.Extensions;
 using Trax.Effect.Data.Services.DataContext;
 using Trax.Effect.Data.Services.IDataContextFactory;
 using Trax.Effect.Data.Sqlite.Extensions;
+using Trax.Effect.Enums;
 using Trax.Effect.Extensions;
 using Trax.Effect.Models.Manifest.DTOs;
 using Trax.Effect.Models.ManifestGroup;
@@ -183,6 +184,18 @@ public sealed class CheckpointHost : IAsyncDisposable
             .OrderBy(c => c.NodeId)
             .ToListAsync()
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Sets a run's state, as a run still going on another worker would show it.</summary>
+    public async Task SetState(long runId, TrainState state)
+    {
+        var context = await Factory
+            .CreateDbContextAsync(CancellationToken.None)
+            .ConfigureAwait(false);
+        await using var contextDisposal = context.ConfigureAwait(false);
+        var row = await context.Metadatas.SingleAsync(m => m.Id == runId).ConfigureAwait(false);
+        row.TrainState = state;
+        await context.SaveChanges(CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>Changes stored checkpoint rows, as a deploy that changed the code would see them.</summary>

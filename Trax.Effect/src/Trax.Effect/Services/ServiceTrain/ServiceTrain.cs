@@ -877,7 +877,7 @@ public abstract class ServiceTrain<TIn, TOut> : Train<TIn, TOut>, IServiceTrain<
     /// The resume this run starts with, when it names a run to resume: the checkpoints of that
     /// run and those it resumed, checked against this chain, once the run it names is shown to be
     /// one this run may carry on: a run of the same train, on the same input, that failed or was
-    /// cancelled, and that no resume has already completed.
+    /// cancelled, that no resume has already completed, and that no other resume of it is running.
     /// </summary>
     /// <remarks>
     /// A resume that cannot be honoured is refused. An operator's resume (one queued by
@@ -911,6 +911,7 @@ public abstract class ServiceTrain<TIn, TOut> : Train<TIn, TOut>, IServiceTrain<
         if (
             ResumeSources.Refusal(
                 from,
+                Metadata.Id,
                 await rows.Source(from, CancellationToken).ConfigureAwait(false),
                 Metadata.Name,
                 Metadata.Input,

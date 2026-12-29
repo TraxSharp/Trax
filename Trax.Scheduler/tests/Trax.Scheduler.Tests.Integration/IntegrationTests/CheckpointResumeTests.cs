@@ -426,6 +426,51 @@ public class CheckpointResumeTests(ClusterStore store)
     }
 
     [Test]
+    public async Task A_second_operator_resume_while_one_is_running_is_refused()
+    {
+        var manifest = await _cluster.NotNull().Manifest("running");
+        var failed = await Crash(manifest, nameof(SummarizeLong));
+        var first = await _cluster
+            .NotNull()
+            .Operation(o => o.ResumeExecutionAsync(failed.Id, from: null, CancellationToken.None));
+        first.Success.Should().BeTrue(first.Message);
+        var entry = await _cluster
+            .NotNull()
+            .With(d =>
+                d.WorkQueues.AsNoTracking()
+                    .SingleAsync(q =>
+                        q.ResumeFrom == failed.Id && q.Status == WorkQueueStatus.Queued
+                    )
+            );
+        var runId = await _cluster.NotNull().Dispatch(entry);
+
+        (await Resume(failed.Id))
+            .Should()
+            .Contain(
+                string.Create(CultureInfo.InvariantCulture, $"already running (execution {runId})"),
+                "a dispatched resume that has not started is in flight"
+            );
+
+        await _cluster
+            .NotNull()
+            .With(d =>
+                d.Metadatas.Where(m => m.Id == runId)
+                    .ExecuteUpdateAsync(s =>
+                        s.SetProperty(m => m.TrainState, TrainState.InProgress)
+                    )
+            );
+        (await Resume(failed.Id)).Should().Contain("already running");
+
+        // No worker is running it: end it, as a reaper would, so the cluster stops clean.
+        await _cluster
+            .NotNull()
+            .With(d =>
+                d.Metadatas.Where(m => m.Id == runId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => m.TrainState, TrainState.Failed))
+            );
+    }
+
+    [Test]
     public async Task A_resume_on_a_remote_worker_restores_the_checkpoint()
     {
         await using var remote = _cluster

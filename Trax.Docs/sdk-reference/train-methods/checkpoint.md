@@ -114,8 +114,8 @@ A decision made before the checkpoint is not stored: a step after it that reads 
 check refuse. Put what it needs in the state.
 
 The resumed run checks all of this again as it starts, with the run it names: that it is a run of
-the same train, on the same input, that failed or was cancelled, that no resume of it completed,
-and that the check above still allows the resume. When one fails:
+the same train, on the same input, that failed or was cancelled, that no resume of it completed
+and no other is in progress, and that the check above still allows the resume. When one fails:
 
 - a retry or a dead letter's requeue runs from the top and logs why, as a retry always did;
 - an operator's resume (`resumeExecution`, or the dashboard's buttons) fails, classified permanent,
@@ -123,7 +123,7 @@ and that the check above still allows the resume. When one fails:
   to start again, so the run is not silently rerun. Requeue it to run it from the top.
 
 The run-level refusals have codes of their own: `unknown-run`, `another-train`, `not-failed`,
-`already-resumed` and `different-input`.
+`already-resumed`, `resume-in-progress` and `different-input`.
 
 ### Inside a Parallel
 
