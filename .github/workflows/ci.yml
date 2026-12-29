@@ -293,10 +293,12 @@ jobs:
           args+=($TEST_ARGS)
           if [ "$COVERAGE" = true ]; then
             include=$(cd .. && .github/scripts/coverage-include.sh "$FOLDER")
-            args+=(--collect:"XPlat Code Coverage" --results-directory ./TestResults
+            args+=(--collect:"XPlat Code Coverage"
               -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=$include")
           fi
-          dotnet test "$SOLUTION" "${args[@]}"
+          # One results directory for coverage and the TRX files the count below reads.
+          dotnet test "$SOLUTION" --logger trx --results-directory ./TestResults "${args[@]}"
+          "$GITHUB_WORKSPACE/.github/scripts/count-tests.sh" ./TestResults "$FOLDER"
       - name: Setup the current Node
         # The tests a folder's "current-node-tests" filter names drive node, and a consumer may run a newer one
         # than the build's: they run again on the newest release line, after the run on Node 24 above.
@@ -315,11 +317,7 @@ jobs:
           results="$RUNNER_TEMP/current-node-tests"
           dotnet test "$SOLUTION" --configuration Release --no-build --filter "$FILTER" \
             --logger trx --results-directory "$results"
-          ran=$(find "$results" -name '*.trx' -exec cat {} + | { grep -o '<UnitTestResult ' || true; } | wc -l)
-          if [ "$ran" -eq 0 ]; then
-            echo "::error::The current-node-tests filter '$FILTER' matched no test."
-            exit 1
-          fi
+          "$GITHUB_WORKSPACE/.github/scripts/count-tests.sh" "$results" "The current-node-tests filter '$FILTER'"
           echo "$ran test(s) ran on the current Node."
       - name: Upload coverage results
         if: matrix.package.coverage
@@ -487,6 +485,7 @@ jobs:
         env:
           COVERAGE: ${{ matrix.suite.coverage }}
           TEST_ARGS: ${{ matrix.suite['test-args'] }}
+          SUITE: ${{ matrix.suite.name }}
         run: |
           args=(--configuration Release --no-build)
           # Word splitting is the point: TEST_ARGS is a list of flags from packages.json.
@@ -494,10 +493,12 @@ jobs:
           args+=($TEST_ARGS)
           if [ "$COVERAGE" = true ]; then
             include=$(cd "$GITHUB_WORKSPACE" && .github/scripts/coverage-include.sh "$FOLDER")
-            args+=(--collect:"XPlat Code Coverage" --results-directory ./TestResults
+            args+=(--collect:"XPlat Code Coverage"
               -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=$include")
           fi
-          dotnet test "$PROJECT" "${args[@]}"
+          # One results directory for coverage and the TRX files the count below reads.
+          dotnet test "$PROJECT" --logger trx --results-directory ./TestResults "${args[@]}"
+          "$GITHUB_WORKSPACE/.github/scripts/count-tests.sh" ./TestResults "$SUITE"
       - name: Upload coverage results
         if: matrix.suite.coverage
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
