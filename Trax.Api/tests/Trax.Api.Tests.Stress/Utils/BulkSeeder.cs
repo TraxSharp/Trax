@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Npgsql;
 using Trax.Core.Extensions;
+using Trax.Stress.Trains;
 
 namespace Trax.Api.Tests.Stress.Utils;
 
@@ -53,6 +54,7 @@ public static partial class BulkSeeder
         {
             // Already exists — idempotent no-op.
         }
+
     }
 
     /// <summary>
@@ -79,6 +81,14 @@ public static partial class BulkSeeder
                             CultureInfo.InvariantCulture,
                             $"Already seeded (metadata≈{profile.Metadata:N0}, log≈{profile.Log:N0}); skipping."
                         )
+                    )
+                    .ConfigureAwait(false);
+                // A seed from before manifests named a registered train gets it in place.
+                await Exec(
+                        conn,
+                        $"UPDATE trax.manifest SET name = '{ManifestTrainName}' "
+                            + $"WHERE name <> '{ManifestTrainName}' AND name LIKE '{TrainName}%'",
+                        ct
                     )
                     .ConfigureAwait(false);
                 // A seed from before decisions were seeded gets them without reseeding the rest.
@@ -145,6 +155,7 @@ public static partial class BulkSeeder
             .ConfigureAwait(false);
 
         // ── manifest (identity id 1..Manifests) ──────────────────────────────
+        // Every manifest names a train the suite registers (see IStressTrain for why).
         await log(
                 string.Create(
                     CultureInfo.InvariantCulture,
@@ -157,10 +168,7 @@ public static partial class BulkSeeder
                 profile.Manifests,
                 "INSERT INTO trax.manifest (external_id, name, manifest_group_id, schedule_type) "
                     + "SELECT 'stress-manifest-' || g, "
-                    + string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"       '{TrainName}' || (g % {profile.TrainNames}), "
-                    )
+                    + $"       '{ManifestTrainName}', "
                     + string.Create(
                         CultureInfo.InvariantCulture,
                         $"       1 + (g % {profile.Groups}), "
@@ -432,6 +440,9 @@ public static partial class BulkSeeder
     }
 
     private const string TrainName = "Trax.Stress.Trains.IStressTrain";
+
+    /// <summary>The train every seeded manifest names, one the suite's container registers.</summary>
+    private static readonly string ManifestTrainName = typeof(IStressTrain).FullName.NotNull();
 
     /// <summary>A failed run's junction is this followed by one of <see cref="FailureJunctions"/> numbers.</summary>
     public const string FailureJunctionPrefix = "StressJunction";
