@@ -181,6 +181,7 @@ jobs:
             docker-images-prod.s3.dualstack.us-east-1.amazonaws.com:443
             docker-images-prod.6aa30f8b08e16409b46e0173d6de2f56.r2.cloudflarestorage.com:443
             dl-cdn.alpinelinux.org:443
+            cdn.alpinelinux.org:443
             azure.archive.ubuntu.com:80
             azure.archive.ubuntu.com:443
             *.ec2.archive.ubuntu.com:80
