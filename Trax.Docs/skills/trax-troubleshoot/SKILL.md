@@ -1,6 +1,6 @@
 ---
 name: trax-troubleshoot
-description: Use when a Trax host will not start, throws at registration or startup, or a Trax run, GraphQL call, scheduled job or state-machine event fails and the cause is unclear. Covers pasted Trax errors such as "registered trains cannot run", "cannot be built", "Could not find train with input type", "Call AddEffects(...) before AddMediator(...)", "AddScheduler() requires a data provider", "exposure authorization check failed", TraxPrincipalNotAvailableException, TRAX_* and PERSISTED_OPERATION_* error codes, Unexpected Execution Error, runs stuck or Failed, jobs that never execute, and database or provider problems with Postgres, SQLite or InMemory. Maps the message to the docs page that fixes it, shows how to read a run's record with trax-console (JSON lines: list, trace, watch, do and bulk with --dry-run), in trax.metadata and trax.log, and in the operations console, and lists what to collect before asking the user.
+description: Use when a Trax host will not start, throws at registration or startup, or a Trax run, GraphQL call, scheduled job or state-machine event fails and the cause is unclear. Covers pasted Trax errors such as "registered trains cannot run", "cannot be built", "Could not find train with input type", "Call AddEffects(...) before AddMediator(...)", "AddScheduler() requires a data provider", "exposure authorization check failed", TraxPrincipalNotAvailableException, TRAX_* and PERSISTED_OPERATION_* error codes, Unexpected Execution Error, runs stuck or Failed, jobs that never execute, and database or provider problems with Postgres, SQLite or InMemory. Maps the message to the docs page that fixes it, reproduces a startup refusal with --trax-check, shows how to read a run's record with trax-console (JSON lines: list, trace, watch, do and bulk with --dry-run), in trax.metadata and trax.log, and in the operations console, and lists what to collect before asking the user.
 metadata:
   internal: true
 ---
@@ -20,6 +20,11 @@ that page is the one to follow. Find the page, read the entry, then change code.
   Open it. Without a link, search
   [Troubleshooting](https://traxsharp.net/docs/cross-cutting/troubleshooting) for a distinctive
   phrase: each entry is headed by the message as the source writes it.
+- **Reproduce a startup refusal without serving.** `dotnet run -- --trax-check` runs every check
+  the host runs before it serves and exits: 0 when the host would start, non-zero with the refusal
+  when it would not. It opens no database. Add `--no-launch-profile` before `--` and
+  `--environment Production` after it for what only Production refuses
+  ([TraxCheck](https://traxsharp.net/docs/sdk-reference/configuration/trax-check)).
 - **Do not make the error go away by switching a check off.** Skipping the startup chain check,
   removing a posture, turning off persisted operations or Origin checks, or moving a credential out
   of the Development branch hides the fault and opens the host. If the right fix really is to relax
@@ -54,6 +59,7 @@ that page is the one to follow. Find the page, read the entry, then change code.
 | `Persisted operations need to know how a change reaches every node.`, `SingleNode() and UseRabbitMqInvalidation(...) contradict each other.` | [One node or many](https://traxsharp.net/docs/api/persisted-operations#one-node-or-many). `trax-broadcast-events` |
 | A subscription, the console or a SignalR client sees runs on the hub but nothing a worker ran, with no error | Every process needs `UseBroadcaster(b => b.UseRabbitMq(...))`, with the same exchange and signing key; `UseSignalRHub()` alone carries nothing between processes. Check each host logged `RabbitMQ receiver started on exchange ...`: [Check every host connected](https://traxsharp.net/docs/effect/broadcast-events-between-processes#3-check-every-host-connected). `trax-broadcast-events` |
 | `... did not report what it needs from its deployment`, or a host that serves when it should migrate or export | The host ends with `app.Run()` or `RunAsync()`; end it with `await app.RunTraxAsync(args)`. [Deploy a Trax app](https://traxsharp.net/docs/reference/deploy-a-trax-app). `trax-deploy` |
+| `trax deploy` refuses a service with no `egress` or no `secrets` under the `production` profile | Give it the list it needs, `[]` for none; never delete the key. On aws, which cannot hold `egress`, the environment lists `"acceptUnenforced": ["egress"]` once the user agrees. [CLI reference](https://traxsharp.net/docs/reference/cli#egress). `trax-deploy` |
 | `trax deploy` refuses a service whose `count` is above 1 | It runs the API or the scheduler: scale the workers instead. Or, under `compose`, it is held to an `egress` list, and a held service runs one copy: give it `count` 1, or deploy it with the kubernetes target. `trax-deploy` |
 | `42P01: relation "..." does not exist` on the app's own tables, after `EnsureCreated()` on a database Trax already created its tables in | [Move the application context](https://traxsharp.net/docs/reference/switch-a-template-to-postgres#move-the-application-context). `trax-own-your-data` |
 | `42P07: relation "..." already exists` at the first `MigrateAsync` of a context its tables were bootstrapped for | [Move a domain data context to EF migrations](https://traxsharp.net/docs/effect/move-a-domain-data-context-to-ef-migrations). `trax-own-your-data` |

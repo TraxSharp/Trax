@@ -75,6 +75,12 @@ add the ones the guards below need.
    }
    ```
 
+   `Build()` runs the host's startup checks first, so a train the host would refuse to start
+   (a chain that cannot run, a registration that cannot be built, a singleton holding a scoped
+   service) throws there with the host's message. The chain check reads only `IPlaceOrderTrain`'s
+   chain; `dotnet run -- --trax-check` reads every train. `host.Services` validates scopes: read a
+   scoped service from `CreateAsyncScope()`.
+
    `For`'s argument registers what the trains need (the app's own extension, fakes) before
    Trax; `Configure(...)` registers after it, so a fake there wins. The default effects are
    `UseInMemory().SaveTrainParameters()`; `Effects(e => e.UsePostgres(...))` replaces them.

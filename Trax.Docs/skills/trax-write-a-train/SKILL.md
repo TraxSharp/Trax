@@ -190,7 +190,10 @@ several requests or waits on a person, it may be a machine: load `trax-design-a-
 
 5. **Start the host and read what it says.** The [startup chain check](https://traxsharp.net/docs/core/startup-chain-check)
    names the train, the step and the missing type for every fault at once. Fix what it names;
-   do not reach for `SkipChainVerification()`.
+   do not reach for `SkipChainVerification()`. `dotnet run -- --trax-check` runs the same checks
+   and exits without serving, non-zero with the refusal when there is one, so it fits a sandbox or
+   a CI step with no database ([TraxCheck](https://traxsharp.net/docs/sdk-reference/configuration/trax-check)).
+   A `TrainTestHost` test fails on the same refusal for the train under test (`trax-test-your-app`).
 
 ## Errors
 
