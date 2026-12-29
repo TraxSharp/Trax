@@ -1273,6 +1273,8 @@ public partial class ClientGeneratorTests
             if (Directory.Exists(candidate))
                 return candidate;
         }
+        if (Environment.GetEnvironmentVariable("CI") is not null)
+            Assert.Fail("Trax.StateMachine/ts not found, and CI always checks it out.");
         Assert.Ignore("Trax.StateMachine/ts not found (isolated build).");
         return "";
     }
