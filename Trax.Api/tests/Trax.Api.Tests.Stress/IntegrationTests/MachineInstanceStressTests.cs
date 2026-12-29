@@ -556,8 +556,13 @@ public class MachineInstanceStressTests : StressTestSetup
                 var counts = await new OperationsQueries()
                     .GetMachineInstanceCounts(Operations(sp), ct)
                     .ConfigureAwait(false);
-                counts.Should().HaveCount(BulkSeeder.SnapshotMachines * BulkSeeder.SnapshotStates);
-                counts.Sum(c => c.Count).Should().BeGreaterThanOrEqualTo(Profile.SnapshotDrafts);
+                // The machine fixtures start their own instances beside the seed; only the seeded
+                // machines have a known shape.
+                var seeded = counts
+                    .Where(c => c.Machine.StartsWith("Stress.Machines.", StringComparison.Ordinal))
+                    .ToList();
+                seeded.Should().HaveCount(BulkSeeder.SnapshotMachines * BulkSeeder.SnapshotStates);
+                seeded.Sum(c => c.Count).Should().BeGreaterThanOrEqualTo(Profile.SnapshotDrafts);
             }
         );
     }

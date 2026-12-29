@@ -105,6 +105,7 @@ public class MachineChangedStressTests
             await host.StopAsync(stopping.Token);
             host.Dispose();
         }
+        await MachineEventStressTests.ClearToggleDraftsAsync(ConnectionString);
     }
 
     [Test]

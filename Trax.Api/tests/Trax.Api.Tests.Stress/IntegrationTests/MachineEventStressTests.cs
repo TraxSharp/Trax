@@ -135,6 +135,7 @@ public class MachineEventStressTests
     {
         await _host.NotNull().StopAsync();
         _host?.Dispose();
+        await ClearToggleDraftsAsync(ConnectionString);
     }
 
     [Test]
