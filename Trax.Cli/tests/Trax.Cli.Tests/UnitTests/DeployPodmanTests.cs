@@ -92,6 +92,38 @@ public partial class DeployPodmanTests
     private static Dictionary<string, string> Files(PodmanStack stack) =>
         stack.Files.ToDictionary(f => f.Path, f => f.Content, StringComparer.Ordinal);
 
+    [TestCase(
+        "/home/me/My Apps/shop/.trax/deploy/podman/orders-home",
+        SecretPath,
+        "deploy directory*whitespace*"
+    )]
+    [TestCase(Dir, "/home/me/config dir/trax/orders-home/secret.yaml", "Secrets file*whitespace*")]
+    [TestCase(
+        "/src/it's/.trax/deploy/podman/orders-home",
+        SecretPath,
+        "deploy directory*It has '''*"
+    )]
+    [TestCase(Dir, "/home/u/100%/trax/orders-home/secret.yaml", "Secrets file*It has '%'*")]
+    public void A_path_the_units_could_not_hold_unquoted_is_refused(
+        string directory,
+        string secretPath,
+        string message
+    ) =>
+        FluentActions
+            .Invoking(() =>
+                PodmanTarget.Render(
+                    File_(),
+                    "home",
+                    DeployKubernetesTests.Exports(),
+                    Tag,
+                    directory,
+                    secretPath
+                )
+            )
+            .Should()
+            .Throw<InvalidOperationException>()
+            .WithMessage($"The podman runtime puts its {message}");
+
     [Test]
     public void Every_pod_file_holds_only_kinds_podman_plays_and_nothing_only_a_cluster_reads()
     {

@@ -1659,6 +1659,10 @@ this host's podman as `localhost/<app>-<service>:<tag>` and writes:
   Secrets with their values from `.env`, which each unit plays before its pod. It is never written beside the
   project.
 
+Both paths go unquoted into the units and the commands it prints, so a project directory or config home with
+anything but letters, digits and `/ . _ - + @ , : = ~` in it (a space, a quote, `$`, `%`) is refused before
+anything is written.
+
 trax reads that `.env` itself, more simply than compose does: one `NAME=value` per line, the name and the value trimmed of surrounding
 spaces, blank lines and lines starting with `#` skipped, and an `export ` before the name allowed. A value wrapped in
 matching single or double quotes is taken without them, and nothing else about it changes: no escape (`\n` stays two
