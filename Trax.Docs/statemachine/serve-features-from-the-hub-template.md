@@ -37,7 +37,6 @@ Replace the template's choice between `UseInMemory()` and `UsePostgres` with one
 using Trax.Effect.Data.Sqlite.Extensions;
 using Trax.Effect.Extensions;
 using Trax.Effect.JunctionProvider.Progress.Extensions;
-using Trax.Effect.Provider.Parameter.Extensions;
 using Trax.Mediator.Extensions;
 using Trax.Scheduler.Extensions;
 using Trax.StateMachine.Persistence;
@@ -49,8 +48,7 @@ builder.Services.AddTrax(trax =>
                     builder.Configuration.GetConnectionString("Trax")
                         ?? throw new InvalidOperationException("Set ConnectionStrings:Trax.")
                 )
-                .SaveTrainParameters()
-                .AddJunctionProgress()
+                .RecordRuns()
         )
         .AddStateMachines(machines => machines.ServeFeatures("machines", typeof(Program).Assembly))
         .AddMediator(typeof(Program).Assembly)
@@ -62,7 +60,7 @@ Add `"ConnectionStrings": { "Trax": "Data Source=trax.db" }` to `appsettings.jso
 directory and the assemblies the invoked trains are in, found by their interface's full name. Called after
 `AddMediator`, `AddStateMachines` does not compile; called without a data provider, it throws
 ([AddStateMachines](/docs/sdk-reference/statemachine-api/add-state-machines#behavior)). The template's
-`AddScheduler()` is what runs the trains the machines invoke, and `AddJunctionProgress()` is what lets an instance
+`AddScheduler()` is what runs the trains the machines invoke, and the junction progress `RecordRuns()` turns on is what lets an instance
 leaving an invoking state stop its run.
 
 ## 3. Copy the machines into the build output

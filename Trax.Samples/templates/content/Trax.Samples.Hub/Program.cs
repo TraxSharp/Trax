@@ -80,9 +80,10 @@ if (
 // -- 2. Trax: the effect system, the mediator and the scheduler -----------------
 // AddTrax comes before AddTraxGraphQL, which throws without it.
 //   UsePostgres/UseInMemory where runs are recorded, chosen above.
-//   SaveTrainParameters()  stores each run's input and output, which the console shows.
-//   AddJunctionProgress()  records the running junction and lets the console cancel a run
-//                          between junctions.
+//   RecordRuns()           stores each run's input and output, which the console shows,
+//                          logs each junction, records the running junction (so the console
+//                          can cancel a run between junctions), the answer to each question a
+//                          run asks, and each step.
 //   AddMediator(...)       registers every train in the assemblies named, under its
 //                          interface. A train in an assembly not named here does not exist:
 //                          its GraphQL field is missing and Schedule<T> refuses to start.
@@ -90,9 +91,9 @@ if (
 //                          reads the scheduler's services.
 builder.Services.AddTrax(trax =>
     trax.AddEffects(effects =>
-            (traxDatabase is null ? effects.UseInMemory() : effects.UsePostgres(traxDatabase))
-                .SaveTrainParameters()
-                .AddJunctionProgress()
+            (
+                traxDatabase is null ? effects.UseInMemory() : effects.UsePostgres(traxDatabase)
+            ).RecordRuns()
         )
         .AddMediator(typeof(Program).Assembly)
         .AddScheduler(scheduler =>

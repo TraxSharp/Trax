@@ -30,7 +30,7 @@ have not; it holds the rules that hold everywhere.
 | Both, or a state machine that invokes trains, or `mode: QUEUE` mutations | `trax-hub` |
 
 A [state machine that invokes trains](https://traxsharp.net/docs/statemachine/invoking-trains) needs a scheduler,
-`AddJunctionProgress()` and a database. `trax-hub` has the first two; `trax-api` has neither. Starting from
+`AddJunctionProgress()` and a database. `trax-hub` has the first two (its `RecordRuns()` turns on junction progress); `trax-api` has neither. Starting from
 `trax-api` and adding them later works, but it is the wrong default. Details per template are on
 [Project templates](https://traxsharp.net/docs/reference/templates#which-one-to-start-from).
 
@@ -116,7 +116,10 @@ The book's hub ([Shopfront.Hub](https://traxsharp.net/docs/book)) uses these in 
 | `app.MapTraxDevTokens()` | A hand-written token endpoint: in Development it maps `POST /dev/token` (`{ "name": "ada", "roles": ["staff"] }`) to a token from the issuer `AddTraxJwtAuth(configuration, environment)` registers, and in any other environment maps nothing (`trax-expose-over-api`) |
 | `AddTraxHealthChecks()` and `app.MapTraxHealthChecks()` | `AddHealthChecks()` with the scheduler's liveness, and `MapHealthChecks(...)` per path (`trax-deploy`) |
 
-The `trax-hub` template's `Program.cs` still shows the long forms. Both work; write the shorthand in new code.
+The `trax-hub` template's `Program.cs` uses `RecordRuns()`. It has none of the others to replace: it creates its
+in-memory `AppDbContext` with `EnsureCreated()`, serves one health check at `/trax/health`, signs callers in with API
+keys rather than tokens, and its scheduler keeps the default delays. Write the shorthands when you add what they
+cover.
 
 ## Move off the in-memory provider
 

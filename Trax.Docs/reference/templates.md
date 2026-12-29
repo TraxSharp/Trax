@@ -24,7 +24,7 @@ Development they refuse to start without it, unless `Trax:AllowInMemory` is `tru
 ### Which one to start from
 
 A [state machine that invokes trains](/docs/statemachine/invoking-trains) needs a scheduler, `AddJunctionProgress()`
-and a database. Start it from `trax-hub`, which has the first two, and give it a database with `ConnectionStrings:Trax`
+and a database. Start it from `trax-hub`, which has the first two (`RecordRuns()` turns on junction progress), and give it a database with `ConnectionStrings:Trax`
 ([Switch a template to Postgres](/docs/reference/switch-a-template-to-postgres), or
 [to SQLite](/docs/reference/switch-a-template-to-sqlite) for one process). `trax-api` has
 no scheduler.
@@ -134,7 +134,7 @@ error its removal causes:
 |---|---|---|
 | `AddTraxApiKeyAuth(...)`, Development only | The demo key `demo-key-do-not-use-in-production`, holding the `User` role, and the operator key `operator-key-do-not-use-in-production`, holding `Operator` | Every operation is refused, as it is in Production |
 | `AddAuthentication()`, `AddAuthorization()` | ASP.NET Core authentication and authorization | Outside Development, `UseAuthentication()` throws at startup: `Unable to resolve service for type 'IAuthenticationSchemeProvider'` (`AddTraxApiKeyAuth` registers it in Development) |
-| `AddTrax(...)` with `UsePostgres` or `UseInMemory`, `SaveTrainParameters()` and `AddJunctionProgress()` | Records every run in Postgres when `ConnectionStrings:Trax` is set, in memory otherwise (Development only), with its input and output and the junction it is on | `AddTraxGraphQL()` throws: `AddTraxGraphQL() requires AddTrax() to be called first` |
+| `AddTrax(...)` with `UsePostgres` or `UseInMemory` and `RecordRuns()` | Records every run in Postgres when `ConnectionStrings:Trax` is set, in memory otherwise (Development only), with its input and output, the junction it is on, a log line per junction, its decisions and each step ([RecordRuns](/docs/sdk-reference/configuration/record-runs)) | `AddTraxGraphQL()` throws: `AddTraxGraphQL() requires AddTrax() to be called first` |
 | `.AddMediator(typeof(Program).Assembly)` | Registers every train in the project under its interface | The trains do not exist; `Schedule<IHelloWorldTrain>` refuses to start: `No train implements IServiceTrain<HelloWorldInput, TOut>` |
 | `.AddScheduler(...)` with `Schedule<IHelloWorldTrain>("hello-world", ..., Every.Seconds(20))` | Stores the manifest at startup and runs it every 20 seconds | The `operations` namespace has none of the services it reads, so the host refuses to start |
 | `AddDbContextFactory<AppDbContext>(...)` | Your own EF Core context, on an in-memory database | The `EnsureCreated()` bootstrap throws: `No service for type 'IDbContextFactory<AppDbContext>' has been registered` |

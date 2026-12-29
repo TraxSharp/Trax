@@ -42,7 +42,7 @@ maps each lexicon line to the builder call it stands for.
 3. **Does a state run work.** A state that invokes a train needs Postgres or SQLite (not InMemory),
    `AddJunctionProgress()`, `AddMediator(...)`, and a scheduler on this host or one sharing the database. Without a
    scheduler the run stays queued and no outcome arrives; the host does not check. Neither template is ready as
-   generated. Start from `trax-hub`, which has the mediator, the scheduler and `AddJunctionProgress()`; add
+   generated. Start from `trax-hub`, which has the mediator, the scheduler and `RecordRuns()` (junction progress included); add
    `Trax.StateMachine.Persistence` and `AddStateMachines(...)` before `AddMediator(...)`, and swap `UseInMemory()`
    for `UsePostgres(...)` or `UseSqlite(...)` (`Trax.Effect.Data.Postgres` or `.Sqlite`). The host refuses to start
    a machine that invokes trains on InMemory. `trax-api` has the mediator but no scheduler and no junction progress,
